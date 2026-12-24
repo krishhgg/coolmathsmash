@@ -2,6 +2,7 @@ import { shapesBounds } from '../../../render/rig/geometry';
 import { symbolsToSvg } from '../../../render/rig/svg';
 import type { FighterArt, PathShape } from '../../../render/rig/types';
 import { clips, LEDGE_GRIP } from './clips';
+import { finished } from './finish';
 import { palettes } from './palettes';
 import { rig } from './rig';
 import { MUZZLE, SHOTS, STUN_GUN } from '../entities';
@@ -20,10 +21,11 @@ function iconBox(): [number, number, number, number] {
 export const art: FighterArt = {
   height: 15.7,
   rig,
-  clips,
+  clips: finished(clips),
   palettes,
   costumeSwaps: {
-    spy: { gear: 'goggles' },
+    spy: { gear: 'goggles', torso: 'spyVest' },
+    black: { pin: 'moonPin', wrap: 'scarfWrap', scarf: 'scarfTail' },
     explorer: { gear: 'explorerHat', torso: 'explorerJacket' },
   },
   icon: symbolsToSvg(rig.symbols, ['headFront', 'faceFront', 'hatFront'], palettes.default, iconBox()),

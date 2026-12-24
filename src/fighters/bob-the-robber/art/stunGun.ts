@@ -69,7 +69,7 @@ const atProngs = (pose: Pose, deg: number, scale = 1): Pose => {
   return mix(pose, { fx1: fx(x, y, deg, scale) });
 };
 
-const TASER = { gun: 'taser', handF: 'fist' };
+const TASER = { gun: 'taser', handF: null };
 
 /** Side-on, weight on the back foot, the back fist tucked at his ribs. */
 const GROUND = (lean = 0, x = 0): Pose =>
@@ -124,7 +124,7 @@ function clip(base: (lean?: number, x?: number) => Pose, settle: Pose): AnimClip
         key(38, lower, { ease: 'in' }),
         // Back under his head as the taser goes away: moved while it is drawn, it would jump behind his head.
         key(43, holdTaser(base(), [3.0, -2.7], 80), {
-          ease: 'out',
+          ease: 'linear',
           swaps: { ...GRIN, gun: null, handF: 'fist' },
           z: {},
         }),

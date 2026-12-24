@@ -168,7 +168,7 @@ const JAB_POKE = swing(stanceWith({ body: { rot: 4, x: 0.6 } }), [4.9, -6.3], -1
 /** A short pull back under the first poke, elbow dropped, for the second poke to come up from. */
 const JAB2_WIND = swing(STANCE, [3.2, -5.2], 20, -1);
 const JAB2_POKE = swing(stanceWith({ body: { rot: 5, x: 0.8 } }), [4.9, -5.9], -6, -1);
-const JAB3_UP = swing(stanceWith({ body: { rot: -6 } }), [1.0, -9.6], -115);
+const JAB3_UP = reachF(swing(stanceWith({ body: { rot: -6 } }), [2.4, -11.0], -120), [2.4, -11.0]);
 const JAB3_BONK = swing(lungeWith({ body: { rot: 18, x: 0.9 } }, -2.6), [4.0, -9.2], 18);
 
 // Tilts ----------------------------------------------------------------------------------------------------
@@ -178,15 +178,15 @@ const FTILT_HIT = reachF(swing(lungeWith({ body: { rot: 6 } }, -2.6), [5.2, -6.4
 const FTILT_FOLLOW = swing(lungeWith({ body: { rot: 12 } }, -2.2), [3.4, -6.0], 50);
 
 const UTILT_UP = (deg: number) =>
-  reachF(swing(stanceWith({ body: { rot: -4 } }), [1.8, -10.4], deg), [1.8, -10.4]);
-const UTILT_FINISH = reachF(swing(stanceWith({ body: { rot: -8 } }), [2.2, -11.2], -80), [2.2, -11.2]);
+  reachF(swing(stanceWith({ body: { rot: -4 } }), [3.3, -10.9], deg), [3.3, -10.9]);
+const UTILT_FINISH = reachF(swing(stanceWith({ body: { rot: -8 } }), [3.2, -11.3], -84), [3.2, -11.3]);
 /** Holding the finish with the fist forward of his hat, so the baton is clear of his head as it goes behind it. */
 const UTILT_REST = trail(
   reachF(swing(stanceWith({ body: { rot: -8 } }), [4.8, -10.2], -75), [4.8, -10.2]),
   true,
 );
 /** The twirl's blur over his head, at `size`. */
-const TWIRL = (size: number) => ({ fx4: fx(1.8, -10.6, 0, size) });
+const TWIRL = (size: number) => ({ fx4: fx(3.0, -11.0, 0, size) });
 /** Degrees the twirl adds to the baton on its keys: it spins counterclockwise, a half turn every two frames. */
 const UTILT_SPIN: Record<number, number> = { 5: -90, 7: -270, 9: -450, 11: -630, 13: -810 };
 /** Whole turns the baton keeps after the twirl, so the finishing stroke carries on round and nothing unwinds. */
@@ -212,8 +212,8 @@ const SLIDE = feet(
 const slideWith = (lean: Pose) =>
   feet(mix(SLIDE, lean), floor(-2.8, -0.95), floor(2.8, -0.11), false, [40, -15]);
 const DASH_WIND = aim(hands(SLIDE, [-2.6, -7.4], [2.4, -5.4]), 'sackH', 130);
-const DASH_HIT = aim(reachB(hands(SLIDE, [5.0, -5.9], [2.6, -4.4]), [5.0, -5.9]), 'sackH', -84);
-const DASH_LATE = aim(reachB(hands(SLIDE, [4.7, -5.5], [2.6, -4.4]), [4.7, -5.5]), 'sackH', -66);
+const DASH_HIT = aim(reachB(hands(SLIDE, [5.9, -5.6], [2.6, -4.4]), [5.9, -5.6]), 'sackH', -84);
+const DASH_LATE = aim(reachB(hands(SLIDE, [5.7, -5.2], [2.6, -4.4]), [5.7, -5.2]), 'sackH', -66);
 /** Standing out of the slide, back foot still back, for the swing over his head. */
 const RISEN = feet(STANCE, floor(-2.4), floor(1.8));
 /** The arm flung forward and up, sack and all, clear of his face on its way over. */
@@ -228,10 +228,19 @@ const DASH_SLUNG = aim(hands(RISEN, [-4.4, -6.6], null), 'sackH', 80);
 
 // Smashes ----------------------------------------------------------------------------------------------------
 
+/** Coiled back over his rear foot, the baton stretched out behind him and his free hand out in front to aim. */
 const FSMASH_WIND = hands(
-  swing(stanceWith({ body: { rot: -12, x: -0.6 }, neck: { rot: 6 } }), [-0.8, -9.8], -165),
-  [-0.4, -9.4],
+  reachF(
+    swing(
+      stanceWith({ body: { rot: -13, x: -0.7 }, hip: { y: 0.75 }, neck: { rot: 9 } }),
+      [-2.4, -5.7],
+      -158,
+    ),
+    [-2.4, -5.7],
+  ),
+  [2.6, -5.6],
   null,
+  -1,
 );
 /** Baton straight up over the head; the back hand has let go and swings forward with the stroke. */
 const FSMASH_TOP = aim(swing(stanceWith({ body: { rot: 2 } }), [1.6, -10.6], -90), 'armB', -80);
@@ -241,10 +250,10 @@ const FSMASH_FOLLOW = swing(lungeWith({ body: { rot: 20, x: 1.4 } }, -2.2), [4.2
 
 /** Crouched for the spin, the baton forward and low with its tip clear of the floor. */
 const USMASH_LOW = swing(crouchWith({ body: { rot: 4 } }), [2.6, -3.6], 20);
-const USMASH_HAND: Pt = [0.8, -12.2];
+const USMASH_HAND: Pt = [2.9, -12.4];
 const USMASH_UP = (deg: number) =>
   reachF(swing(stanceWith({ body: { rot: -2 }, hip: { y: 0.2 } }), USMASH_HAND, deg), USMASH_HAND);
-const ROTOR = { fx4: fx(USMASH_HAND[0], USMASH_HAND[1] - 0.6, 0, 6.8) };
+const ROTOR = { fx4: fx(USMASH_HAND[0] - 0.6, USMASH_HAND[1] - 0.4, 0, 6.8) };
 /**
  * Degrees the rotor adds to the baton on its keys: counterclockwise, 100 a frame from the moment it is up. Faster
  * than half a turn a frame, the eye reads a spin as going backwards.
@@ -265,7 +274,7 @@ const NAIR_POSE = swing(
 );
 const SPIN = { fx4: fx(0, -6.4, 0, 9.4) };
 
-const FAIR_UP = swing(AIR, [0.6, -10.6], -120);
+const FAIR_UP = reachF(swing(AIR, [2.4, -11.2], -125), [2.4, -11.2]);
 const FAIR_HIT = reachF(swing(mix(AIR, { body: { rot: 12 } }), [5.2, -9.4], 35), [5.2, -9.4]);
 const FAIR_FOLLOW = swing(mix(AIR, { body: { rot: 14 } }), [3.8, -6.0], 85);
 
@@ -283,7 +292,7 @@ const BAIR_HIT = reachF(swing(mix(AIR, { body: { rot: 8 } }), [4.6, -7.6], 0), [
 
 const UAIR_FRONT = swing(AIR, [3.0, -8.4], -20);
 const UAIR_TOP = (deg: number) =>
-  reachF(swing(mix(AIR, { body: { rot: -6 } }), [0.8, -11.0], deg), [0.8, -11.0]);
+  reachF(swing(mix(AIR, { body: { rot: -6 } }), [2.8, -11.3], deg), [2.8, -11.3]);
 
 const DAIR_TUCK = mix(TUCK, { hip: { y: -1.0 }, thighF: { rot: -110 }, thighB: { rot: -85 } });
 const DAIR_UP = aim(hands(DAIR_TUCK, [-1.6, -9.6], [-0.6, -10.0]), 'sackH', 125);
@@ -292,6 +301,10 @@ const DAIR_UP = aim(hands(DAIR_TUCK, [-1.6, -9.6], [-0.6, -10.0]), 'sackH', 125)
  * hit without jumping across it. Held at his belly, it covered his body on both sides of the swap.
  */
 const DAIR_HIT = aim(reachB(hands(DAIR_TUCK, [1.6, -0.9], [1.6, -4.8], -1), [1.6, -0.9]), 'sackH', 90);
+
+/** The baton held up beside his cap over a foe he has turned round to. */
+const BONK_UP = (deg: number) =>
+  reachF(swing(stanceWith({ body: { rot: -5 } }), [2.6, -10.8], deg), [2.6, -10.8]);
 
 // Grabs and throws --------------------------------------------------------------------------------------------
 
@@ -355,7 +368,7 @@ const RUSH_SPIN: Record<number, number> = { 8: 240, 11: 480, 14: 720, 17: 960, 2
 /** Whole turns the baton keeps after the twirl, so it carries on round into the bonk instead of unwinding. */
 const RUSH_WOUND = 1440;
 /** Up behind his head for the bonk, 118 degrees short of it: the bonk lands on the next frame. */
-const RUSH_UP = swing(stanceWith({ body: { rot: -6 } }), [1.2, -9.8], -100);
+const RUSH_UP = reachF(swing(stanceWith({ body: { rot: -6 } }), [2.8, -10.8], -100), [2.8, -10.8]);
 
 /**
  * The ledge attack's low baton sweep once Bob is up on the stage, from frame `from` (`clips.ts` draws the climb
@@ -416,11 +429,10 @@ export const attacks: Record<string, AnimClip> = {
         key(4, JAB3_UP, { ease: 'in' }),
         strikeKey(6, trail(JAB3_BONK), { ...SHOUT, ...BATON, smear: 'smear90' }),
         key(7, trail(JAB3_BONK), { ease: 'out' }),
-        // Follow through low and forward, clear of his head, so the baton goes behind it without jumping.
+        // Follow through low and forward, clear of his head.
         key(11, swing(lungeWith({ body: { rot: 20, x: 0.9 } }, -2.6), [5.2, -5.0], 30), {
           ease: 'inOut',
           swaps: { ...ANGRY, ...BATON },
-          z: {},
         }),
         key(32, BATON_READY),
       ],
@@ -527,12 +539,7 @@ export const attacks: Record<string, AnimClip> = {
       key(8, FSMASH_WIND, { ease: 'inOut' }),
       key(9, FSMASH_WIND, { ease: 'in' }),
       key(11, FSMASH_TOP, { ease: 'linear', swaps: { ...SHOUT, ...BATON, handB: 'fist' } }),
-      strikeKey(
-        13,
-        trail(FSMASH_HIT, false, 0.6),
-        { ...SHOUT, ...BATON, handB: 'fist', smear: 'smear150' },
-        { z: {} },
-      ),
+      strikeKey(13, trail(FSMASH_HIT, false, 0.6), { ...SHOUT, ...BATON, handB: 'fist', smear: 'smear150' }),
       key(15, trail(FSMASH_HIT, false, 0.6), { ease: 'out' }),
       key(21, FSMASH_FOLLOW, { ease: 'inOut', swaps: { ...ANGRY, ...BATON, handB: 'fist' } }),
       key(49, BATON_READY),
@@ -568,8 +575,7 @@ export const attacks: Record<string, AnimClip> = {
             // through the floor on 26-28.
             key(30, trail(USMASH_UP(-80), true), { ease: 'inOut', swaps: { ...ANGRY, ...BATON } }),
             key(40, swing(STANCE, [2.6, -6.6], -50), { ease: 'inOut' }),
-            // The baton stays over his head while it comes down past his face, and goes back under it at the end.
-            key(51, BATON_READY, { z: {} }),
+            key(51, BATON_READY),
           ],
           { onScreen: true },
         ),
@@ -654,7 +660,7 @@ export const attacks: Record<string, AnimClip> = {
     swaps: { ...ANGRY, ...BATON },
     keys: [
       key(0, swing(AIR, [2.4, -6.2], -60), { ease: 'in' }),
-      key(4, NAIR_POSE, { ease: 'linear', swaps: { ...SHOUT, ...BATON, fxBack: 'twirl' } }),
+      key(4, mix(NAIR_POSE, SPIN), { ease: 'linear', swaps: { ...SHOUT, ...BATON, fxBack: 'twirl' } }),
       key(5, mix(NAIR_POSE, SPIN), { ease: 'linear' }),
       key(9, mix(NAIR_POSE, SPIN, { body: { rot: 360 } }), { ease: 'linear' }),
       key(15, mix(NAIR_POSE, SPIN, { body: { rot: 720 } }), { ease: 'linear' }),
@@ -675,9 +681,9 @@ export const attacks: Record<string, AnimClip> = {
         key(4, FAIR_UP, { ease: 'in' }),
         strikeKey(7, trail(FAIR_HIT), { ...SHOUT, ...BATON, smear: 'smear90' }),
         key(9, trail(FAIR_HIT), { ease: 'out' }),
-        // Back under his head once the baton is clear of his face: at the hit it still covers it.
-        key(14, FAIR_FOLLOW, { ease: 'inOut', swaps: { ...ANGRY, ...BATON }, z: {} }),
-        key(35, mix(AIR, {}), { swaps: SIDE }),
+        key(14, FAIR_FOLLOW, { ease: 'inOut', swaps: { ...ANGRY, ...BATON } }),
+        // Back under his head once the baton is put away.
+        key(35, mix(AIR, {}), { swaps: SIDE, z: {} }),
       ],
       { onScreen: true },
     ),
@@ -708,8 +714,8 @@ export const attacks: Record<string, AnimClip> = {
       [
         key(0, swing(AIR, [2.4, -6.4], -40), { ease: 'out', z: FRONT_ARM_OVER_HEAD }),
         key(3, UAIR_FRONT, { ease: 'in' }),
-        strikeKey(6, trail(UAIR_TOP(-82), true), { ...SHOUT, ...BATON, smear: 'smear90' }),
-        key(9, trail(UAIR_TOP(-102), true), { ease: 'out' }),
+        strikeKey(6, trail(UAIR_TOP(-100), true), { ...SHOUT, ...BATON, smear: 'smear90' }),
+        key(9, trail(UAIR_TOP(-114), true), { ease: 'out' }),
         key(14, UAIR_TOP(-150), { ease: 'inOut', swaps: { ...ANGRY, ...BATON } }),
         key(22, swing(AIR, [1.0, -8.0], -120), { ease: 'inOut' }),
         // Back under his head at the end: the baton covers it until frame 28.
@@ -858,12 +864,12 @@ export const attacks: Record<string, AnimClip> = {
         [
           key(0, HOLD, { ease: 'out' }),
           key(8, mix(holdWith(UPRIGHT), { body: { sx: 0.2 } }), { ease: 'in' }),
-          key(12, turned(swing(STANCE, [1.0, -9.8], -120)), {
+          key(12, turned(BONK_UP(-120)), {
             ease: 'inOut',
             swaps: { ...ANGRY, ...BATON },
             z: FRONT_ARM_OVER_HEAD,
           }),
-          key(18, turned(swing(stanceWith({ body: { rot: -6 } }), [0.8, -10.0], -130)), { ease: 'in' }),
+          key(18, turned(BONK_UP(-132)), { ease: 'in' }),
           strikeKey(22, turned(trail(JAB3_BONK)), { ...SHOUT, ...BATON, smear: 'smear90' }),
           key(24, turned(trail(JAB3_BONK)), { ease: 'out' }),
           key(30, turned(swing(lungeWith({}, -2.6), [3.4, -6.6], 50)), {
@@ -872,7 +878,7 @@ export const attacks: Record<string, AnimClip> = {
           }),
           // Back under his head once the baton is clear of it, edge-on as he turns back.
           key(38, mix(swing(stanceWith(UPRIGHT), [2.6, -5.8], -60), { body: { sx: -0.2 } }), {
-            ease: 'out',
+            ease: 'linear',
             z: {},
           }),
           // The baton is put away on the last frame; aimed up, it rises with the fist instead of dipping into the
@@ -895,11 +901,11 @@ export const attacks: Record<string, AnimClip> = {
           key(8, hands(crouchWith({ body: { rot: 4 } }), [2.6, -4.4], [3.6, -4.6], -1), { ease: 'in' }),
           strikeKey(
             16,
-            reachBoth(UTHROW_REACH, [1.8, -12.0], [0.6, -11.8]),
+            reachBoth(UTHROW_REACH, [3.4, -11.9], [-2.6, -11.9]),
             { ...SHOUT, handF: 'handOpen', handB: 'handOpen' },
             { z: ARMS_OVER_HEAD },
           ),
-          key(20, reachBoth(UTHROW_REACH, [1.8, -12.2], [0.6, -12.0]), { ease: 'inOut' }),
+          key(20, reachBoth(UTHROW_REACH, [3.4, -12.2], [-2.6, -12.2]), { ease: 'inOut' }),
           key(28, hands(STANCE, [-0.4, -9.0], [2.0, -9.6]), { ease: 'inOut', swaps: GRIN, z: {} }),
           key(37, READY, { swaps: SIDE }),
         ],
@@ -916,7 +922,7 @@ export const attacks: Record<string, AnimClip> = {
       keys: continuous(
         [
           key(0, HOLD, { ease: 'out' }),
-          key(10, hands(stanceWith({ body: { rot: -4 } }), [1.6, -9.6], [2.8, -9.8]), {
+          key(10, reachBoth(stanceWith({ body: { rot: -4 } }), [4.2, -10.6], [-2.4, -10.8]), {
             ease: 'in',
             z: ARMS_OVER_HEAD,
           }),
@@ -964,8 +970,7 @@ export const attacks: Record<string, AnimClip> = {
               ease: 'inOut',
               swaps: { ...GRIN, ...BATON },
             }),
-            // Back under his head at the end, where the baton is clear of it.
-            key(49, BATON_READY, { z: {} }),
+            key(49, BATON_READY),
           ],
           { onScreen: true },
         ),
