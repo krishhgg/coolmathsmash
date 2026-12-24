@@ -221,13 +221,14 @@ const bassLine = humanize(
   { seed: 9, time: 0.005, vel: 0.05 },
 );
 
-/** Retro boss robot chip arpeggio blitzes across Opening, Breakdown/Build, and Climax. */
+/** Retro boss robot chip arpeggio blitzes across Opening, Theme A/A', Breakdown/Build, and Climax. */
 const robotArp = humanize(
   accent([
-    ...arp(OPEN, [0, 1, 2, 3, 2, 1, 2, 4], { octave: 4, step: 0.25, v: 0.72, gate: 0.58, start: at(0) }),
-    ...arp(A1, [0, 2, 1, 3, 2, 1, 3, 2], { octave: 4, step: 0.25, v: 0.62, gate: 0.55, start: at(4) }),
-    ...arp(C, [0, 1, 2, 3, 4, 3, 2, 1], { octave: 4, step: 0.25, v: 0.82, gate: 0.6, start: at(28) }),
-    ...arp(D, [0, 2, 1, 3, 4, 3, 2, 1], { octave: 5, step: 0.25, v: 0.78, gate: 0.58, start: at(36) }),
+    ...arp(OPEN, [0, 1, 2, 3, 2, 1, 2, 4], { octave: 4, step: 0.25, v: 0.78, gate: 0.52, start: at(0) }),
+    ...arp(A1, [0, 2, 1, 3, 2, 1, 3, 2], { octave: 4, step: 0.25, v: 0.72, gate: 0.5, start: at(4) }),
+    ...arp(A2, [0, 1, 2, 3, 4, 3, 2, 1], { octave: 4, step: 0.25, v: 0.74, gate: 0.5, start: at(12) }),
+    ...arp(C, [0, 1, 2, 3, 4, 3, 2, 1], { octave: 4, step: 0.25, v: 0.86, gate: 0.55, start: at(28) }),
+    ...arp(D, [0, 2, 1, 3, 4, 3, 2, 1], { octave: 5, step: 0.25, v: 0.84, gate: 0.52, start: at(36) }),
   ]),
   { seed: 14, time: 0.004, vel: 0.07 },
 );
@@ -382,7 +383,7 @@ const tomNotes = [
 
 const hatNotes = accent([
   ...barsGrid(0, 12, 'xoxoxoxoxoxoxoxo'),
-  ...barsGrid(20, 28, 'x-o-x-o-x-o-x-o-'),
+  ...barsGrid(20, 28, 'xoxoxoxoxoxoxoxo'),
   ...barsGrid(28, 35, 'xoxoxoxoxoxoxoxo'),
 ]);
 const rideNotes = accent([
@@ -466,7 +467,7 @@ export const song: Song = {
       { f: 2800, gain: 1.4, q: 0.85 },
       { type: 'highshelf', f: 7500, gain: 2.8 },
     ],
-    width: 1.2,
+    width: 1.36,
     monoBelow: 155,
     threshold: -0.5,
     ratio: 3.2,
@@ -477,27 +478,27 @@ export const song: Song = {
   },
   tracks: [
     // Screaming twin lead guitars, heroic boss brass & retro chip double
-    { inst: 'leadGuitar', gain: -1.2, pan: -0.08, verb: 0.2, echo: 0.24, hp: 110, loop: guitarLead },
-    { inst: 'leadGuitar', gain: -5.2, pan: 0.36, verb: 0.24, echo: 0.2, hp: 140, loop: guitarHarm },
-    { inst: 'epicBrass', gain: -2.4, pan: 0.12, width: 1.05, verb: 0.26, hp: 120, loop: brassMain },
-    { inst: chipLead, gain: -9.5, pan: -0.35, width: 0.35, verb: 0.26, echo: 0.2, hp: 240, loop: chipDouble },
-    { inst: 'epicHorns', gain: -3.2, pan: 0.24, width: 0.95, verb: 0.32, hp: 90, loop: hornsPart },
+    { inst: 'leadGuitar', gain: -1.2, pan: -0.14, verb: 0.2, echo: 0.24, hp: 110, loop: guitarLead },
+    { inst: 'leadGuitar', gain: -4.8, pan: 0.44, verb: 0.24, echo: 0.2, hp: 140, loop: guitarHarm },
+    { inst: 'epicBrass', gain: -2.4, pan: 0.16, width: 1.12, verb: 0.26, hp: 120, loop: brassMain },
+    { inst: chipLead, gain: -7.8, pan: -0.48, width: 0.45, verb: 0.26, echo: 0.2, hp: 240, loop: chipDouble },
+    { inst: 'epicHorns', gain: -3.2, pan: 0.3, width: 1.05, verb: 0.32, hp: 90, loop: hornsPart },
     { inst: 'lowBrass', gain: -3.2, pan: 0.1, verb: 0.26, hp: 45, duck: 2.2, loop: lowBrassNotes },
     {
       inst: 'epicBrassStab',
       gain: -5.2,
-      width: 1.15,
+      width: 1.25,
       verb: 0.24,
       hp: 140,
       duck: 1.6,
       loop: humanize(stabs, { seed: 11, time: 0.005, vel: 0.05 }),
     },
     // Robot chip arps + orchestral strings & choir
-    { inst: chipArp, gain: -9.0, pan: -0.52, width: 0.4, verb: 0.2, echo: 0.28, hp: 320, loop: robotArp },
+    { inst: chipArp, gain: -6.8, pan: -0.62, width: 0.55, verb: 0.2, echo: 0.28, hp: 320, loop: robotArp },
     {
       inst: 'spiccRun',
-      gain: -2.8,
-      width: 1.2,
+      gain: -1.6,
+      width: 1.32,
       verb: 0.2,
       hp: 180,
       eq: [airLift],
@@ -541,26 +542,26 @@ export const song: Song = {
     { inst: 'rockBass', gain: -2.2, verb: 0, hp: 32, duck: 3.8, loop: bassLine },
     // Boss rock-orchestral drums
     { inst: 'kick', gain: -1.8, verb: 0, room: 0.08, loop: drum(kickNotes, 21) },
-    { inst: 'stereoSnare', gain: -0.6, pan: 0.04, verb: 0.14, room: 0.36, loop: drum(snareNotes, 22) },
-    { inst: 'stereoTom', gain: -4.2, pan: -0.15, verb: 0.14, room: 0.36, loop: drum(tomNotes, 23) },
+    { inst: 'stereoSnare', gain: 0.0, pan: 0.04, verb: 0.14, room: 0.36, loop: drum(snareNotes, 22) },
+    { inst: 'stereoTom', gain: -4.0, pan: -0.18, verb: 0.14, room: 0.36, loop: drum(tomNotes, 23) },
     {
       inst: 'hat',
-      gain: -2.2,
-      pan: 0.38,
+      gain: -0.8,
+      pan: 0.48,
       verb: 0.03,
       room: 0.12,
       loop: humanize(hatNotes, { seed: 24, time: 0.01, vel: 0.1 }),
     },
     {
       inst: 'ride',
-      gain: -4.2,
-      pan: -0.42,
+      gain: -2.6,
+      pan: -0.5,
       verb: 0.06,
       room: 0.14,
       loop: humanize(rideNotes, { seed: 26, time: 0.01, vel: 0.1 }),
     },
-    { inst: 'openHat', gain: -4.6, pan: 0.38, verb: 0.05, room: 0.14, loop: drum(openHatNotes, 27) },
-    { inst: 'stereoCrash', gain: -4.2, width: 1.2, verb: 0.18, room: 0.1, loop: crashNotes },
+    { inst: 'openHat', gain: -4.2, pan: 0.46, verb: 0.05, room: 0.14, loop: drum(openHatNotes, 27) },
+    { inst: 'stereoCrash', gain: -3.6, width: 1.28, verb: 0.18, room: 0.1, loop: crashNotes },
     { inst: 'stereoRevCrash', gain: -6.8, width: 1.15, verb: 0.2, loop: swells },
     { inst: 'stereoRiser', gain: -10.8, width: 1.1, verb: 0.28, loop: risers },
     { inst: 'boom', gain: -6.2, verb: 0.18, hp: 28, loop: boomNotes },
