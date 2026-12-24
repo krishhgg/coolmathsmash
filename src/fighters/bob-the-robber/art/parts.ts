@@ -68,8 +68,8 @@ const sketches: Sketches = {
       ...s,
       d: transformPath(s.d, { a: 1 / props.FORESHORTENING, b: 0, c: 0, d: 1, tx: 0, ty: 0 }),
     })),
-  ...each(SACK_TURNS, 'sack', (k) => [...props.sack((k * 360) / SACK_TURNS), ...hands.gripDown()]),
-  /** Slung over his shoulder, with no hand on it. */
+  ...each(SACK_TURNS, 'sack', (k) => [...(symbols[`swag${k}`] as PathShape[]), ...hands.gripDown()]),
+  /** The sack slung over his shoulder, with no hand on it. */
   ...each(SACK_TURNS, 'swag', (k) => props.sack((k * 360) / SACK_TURNS)),
   taser: () => [...props.taser(), ...hands.gripDown()],
   ...each(4, 'coin', (k) => props.coin(k / 4)),

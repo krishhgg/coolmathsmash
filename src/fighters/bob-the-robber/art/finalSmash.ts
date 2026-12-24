@@ -350,7 +350,7 @@ const stars = (k: number): Pose => {
 const BOW = (tapUp = 0): Pose =>
   swing(
     feet({ body: { rot: -5 }, hip: { y: 0.1 }, neck: { rot: 5 } }, floor(-1.5), floor(1.5)),
-    [2.6, -5.4],
+    [3.8, -5.6],
     -78 + tapUp,
   );
 /** Winding up for the launch: low, turned to the foe, the baton swung back down behind him. */
@@ -514,15 +514,13 @@ function cinematic(): AnimClip {
       },
     ),
     // The spotlight finds him, loot sack on his back, as scene 2 cuts to its splash.
-    key(two + 100, mix(BOW(), stars(0)), { ease: 'inOut', swaps: SPOT, z: FRONT_ARM_OVER_HEAD }),
+    key(two + 100, mix(BOW(), stars(0)), { ease: 'inOut', swaps: SPOT, z: {} }),
     key(336, mix(BOW(), stars(2)), { ease: 'step', swaps: { ...SPOT, face: 'face3qBlink' } }),
     key(342, mix(BOW(), stars(3)), { ease: 'inOut', swaps: SPOT }),
     key(362, mix(BOW(16), stars(5)), { ease: 'inOut' }),
     key(368, mix(BOW(), stars(6)), { ease: 'inOut' }),
     key(374, mix(BOW(16), stars(7)), { ease: 'inOut' }),
     key(380, mix(BOW(), stars(8)), { ease: 'inOut' }),
-    // The baton is clear of his cheek here, so his arm can go under his head: his elbow would cross his mouth.
-    key(390, undefined, { z: {} }),
     key(400, mix(swing(STANCE, [2.4, -6.2], -40), stars(10)), { ease: 'in', swaps: WINDUP }),
     key(410, mix(RAISE, stars(11)), { ease: 'in' }),
     key(415, mix(LOWER, stars(11)), { ease: 'linear' }),

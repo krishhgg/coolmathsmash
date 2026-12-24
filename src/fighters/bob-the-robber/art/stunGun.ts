@@ -5,7 +5,6 @@ import { FORE_ARM, TASER_TIP, UPPER_ARM } from './parts';
 import {
   AIR,
   ANGRY,
-  FRONT_ARM_OVER_HEAD,
   GRIN,
   READY,
   SHOUT,
@@ -109,7 +108,7 @@ function clip(base: (lean?: number, x?: number) => Pose, settle: Pose): AnimClip
         // Evenly into the draw: eased, the air version's arm would turn 74 degrees in the first frame.
         key(0, settle, { ease: 'linear' }),
         key(4, draw, { ease: 'inOut', swaps: { ...ANGRY, ...TASER } }),
-        key(10, raise, { ease: 'out', z: FRONT_ARM_OVER_HEAD }),
+        key(10, raise, { ease: 'out' }),
         key(14, atProngs(aimed, 0, 1.1), { ease: 'inOut', swaps: { ...ANGRY, ...TASER, fx1: 'zapCrackle' } }),
         key(STUN_GUN.charge, atProngs(aimed, 0, 1.4), { ease: 'linear' }),
         key(STUN_GUN.shot, atProngs(recoil, -16, 1.1), {
@@ -120,8 +119,6 @@ function clip(base: (lean?: number, x?: number) => Pose, settle: Pose): AnimClip
         key(30, holdTaser(base(2), [PRONGS[0] - 0.3, PRONGS[1]], -2), {
           ease: 'inOut',
           swaps: { ...GRIN, ...TASER },
-          // Under his head before the taser comes down: his elbow rises on the way, and would cross his mouth.
-          z: {},
         }),
         key(38, lower, { ease: 'in' }),
         key(43, holdTaser(base(), [3.0, -2.7], 80), {

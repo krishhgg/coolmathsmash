@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { poseBounds, shapesBounds, shapesContain, slotsCovering } from '../../../render/rig/geometry';
-import { samplePose } from '../../../render/rig/sample';
+import { samplePose, toLocal } from '../../../render/rig/sample';
 import { moveClipFrame } from '../../../render/rig/timing';
 import type { PathShape } from '../../../render/rig/types';
 import {
@@ -237,6 +237,49 @@ describe('bob the robber art', () => {
         const { sx, sy } = samplePose(art, name, frame, frame).local.body!;
         expect(Math.abs(sx), `${name}@${frame}`).toBeCloseTo(sy, 5);
       }
+  });
+
+  it('keeps his arms and what he holds off his eyes and mouth in every move that swings or fires', () => {
+    const held = art.rig.slots.filter(({ name }) =>
+      ['armF', 'foreF', 'handF', 'armB', 'foreB', 'handB', 'baton', 'gun', 'sack'].includes(name),
+    );
+    /** On his face from the side: the middle of each eye, and the middle and front corner of his mouth. */
+    const spots = [
+      [-0.62, -0.42],
+      [1.96, -0.44],
+      [1.0, 2.0],
+      [2.1, 1.8],
+    ] as const;
+    for (const name of [
+      ...['jab', 'jab2', 'jab3', 'ftilt', 'utilt', 'dtilt', 'dashAttack', 'fsmash', 'usmash', 'dsmash'],
+      ...['nair', 'fair', 'bair', 'uair', 'dair', 'fthrow', 'bthrow', 'uthrow', 'dthrow'],
+      ...[
+        'neutralB',
+        'neutralBAir',
+        'sideB',
+        'upB',
+        'downBHit',
+        'fsmashCharge',
+        'usmashCharge',
+        'dsmashCharge',
+      ],
+    ]) {
+      // A twirled baton may flick past for one frame, but nothing stays there.
+      let running = 0;
+      for (let frame = 0; frame <= art.clips[name]!.length; frame++) {
+        const { world, symbols, z } = samplePose(art, name, frame, frame);
+        const { a, b, c, d, tx, ty } = world.face!;
+        const covered = held.some((slot) => {
+          const drawn = art.rig.symbols[symbols[slot.name] ?? ''];
+          if (!Array.isArray(drawn) || z[slot.name]! < z.face!) return false;
+          return spots.some(([x, y]) =>
+            shapesContain(drawn, ...toLocal(world[slot.bone]!, a * x + c * y + tx, b * x + d * y + ty)),
+          );
+        });
+        running = symbols.face?.startsWith('face3q') && covered ? running + 1 : 0;
+        expect(running, `${name}@${frame}`).toBeLessThan(2);
+      }
+    }
   });
 
   it("holds a stepped pose until the clip's next key", () => {

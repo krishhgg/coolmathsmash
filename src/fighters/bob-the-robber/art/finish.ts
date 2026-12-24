@@ -1,5 +1,11 @@
 import { flattenPath } from '../../../render/rig/geometry';
-import { samplePose, worldTransforms, type Affine, type RigPose } from '../../../render/rig/sample';
+import {
+  samplePose,
+  worldTransforms,
+  type Affine,
+  type BoneTransform,
+  type RigPose,
+} from '../../../render/rig/sample';
 import { KEY_LIGHT } from '../../../render/rig/shade';
 import type { AnimClip, BonePose, FighterArt, Key } from '../../../render/rig/types';
 import { BENDS } from './hat';
@@ -79,11 +85,23 @@ function hull(symbol: string): Pt[] {
   return found;
 }
 
-/** How far down (rig y) a drawing reaches when it is drawn through `m`. */
-function depth(symbol: string, m: Affine): number {
+/** How far any point of a drawing lies from its bone. */
+const spans = new Map<string, number>();
+function span(symbol: string): number {
+  let far = spans.get(symbol);
+  if (far === undefined) spans.set(symbol, (far = Math.max(0, ...hull(symbol).map((p) => Math.hypot(...p)))));
+  return far;
+}
+
+/**
+ * How far down (rig y) a drawing reaches when it is drawn through `m`, or `atLeast` if that is further: most drawings
+ * are nowhere near the floor, and their distance from it settles that.
+ */
+function depth(symbol: string, m: Affine, atLeast = -Infinity): number {
+  if (m.ty + Math.hypot(m.b, m.d) * span(symbol) <= atLeast) return atLeast;
   let low = -Infinity;
   for (const [x, y] of hull(symbol)) low = Math.max(low, m.b * x + m.d * y);
-  return low + m.ty;
+  return Math.max(atLeast, low + m.ty);
 }
 
 /** `m` with its own bone turned `deg` and scaled on top. */
@@ -98,16 +116,22 @@ const turnedBy = (m: Affine, deg: number, sx = 1, sy = sx): Affine => {
   };
 };
 
-/** Drawings that bend out of the floor's way on their own, or never touch it. */
-const LOOSE = new Set(['feather', 'coin1', 'coin2']);
+/** A bone placed by `t` on a parent that is drawn through `m`. */
+const attached = (m: Affine, t: BoneTransform): Affine => {
+  const [tx, ty] = [m.a * t.x + m.c * t.y + m.tx, m.b * t.x + m.d * t.y + m.ty];
+  return turnedBy({ ...m, tx, ty }, t.rot, t.sx, t.sy);
+};
+
+/** What can touch the floor: all but the parts that bend out of its way on their own, and the coins. */
+const SOLID = rig.slots.filter(({ name }) => !['feather', 'coin1', 'coin2'].includes(name));
 
 /** The lowest point of everything drawn in `pose` but `decals` and the loose parts. */
 function lowest(pose: RigPose, decals: readonly string[]): number {
   let low = -Infinity;
-  for (const { name, bone } of rig.slots) {
+  for (const { name, bone } of SOLID) {
     const symbol = pose.symbols[name];
-    if (!symbol || LOOSE.has(name) || decals.some((d) => symbol.startsWith(d))) continue;
-    low = Math.max(low, depth(symbol, pose.world[bone]!));
+    if (!symbol || decals.some((d) => symbol.startsWith(d))) continue;
+    low = depth(symbol, pose.world[bone]!, low);
   }
   return low;
 }
@@ -183,6 +207,17 @@ const SPILLS: Record<string, { frame: number; throws: [number, number][] }> = {
 };
 const FLIGHT = 17;
 
+/** By this many frames the springs have forgotten how they started. */
+const SETTLED = 90;
+/** How far the explorer's brim can fold, and the turns tried, nearest first, to swing a loose part clear of the floor. */
+const FOLDS = Array.from({ length: 21 }, (_, k) => k / 20);
+const TRIES = Array.from({ length: 61 }, (_, k) => (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 6);
+
+const same = (a: Record<string, unknown> = {}, b: Record<string, unknown> = {}): boolean => {
+  const names = Object.keys(a);
+  return names.length === Object.keys(b).length && names.every((name) => a[name] === b[name]);
+};
+
 /**
  * `clip` under its own `name`, keyed on every frame. A frame's swaps and draw order are written out wherever they change.
  */
@@ -194,7 +229,8 @@ function bake(name: string, clip: Grounded): Key[] {
   const lifts: number[] = [];
   /** The moments he is edge-on to the camera as he turns round, in frames. */
   const edges: number[] = [];
-  const widths = Array.from({ length: count }, (_, f) => samplePose(art, 'it', f, f).local.body!.sx);
+  const poses = Array.from({ length: count }, (_, f) => samplePose(art, 'it', f, f));
+  const widths = poses.map((pose) => pose.local.body!.sx);
   widths.forEach((w, f) => {
     const next = widths[f + 1] ?? w;
     if (w === 0 || w * next < 0) edges.push(f + (w && w / (w - next)));
@@ -212,9 +248,7 @@ function bake(name: string, clip: Grounded): Key[] {
     }
   /** The front views shown on the frames he is edge-on. */
   const fronts: Record<number, Record<string, string>> = {};
-  const poses = Array.from({ length: count }, (_, f) => {
-    // A loop's last key is its first again.
-    const pose = samplePose(art, 'it', f, f);
+  poses.forEach((pose, f) => {
     const { body, head } = pose.local;
     const near = Math.min(...edges.map((e) => Math.abs(e - f)), TURNING.frames);
     if (edges.length) {
@@ -235,7 +269,6 @@ function bake(name: string, clip: Grounded): Key[] {
     const deep = floor ? lowest(pose, floor.decals) : 0;
     lifts[f] = floor?.settle ? deep : Math.max(0, deep);
     for (const bone of CARRIED) pose.world[bone]!.ty -= lifts[f];
-    return pose;
   });
   const onFloor = !!floor;
   /** Whether he faces the other way on the frame after `f`. */
@@ -252,7 +285,9 @@ function bake(name: string, clip: Grounded): Key[] {
   const turnedOver: Record<string, number> = {};
   const out: { pose: Record<string, BonePose>; swaps: Record<string, string | null>; flip: boolean }[] = [];
   const cycle = loop ? clip.length : count;
-  for (let i = 0; i < cycle * (loop ? 3 : 1) + (loop ? 1 : 0); i++) {
+  /** The frames a loop's springs run before the round that is kept. */
+  const warm = loop ? cycle * Math.ceil(SETTLED / cycle) : 0;
+  for (let i = 0; i < warm + count; i++) {
     const f = i % cycle;
     const pose = poses[f]!;
     const was = poses[i ? (f + cycle - 1) % cycle : 0]!;
@@ -281,7 +316,7 @@ function bake(name: string, clip: Grounded): Key[] {
       onFloor && worn
         ? [1, 0.7, 0.4, 0.2].find((k) => {
             const up = Math.min(0.06, rise.at) * k;
-            return depth(worn, turnedBy({ ...hat, ty: hat.ty + hat.d * up }, slide.at * k)) < 0.05;
+            return depth(worn, turnedBy({ ...hat, ty: hat.ty + hat.d * up }, slide.at * k), 0) < 0.05;
           })
         : 1;
     set.hat = { y: Math.min(0.06, rise.at) * (loose ?? 0), rot: slide.at * (loose ?? 0) };
@@ -289,11 +324,10 @@ function bake(name: string, clip: Grounded): Key[] {
       // The explorer's brim is wider than the cap: it tips up and folds where the floor is in its way.
       const m = turnedBy({ ...hat, ty: hat.ty + hat.d * set.hat.y! }, set.hat.rot!);
       const fold = (t: number, side: number) => ({ rot: 14 * t * side, sx: 1 - 0.4 * t, sy: 1 - 0.3 * t });
-      const folds = Array.from({ length: 21 }, (_, k) => k / 20);
       const least = (side: number) => {
-        const t = folds.find((t) => {
+        const t = FOLDS.find((t) => {
           const { rot, sx, sy } = fold(t, side);
-          return depth('explorerBrim', turnedBy(m, rot, sx, sy)) < 0.05;
+          return depth('explorerBrim', turnedBy(m, rot, sx, sy), 0) < 0.05;
         });
         return t ?? 1;
       };
@@ -304,8 +338,7 @@ function bake(name: string, clip: Grounded): Key[] {
     // The feather: its quill swings about the fold, and the bend above it whips after the quill.
     const { hat: under } = pose.local;
     const capped = { ...under!, y: under!.y + set.hat.y!, rot: under!.rot + set.hat.rot! };
-    const quill = worldTransforms(rig, { ...pose.local, hat: capped }).feather!;
-    quill.ty -= lifts[f]!;
+    const quill = attached(attached(head, capped), pose.local.feather!);
     const across = -clamp((ax * quill.a + ay * quill.b) / (Math.hypot(quill.a, quill.b) || 1), 2);
     const speed = feather.v;
     pull(feather, wind.feather, across * 7 - twist * 0.5, 0.15, 0.24, 34);
@@ -328,14 +361,10 @@ function bake(name: string, clip: Grounded): Key[] {
     if (onFloor) {
       // Folded away from the floor the way that turns it least from where it was.
       const deep = (deg: number, k: number, long = 1) =>
-        depth(`feather${k}`, turnedBy(quill, deg, long)) - 0.05;
+        depth(`feather${k}`, turnedBy(quill, deg, long), 0) - 0.05;
       if (deep(lean, bend) > 0) {
-        const tries = Array.from({ length: 41 }, (_, k) => (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 6);
-        const free = tries
-          .map((t) => bent + t)
-          .filter((t) => Math.abs(t) <= 130)
-          .find((t) => deep(t, 3) <= 0);
-        if (free !== undefined) [lean, bend] = [free, 3];
+        const free = TRIES.slice(0, 41).find((t) => Math.abs(bent + t) <= 130 && deep(bent + t, 3) <= 0);
+        if (free !== undefined) [lean, bend] = [bent + free, 3];
       }
       if (i) lean = swung(lean);
       // Where he rolls right over it, it is squashed under him.
@@ -356,14 +385,12 @@ function bake(name: string, clip: Grounded): Key[] {
       // Laid along the floor where it would hang through it, and pulled up short under him.
       const knot = pose.world.scarf!;
       const deep = (deg: number, k = 1) =>
-        Math.max(...[0, 1, 2, 3].map((n) => depth(`scarfTail${n}`, turnedBy(knot, deg, k)))) - 0.05;
+        Math.max(...[0, 1, 2, 3].map((n) => depth(`scarfTail${n}`, turnedBy(knot, deg, k), 0))) - 0.05;
       if (deep(hung) > 0) {
-        const tries = Array.from({ length: 61 }, (_, k) => (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 6);
-        const free = (k: number) => tries.map((t) => hung + t).find((t) => deep(t, k) <= 0);
         for (full of [1, 0.8, 0.6, 0.45, 0.3, 0.15]) {
-          const at = free(full);
-          if (at === undefined) continue;
-          hung = at;
+          const free = TRIES.find((t) => deep(hung + t, full) <= 0);
+          if (free === undefined) continue;
+          hung += free;
           break;
         }
       }
@@ -405,7 +432,7 @@ function bake(name: string, clip: Grounded): Key[] {
         const k = Math.round((turnOf / 360) * SACK_TURNS);
         swaps[slot] = `${prefix}${((k % SACK_TURNS) + SACK_TURNS) % SACK_TURNS}`;
       }
-    if (i >= cycle * (loop ? 2 : 0)) out[i - cycle * (loop ? 2 : 0)] = { pose: set, swaps, flip };
+    if (i >= warm) out[i - warm] = { pose: set, swaps, flip };
   }
 
   /** The smear being shown: the frame it came on, where it last was at its full size, and how far it has broken up. */
@@ -414,8 +441,8 @@ function bake(name: string, clip: Grounded): Key[] {
   const mouth = spill && poses[spill.frame]!.world.sackH!;
   /** The smear the clip asked for on the last frame: each one is drawn once. */
   let lastSmear: string | null | undefined;
-  let shown = '';
-  let order = '';
+  let shown: Record<string, string | null> | undefined;
+  let order: Key['z'];
   const authored = [...clip.keys];
   let [worn, over]: [Key['swaps'], Key['z']] = [undefined, undefined];
   /** Whether the pose is held until the clip's next key. */
@@ -472,16 +499,15 @@ function bake(name: string, clip: Grounded): Key[] {
       if (stroke.gone > 2 && !swing) stroke = undefined;
     }
     lastSmear = swing;
-    const [nowShown, nowOrder] = [JSON.stringify(dressed), JSON.stringify(over ?? {})];
     const key: Key = {
       frame: f,
       pose,
       // A part about to turn over is held for the frame, so it can't tween through nothing.
       ease: step || out[f + 1]?.flip || turns(f) ? 'step' : 'linear',
-      ...(nowShown !== shown && { swaps: dressed }),
-      ...(nowOrder !== order && over && { z: over }),
+      ...(!same(dressed, shown) && { swaps: dressed }),
+      ...(over && !same(over, order) && { z: over }),
     };
-    [shown, order] = [nowShown, nowOrder];
+    [shown, order] = [dressed, over];
     return key;
   });
   return keys;
