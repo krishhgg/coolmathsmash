@@ -1,6 +1,6 @@
 import type { Pose } from '../../../render/rig/author';
 import type { AnimClip, Key } from '../../../render/rig/types';
-import { CABLE } from './parts';
+import { CABLE } from './props';
 import {
   AIR,
   CROUCH,
