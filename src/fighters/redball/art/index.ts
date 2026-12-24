@@ -1,9 +1,9 @@
-import { symbolsToSvg } from '../../../render/rig/svg';
 import type { FighterArt } from '../../../render/rig/types';
 import { RAIN, RAIN_FRAMES, ballVelocity } from '../finalSmash';
 import { attacks } from './attacks';
 import { LEDGE_GRIP, clips } from './clips';
 import { finalSmashClip } from './finalSmash';
+import { costumeIcons } from './icon';
 import { R } from './parts';
 import { palettes } from './palettes';
 import { rig } from './rig';
@@ -29,12 +29,8 @@ export const art: FighterArt = {
       costumeMouth: 'evilGrin',
     },
   },
-  icon: symbolsToSvg(
-    rig.symbols,
-    ['ballLine', 'ballFill', 'seam', 'ballShade', 'eyesDetermined', 'browAngry', 'mouthSmirk', 'ballShine'],
-    palettes.default,
-    [-R - 0.3, -R - 0.3, 2 * R + 0.6, 2 * R + 0.6],
-  ),
+  icon: costumeIcons.default!,
+  costumeIcons,
   ledgeGrip: LEDGE_GRIP,
   projectiles: {
     /**
