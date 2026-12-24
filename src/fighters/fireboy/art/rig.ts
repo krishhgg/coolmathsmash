@@ -13,6 +13,7 @@ import {
   shin,
   thigh,
   torso,
+  torsoBare,
   upperArm,
 } from './parts';
 import { fireSwap } from './swap';
@@ -47,7 +48,7 @@ const loop = (name: string, fps: number, order: number[]) => ({
 
 /** The twins share limbs and effect loops. Watergirl supplies her own water drawings. */
 export const sharedSymbols = merged(
-  { ...limbSymbols({ upperArm, foreArm, mitten, fist, thigh, shin, torso }), ...fireSymbols },
+  { ...limbSymbols({ upperArm, foreArm, mitten, fist, thigh, shin, torso, torsoBare }), ...fireSymbols },
   fireSwap,
 );
 

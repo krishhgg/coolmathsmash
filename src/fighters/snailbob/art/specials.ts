@@ -204,7 +204,7 @@ const sideB: AnimClip = (() => {
  * his fist closes over its grip.
  */
 export const REMOTE_Z = { fx1: rig.slots.findIndex((s) => s.name === 'stalkB1Line') - 0.5 };
-/** The red button and the antenna tip, in the remote's own space (parts.ts). */
+/** The red button and the antenna tip, in the remote's own space (props.ts). */
 const BUTTON: [number, number] = [0, -1.98];
 const ANTENNA: [number, number] = [0.63, -4.42];
 /** How big he holds the remote: big enough that its button reads at match scale. */
