@@ -71,7 +71,8 @@ export const GAZE: readonly [number, number] = [0.32, 0.12];
 /**
  * Fluffy's skeleton (rest pose: sitting on the floor, facing right). `body` is the ball: squash, stretch and lean.
  * `fur` turns and puffs the under-fur alone. `light` carries the coat and turns back against the body, so the light
- * stays put while he rolls. `lockA`, `lockB` and `hatTip` are loose hair and hat ends that lag behind him. The face
+ * stays put while he rolls. `hat` keeps what he wears on top of him in a roll. `lockA`, `lockB` and `hatTip` are loose hair and hat ends that lag
+ * behind him. The face
  * slides over the ball, with a bone for each iris. The grabber is `grab`, a cord whose x scale is its length, and `tip`
  * at its end. Paws, feet and `fx1` to `fx3` are placed in rig space.
  */
@@ -83,7 +84,8 @@ export const rig: Rig = {
     { name: 'light', parent: 'body', x: 0, y: 0 },
     { name: 'lockA', parent: 'body', x: 0.1, y: -3.95 },
     { name: 'lockB', parent: 'body', x: -0.9, y: -3.95 },
-    { name: 'hatTip', parent: 'body', x: -0.15, y: -6.95 },
+    { name: 'hat', parent: 'body', x: 0, y: 0 },
+    { name: 'hatTip', parent: 'hat', x: -0.15, y: -6.95 },
     { name: 'face', parent: 'body', x: FACE[0], y: FACE[1] },
     { name: 'irisB', parent: 'face', x: BACK.at[0] + GAZE[0], y: BACK.at[1] + GAZE[1] },
     { name: 'irisF', parent: 'face', x: FRONT.at[0] + GAZE[0], y: FRONT.at[1] + GAZE[1] },
@@ -110,9 +112,9 @@ export const rig: Rig = {
     { name: 'coat', bone: 'light', symbol: 'coat' },
     { name: 'whirl', bone: 'fur', symbol: null, decor: true },
     { name: 'bib', bone: 'face', symbol: 'bib' },
-    { name: 'wear', bone: 'body', symbol: null, decor: true },
+    { name: 'wear', bone: 'hat', symbol: null, decor: true },
     { name: 'hatTip', bone: 'hatTip', symbol: null, decor: true },
-    { name: 'hat', bone: 'body', symbol: null, decor: true },
+    { name: 'hat', bone: 'hat', symbol: null, decor: true },
     { name: 'eyeB', bone: 'face', symbol: 'whiteB' },
     { name: 'irisB', bone: 'irisB', symbol: 'iris' },
     { name: 'lidB', bone: 'face', symbol: 'openB' },
