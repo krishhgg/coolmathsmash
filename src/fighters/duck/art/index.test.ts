@@ -16,6 +16,7 @@ import { placeInAir, run, testMatch, until } from '../../../sim/testing/sim';
 import { entities } from '../entities';
 import { moves } from '../moves';
 import { stats } from '../stats';
+import { NECK_REACH } from './poses';
 import { art } from '.';
 
 /** Canonical clip lengths (loops: any length). */
@@ -167,6 +168,24 @@ describe('duck art', () => {
       expect(Math.min(...rim) - back, name).toBeLessThan(near);
       expect(front - Math.max(...rim), name).toBeLessThan(near);
     }
+  });
+
+  it('leaves the shadow of the head off the belly while the head is stretched away from it, and changes nothing else', () => {
+    const rest = samplePose(art, 'idle', 0, 0).local.head!;
+    const used = new Set<string | null>();
+    for (const [name, clip] of Object.entries(art.clips))
+      for (let f = 0; f < clip.length; f++) {
+        const { local, symbols } = samplePose(art, name, f, 0);
+        const reach = Math.hypot(local.head!.x - rest.x, local.head!.y - rest.y);
+        expect(symbols.body, `${name}@${f}, head ${reach.toFixed(2)} away`).toBe(
+          reach > NECK_REACH ? 'bodyBare' : 'body',
+        );
+        used.add(symbols.body!);
+      }
+    expect(used.size).toBe(2);
+    // A key that only changes the belly keeps the face and wings the clip already wears.
+    expect(samplePose(art, 'jab', 3, 0).symbols).toMatchObject({ body: 'bodyBare', face: 'facePeck' });
+    expect(samplePose(art, 'fsmash', 14, 0).symbols).toMatchObject({ body: 'bodyBare', wingF: 'wingOpen' });
   });
 
   it("stands as tall and wide as the Duck's stats, feet on the ground", () => {
