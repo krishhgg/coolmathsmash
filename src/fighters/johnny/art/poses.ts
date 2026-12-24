@@ -1,9 +1,8 @@
 import { pointOf, reach, type Pose } from '../../../render/rig/author';
-import { flattenPath } from '../../../render/rig/geometry';
-import { samplePose, worldTransforms, type Affine, type BoneTransform } from '../../../render/rig/sample';
-import type { AnimClip, FighterArt, Key, Slot } from '../../../render/rig/types';
+import type { AnimClip, Key } from '../../../render/rig/types';
 import { ANKLE, UPPER_ARM } from './parts';
 import { FOOT, HAND, rig } from './rig';
+import { BODY, BONE, LOCAL, Reel, WORLD, localOf, lowestOf, measured, poseOf, worldFrom } from './sampler';
 
 /**
  * Authoring vocabulary for Johnny's clips: IK helpers, pose mixing and the swap sets for his mouths and hands.
@@ -12,80 +11,16 @@ import { FOOT, HAND, rig } from './rig';
 
 export type Pt = readonly [number, number];
 
-/** Rig-space matrix of every bone in `pose`. */
-function worldOf(pose: Pose): Record<string, Affine> {
-  const local: Record<string, BoneTransform> = {};
-  for (const bone of rig.bones) {
-    const p = pose[bone.name] ?? {};
-    local[bone.name] = {
-      x: bone.x + (p.x ?? 0),
-      y: bone.y + (p.y ?? 0),
-      rot: (bone.rot ?? 0) + (p.rot ?? 0),
-      sx: (bone.sx ?? 1) * (p.sx ?? 1),
-      sy: (bone.sy ?? 1) * (p.sy ?? 1),
-    };
-  }
-  return worldTransforms(rig, local);
+/** World rotation (degrees) of a bone in `pose`. */
+function worldRot(pose: Pose, bone: string): number {
+  const m = worldFrom(localOf(pose), SCRATCH);
+  const i = BONE[bone]! * WORLD;
+  return (Math.atan2(m[i + 1]!, m[i]!) * 180) / Math.PI;
 }
-
-/** World rotation (degrees) of every bone in `pose`. */
-function worldRot(pose: Pose): Record<string, number> {
-  return Object.fromEntries(
-    Object.entries(worldOf(pose)).map(([k, m]) => [k, (Math.atan2(m.b, m.a) * 180) / Math.PI]),
-  );
-}
-
-/** The corners of the convex hull round a symbol's paths, as x, y pairs: whatever way it is turned, one is its lowest point. */
-const HULLS = new Map<string, readonly number[]>();
-function hullOf(name: string): readonly number[] {
-  const known = HULLS.get(name);
-  if (known) return known;
-  const symbol = rig.symbols[name];
-  const pts: [number, number][] = [];
-  for (const { d } of Array.isArray(symbol) ? symbol : [])
-    for (const path of flattenPath(d))
-      for (let i = 0; i < path.length; i += 2) pts.push([path[i]!, path[i + 1]!]);
-  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-  const half = (points: [number, number][]) => {
-    const out: [number, number][] = [];
-    for (const c of points) {
-      while (out.length > 1) {
-        const [p, q] = [out[out.length - 2]!, out[out.length - 1]!];
-        if ((q[0] - p[0]) * (c[1] - p[1]) - (q[1] - p[1]) * (c[0] - p[0]) > 0) break;
-        out.pop();
-      }
-      out.push(c);
-    }
-    return out;
-  };
-  const hull = [...half(pts), ...half(pts.reverse())].flat();
-  HULLS.set(name, hull);
-  return hull;
-}
-
-/** The lowest point `slots` reach in rig y (down), as `poseBounds` measures it, from each symbol's hull. */
-export function lowestOf(
-  world: Record<string, Affine>,
-  symbols: Record<string, string | null>,
-  slots: readonly Slot[],
-): number {
-  let low = -Infinity;
-  for (const slot of slots) {
-    const name = symbols[slot.name];
-    if (!name) continue;
-    const m = world[slot.bone]!;
-    const hull = hullOf(name);
-    for (let i = 0; i < hull.length; i += 2) low = Math.max(low, m.b * hull[i]! + m.d * hull[i + 1]! + m.ty);
-  }
-  return low;
-}
-
-/** The slots that draw him, effects left out, and what each wears at rest. */
-export const BODY_SLOTS = rig.slots.filter((s) => !/^(fx|jet)/.test(s.name));
-const AT_REST = Object.fromEntries(rig.slots.map((s) => [s.name, s.symbol]));
+const SCRATCH = worldFrom(localOf({}));
 
 /** The lowest drawn point of `pose` in rig y (down), with each slot wearing its rest symbol. */
-const lowest = (pose: Pose): number => lowestOf(worldOf(pose), AT_REST, BODY_SLOTS);
+const lowest = (pose: Pose): number => lowestOf(worldFrom(localOf(pose), SCRATCH), BODY);
 
 /**
  * Lifts an airborne drawing (through `body`) until nothing hangs below the rig root, the floor he lands on, so he
@@ -103,7 +38,7 @@ export function grounded(pose: Pose): Pose {
 
 /** Turns one boot so its sole meets the world at `deg` degrees (0: flat, toes forward; 90: toes down). */
 export function sole(pose: Pose, side: 'B' | 'F', deg: number): Pose {
-  const shin = worldRot(pose)[`shin${side}`] ?? 0;
+  const shin = worldRot(pose, `shin${side}`);
   return { ...pose, [`foot${side}`]: { ...pose[`foot${side}`], rot: deg - shin } };
 }
 
@@ -159,13 +94,13 @@ export function stanceWith(base: Pose, extra: Pose): Pose {
   for (const side of ['B', 'F'] as const) {
     const [thigh, shin, foot] = [`thigh${side}`, `shin${side}`, `foot${side}`];
     const ankle = pointOf(rig, base, foot);
-    const was = worldRot(base);
+    const [wasThigh, wasShin] = [worldRot(base, thigh), worldRot(base, shin)];
     const [forward, back] = ([1, -1] as const).map((bend) =>
       reach(rig, p, thigh, shin, FOOT, ankle, bend),
     ) as [Pose, Pose];
-    const off = (q: Pose) => Math.abs(nearest(worldRot(q)[thigh]! - was[thigh]!, 0));
+    const off = (q: Pose) => Math.abs(nearest(worldRot(q, thigh) - wasThigh, 0));
     const legs = off(forward) <= off(back) ? forward : back;
-    const turned = worldRot(legs)[shin]! - was[shin]!;
+    const turned = worldRot(legs, shin) - wasShin;
     p = mix(legs, { [foot]: { rot: (base[foot]?.rot ?? 0) - nearest(turned, 0) } });
   }
   return p;
@@ -189,10 +124,10 @@ export function key(frame: number, pose?: Pose, extra: Omit<Key, 'frame' | 'pose
   return pose ? { frame, pose, ...extra } : { frame, ...extra };
 }
 
-/** Each leg's slots (outlines and fills of thigh, shin and boot). */
+/** Each leg's slots: thigh, shin and boot. */
 const LEG_SLOTS = {
-  B: rig.slots.filter((s) => /^(thigh|shin|foot)B/.test(s.name)),
-  F: rig.slots.filter((s) => /^(thigh|shin|foot)F/.test(s.name)),
+  B: measured(/^(thigh|shin|foot)B/),
+  F: measured(/^(thigh|shin|foot)F/),
 };
 
 /**
@@ -203,12 +138,11 @@ const LEG_SLOTS = {
 export function autoPasses(clip: AnimClip, depth = 0.45, rounds = 3): AnimClip {
   let out = clip;
   for (let round = 0; round < rounds; round++) {
-    const art: FighterArt = { rig, clips: { c: out }, palettes: { default: {} }, height: 0, icon: '' };
+    const reel = new Reel(out);
     const keyed = new Set(out.keys.filter((k) => k.pose).map((k) => k.frame));
     const dips = Array.from({ length: out.length + 1 }, (_, f) => {
-      const pose = samplePose(art, 'c', f, f);
-      const under = (side: 'B' | 'F') => lowestOf(pose.world, pose.symbols, LEG_SLOTS[side]);
-      const [b, front] = [under('B'), under('F')];
+      const world = worldFrom(reel.local(f), SCRATCH);
+      const [b, front] = [lowestOf(world, LEG_SLOTS.B), lowestOf(world, LEG_SLOTS.F)];
       const side: 'B' | 'F' = b >= front ? 'B' : 'F';
       return { f, side, depth: Math.max(b, front) };
     });
@@ -236,19 +170,11 @@ export function autoPasses(clip: AnimClip, depth = 0.45, rounds = 3): AnimClip {
 }
 
 /** `clip`'s drawing on `frame`, as a pose (offsets from the rig's rest). */
-function poseAt(clip: AnimClip, frame: number): Pose {
-  const art: FighterArt = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
-  const sampled = samplePose(art, 'clip', frame, frame);
-  return Object.fromEntries(
-    rig.bones.map(({ name, x, y, rot = 0, sx = 1, sy = 1 }) => {
-      const p = sampled.local[name]!;
-      return [name, { x: p.x - x, y: p.y - y, rot: p.rot - rot, sx: p.sx / sx, sy: p.sy / sy }];
-    }),
-  );
-}
+const poseAt = (clip: AnimClip, frame: number): Pose => poseOf(new Reel(clip).local(frame));
 
 /** How far one leg's drawings (thigh, shin, boot) reach under the floor in `pose`. */
-const legUnder = (pose: Pose, side: 'B' | 'F'): number => lowestOf(worldOf(pose), AT_REST, LEG_SLOTS[side]);
+const legUnder = (pose: Pose, side: 'B' | 'F'): number =>
+  lowestOf(worldFrom(localOf(pose), SCRATCH), LEG_SLOTS[side]);
 
 /**
  * `pose` with one leg lifted to clear the floor by `clear`: its ankle raised (only) as far as the leg's lowest point
@@ -259,14 +185,14 @@ export function clearLeg(pose: Pose, side: 'B' | 'F', clear = 0.1): Pose {
   if (raise <= 0) return pose;
   const [thigh, shin, foot] = [`thigh${side}`, `shin${side}`, `foot${side}`];
   const [ax, ay] = pointOf(rig, pose, foot);
-  const was = worldRot(pose);
+  const [wasThigh, wasShin] = [worldRot(pose, thigh), worldRot(pose, shin)];
   const [one, other] = ([1, -1] as const).map((bend) =>
     reach(rig, pose, thigh, shin, FOOT, [ax, ay - raise], bend),
   ) as [Pose, Pose];
-  const off = (q: Pose) => Math.abs(nearest(worldRot(q)[thigh]! - was[thigh]!, 0));
+  const off = (q: Pose) => Math.abs(nearest(worldRot(q, thigh) - wasThigh, 0));
   const legs = off(one) <= off(other) ? one : other;
   return mix(legs, {
-    [foot]: { rot: (pose[foot]?.rot ?? 0) - nearest(worldRot(legs)[shin]! - was[shin]!, 0) },
+    [foot]: { rot: (pose[foot]?.rot ?? 0) - nearest(worldRot(legs, shin) - wasShin, 0) },
   });
 }
 
@@ -280,14 +206,14 @@ export function stepping(a: Pose, b: Pose, t: number, side: 'B' | 'F', clear = 0
   const [thigh, shin, foot] = [`thigh${side}`, `shin${side}`, `foot${side}`];
   const [[x0, y0], [x1, y1]] = [pointOf(rig, a, foot), pointOf(rig, b, foot)];
   const ankle: Pt = [x0 + (x1 - x0) * t, Math.min(y0 + (y1 - y0) * t, -ANKLE - clear)];
-  const was = worldRot(p);
+  const [wasThigh, wasShin] = [worldRot(p, thigh), worldRot(p, shin)];
   const [one, other] = ([1, -1] as const).map((bend) => reach(rig, p, thigh, shin, FOOT, ankle, bend)) as [
     Pose,
     Pose,
   ];
-  const off = (q: Pose) => Math.abs(nearest(worldRot(q)[thigh]! - was[thigh]!, 0));
+  const off = (q: Pose) => Math.abs(nearest(worldRot(q, thigh) - wasThigh, 0));
   const legs = off(one) <= off(other) ? one : other;
-  return mix(legs, { [foot]: { rot: (p[foot]?.rot ?? 0) - nearest(worldRot(legs)[shin]! - was[shin]!, 0) } });
+  return mix(legs, { [foot]: { rot: (p[foot]?.rot ?? 0) - nearest(worldRot(legs, shin) - wasShin, 0) } });
 }
 
 /**
@@ -319,18 +245,12 @@ export function passes(clip: AnimClip, at: [number, 'B' | 'F', number?][]): Anim
  */
 export function onFloor(clip: AnimClip, settle = true): AnimClip {
   if (!settle && !clip.loop) clip = autoPasses(clip);
-  const art: FighterArt = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
+  const reel = new Reel(clip);
   const keys = Array.from({ length: clip.length + 1 }, (_, frame) => {
-    const sampled = samplePose(art, 'clip', frame, frame);
-    const low = lowestOf(sampled.world, sampled.symbols, BODY_SLOTS);
-    const bottom = settle ? low : Math.max(0, low);
-    const pose: Pose = Object.fromEntries(
-      rig.bones.map(({ name, x, y, rot = 0, sx = 1, sy = 1 }) => {
-        const p = sampled.local[name]!;
-        const lift = name === 'body' ? bottom : 0;
-        return [name, { x: p.x - x, y: p.y - y - lift, rot: p.rot - rot, sx: p.sx / sx, sy: p.sy / sy }];
-      }),
-    );
+    const local = reel.local(frame);
+    const low = lowestOf(worldFrom(local, SCRATCH), BODY, reel.worn(frame));
+    local[BONE.body! * LOCAL + 1]! -= settle ? low : Math.max(0, low);
+    const pose = poseOf(local);
     const authored = clip.keys.filter((k) => k.frame === frame).reverse();
     const swaps = authored.find((k) => k.swaps)?.swaps;
     const z = authored.find((k) => k.z)?.z;
