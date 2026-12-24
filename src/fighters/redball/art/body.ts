@@ -121,12 +121,17 @@ function body(outline: readonly Pt[]): Body {
       // The thin cool rim, low on the right.
       fill(
         lune(scaled(rubber, 1, SHIFT), [-0.24, -0.13], 0.968, 0.96),
-        fade('rim', [1.2, 5], [4.6, -2], [
-          [0, 0],
-          [0.3, 0.95],
-          [0.75, 0.95],
-          [1, 0.2],
-        ]),
+        fade(
+          'rim',
+          [1.2, 5],
+          [4.6, -2],
+          [
+            [0, 0],
+            [0.3, 0.95],
+            [0.75, 0.95],
+            [1, 0.2],
+          ],
+        ),
       ),
       GLOW,
     ],
@@ -209,6 +214,22 @@ const seam: PathShape[] = [
   fill(ellipse(-4.42, 0.55, 0.2, 0.42, 4), 'groove'),
 ];
 
+/** Heat coming up through the rubber from the middle while he charges; it fades out inside any body's outline. */
+const heat: PathShape[] = [
+  fill(ellipse(0, 0, 4.7), {
+    type: 'radial',
+    cx: 0,
+    cy: 0,
+    r: 4.7,
+    stops: [
+      { offset: 0, color: 'hot', alpha: 1 },
+      { offset: 0.45, color: 'smearHi', alpha: 0.95 },
+      { offset: 0.8, color: 'smearHi', alpha: 0.5 },
+      { offset: 1, color: 'smearHi', alpha: 0 },
+    ],
+  }),
+];
+
 export const bodies: Record<string, ArtSymbol> = {
   ballLine: round.line,
   ballFill: round.fill,
@@ -217,6 +238,7 @@ export const bodies: Record<string, ArtSymbol> = {
   bunLine: bun.line,
   bunFill: bun.fill,
   bunShade: bun.shade,
+  heat,
   cubeLine: cube.line,
   cubeFill: cube.fill,
   cubeShade: cube.shade,

@@ -1,6 +1,18 @@
 import type { ArtSymbol, PathShape } from '../../../render/rig/types';
 import { fill, tint } from './body';
-import { blob, brush, ellipse, grown, height, meet, oval, spanPath, spanPoints, type Pt, type Span } from './draw';
+import {
+  blob,
+  brush,
+  ellipse,
+  grown,
+  height,
+  meet,
+  oval,
+  spanPath,
+  spanPoints,
+  type Pt,
+  type Span,
+} from './draw';
 
 /**
  * Red Ball's face: everything he acts with. Two tall eyes pressed together, a heavy brow and a mouth pushed round to the
@@ -84,7 +96,10 @@ function pairOf(look: Look): PathShape[] {
       ),
     ),
     ...pair.flatMap((p) => [fill(spanPath(p.ink), 'eyeLine'), fill(spanPath(p.open), 'eyeWhite')]),
-    fill(both((p) => inEye(p, oval(p.x, p.y, iris * p.w, iris * 1.06))), 'irisLo'),
+    fill(
+      both((p) => inEye(p, oval(p.x, p.y, iris * p.w, iris * 1.06))),
+      'irisLo',
+    ),
     fill(
       both((p) => inEye(p, oval(p.x, p.y + 0.05, (iris - 0.13) * p.w, iris - 0.08))),
       {
@@ -100,9 +115,15 @@ function pairOf(look: Look): PathShape[] {
         ],
       },
     ),
-    fill(both((p) => inEye(p, oval(p.x, p.y, pupil * p.w, pupil * 1.08))), 'pupil'),
+    fill(
+      both((p) => inEye(p, oval(p.x, p.y, pupil * p.w, pupil * 1.08))),
+      'pupil',
+    ),
     // The shadow the lid or the brow drops on the eye.
-    fill(both((p) => spanPath(meet(p.open, { bot: (x) => p.open.top(x) + shade }))), tint('eyeLo', 0.6)),
+    fill(
+      both((p) => spanPath(meet(p.open, { bot: (x) => p.open.top(x) + shade }))),
+      tint('eyeLo', 0.6),
+    ),
     fill(
       both((p) => {
         const hx = p.x - iris * 0.34 * p.w;
@@ -128,9 +149,11 @@ function pairOf(look: Look): PathShape[] {
 }
 
 /** A shut or squeezed eye: one bold stroke in the ink, over the dent. */
-const shut = (points: readonly Pt[], width = 0.52): PathShape => fill(brush(points, width, 0.28, 0.28), 'eyeLine');
+const shut = (points: readonly Pt[], width = 0.52): PathShape =>
+  fill(brush(points, width, 0.28, 0.28), 'eyeLine');
 /** The creases round a squeezed eye. */
-const crease = (points: readonly Pt[], width = 0.24): PathShape => fill(brush(points, width, 0.4, 0.4), 'groove');
+const crease = (points: readonly Pt[], width = 0.24): PathShape =>
+  fill(brush(points, width, 0.4, 0.4), 'groove');
 
 /** The lid under the heavy brow: low at the bridge, lifting to the outside. */
 const SCOWL = height([
@@ -252,7 +275,14 @@ export const eyes: Record<string, ArtSymbol> = {
   eyesUp: pairOf({ gaze: [0.4, -0.75], lash: 0.42, lower: (x) => CHEEK(x) + 0.1 }),
   eyesDown: pairOf({ gaze: [0.4, 0.75], lash: 0.42 }),
   /** Shocked: the whites swell and the irises shrink to dots. */
-  eyesWide: pairOf({ gaze: [0.2, -0.05], size: [1.13, 1.12], iris: 0.62, pupil: 0.36, shade: 0.2, lash: 0.3 }),
+  eyesWide: pairOf({
+    gaze: [0.2, -0.05],
+    size: [1.13, 1.12],
+    iris: 0.62,
+    pupil: 0.36,
+    shade: 0.2,
+    lash: 0.3,
+  }),
   /** Dazed or worn out: lids half down, eyes drifting. */
   eyesDazed: pairOf({ gaze: [0.15, 0.25], upper: HEAVY, shade: 0.4, lash: 0.5 }),
   eyesDizzy0: dizzy(0),

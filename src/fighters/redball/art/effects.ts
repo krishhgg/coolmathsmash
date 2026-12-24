@@ -1,6 +1,6 @@
 import type { ArtSymbol, Paint, PathShape } from '../../../render/rig/types';
 import { IN, R, fade, fill, line, tint } from './body';
-import { arcPoints, blob, brush, crescent, ellipse, shard, shifted, star, type Pt } from './draw';
+import { arcPoints, blob, brush, crescent, ellipse, grown, shard, shifted, star, type Pt } from './draw';
 
 /**
  * Everything Red Ball throws off: smears torn out of his own red with a hot core, shock rings, dust, stars and sweat.
@@ -57,11 +57,19 @@ function comet(cut: 0 | 1 | 2): PathShape[] {
     ],
   ];
   return [
-    fill(shard(...runs), fade('smearLo', [-15, 0], [-4, 0], [
-      [0, 0.25],
-      [0.5, 0.9],
-      [1, 1],
-    ])),
+    fill(
+      shard(...runs),
+      fade(
+        'smearLo',
+        [-15, 0],
+        [-4, 0],
+        [
+          [0, 0.25],
+          [0.5, 0.9],
+          [1, 1],
+        ],
+      ),
+    ),
     fill(shard(...scale(runs, 0.86, 0.8, 0.2)), 'smear'),
     fill(shard(...scale(runs, 0.72, 0.56, 0.1)), 'smearHi'),
     fill(shard(...scale(runs, 0.6, 0.3, 0.1)), 'hot'),
@@ -80,7 +88,10 @@ function blade(a0: number, a1: number, r = R + 1.0, w = 1.5): PathShape[] {
   const core = arcPoints(0, 0, r - w * 0.2, r - w * 0.2, a0 + (a1 - a0) * 0.34, a1 - (a1 - a0) * 0.03, 8);
   return [
     fill(brush(pts, w, 0.95, 0.06), 'smearLo'),
-    fill(brush(arcPoints(0, 0, r - w * 0.08, r - w * 0.08, a0 + (a1 - a0) * 0.12, a1, 9), w * 0.66, 0.95, 0.06), 'smear'),
+    fill(
+      brush(arcPoints(0, 0, r - w * 0.08, r - w * 0.08, a0 + (a1 - a0) * 0.12, a1, 9), w * 0.66, 0.95, 0.06),
+      'smear',
+    ),
     fill(brush(core, w * 0.34, 0.95, 0.08), 'hot'),
   ];
 }
@@ -139,17 +150,34 @@ const wave: PathShape[] = (() => {
 
 /* ---------------------------------------------------------------- bursts, rings and light */
 
-/** A starburst: long and short spikes round a clear middle. */
-function burst(count: number, r0: number, long: number, short: number, w: number): string[] {
-  return Array.from({ length: count }, (_, i) => {
-    const a = ((i + 0.5) / count) * Math.PI * 2;
-    const [c, s] = [Math.cos(a), Math.sin(a)];
-    const r1 = i % 2 ? short : long;
-    const half = i % 2 ? w * 0.7 : w;
-    const at = (r: number, side: number): Pt => [c * r - s * side, s * r + c * side];
-    return shard([at(r0, 0), at(r0 + (r1 - r0) * 0.3, half), at(r1, 0)], [at(r0 + (r1 - r0) * 0.3, -half), at(r0, 0)]);
-  });
+/**
+ * A jagged burst round a clear middle: `count` points, long and short in turn, from angle `a0` over `sweep` degrees,
+ * with the valleys at `valley` and the clear middle `hole` across.
+ */
+function burst(
+  count: number,
+  a0: number,
+  sweep: number,
+  hole: number,
+  valley: number,
+  long: number,
+  short: number,
+): string {
+  const step = sweep / count;
+  const at = (deg: number, r: number): Pt => [
+    Math.cos((deg * Math.PI) / 180) * r,
+    Math.sin((deg * Math.PI) / 180) * r,
+  ];
+  const edge = Array.from({ length: count }, (_, i): Pt[] => [
+    at(a0 + step * i, valley),
+    at(a0 + step * (i + 0.5), i % 2 ? short : long),
+  ]).flat();
+  const all = sweep < 360 ? [...edge, at(a0 + sweep, valley)] : edge;
+  const inner = Array.from({ length: 12 }, (_, i) => at(a0 + (sweep * i) / (sweep < 360 ? 11 : 12), hole));
+  const path = (points: readonly Pt[]) => points.map(([x, y]) => `${round3(x)} ${round3(y)}`).join(' L ');
+  return sweep < 360 ? `M ${path([...all, ...inner.reverse()])} Z` : `M ${path(all)} Z M ${path(inner)} Z`;
 }
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** A ring lying on the floor in perspective: thicker on the near side. */
 const floorRing = (rx: number, ry: number, w: number, color: string): PathShape => ({
@@ -178,25 +206,62 @@ const STAR = star(0, 0, 1.2, 0.56);
 /* ---------------------------------------------------------------- the ledge bite */
 
 /**
- * The bite on a ledge corner at the origin, with the ledge filling x > 0, y > 0. His muzzle stretches up to it: the
- * upper lip and its big front teeth hook over the top, the lower jaw is braced on the wall. `biteInk` goes behind the
- * ball, so the muzzle grows out of him with no line between them.
+ * The bite on a ledge corner at the origin, with the ledge filling x > 0, y > 0. His lips push out of the ball round it:
+ * the upper one with its big front teeth hooks over the top, the lower jaw is braced on the wall. `biteInk` goes behind
+ * the ball, so the lips grow out of him with no line between them.
  */
-const MUZZLE: Pt[] = [
-  [-3.3, 2.7],
-  [-3.2, 0.3],
-  [-2.2, -1.5],
-  [-0.5, -2.35],
-  [1.3, -2.2],
-  [2.35, -1.35],
-  [2.25, -0.75],
-  [1.4, -0.72],
-  [0.0, -0.8],
-  [-0.62, -0.2],
-  [-0.58, 1.6],
-  [-0.4, 2.5],
-  [-0.95, 3.2],
-  [-2.2, 3.4],
+const LIPS: Pt[] = [
+  [-4.4, -1.4],
+  [-3.0, -2.2],
+  [-1.5, -2.36],
+  [-0.1, -2.42],
+  [0.95, -1.96],
+  [1.34, -1.1],
+  [1.1, -0.42],
+  [0.3, -0.3],
+  [-0.3, 0.2],
+  [-0.2, 1.3],
+  [0.34, 1.9],
+  [0.5, 2.8],
+  [-0.5, 3.6],
+  [-2.4, 3.6],
+  [-4.2, 2.4],
+];
+/** The dark of the mouth, wrapped round the corner from the wall to the top. */
+const GAPE: Pt[] = [
+  [-0.2, 1.95],
+  [-1.15, 1.6],
+  [-1.66, 0.5],
+  [-1.4, -0.75],
+  [-0.55, -1.42],
+  [0.42, -1.44],
+  [0.92, -1.0],
+  [0.72, -0.46],
+  [0.0, -0.3],
+  [-0.34, 0.1],
+  [-0.3, 1.1],
+];
+/** A tooth: a rounded peg from its root to its biting edge, `w` wide, pointing along (dx, dy). */
+function peg(x: number, y: number, dx: number, dy: number, w: number): string {
+  const [nx, ny] = [-dy, dx];
+  const len = Math.hypot(dx, dy);
+  const at = (t: number, u: number): Pt => [x + dx * t + (nx / len) * u * w, y + dy * t + (ny / len) * u * w];
+  return blob([
+    at(0, -0.46),
+    at(0, 0.46),
+    at(0.6, 0.52),
+    at(0.96, 0.42),
+    at(1.03, 0),
+    at(0.96, -0.42),
+    at(0.6, -0.52),
+  ]);
+}
+const BITE_TEETH = [
+  peg(-0.5, -1.36, 0.04, 1.3, 0.72),
+  peg(0.2, -1.42, 0, 1.4, 0.7),
+  peg(0.78, -1.18, -0.06, 1.12, 0.46),
+  peg(-1.5, 0.42, 1.42, 0.02, 0.68),
+  peg(-1.3, 1.08, 1.26, -0.02, 0.62),
 ];
 
 export const effects: Record<string, ArtSymbol> = {
@@ -223,58 +288,89 @@ export const effects: Record<string, ArtSymbol> = {
     floorRing(2.9, 0.78, 0.4, 'hot'),
   ],
   wave,
-  /** A burst of spikes round a clear middle, for a pop or a hit. */
+  /** A jagged burst round a clear middle, for a pop or a hit. */
   pop: [
-    ...burst(10, 1.7, 4.3, 3.0, 0.62).map((d) => fill(d, 'smear')),
-    ...burst(10, 1.7, 3.5, 2.5, 0.36).map((d) => fill(d, 'hot')),
+    fill(burst(12, 15, 360, 1.5, 2.3, 4.5, 3.1), 'smearLo'),
+    fill(burst(12, 15, 360, 1.5, 2.1, 3.9, 2.75), 'smear'),
+    fill(burst(12, 15, 360, 1.5, 1.85, 3.05, 2.3), 'hot'),
   ],
+  /** The same burst off the floor, standing on the origin. */
+  crown: [
+    fill(burst(9, -180, 180, 0.02, 2.5, 4.6, 3.2), 'smearLo'),
+    fill(burst(9, -178, 176, 0.02, 2.25, 4.0, 2.8), 'smear'),
+    fill(burst(9, -175, 170, 0.02, 1.95, 3.1, 2.3), 'hot'),
+  ],
+  /** The floor kicked away under a launch: a splash at the origin with two jets licking up his sides. */
+  launch: (() => {
+    const half = (k: number, w: number): Runs => [
+      [
+        [0, 0],
+        [6.4 * w, 0],
+      ],
+      [
+        [4.6 * w, -0.8 * k],
+        [3.9 * w, -3.0 * k],
+        [4.4 * w, -6.4 * k],
+        [3.6 * w, -11.6 * k],
+      ],
+      [
+        [2.6 * w, -7.4 * k],
+        [1.2 * w, -4.6 * k],
+        [0, -3.6 * k],
+      ],
+    ];
+    const both = (k: number, w: number) => {
+      const right = half(k, w);
+      const left = right.map((r) => shifted(r, -1, 1));
+      return shard(
+        ...right,
+        ...left
+          .map((r, i) => (i === 0 ? r.slice(1) : r))
+          .reverse()
+          .map((r) => [...r].reverse()),
+        [[0, 0]],
+      );
+    };
+    return [
+      fill(both(1, 1), 'smearLo'),
+      fill(both(0.86, 0.9), 'smear'),
+      fill(both(0.66, 0.82), 'smearHi'),
+      fill(both(0.42, 0.74), 'hot'),
+    ];
+  })(),
   /** Ghosts of the ball strung out behind it (-x), for the fastest roll. */
   after: [
-    fill(ellipse(-6.6, 0, 3.7, 4.0), tint('smearLo', 0.34)),
-    fill(ellipse(-4.3, 0, 4.4, 4.6), tint('smear', 0.42)),
-    fill(ellipse(-2.0, 0, 4.9, 5.0), tint('smearHi', 0.5)),
+    fill(ellipse(-6.4, 0, 3.4, 3.7), tint('smear', 0.5)),
+    fill(ellipse(-4.0, 0, 4.2, 4.4), tint('smear', 0.7)),
+    fill(ellipse(-1.9, 0, 4.8, 4.9), 'smear'),
   ],
   /** A full charge: heat glowing off the whole ball, a hot ring round it. */
   flash: [
-    fill(ellipse(0, 0, R + 2.6), {
+    fill(ellipse(0, 0, R + 3), {
       type: 'radial',
       cx: 0,
       cy: 0,
-      r: R + 2.6,
+      r: R + 3,
       stops: [
-        { offset: 0.6, color: 'hot', alpha: 0.95 },
-        { offset: 0.74, color: 'smearHi', alpha: 0.6 },
+        { offset: 0.62, color: 'smearHi', alpha: 0.85 },
+        { offset: 0.8, color: 'smear', alpha: 0.4 },
         { offset: 1, color: 'smear', alpha: 0 },
       ],
     }),
-    { d: `${ellipse(0, 0, R + 0.95)} ${ellipse(0, 0, R + 0.5)}`, fill: 'shine' },
-  ],
-  /** Heat over his own body while the flare lasts. */
-  glow: [
-    fill(ellipse(-0.09, -0.1, IN), {
-      type: 'radial',
-      cx: 0,
-      cy: 0,
-      r: IN,
-      stops: [
-        { offset: 0, color: 'hot', alpha: 0.1 },
-        { offset: 0.6, color: 'hot', alpha: 0.35 },
-        { offset: 1, color: 'shine', alpha: 0.85 },
-      ],
-    }),
+    fill(burst(18, 4, 360, 1, R + 0.5, R + 1.75, R + 1.1), 'smear'),
+    fill(burst(18, 4, 360, 1, R + 0.35, R + 1.3, R + 0.8), 'smearHi'),
+    fill(ellipse(0, 0, R + 0.42), 'hot'),
   ],
   /** A wave running through the rubber from a blow on his front (+x) side. */
   ripple0: [
-    fill(crescent([3.4, -0.4, 2.7, 3.3], [4.0, -0.4, 2.5, 3.1], 105, 255), tint('shine', 0.75)),
+    fill(crescent([3.4, -0.4, 2.7, 3.3], [4.0, -0.4, 2.5, 3.1], 105, 255), tint('shine', 0.55)),
     fill(crescent([3.1, -0.3, 2.9, 3.6], [3.4, -0.4, 2.7, 3.3], 105, 255), tint('shadow', 0.5)),
   ],
   ripple1: [
-    fill(crescent([1.6, -0.2, 3.7, 4.3], [2.2, -0.2, 3.5, 4.1], 108, 252), tint('shine', 0.6)),
+    fill(crescent([1.6, -0.2, 3.7, 4.3], [2.2, -0.2, 3.5, 4.1], 108, 252), tint('shine', 0.45)),
     fill(crescent([1.25, -0.1, 3.9, 4.5], [1.6, -0.2, 3.7, 4.3], 108, 252), tint('shadow', 0.45)),
   ],
-  ripple2: [
-    fill(crescent([0.2, 0, 4.1, 4.45], [0.7, 0, 4.0, 4.35], 115, 245), tint('shine', 0.4)),
-  ],
+  ripple2: [fill(crescent([0.2, 0, 4.1, 4.45], [0.7, 0, 4.0, 4.35], 115, 245), tint('shine', 0.4))],
   /** A dust puff, about 4 units wide, sitting on its origin. */
   dust: cloud([
     [-1.15, -0.1, 0.8],
@@ -290,85 +386,64 @@ export const effects: Record<string, ArtSymbol> = {
   star: [
     fill(star(0, 0.02, 1.52, 0.8), 'starLine'),
     fill(STAR, 'star'),
-    fill(shard([[0, -1.2], [0.33, -0.45]], [[-0.1, 0.1]], [[-0.53, -0.17], [-1.14, -0.37]], [[-0.33, -0.45], [0, -1.2]]), tint('shine', 0.75)),
+    fill(
+      shard(
+        [
+          [0, -1.2],
+          [0.33, -0.45],
+        ],
+        [[-0.1, 0.1]],
+        [
+          [-0.53, -0.17],
+          [-1.14, -0.37],
+        ],
+        [
+          [-0.33, -0.45],
+          [0, -1.2],
+        ],
+      ),
+      tint('shine', 0.75),
+    ),
   ],
   sweat: [
     line(DROP, 0.36, 'sweatLine'),
     fill(DROP, 'sweat'),
     fill(ellipse(-0.24, 0.32, 0.17, 0.3, 14), 'shine'),
   ],
-  biteInk: [fill(blob(MUZZLE.map(([x, y]) => [(x + 0.7) * 1.13 - 0.7, (y - 0.4) * 1.12 + 0.4] as Pt)), 'line')],
+  biteInk: [fill(blob(grown(LIPS, 0.46)), 'line')],
   bite: [
-    fill(blob(MUZZLE), 'body'),
+    fill(blob(LIPS), 'body'),
+    // The underside of the lower lip, and the light on the upper one.
     fill(
       brush(
         [
-          [-2.55, 0.1],
-          [-1.7, -1.25],
-          [-0.3, -1.95],
-          [1.1, -1.85],
+          [0.38, 2.7],
+          [-0.5, 3.4],
+          [-2.2, 3.5],
         ],
+        0.8,
         0.4,
-        0.5,
-        0.5,
+        0.6,
       ),
-      tint('shine', 0.55),
-    ),
-    // The mouth's dark, wrapped round the corner.
-    fill(
-      blob([
-        [-0.72, 2.2],
-        [-1.12, 1.0],
-        [-1.02, -0.5],
-        [-0.3, -1.12],
-        [1.3, -1.16],
-        [2.02, -0.92],
-        [1.2, -0.62],
-        [0.1, -0.5],
-        [-0.45, -0.1],
-        [-0.5, 1.3],
-      ]),
-      'mouthIn',
-    ),
-    // Upper teeth over the ledge, lower ones on the wall.
-    ...[-0.42, 0.4, 1.16].map((x, i) =>
-      fill(
-        blob([
-          [x, -0.95],
-          [x + 0.38, -1.0],
-          [x + 0.76 - i * 0.06, -0.92],
-          [x + 0.72 - i * 0.06, -0.12],
-          [x + 0.36, 0.0],
-          [x + 0.05, -0.12],
-        ]),
-        'teeth',
-      ),
-    ),
-    ...[0.45, 1.2].map((y) =>
-      fill(
-        blob([
-          [-0.95, y],
-          [-0.95, y + 0.66],
-          [-0.2, y + 0.6],
-          [-0.12, y + 0.32],
-          [-0.2, y + 0.06],
-        ]),
-        'teeth',
-      ),
+      tint('shadow', 0.6),
     ),
     fill(
       brush(
         [
-          [2.15, -0.45],
-          [2.42, -1.05],
-          [2.2, -1.65],
+          [-1.7, -1.92],
+          [-0.4, -2.02],
+          [0.62, -1.74],
         ],
-        0.3,
+        0.34,
         0.4,
         0.4,
       ),
-      'line',
+      tint('shine', 0.7),
     ),
+    fill(blob(grown(GAPE, 0.22)), 'line'),
+    fill(blob(GAPE), 'mouthIn'),
+    ...BITE_TEETH.map((d) => line(d, 0.3)),
+    ...BITE_TEETH.map((d) => fill(d, 'teeth')),
   ],
 };
 
@@ -382,30 +457,51 @@ export const TONGUE = 4;
  * the tip rides on the end, so at full stretch it thins like a whip and swells again at the tip.
  */
 const SIDE = (grow: number): Pt[] => [
-  [-0.5, -(0.72 + grow)],
-  [TONGUE * 0.25, -(0.66 + grow)],
-  [TONGUE * 0.7, -(0.5 + grow)],
-  [TONGUE + 0.02, -(0.66 + grow)],
+  [-0.62, -(0.3 + grow)],
+  [0, -(0.8 + grow)],
+  [TONGUE * 0.3, -(0.72 + grow)],
+  [TONGUE * 0.72, -(0.54 + grow)],
+  [TONGUE + 0.02, -(0.72 + grow)],
 ];
-const mirror = (points: readonly Pt[], ky = -1): Pt[] => [...points].reverse().map(([x, y]) => [x, y * ky]);
+const mirror = (points: readonly Pt[]): Pt[] => [...points].reverse().map(([x, y]) => [x, -y]);
+const OUTER = SIDE(0.26);
+const INNER = SIDE(0);
 export const tongue: PathShape[] = [
-  fill(shard(SIDE(0.26), mirror(SIDE(0.26)), [SIDE(0.26)[0]!]), 'tongueLine'),
-  fill(shard(SIDE(0), mirror(SIDE(0)), [SIDE(0)[0]!]), 'tongue'),
+  fill(shard(OUTER, mirror(OUTER), [OUTER[0]!]), 'tongueLine'),
+  fill(shard(INNER, mirror(INNER), [INNER[0]!]), 'tongue'),
   fill(
-    shard(mirror(SIDE(0)), [[-0.5, 0.3]], [
-      [TONGUE * 0.7, 0.14],
-      [TONGUE + 0.02, 0.22],
-    ], [[TONGUE + 0.02, 0.66]]),
+    shard(
+      mirror(INNER),
+      [
+        [0.2, 0.32],
+        [TONGUE * 0.7, 0.14],
+        [TONGUE + 0.02, 0.24],
+      ],
+      [[TONGUE + 0.02, 0.72]],
+    ),
     'tongueLo',
+  ),
+  // The root, in the shade of his mouth.
+  fill(
+    blob([
+      [-0.62, -0.32],
+      [0, -0.78],
+      [0.42, -0.72],
+      [0.26, 0],
+      [0.42, 0.72],
+      [0, 0.78],
+      [-0.62, 0.32],
+    ]),
+    tint('mouthIn', 0.45),
   ),
   fill(
     brush(
       [
-        [0.1, -0.38],
-        [TONGUE * 0.6, -0.27],
-        [TONGUE, -0.36],
+        [0.5, -0.4],
+        [TONGUE * 0.6, -0.28],
+        [TONGUE, -0.38],
       ],
-      0.2,
+      0.22,
       0.2,
       0,
     ),
@@ -414,43 +510,51 @@ export const tongue: PathShape[] = [
 ];
 
 const TIP: Pt[] = [
-  [-0.42, -0.66],
-  [0.15, -0.98],
-  [0.85, -1.02],
-  [1.42, -0.62],
-  [1.6, 0],
-  [1.42, 0.62],
-  [0.85, 1.02],
-  [0.15, 0.98],
-  [-0.42, 0.66],
+  [-0.5, -0.72],
+  [0.1, -1.12],
+  [0.9, -1.2],
+  [1.6, -0.76],
+  [1.84, 0],
+  [1.6, 0.76],
+  [0.9, 1.2],
+  [0.1, 1.12],
+  [-0.5, 0.72],
 ];
 export const tongueTip: PathShape[] = [
-  fill(blob(TIP.map(([x, y]) => [x < 0 ? x : x * 1.13 + 0.03, y * 1.26] as Pt)), 'tongueLine'),
-  fill(blob([[-0.7, -0.6], ...TIP, [-0.7, 0.6]]), 'tongue'),
   fill(
     blob([
-      [-0.6, 0.24],
-      [0.6, 0.26],
-      [1.5, 0.1],
-      [1.38, 0.62],
-      [0.85, 0.98],
-      [0.15, 0.94],
-      [-0.6, 0.62],
+      [-0.62, -0.98],
+      ...TIP.slice(1, -1).map(([x, y]): Pt => [x * 1.12 + 0.05, y * 1.22]),
+      [-0.62, 0.98],
+    ]),
+    'tongueLine',
+  ),
+  fill(blob([[-0.8, -0.68], ...TIP, [-0.8, 0.68]]), 'tongue'),
+  fill(
+    blob([
+      [-0.75, 0.24],
+      [0.6, 0.3],
+      [1.7, 0.12],
+      [1.56, 0.74],
+      [0.9, 1.15],
+      [0.1, 1.08],
+      [-0.75, 0.68],
     ]),
     'tongueLo',
   ),
   fill(
     brush(
       [
-        [-0.6, 0.02],
-        [0.2, 0.03],
-        [0.85, 0.02],
+        [-0.7, 0.02],
+        [0.25, 0.04],
+        [1.0, 0.02],
       ],
-      0.17,
+      0.18,
       0.1,
       0.6,
     ),
     'tongueLine',
   ),
-  fill(ellipse(0.62, -0.56, 0.5, 0.2, 8), 'shine'),
+  fill(ellipse(0.7, -0.66, 0.58, 0.23, 8), 'shine'),
+  fill(ellipse(1.42, -0.42, 0.14, 0.12), 'shine'),
 ];

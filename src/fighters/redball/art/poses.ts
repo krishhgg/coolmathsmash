@@ -152,7 +152,7 @@ export const FLINCH = face('eyesHurt', 'browAngry', 'mouthStrain');
 /** Pulling with everything he has. */
 export const STRAIN = face('eyesStrain', 'browAngry', 'mouthStrain');
 /** Hanging by his teeth: the bite is his mouth. */
-export const HOLD_ON = face('eyesStrain', 'browAngry', null);
+export const HOLD_ON = face('eyesUp', 'browWorried', null);
 export const PUFF = face('eyesHurt', 'browAngry', 'mouthPuffed');
 export const SPIT = face('eyesHurt', 'browAngry', 'mouthSpit');
 export const BLINK = { eyes: 'eyesBlink' };
