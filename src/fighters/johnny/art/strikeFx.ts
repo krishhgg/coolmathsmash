@@ -207,18 +207,8 @@ const sliver = (x: number, y: number, len: number, color: string): PathShape =>
 const bolt = (k: number): PathShape[] => {
   const wave = [0, 0.16, -0.16][k]!;
   return [
-    {
-      d: ellipse(-2.0, 0, 3.6, 1.25),
-      fill: linear(
-        [1.6, 0],
-        [-5.6, 0],
-        [
-          [0, 'laser', 0.5],
-          [0.5, 'laser', 0.28],
-          [1, 'laser', 0],
-        ],
-      ),
-    },
+    glow(0, 0, 2.0, 'laser', 0.7),
+    glow(-2.0, 0, 1.7, 'laser', 0.45),
     fill(comet(1.0, 0.76, -6, wave), 'laserLine'),
     fill(comet(0.86, 0.6, -5.4, wave), 'laserLo'),
     fill(comet(0.76, 0.46, -4.8, wave * 0.6), 'laser'),
