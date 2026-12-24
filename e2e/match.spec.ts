@@ -230,4 +230,7 @@ test('match lab scene and results presets render', async ({ page }) => {
     await page.goto(`/lab.html?scene=menu&screen=results&preset=${preset}`);
     await expect(page.locator('.results-screen')).toHaveAttribute('data-phase', preset.split('-')[0]!);
   }
+  const fireboy = page.locator('.card-art[data-fighter="fireboy"]');
+  await expect(fireboy).toBeVisible();
+  expect(await fireboy.evaluate((card) => card.scrollHeight <= card.clientHeight)).toBe(true);
 });

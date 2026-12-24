@@ -66,10 +66,10 @@ export function rulesSummary(setup: MatchSetup): string {
   return minutes > 0 ? `${stock} · ${minutes}:00` : stock;
 }
 
-function portrait(fighter: string | null, className: string): HTMLElement {
+function portrait(fighter: string | null, className: string, costume?: string): HTMLElement {
   if (fighter === RANDOM) return h('span', { class: `${className} is-random` }, '?');
-  const icon = fighter ? fighterIcon(fighter) : undefined;
-  return h('span', { class: className }, svg(icon ?? SILHOUETTE_SVG));
+  const icon = fighter ? fighterIcon(fighter, costume) : undefined;
+  return h('span', { class: className, data: { fighter: fighter ?? '' } }, svg(icon ?? SILHOUETTE_SVG));
 }
 
 export const screen: ScreenDef = {
@@ -350,10 +350,10 @@ export function characterSelectScreen(flow: Flow): Screen {
         ? btn(
             'token',
             'css-panel-art',
-            portrait(s.fighter, 'css-panel-portrait'),
+            portrait(s.fighter, 'css-panel-portrait', s.costume),
             h('span', { class: 'css-token-hint' }, 'Choose for CPU'),
           )
-        : h('div', { class: 'css-panel-art' }, portrait(s.fighter, 'css-panel-portrait')),
+        : h('div', { class: 'css-panel-art' }, portrait(s.fighter, 'css-panel-portrait', s.costume)),
       h(
         'div',
         { class: 'css-panel-top' },
