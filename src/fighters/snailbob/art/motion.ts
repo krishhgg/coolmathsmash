@@ -197,25 +197,32 @@ export function trailing(
   });
 }
 
-/** His shell as drawn, turned back on its edge and upside down, each lit from the upper left of the screen. */
-const UPRIGHT: Key['swaps'] = {};
-const HUNG: Key['swaps'] = { shell: 'shellHung', gloss: 'glossHung' };
-const OVER: Key['swaps'] = { shell: 'shellOver', gloss: 'glossOver' };
-/** Tipped forward, which he only is for a frame or two as a roll ends: no gloss yet, as in the roll. */
-const TIPPED: Key['swaps'] = { gloss: null };
+type Light = NonNullable<Key['swaps']>;
+/** His shell as drawn, turned back on its edge, upside down and tipped forward, each lit from the screen's upper left. */
+const UPRIGHT: Light = {};
+const HUNG: Light = { shell: 'shellHung', gloss: 'glossHung' };
+const OVER: Light = { shell: 'shellOver', gloss: 'glossOver' };
+const TIPPED: Light = { shell: 'shellTipped', gloss: null };
+/** The same with the gloss left hidden. */
+const BARE = new Map([HUNG, OVER, TIPPED].map((light) => [light, { shell: light.shell! }] as const));
+/** The drawing whose light fits a shell turned `turn` degrees. Each limit is about half way between two drawings. */
+const fitting = (turn: number): Light => {
+  if (turn > 135 || turn < -110) return OVER;
+  return turn > 45 ? TIPPED : turn < -39 ? HUNG : UPRIGHT;
+};
 /**
  * Swaps in the drawing of the shell whose light fits the way it is turned, so the light stays where it is while he
- * hangs or plunges. A spin hides the gloss, and its shell keeps one drawing. No pose changes.
+ * hangs or plunges. No pose changes. A spin hides the gloss and its shell keeps one drawing, unless `partWay` says that
+ * the clip hides the gloss but only turns the shell part of the way round.
  */
-export function lit(clip: AnimClip): AnimClip {
+export function lit(clip: AnimClip, partWay = false): AnimClip {
   const art = asArt(clip);
   const lightAt = (f: number) => {
     const pose = samplePose(art, 'c', f, f);
     const { c, d } = pose.world.shell!;
-    const turn = (Math.atan2(-c * facing(pose), d) * 180) / Math.PI;
-    if (pose.symbols.gloss !== 'gloss') return UPRIGHT;
-    if (Math.abs(turn) > 135) return OVER;
-    return turn < -45 ? HUNG : turn > 45 ? TIPPED : UPRIGHT;
+    const light = fitting((Math.atan2(-c * facing(pose), d) * 180) / Math.PI);
+    if (pose.symbols.gloss === 'gloss') return light;
+    return partWay ? (BARE.get(light) ?? UPRIGHT) : UPRIGHT;
   };
   const whole = Array.from({ length: clip.length + (clip.loop ? 0 : 1) }, (_, f) => f);
   const frames = [...new Set([...clip.keys.map((k) => k.frame), ...whole])].sort((a, b) => a - b);

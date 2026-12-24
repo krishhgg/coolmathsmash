@@ -20,9 +20,9 @@ import {
  * left (docs/art-style.md): a soft gradient and a glossy highlight on the shell, and three greens on the body. Each part
  * is drawn in its own bone's space (y down, facing right).
  *
- * A shaded form is filled with its shadow colour, and the part the light reaches is drawn over it. The outlines are
- * strokes and all the shading stays inside the forms, so neither changes how far down a part reaches. motion.ts keeps
- * his lowest point on the floor by that.
+ * A shaded form is filled with its shadow colour, and the part the light reaches is drawn over it. The outlines sit
+ * where they did and all the shading, the shell's heavier line too, stays inside the forms. So none of it changes how
+ * far down a part reaches, and motion.ts keeps his lowest point on the floor by that.
  */
 
 const fill = (d: string, paint: Paint): PathShape => ({ d, fill: paint });
@@ -130,10 +130,27 @@ export const shellOver = dome(
   1.4,
   SHADE_SIDE + 180,
 );
-export const glossOver: PathShape[] = [
-  fill(ellipse(3.35, -0.3, 1.3, 0.42, 86), 'gloss'),
-  fill(ellipse(3.1, -2.3, 0.3, 0.24, 58), 'gloss'),
-];
+/** One mark, as high up as the shell's mouth leaves room for. */
+export const glossOver: PathShape[] = [fill(ellipse(3.42, 0.32, 0.95, 0.4, 84), 'gloss')];
+
+/** And tipped forward on its front edge, as he slides on it. He hides the gloss there. */
+export const shellTipped = dome(
+  blob([
+    [-0.7, -4.8],
+    [0.9, -4.3],
+    [1.7, -2.6],
+    [2.2, -0.2],
+    [2.55, 2.2],
+    [0.1, 4.1],
+    [-3.12, 3.86],
+    [-4.5, 1.7],
+    [-4.45, -1.5],
+    [-3.08, -3.86],
+  ]),
+  -2.4,
+  1.9,
+  SHADE_SIDE - 90,
+);
 
 /**
  * The spiral: one broad band (about 1.6 turns) that widens as it winds out from the centre at the origin to its
@@ -297,7 +314,7 @@ const footPart = (phase: number): Part => ({
     ),
     fill(ellipse(-4.3, -1.2, 0.34, 0.18, -18), 'spot'),
     fill(ellipse(-3.1, -1.63, 0.3, 0.18, -10), 'spot'),
-    fill(ellipse(-5.15, -0.82, 0.18, 0.11, -30), 'spot'),
+    fill(ellipse(-5.02, -1.0, 0.13, 0.065, -22), 'spot'),
   ],
 });
 
@@ -353,18 +370,10 @@ const HEAD_LIT = headBlob([
   [0.1, 0.92],
   [-0.9, 0.88],
 ]);
-/** The rim light on his snout, which the mouth partly covers. */
-const HEAD_RIM = blob([
-  [1.66, -1.12, true],
-  [2.16, -0.42],
-  [2.38, 0.36, true],
-  [1.99, -0.4],
-]);
 /** The head: a round green blob with a little snout, mouth at the front (head bone at its centre). */
 export const head: Part = part(HEAD, [
   fill(HEAD, 'bodySh'),
   fill(HEAD_LIT, 'body'),
-  fill(HEAD_RIM, 'rim'),
   fill(ellipse(-0.35, -0.75, 0.72, 0.42, -20), 'bodyHi'),
   fill(ellipse(1.75, 0.2, 0.28, 0.2, 20), 'bodyLo'),
 ]);
@@ -373,11 +382,11 @@ export const head: Part = part(HEAD, [
 
 export const STALK = 2.45;
 /**
- * The lit part of a limb from the origin to (0, `to`): it leaves the shadow on the right edge, and hardly any round the
- * near end, so two segments join without a dark ring.
+ * The lit part of a limb from the origin to (0, `to`): it leaves the shadow on the edge away from `side` (-1 left, 1
+ * right), and hardly any round the near end, so two segments join without a dark ring.
  */
-const litTube = (to: number, r0: number, r1: number) =>
-  capsule([-0.1 * r0, 0], [-0.2 * r1, to], 0.9 * r0, 0.8 * r1);
+const litTube = (to: number, r0: number, r1: number, side: 1 | -1 = -1) =>
+  capsule([side * 0.1 * r0, 0], [side * 0.2 * r1, to], 0.9 * r0, 0.8 * r1);
 const stalkPart = (r0: number, r1: number, top = -STALK + 0.1, over: PathShape[] = []): Part => {
   const d = capsule([0, 0], [0, -STALK], r0, r1);
   return part(d, [
@@ -536,20 +545,30 @@ export const grinClosed: PathShape[] = [
 export const UPPER_ARM = 1.0;
 export const FORE_ARM = 1.0;
 const ARM_R = 0.4;
+/**
+ * The lit part of a segment of his arm. It is drawn hanging down, but he only shows his arms to reach forward or up, so
+ * the edge the light finds is the right one (+x), as it is on the fist and the hand.
+ */
+const litArm = (to: number, r0: number, r1: number) => fill(litTube(to, r0, r1, 1), 'body');
+/** A round form's own ellipse, `k` of the size, moved to touch its edge at the angle `deg` where the light comes from. */
+const litRound = (y: number, rx: number, ry: number, deg: number, k: number) => {
+  const a = (deg * Math.PI) / 180;
+  return ellipse((1 - k) * rx * Math.cos(a), y + (1 - k) * ry * Math.sin(a), rx * k, ry * k);
+};
 export const upperArm: Part = (() => {
   const d = capsule([0, 0], [0, UPPER_ARM], ARM_R, ARM_R * 0.92);
-  return part(d, [fill(d, 'bodySh'), fill(litTube(UPPER_ARM, ARM_R, ARM_R * 0.92), 'body')]);
+  return part(d, [fill(d, 'bodySh'), litArm(UPPER_ARM, ARM_R, ARM_R * 0.92)]);
 })();
 const WRIST = capsule([0, 0], [0, FORE_ARM - 0.45], ARM_R * 0.92, ARM_R * 0.9);
-const wrist = [fill(WRIST, 'bodySh'), fill(litTube(FORE_ARM - 0.45, ARM_R * 0.92, ARM_R * 0.9), 'body')];
+const wrist = [fill(WRIST, 'bodySh'), litArm(FORE_ARM - 0.45, ARM_R * 0.92, ARM_R * 0.9)];
 /** A forearm ending in a round fist with a knuckle crease. */
 export const fist: Part = (() => {
-  const d = `${WRIST}${ellipse(0, FORE_ARM - 0.1, 0.66, 0.6)}`;
-  return part(d, [
+  const ball = ellipse(0, FORE_ARM - 0.1, 0.66, 0.6);
+  return part(`${WRIST}${ball}`, [
     ...wrist,
-    fill(ellipse(0, FORE_ARM - 0.1, 0.66, 0.6), 'bodySh'),
-    fill(ellipse(-0.09, FORE_ARM - 0.17, 0.55, 0.51), 'body'),
-    fill(ellipse(-0.2, FORE_ARM - 0.3, 0.24, 0.18), 'bodyHi'),
+    fill(ball, 'bodySh'),
+    fill(litRound(FORE_ARM - 0.1, 0.66, 0.6, 20, 0.83), 'body'),
+    fill(ellipse(0.46, FORE_ARM - 0.04, 0.1, 0.2, -8), 'bodyHi'),
     ink(`M0.42 ${FORE_ARM - 0.4}Q0.16 ${FORE_ARM + 0.05} 0.4 ${FORE_ARM + 0.28}`, 0.13),
   ]);
 })();
@@ -560,7 +579,7 @@ export const hand: Part = (() => {
   return part(`${WRIST}${palm}${thumb}`, [
     ...wrist,
     fill(palm, 'bodySh'),
-    fill(ellipse(-0.08, FORE_ARM - 0.17, 0.52, 0.56), 'body'),
+    fill(litRound(FORE_ARM - 0.1, 0.62, 0.66, 20, 0.84), 'body'),
     fill(thumb, 'body'),
   ]);
 })();
