@@ -1,5 +1,6 @@
 import { flattenPath } from '../../../render/rig/geometry';
 import type { PathShape } from '../../../render/rig/types';
+import type { Pt } from './ink';
 import { area, inside, path, straight, type Loop } from './lean';
 
 /**
@@ -25,6 +26,31 @@ function gap(x: number, y: number, loop: Loop): number {
   return Math.sqrt(near);
 }
 
+/** The point where the steps a to b and c to d cross, if they do. */
+function crossing(a: Pt, b: Pt, c: Pt, d: Pt): Pt | null {
+  const [ex, ey, fx, fy] = [b[0] - a[0], b[1] - a[1], d[0] - c[0], d[1] - c[1]];
+  const turn = ex * fy - ey * fx;
+  if (!turn) return null;
+  const t = ((c[0] - a[0]) * fy - (c[1] - a[1]) * fx) / turn;
+  const u = ((c[0] - a[0]) * ey - (c[1] - a[1]) * ex) / turn;
+  return t > 0 && t < 1 && u > 0 && u < 1 ? [a[0] + ex * t, a[1] + ey * t] : null;
+}
+
+/** The closed outline `loop` without the small loops it makes where it crosses itself. */
+function uncrossed(loop: Loop): Loop {
+  const n = loop.length / 2;
+  const at = (i: number): Pt => [loop[2 * (i % n)]!, loop[2 * (i % n) + 1]!];
+  for (let i = 0; i < n; i++)
+    for (let j = i + 2; j < n; j++) {
+      const point = crossing(at(i), at(i + 1), at(j), at(j + 1));
+      if (!point) continue;
+      const between = [...point, ...loop.slice(2 * (i + 1), 2 * (j + 1))];
+      const round = [...loop.slice(0, 2 * (i + 1)), ...point, ...loop.slice(2 * (j + 1))];
+      return uncrossed(area(round) > area(between) ? round : between);
+    }
+  return loop;
+}
+
 /** The closed outline `loop` grown by `by`, round its corners and square into its notches. */
 function grow(loop: Loop, by: number): number[] {
   const n = loop.length / 2;
@@ -32,9 +58,9 @@ function grow(loop: Loop, by: number): number[] {
   let turned = 0;
   for (let i = 0; i < n; i++) turned += at(i)[0] * at(i + 1)[1] - at(i + 1)[0] * at(i)[1];
   const out: number[] = [];
-  /** Adds a point unless the outline comes closer to it elsewhere, as it does inside a notch. */
+  /** Adds a point unless the outline is closer to it elsewhere, as it is inside a notch, or goes round it. */
   const add = (x: number, y: number) => {
-    if (gap(x, y, loop) > by - 0.01) out.push(x, y);
+    if (gap(x, y, loop) > by - 0.01 && !inside([x, y], loop)) out.push(x, y);
   };
   const facing = (i: number) => {
     const [[ax, ay], [bx, by]] = [at(i), at(i + 1)];
@@ -72,10 +98,11 @@ export function outline(shapes: PathShape[], by: number, color: string, size = 1
   const loops = shapes
     .filter(({ fill }) => typeof fill === 'string')
     .flatMap(({ d }) => flattenPath(d, 6))
-    .map((loop) => straight(loop, tolerance))
+    .map((loop) => uncrossed(straight(loop, tolerance)))
     .filter((loop) => loop.length >= 6 && area(loop) > 0.02);
-  return outer(outer(loops).map((loop) => straight(grow(loop, by), tolerance))).map((loop) => ({
-    d: path(loop),
-    fill: color,
-  }));
+  const grown = outer(loops)
+    .map((loop) => grow(loop, by))
+    .filter((loop) => loop.length >= 6)
+    .map((loop) => uncrossed(straight(loop, tolerance)));
+  return outer(grown).map((loop) => ({ d: path(loop), fill: color }));
 }

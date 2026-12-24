@@ -471,27 +471,24 @@ const GETUP_OVER = (() => {
 
 const FAIR = spawnOf('fair');
 const FAIR_AT = behind(FAIR.at, 0, 1.1);
-const FAIR_AIM = aloft(
-  shoot(air({ body: { rot: 8 }, neck: { rot: -6 }, ...bro(-4, -8, -60, 0, -20) }, 0, 0.4), 0, [
-    FAIR_AT[0] + 0.3,
-    FAIR_AT[1],
-  ]),
+/** Lifted clear of the floor before the launcher is aimed, so the muzzle stays where the ball leaves it. */
+const FAIR_AIM = shoot(
+  aloft(air({ body: { rot: 8 }, neck: { rot: -6 }, ...bro(-4, -8, -60, 0, -20) }, 0, 0.4)),
+  0,
+  [FAIR_AT[0] + 0.3, FAIR_AT[1]],
 );
 const FAIR_FIRE = mix(
-  aloft(
-    shoot(
-      air({ body: { rot: -2 }, neck: { rot: -8 }, ...bro(-14, -14, -150, -20, -40) }, 0, 0.4),
-      -8,
-      FAIR_AT,
-    ),
+  shoot(
+    aloft(air({ body: { rot: -2 }, neck: { rot: -8 }, ...bro(-14, -14, -150, -20, -40) }, 0, 0.4)),
+    -8,
+    FAIR_AT,
   ),
   popSize(1.45),
 );
-const FAIR_KICK = aloft(
-  shoot(air({ body: { rot: -14, x: -0.5 }, neck: { rot: -10 }, ...BRO_FLUNG }, 0, 0.3), -22, [
-    FAIR_AT[0] - 1.6,
-    FAIR_AT[1] - 0.8,
-  ]),
+const FAIR_KICK = shoot(
+  aloft(air({ body: { rot: -14, x: -0.5 }, neck: { rot: -10 }, ...BRO_FLUNG }, 0, 0.3)),
+  -22,
+  [FAIR_AT[0] - 1.6, FAIR_AT[1] - 0.8],
 );
 
 /**
@@ -517,7 +514,7 @@ function mirror(pose: Pose): Pose {
 const BAIR = spawnOf('bair');
 const BAIR_AT = behind(BAIR.at, 180, 1.1);
 const backAim = (deg: number, to: Pt, extra: Pose): Pose =>
-  mirror(aloft(shoot(air(extra, 0, 0.5), 180 - deg, [-to[0], to[1]])));
+  mirror(shoot(aloft(air(extra, 0, 0.5)), 180 - deg, [-to[0], to[1]]));
 const BAIR_AIM = backAim(180, [BAIR_AT[0] - 0.3, BAIR_AT[1]], {
   body: { rot: 6 },
   ...bro(4, -6, -60, 0, -10),
@@ -1028,7 +1025,7 @@ export const attacks: Record<string, AnimClip> = {
       key(22, mix(FLOP, place('fx1', 7.2, -0.1, 0.6, 0, 0.2), place('fx2', -6.8, -3.0, 0.5)), {
         ease: 'out',
       }),
-      key(23, undefined, { swaps: { ...HAPPY, broFace: 'broCheer' } }),
+      key(23, undefined, { swaps: HAPPY }),
       key(26, PUSH_UP, { ease: 'linear', swaps: { ...HAPPY, broFace: 'broFace' } }),
       key(28, grounded(between(PUSH_UP, FLOP_SQUAT, 0.5)), { ease: 'linear' }),
       key(30, FLOP_SQUAT, { ease: 'inOut', swaps: {} }),

@@ -448,9 +448,9 @@ const HANG_AT = { x: 1.2, y: -3.7, rot: 8 };
 /**
  * Hanging from the corner at (hx, hy) with the chin over the lip: both fists on the edge, legs dangling and the
  * launcher swinging on its strap. The brother clings on, looking up. `lift` raises the body towards the hands
- * and `swing` turns it, for the pull-ups and the idle sway.
+ * and `swing` turns it, for the pull-ups and the idle sway. `back` draws the fists that far off the lip.
  */
-function hang(hx = GX, hy = GY, extra: Pose = {}, lift = 0, swing = 0, shift = 0): Pose {
+function hang(hx = GX, hy = GY, extra: Pose = {}, lift = 0, swing = 0, shift = 0, back = 0): Pose {
   const pose = mix(
     {
       body: { x: hx - GX + HANG_AT.x + shift, y: hy - GY + HANG_AT.y - lift, rot: HANG_AT.rot + swing },
@@ -465,7 +465,11 @@ function hang(hx = GX, hy = GY, extra: Pose = {}, lift = 0, swing = 0, shift = 0
     },
     extra,
   );
-  return sole(sole(hands(pose, [hx - 0.1, hy + 0.15], [hx - 0.75, hy + 0.2]), 'B', 50), 'F', 40);
+  return sole(
+    sole(hands(pose, [hx - 0.1 - back, hy + 0.15], [hx - 0.75 - back, hy + 0.2]), 'B', 50),
+    'F',
+    40,
+  );
 }
 const HANG = hang();
 /** The launcher and the brother: on the ledge jump they swing round from the hang to the tuck over five frames. */
@@ -512,6 +516,7 @@ function pull([cx, cy]: [number, number], lift: number, shift: number, knee: num
     lift,
     10 * knee,
     shift,
+    0.35,
   );
 }
 

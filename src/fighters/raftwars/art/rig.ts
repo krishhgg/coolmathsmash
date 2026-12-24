@@ -102,7 +102,10 @@ const PARTS: Slot[] = [
   { name: 'hit2', bone: 'hit2', symbol: null },
 ];
 
-/** The parts that make the pair's outside, limbs by their ink, and the rocket they ride. The rest never reach past these. */
+/**
+ * The parts that make the pair's outside, limbs by their ink, and what they ride and carry. The rest never reach past
+ * these.
+ */
 export const EDGED = new Set([
   'rocket',
   'ringBack',
@@ -122,10 +125,12 @@ export const EDGED = new Set([
   'hat',
   'broHead',
   'broHair',
+  'goggles',
   'gun',
   'armFLine',
   'foreFLine',
   'broArmFLine',
+  'held',
 ]);
 /** The slot behind them all with the dark line round part `s` (outline.ts). */
 const edgeSlot = ({ name, bone, symbol }: Slot): Slot => ({
@@ -241,7 +246,13 @@ const EFFECT_SIZE = 2;
 for (const [name, draw] of Object.entries({ ...effects, ...toys, ...arsenalDrawings }))
   lazy(symbols, name, name.startsWith('fxLock') ? draw : () => lean(draw(), EFFECT_SIZE));
 for (const [name, draw] of Object.entries(raftDrawings)) lazy(symbols, name, draw);
-lazy(symbols, 'rocketEdge', () => outline(toys.rocket!(), EDGE, 'line'));
+/** What they ride and carry has the dark line too. */
+for (const [name, draw] of Object.entries({
+  rocket: toys.rocket!,
+  grenade: toys.grenade!,
+  raftBundle: raftDrawings.raftBundle!,
+}))
+  lazy(symbols, `${name}Edge`, () => outline(draw(), EDGE, 'line'));
 /** Lengths the IK helpers need: hand points are this far down the forearm, ankles this far down the shin. */
 export const HAND = FORE_ARM;
 export const FOOT = SHIN;

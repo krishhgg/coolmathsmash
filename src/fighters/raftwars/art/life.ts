@@ -163,7 +163,21 @@ function sway(
   return out;
 }
 
-export function alive(name: string, clip: AnimClip): AnimClip {
+/** The free bones the effects hang on. */
+const FREE = ['fx1', 'fx2', 'fx3', 'hit1', 'hit2'];
+
+/** Keeps each effect where a key put it until another key moves it, so it never drifts off before it is hidden. */
+function pinned(keys: Key[]): Key[] {
+  const at: Pose = {};
+  return keys.map((k) => {
+    if (!k.pose) return k;
+    for (const bone of FREE) if (k.pose[bone]) at[bone] = k.pose[bone];
+    return { ...k, pose: { ...at, ...k.pose } };
+  });
+}
+
+export function alive(name: string, authored: AnimClip): AnimClip {
+  const clip = { ...authored, keys: pinned(authored.keys) };
   const { length, loop } = clip;
   const art: FighterArt = {
     rig,
@@ -195,9 +209,12 @@ export function alive(name: string, clip: AnimClip): AnimClip {
       const [hand, held] = [on(world[`fore${side}`]!, [0, FORE_ARM]), on(world.gun!, grip)];
       return Math.hypot(hand[0] - held[0], hand[1] - held[1]) < 0.4;
     };
+    // A key that brushes the grip between two that don't is no hold: the fingers would blink shut for a frame.
+    const holds = posedAt.map(at);
+    const held = posedAt.filter((_, i) => holds[i] && (holds[i - 1] !== false || holds[i + 1] !== false));
     return (frame: number) =>
-      at(posedAt.filter((f) => f <= frame).at(-1) ?? posedAt[0]!) &&
-      at(posedAt.find((f) => f >= frame) ?? posedAt.at(-1)!);
+      held.includes(posedAt.filter((f) => f <= frame).at(-1) ?? posedAt[0]!) &&
+      held.includes(posedAt.find((f) => f >= frame) ?? posedAt.at(-1)!);
   };
   const grips = { B: gripping('B', GRIP_FRONT), F: gripping('F', GRIP_REAR) };
 
@@ -225,10 +242,10 @@ export function alive(name: string, clip: AnimClip): AnimClip {
       const p = local[bone]!;
       pose[bone] = { x: p.x - x, y: p.y - y, rot: p.rot - rot, sx: p.sx / sx, sy: p.sy / sy };
     }
-    const authored = clip.keys.filter((k) => k.frame > frame - 1 && k.frame <= frame);
-    const swapped = authored.filter((k) => k.swaps).at(-1)?.swaps;
-    const z = authored.filter((k) => k.z).at(-1)?.z;
-    const posed = authored.filter((k) => k.pose).at(-1);
+    const now = clip.keys.filter((k) => k.frame > frame - 1 && k.frame <= frame);
+    const swapped = now.filter((k) => k.swaps).at(-1)?.swaps;
+    const z = now.filter((k) => k.z).at(-1)?.z;
+    const posed = now.filter((k) => k.pose).at(-1);
     if (posed) step = posed.ease === 'step';
     if (swapped) swaps = swapped;
     const holds = grips.B(frame) && !sample.symbols.foreB?.startsWith('mitten');
