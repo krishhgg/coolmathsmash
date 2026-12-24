@@ -200,6 +200,9 @@ export const NECK_REACH = 1.3;
  * picks the belly's drawing itself, or hides it, stay as they are.
  */
 export function neckShadow(clip: AnimClip): AnimClip {
+  // Most clips never stretch him that far. Between two keys a movement can overshoot by at most a tenth.
+  const far = Math.max(...clip.keys.map((k) => Math.hypot(k.pose?.head?.x ?? 0, k.pose?.head?.y ?? 0)));
+  if (far * 1.2 <= NECK_REACH) return clip;
   const art = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
   const keys: Key[] = [];
   const rest = [...clip.keys];
@@ -214,7 +217,7 @@ export function neckShadow(clip: AnimClip): AnimClip {
       keys.push(k.swaps ? { ...k, swaps: dressed() } : k);
     }
   };
-  // A loop starts over at its length, so that frame is frame 0 again.
+  // A loop never shows its last frame: it is frame 0 again.
   const last = clip.loop ? clip.length - 1 : clip.length;
   for (let frame = 0; frame <= last; frame++) {
     keysTo(frame);
@@ -226,6 +229,8 @@ export function neckShadow(clip: AnimClip): AnimClip {
     if (key?.frame === frame) keys[keys.length - 1] = { ...key, swaps: dressed() };
     else keys.push({ frame, swaps: dressed() });
   }
+  // A key there still ends the last movement of the loop.
+  keysTo(clip.length);
   return { ...clip, keys };
 }
 
