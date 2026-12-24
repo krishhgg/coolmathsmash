@@ -246,6 +246,76 @@ test('results card portraits are not clipped inside their frames', async ({ page
   }
 });
 
+test('every portrait gradient url(#...) resolves to a gradient inside that same SVG', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.main-menu')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.css-screen')).toBeVisible();
+
+  // Fill all 4 player panels alongside all 12 roster tiles, picking gradient fighters (including a mirror).
+  await page.locator('[data-key="tile:redball"]').click();
+  await page.locator('.css-add').click();
+  await page.locator('.css-add').click();
+  await expect(page.locator('.css-panel')).toHaveCount(4);
+  await page.locator('[data-key="panel:1:token"]').click();
+  await page.locator('[data-key="tile:fluffy"]').click();
+  await page.locator('[data-key="panel:2:token"]').click();
+  await page.locator('[data-key="tile:snailbob"]').click();
+  await page.locator('[data-key="panel:3:token"]').click();
+  await page.locator('[data-key="tile:redball"]').click();
+
+  const checkScreen = () =>
+    page.evaluate(() => {
+      const svgs = [
+        ...document.querySelectorAll<SVGSVGElement>(
+          '.css-tile-art svg, .css-panel-portrait svg, .winner-art svg, .runner-art svg, .card-art svg, .winner-place svg, .runner-place svg, .card-place svg',
+        ),
+      ];
+      const issues: string[] = [];
+      const seenIds = new Set<string>();
+      let refCount = 0;
+      for (const svg of svgs) {
+        for (const grad of svg.querySelectorAll('linearGradient[id], radialGradient[id]')) {
+          const id = grad.getAttribute('id')!;
+          if (seenIds.has(id)) issues.push(`duplicate gradient id #${id}`);
+          seenIds.add(id);
+        }
+        for (const el of svg.querySelectorAll('*')) {
+          for (const attr of Array.from(el.attributes)) {
+            for (const m of attr.value.matchAll(/\burl\(\s*["']?#([^)"'\s]+)["']?\s*\)/g)) {
+              refCount++;
+              const id = m[1]!;
+              const target = document.getElementById(id);
+              if (!target) {
+                issues.push(`missing target for url(#${id})`);
+              } else if (!svg.contains(target)) {
+                issues.push(`url(#${id}) resolved outside its own SVG`);
+              } else if (!/^(linear|radial)gradient$/i.test(target.tagName)) {
+                issues.push(`url(#${id}) resolved to <${target.tagName}> instead of a gradient`);
+              }
+            }
+          }
+        }
+      }
+      return { svgs: svgs.length, refCount, issues };
+    });
+
+  const cssCheck = await checkScreen();
+  expect(cssCheck.svgs).toBe(16);
+  expect(cssCheck.refCount).toBeGreaterThanOrEqual(7);
+  expect(cssCheck.issues).toEqual([]);
+
+  // Also check the results cards view (which keeps a blurred winner clone in the DOM).
+  await page.goto('/lab.html?scene=menu&screen=results&preset=cards-4p');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  await expect(page.locator('.result-card')).toHaveCount(4);
+  const resCheck = await checkScreen();
+  expect(resCheck.refCount).toBeGreaterThan(0);
+  expect(resCheck.issues).toEqual([]);
+});
+
 test('special/B backs out: first undoes a pick, then leaves for the main menu', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');

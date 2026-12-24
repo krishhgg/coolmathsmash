@@ -1,5 +1,6 @@
 import { audio } from '../../audio';
 import { getFighter } from '../../fighters/registry';
+import { scopeSvgIds } from '../../render/rig/svg';
 import { COUNTDOWN_FRAMES, formatClock, type FinishedMatch, type PlayerResult } from '../../session/match';
 import { fighterIcon } from '../../session/roster';
 import { defaultSetup, cpuSlot, humanSlot } from '../../session/setup';
@@ -66,13 +67,39 @@ export const screen: ScreenDef = {
 };
 
 const name = (p: PlayerResult) => getFighter(p.fighter).name;
-const portrait = (p: PlayerResult, className: string) =>
+const portrait = (p: PlayerResult, className: string, scope: string) =>
   h(
     'div',
     { class: className, data: { fighter: p.fighter } },
-    svg(framePortraitSvg(fighterIcon(p.fighter, p.costume) ?? SILHOUETTE_SVG)),
+    svg(scopeSvgIds(framePortraitSvg(fighterIcon(p.fighter, p.costume) ?? SILHOUETTE_SVG), scope)),
   );
 const portVar = (p: PlayerResult) => (p.cpu ? '--port:var(--cpu)' : `--port:var(--p${(p.port % 4) + 1})`);
+
+function scopeElementIds(root: Element, prefix: string): void {
+  const defined = new Set<string>();
+  for (const el of root.querySelectorAll('[id]')) {
+    const id = el.getAttribute('id');
+    if (!id) continue;
+    defined.add(id);
+    el.setAttribute('id', `${prefix}-${id}`);
+  }
+  if (defined.size === 0) return;
+  for (const el of root.querySelectorAll('*')) {
+    for (const attr of Array.from(el.attributes)) {
+      if (/\burl\(/i.test(attr.value)) {
+        el.setAttribute(
+          attr.name,
+          attr.value.replace(/\burl\(\s*(["']?)#([^)"'\s]+)\1\s*\)/gi, (full, q: string, id: string) =>
+            defined.has(id) ? `url(${q}#${prefix}-${id}${q})` : full,
+          ),
+        );
+      } else if ((attr.name === 'href' || attr.name === 'xlink:href') && attr.value.startsWith('#')) {
+        const id = attr.value.slice(1);
+        if (defined.has(id)) el.setAttribute(attr.name, `#${prefix}-${id}`);
+      }
+    }
+  }
+}
 
 /**
  * Ultimate's results: first the winner, big, with the others' placings below; then a card per player with when
@@ -97,12 +124,12 @@ export function resultsScreen(flow: Flow): Screen {
     h('div', { class: 'results-sky' }),
     h('div', { class: 'bg-rays' }),
     h('div', { class: 'winner-band' }),
-    portrait(winner, 'winner-art'),
+    portrait(winner, 'winner-art', 'winner'),
     h(
       'div',
       { class: 'winner-head' },
       h('div', { class: 'winner-flag' }, winner.cpu ? 'CPU' : `P${winner.port + 1}`),
-      h('div', { class: 'winner-place' }, svg(placeSvg(1))),
+      h('div', { class: 'winner-place' }, svg(scopeSvgIds(placeSvg(1), 'winner-place'))),
     ),
     h(
       'div',
@@ -117,12 +144,12 @@ export function resultsScreen(flow: Flow): Screen {
       { class: 'winner-others' },
       byPlace
         .slice(1)
-        .map((p) =>
+        .map((p, idx) =>
           h(
             'div',
             { class: 'runner', style: portVar(p) },
-            h('div', { class: 'runner-place' }, svg(placeSvg(p.place))),
-            portrait(p, 'runner-art'),
+            h('div', { class: 'runner-place' }, svg(scopeSvgIds(placeSvg(p.place), `runner-place-${idx}`))),
+            portrait(p, 'runner-art', `runner-${idx}`),
             h('div', { class: 'runner-name' }, name(p)),
             h('div', { class: 'runner-tag' }, p.cpu ? 'CPU' : `P${p.port + 1}`),
           ),
@@ -141,7 +168,7 @@ export function resultsScreen(flow: Flow): Screen {
         'div',
         { class: 'card-head' },
         h('div', { class: 'card-name', style: `--chars:${name(p).length}` }, name(p)),
-        h('div', { class: 'card-place' }, svg(placeSvg(p.place))),
+        h('div', { class: 'card-place' }, svg(scopeSvgIds(placeSvg(p.place), `card-place-${p.port}`))),
         h(
           'div',
           { class: 'card-who' },
@@ -149,7 +176,7 @@ export function resultsScreen(flow: Flow): Screen {
           h('span', null, tag(p)),
         ),
       ),
-      portrait(p, 'card-art'),
+      portrait(p, 'card-art', `card-${p.port}`),
       h(
         'div',
         { class: 'card-out' },
@@ -175,10 +202,12 @@ export function resultsScreen(flow: Flow): Screen {
   ).map(([label, go]) =>
     h('button', { class: 'results-button', data: { nav: '' }, on: { click: go } }, label),
   );
+  const blur = winnerView.cloneNode(true) as HTMLElement;
+  scopeElementIds(blur, 'blur');
   const cardsView = h(
     'div',
     { class: `results-cards is-${players.length}p` },
-    h('div', { class: 'results-blur', 'aria-hidden': 'true' }, winnerView.cloneNode(true)),
+    h('div', { class: 'results-blur', 'aria-hidden': 'true' }, blur),
     h('div', { class: 'cards-row' }, cards),
     h('div', { class: 'results-buttons' }, buttons),
     footerHints([
