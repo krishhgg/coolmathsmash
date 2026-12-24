@@ -1,5 +1,4 @@
 import type { PathShape } from '../../../render/rig/types';
-import { LINE } from './parts';
 import { ellipse, poly, smooth, star, type P } from './shapes';
 
 /**
@@ -30,7 +29,7 @@ function along(a: readonly [number, number], b: readonly [number, number], t: nu
   return [u * u * a[0] + 2 * u * t * b[0], u * u * a[1] + 2 * u * t * b[1]];
 }
 
-const inked = (d: string, fill: string, line: string, width = LINE): PathShape => ({
+const inked = (d: string, fill: string, line: string, width = 0.13): PathShape => ({
   d,
   fill,
   stroke: { color: line, width },

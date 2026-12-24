@@ -9,7 +9,9 @@ import {
   type Material,
 } from '../../../render/rig/shade';
 import type { ColorRef, LinearGradient, Paint, PathShape, RadialGradient } from '../../../render/rig/types';
-import { poly, smooth, type P } from './shapes';
+import { transformPath } from '../../../render/rig/geometry';
+import type { Affine } from '../../../render/rig/sample';
+import { ellipse, poly, smooth, type P } from './shapes';
 
 /**
  * How Johnny's forms are lit (docs/art-style.md): the shared helpers of `src/render/rig/shade.ts`, plus the few things
@@ -142,4 +144,33 @@ export const radial = (
   cy,
   r,
   stops: stops.map(([offset, color, alpha]) => ({ offset, color, ...(alpha === undefined ? {} : { alpha }) })),
+});
+
+/** `shapes` moved by `m`, a turn or a shift: their paths and the gradients in them. */
+export function placed(shapes: readonly PathShape[], m: Affine): PathShape[] {
+  const at = (x: number, y: number): [number, number] => [m.a * x + m.c * y + m.tx, m.b * x + m.d * y + m.ty];
+  const moved = (paint: Paint): Paint => {
+    if (typeof paint === 'string') return paint;
+    if (paint.type === 'radial') {
+      const [cx, cy] = at(paint.cx, paint.cy);
+      return { ...paint, cx, cy };
+    }
+    const [[x0, y0], [x1, y1]] = [at(paint.x0, paint.y0), at(paint.x1, paint.y1)];
+    return { ...paint, x0, y0, x1, y1 };
+  };
+  return shapes.map((shape) => ({
+    ...shape,
+    d: transformPath(shape.d, m),
+    ...(shape.fill !== undefined && { fill: moved(shape.fill) }),
+  }));
+}
+
+/** A round glow of `color`, `alpha` strong in the middle and gone at its edge. */
+export const glow = (x: number, y: number, r: number, color: ColorRef, alpha = 0.7): PathShape => ({
+  d: ellipse(x, y, r),
+  fill: radial(x, y, r, [
+    [0, color, alpha],
+    [0.45, color, alpha * 0.45],
+    [1, color, 0],
+  ]),
 });

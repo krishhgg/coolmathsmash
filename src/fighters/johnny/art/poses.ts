@@ -477,8 +477,8 @@ export const FIST_F = { foreF: 'fist', foreFLine: 'fistLine' };
 export const FIST_B = { foreB: 'fistFar', foreBLine: 'fistFarLine' };
 export const PALM_F = { foreF: 'palm', foreFLine: 'palmLine' };
 export const PALM_B = { foreB: 'palmFar', foreBLine: 'palmFarLine' };
-/** The idle's hands: open guard in front, fist cocked behind. */
-export const GUARD = { ...PALM_F, ...FIST_B };
+/** The stance's hands: the near fist on his hip, the far palm open. */
+export const GUARD = { ...FIST_F, ...PALM_B };
 export const FISTS = { ...FIST_F, ...FIST_B };
 
 /** Draw orders that move `slots` (in order) just above slot `over`; slot i draws at z = i. */
@@ -497,13 +497,19 @@ export const BACK_LEG_IN_FRONT = above('torso', ['thighBLine', 'shinBLine', 'thi
 /** The near leg drawn over the torso, for kicks and knees raised across it. */
 export const FRONT_LEG_IN_FRONT = above('torso', ['thighFLine', 'shinFLine', 'thighF', 'shinF', 'footF']);
 
-/** His fighting stance from the game's idle: wide bow-legged feet, fist up by the chin, open hand guarding. */
+/**
+ * His stance: weight back on the near leg, chest out, the near fist on his hip with the elbow wide and the far hand held
+ * out open, daring them to come on.
+ */
 export const STANCE = hands(
-  mix(feet({ hip: { y: 0.25 }, body: { rot: 2 } }, [3.0, 0], [-2.4, 0]), { footF: { sx: -1 } }),
-  [5.7, -9.0],
-  [-3.7, -8.9],
+  mix(
+    feet({ hip: { x: -0.2, y: 0.25 }, body: { rot: -2 }, torso: { rot: -3 }, neck: { rot: 4 } }, [3.2, 0], [-2.4, 0]),
+    { footF: { sx: -1 } },
+  ),
+  [6.6, -9.3],
+  [-3.1, -5.9],
   -1,
-  1,
+  -1,
 );
 
 /** Turnaround pivot: squared up to the camera, fists on his hips, boots splayed; nearly the same drawing either way round. */
