@@ -165,7 +165,13 @@ describe('pointToSegmentSq and simplifySpan', () => {
       const w = 0.25 * Math.sin(Math.PI * t) ** 2;
       inner.push((3 - w) * Math.cos(a), (3 - w) * Math.sin(a));
     }
-    const [s0, s1] = simplifySubpath([{ pts: outer, curved: true }, { pts: inner, curved: true }], 0.02);
+    const [s0, s1] = simplifySubpath(
+      [
+        { pts: outer, curved: true },
+        { pts: inner, curved: true },
+      ],
+      0.02,
+    );
     const poly = [...s0!, ...s1!.slice(2)];
     const n = poly.length / 2 - 1;
     const cross = (i: number, j: number, k: number) =>
