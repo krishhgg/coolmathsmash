@@ -1,5 +1,6 @@
 import type { SwingChecks } from '../../../render/rig/swingChecks';
 import { FLOOR_DECALS } from './poses';
+import { BATON_TIP } from './props';
 
 /**
  * Grounded clips checked frame by frame: his attacks, grabs and throws, specials, dodges, shield, crouch, Final
@@ -93,8 +94,7 @@ export const swingChecks: SwingChecks = {
   ground: SWINGS,
   air: AIR,
   props: ['baton', 'sack', 'gun'],
-  /** The baton's tip, as `tipOf` in poses.ts. */
-  tips: { baton: 7.5 },
+  tips: { baton: BATON_TIP },
   decals: [...FLOOR_DECALS, ...Object.keys(SCENE_FLOOR)],
   cuts: [
     {

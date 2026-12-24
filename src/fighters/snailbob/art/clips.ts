@@ -3,7 +3,7 @@ import { retimeClip } from '../../../render/rig/timing';
 import { LEDGE_ATTACK } from '../../../sim/constants';
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
 import { lazy } from './draw';
-import { aging, emerging, planted, trailing, type Span } from './motion';
+import { aging, emerging, lit, planted, trailing, type Span } from './motion';
 import {
   AIR,
   BLINK,
@@ -959,7 +959,12 @@ const DUST: Record<string, [string, [number, string][]][]> = {
   ]),
 };
 
-/** A keyed clip as it plays: its dust aged, his shell and stalks trailing him, and his weight on the floor. */
+/** Clips that turn him over and over. Their light turns with him, or it would jump at every quarter turn. */
+const ROLLING = new Set(['tumble']);
+/** Clips that hide the gloss as a spin does, but only turn his shell part of the way round. */
+const PART_WAY = new Set(['dashAttack', 'dair']);
+
+/** A keyed clip as it plays: its dust aged, his shell and stalks trailing him, his weight on the floor and his light. */
 function finished(name: string, clip: AnimClip): AnimClip {
   let out = clip;
   for (const [slot, stages] of DUST[name] ?? []) out = aging(out, slot, stages);
@@ -967,7 +972,7 @@ function finished(name: string, clip: AnimClip): AnimClip {
     out = trailing(out, { shell: SHELL_TRAILS.has(name), exact: STALKS_STRIKE[name] ?? [] });
   if (GROUNDED[name]) out = planted(emerging(out), GROUNDED[name]);
   if (GROUNDED_FROM[name] !== undefined) out = planted(emerging(out), [[0, out.length]], GROUNDED_FROM[name]);
-  return out;
+  return ROLLING.has(name) ? out : lit(out, PART_WAY.has(name));
 }
 
 /** Every clip, finished the first time it plays: a match shows few of them. */

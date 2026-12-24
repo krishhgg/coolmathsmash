@@ -81,7 +81,7 @@ const READY = magnetAt(brace(-0.5), [HAND[0] + 0.1, HAND[1] + 0.3], TILT + 4);
 const RAISE = between(STANCE, READY, 0.5);
 const PULL = magnetAt(brace(0.6), [HAND[0] - 0.9, HAND[1] + 0.2], TILT - 4);
 const LOWER = hold(mix(brace(0), { body: { rot: 0 } }), [1.0, -5.6], 48);
-/** The magnet put away, his open hand on its way back up into his guard. */
+/** The magnet put away, his fist on its way back up into his guard. */
 const STOW = between(LOWER, STANCE, 0.35);
 
 export const magnet: Record<string, AnimClip> = {
