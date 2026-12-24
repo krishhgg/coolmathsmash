@@ -3,7 +3,7 @@ import type { Game } from '../../game';
 import { padSlots } from '../../input/gamepad';
 import { pausePrompts } from '../../session/controls';
 import { padIndex, readDevice } from '../../session/devices';
-import { MatchSession, countdownCallout, formatClock } from '../../session/match';
+import { COUNTDOWN_FRAMES, MatchSession, countdownCallout, formatClock } from '../../session/match';
 import type { Settings } from '../../session/settings';
 import { resolveMatch } from '../../session/setup';
 import type { MatchState } from '../../sim/match';
@@ -177,6 +177,7 @@ export function matchScreen(flow: Flow, game: Game, seed = newSeed()): Screen {
     el,
     enter() {
       game.newMatch(match.config);
+      game.renderer.prepareWarmup(match.config.ports);
       game.renderer.matchHud.cpus = new Set(
         match.controllers.flatMap((c, port) => (c.kind === 'cpu' ? [port] : [])),
       );
@@ -197,6 +198,7 @@ export function matchScreen(flow: Flow, game: Game, seed = newSeed()): Screen {
     leave() {
       unsubscribe();
       game.loop.stop();
+      game.renderer.stopWarmup();
       game.inputSource = null;
       game.manual = false;
       game.renderer.matchHud.cpus = new Set();
@@ -212,6 +214,10 @@ export function matchScreen(flow: Flow, game: Game, seed = newSeed()): Screen {
     },
     update(now) {
       const state = game.state;
+      if (!paused) {
+        if (session.phase === 'countdown' && state.frame < COUNTDOWN_FRAMES) game.renderer.stepWarmup(4);
+        else game.renderer.stopWarmup();
+      }
       const callout = session.phase === 'over' ? null : countdownCallout(state.frame);
       const label = callout?.label ?? null;
       if (label !== shown) {

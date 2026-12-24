@@ -412,6 +412,8 @@ export interface FighterDef {
   art?: unknown;
   /** False for forms reached only by transforming (Watergirl), so menus list only the fighter that starts. */
   selectable?: boolean;
+  /** Other fighter ids this fighter switches into outside `move.transform` (e.g. Bloxorz tipping to `bloxorz-lying`). */
+  forms?: readonly string[];
   /** Damaging terrain this fighter is unharmed by, e.g. Fireboy's ['lava'] (docs/stage-geometry.md). */
   immune?: TerrainElement[];
   /** Timed statuses this fighter's hits and scripts inflict, by name (the kind is "<id>/<name>"; src/sim/statuses.ts). */
