@@ -251,15 +251,14 @@ const stabs = [
 const twoStepBass = (symbols: string[], startBar: number, v: number) =>
   symbols.flatMap((s, i) => {
     const r = rootIn(s, 36);
-    const step6 = /m/.test(s) ? 8 : 9;
-    const step7 = /m|7/.test(s) ? 10 : 11;
+    const third = /m/.test(s) ? 3 : 4;
     return [
       { t: at(startBar + i), d: 0.85, n: r, v },
-      { t: at(startBar + i) + 1, d: 0.45, n: r + 7, v: v * 0.76 },
-      { t: at(startBar + i) + 1.5, d: 0.45, n: r + 12, v: v * 0.82 },
+      { t: at(startBar + i) + 1, d: 0.45, n: r + third, v: v * 0.78 },
+      { t: at(startBar + i) + 1.5, d: 0.45, n: r + 7, v: v * 0.84 },
       { t: at(startBar + i) + 2, d: 0.85, n: r + 7, v: v * 0.9 },
-      { t: at(startBar + i) + 3, d: 0.45, n: r + step6, v: v * 0.78 },
-      { t: at(startBar + i) + 3.5, d: 0.45, n: r + step7, v: v * 0.82 },
+      { t: at(startBar + i) + 3, d: 0.45, n: r + 12, v: v * 0.8 },
+      { t: at(startBar + i) + 3.5, d: 0.45, n: r + 7, v: v * 0.82 },
     ];
   });
 const bassLine = humanize(

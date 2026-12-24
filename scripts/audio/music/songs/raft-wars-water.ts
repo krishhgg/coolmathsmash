@@ -18,7 +18,6 @@ import {
   accent,
   cresc,
   grid,
-  harmony,
   humanize,
   loop,
   midi,
@@ -50,11 +49,28 @@ const at = (bar: number) => bar * BAR;
 
 const OPEN = ['F', 'Dm', 'Bb', 'C7'];
 const A1 = ['F', 'Dm', 'Bb', 'C7', 'F', 'Dm', 'Gm', 'C7'];
-const A2 = ['F', 'Dm', 'Bb', 'C7', 'Bb', 'F', 'Gm', 'C7'];
+const A2 = ['F', 'Dm', 'Bb', 'C7', 'F', 'Dm', 'Gm', 'C7'];
 const B = ['Bb', 'F', 'Gm', 'C7', 'Bb', 'F', 'Gm', 'C7'];
 const C = ['Dm', 'Am', 'Bb', 'C', 'Dm', 'Bb', 'C7', 'D7'];
 const D = ['G', 'Em', 'C', 'D7', 'G', 'Em', 'Bb', 'C7'];
-const TOTAL_BARS = OPEN.length + A1.length + A2.length + B.length + C.length + D.length; // 44 bars = 62.86 s
+const ALL_CHORDS = [...OPEN, ...A1, ...A2, ...B, ...C, ...D];
+const TOTAL_BARS = ALL_CHORDS.length; // 44 bars = 62.86 s
+
+/** Harmonize each melody note down to the nearest chord tone 3-5 semitones below in the active bar's chord. */
+const chordHarm = (notes: Note[], scaleVel: number, octShift = 0): Note[] =>
+  notes.map((note) => {
+    const bar = Math.max(0, Math.min(ALL_CHORDS.length - 1, Math.floor(note.t / BAR)));
+    const pcs = new Set(voice(ALL_CHORDS[bar]!, 48).map((p) => ((p % 12) + 12) % 12));
+    let target = note.n - 3;
+    for (const drop of [3, 4, 5, 2, 6, 7]) {
+      const cand = note.n - drop;
+      if (pcs.has(((cand % 12) + 12) % 12)) {
+        target = cand;
+        break;
+      }
+    }
+    return { ...note, n: target + octShift, v: note.v * scaleVel };
+  });
 
 const barsGrid = (from: number, to: number, pattern: string, n = 0) =>
   loop(grid(pattern, { start: at(from), n }), to - from, BAR);
@@ -69,7 +85,7 @@ const openStr = [
   'F5:2 A5:1 C6:1 F6:2 C6:2',
   'D6:2 A5:1 F5:1 D6:2 A5:2',
   'Bb5:2 F5:1 D5:1 Bb5:2 D6:2',
-  'C6:3 G5:1 E5:4',
+  'C6:3 G5:1 E5:2 . .',
 ].join(' ');
 
 const themeA1Str = [
@@ -80,18 +96,18 @@ const themeA1Str = [
   'A5:2 C6:1 F6:1 C6:2 A5:2',
   'D6:2 A5:1 F5:1 D6:2 F6:2',
   'D6:2 Bb5:1 G5:1 D6:2 Bb5:2',
-  'C6:3 G5:1 E5:4',
+  'C6:3 G5:1 E5:2 . .',
 ].join(' ');
 
 const themeBStr = [
   'D6:3 Bb5:1 F5:2 D6:2',
   'C6:2 A5:2 F5:2 C6:2',
   'Bb5:3 G5:1 D5:2 Bb5:2',
-  'C6:2 G5:2 E5:4',
+  'C6:2 G5:2 E5:2 . .',
   'F6:3 D6:1 Bb5:2 F6:2',
   'E6:2 C6:2 A5:2 C6:2',
   'D6:2 Bb5:2 G5:2 D6:2',
-  'C6:4 G5:4',
+  'C6:4 G5:2 . .',
 ].join(' ');
 
 const breakPanStr = [
@@ -101,7 +117,7 @@ const breakPanStr = [
   'C6:2 G5:1 E5:1 G5:2 C6:2',
 ].join(' ');
 
-const climaxTurnStr = ['D6:2 Bb5:1 F5:1 D6:2 F6:2', 'E6:2 C6:1 G5:1 C6:4'].join(' ');
+const climaxTurnStr = ['D6:2 Bb5:1 F5:1 D6:2 F6:2', 'E6:2 C6:1 G5:1 C6:2 . .'].join(' ');
 
 const openNotes = seq(openStr, { step: 0.5, start: at(0), v: 0.94 });
 const themeA1 = seq(themeA1Str, { step: 0.5, start: at(4), v: 0.96 });
@@ -134,11 +150,7 @@ const panMain = humanize(
 );
 const panHarm = humanize(
   panRoll(
-    [
-      ...harmony(themeA1, 'F', -2, 'major').map((n) => ({ ...n, v: n.v * 0.72 })),
-      ...harmony(themeA2, 'F', -2, 'major').map((n) => ({ ...n, v: n.v * 0.8 })),
-      ...harmony(climaxMain, 'G', -2, 'major').map((n) => ({ ...n, v: n.v * 0.78 })),
-    ],
+    [...chordHarm(themeA1, 0.72), ...chordHarm(themeA2, 0.8), ...chordHarm(climaxMain, 0.78)],
     1,
     1 / 6,
   ),
@@ -158,10 +170,11 @@ const [trumpetBody, trumpetFalls] = falls(humanize(hornRaw, { seed: 53, time: 0.
 const [trombBody, trombFalls] = falls(
   humanize(
     [
-      ...harmony(openNotes, 'F', -2, 'major').map((n) => ({ ...n, n: n.n - 24, v: 0.88 })),
-      ...harmony(themeA2, 'F', -2, 'major').map((n) => ({ ...n, n: n.n - 24, v: 0.92 })),
-      ...harmony(themeB, 'F', -2, 'major').map((n) => ({ ...n, n: n.n - 24, v: 0.92 })),
-      ...harmony(climaxMain, 'G', -2, 'major').map((n) => ({ ...n, n: n.n - 24, v: 0.96 })),
+      ...chordHarm(openNotes, 0.88, -12),
+      ...chordHarm(themeA2, 0.92, -12),
+      ...chordHarm(themeB, 0.92, -12),
+      ...chordHarm(climaxMain, 0.96, -12),
+      ...chordHarm(climaxTurn, 0.96, -12),
     ],
     { seed: 54, time: 0.007, vel: 0.06 },
   ),
@@ -249,8 +262,7 @@ const walkSka = (symbols: string[], startBar: number, v: number) =>
   symbols.flatMap((s, i) => {
     const r = rootIn(s, 36);
     const third = /m/.test(s) ? 3 : 4;
-    const sixth = /m/.test(s) ? 8 : 9;
-    const pat = [r, r + third, r + 7, r + sixth, r + 12, r + sixth, r + 7, r + third];
+    const pat = [r, r + third, r + 7, r + 12, r + 7, r + third, r + 7, r + third];
     return pat.map((n, k) => ({ t: at(startBar + i) + k * 0.5, d: 0.42, n, v: k % 2 === 0 ? v : v * 0.82 }));
   });
 const calypsoBass = (symbols: string[], startBar: number, v: number) =>

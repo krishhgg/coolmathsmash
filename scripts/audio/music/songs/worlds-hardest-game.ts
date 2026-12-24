@@ -57,10 +57,10 @@ const rise = (bar: number, beats: number, v: number) => [{ t: at(bar) - beats, d
 // ---------------------------------------------------------------- melodies (verified original)
 
 const openStr = [
-  'C5:3 G5:3 Eb5:2 D5:2 C5:2 Bb4:2 G4:2',
-  'Ab4:3 Eb5:3 C5:2 Bb4:3 F5:3 D5:2',
+  'C5:3 G5:3 Eb5:2 D5:2 C5:2 G5:2 Eb5:2',
+  'Ab4:3 Eb5:3 C5:2 Eb5:2 Ab5:2 Eb5:2 C5:2',
+  'Bb4:3 F5:3 D5:2 F5:2 Bb5:2 F5:2 D5:2',
   'G5:2 B4:2 D5:2 F5:2 G5:2 D5:2 B4:2 G4:2',
-  'C5:3 G5:3 Eb5:2 D5:2 C5:2 G5:4',
 ].join(' ');
 
 const themeA1Str = [
@@ -86,10 +86,10 @@ const themeBStr = [
 ].join(' ');
 
 const ghostStr = [
-  'G5:3 Eb5:3 C5:2 . . . . . . . .',
-  'Eb5:3 C5:3 Ab4:2 G5:4 F5:4',
+  'Eb5:3 C5:3 Ab4:2 . . . . . . . .',
   'F5:3 D5:3 Bb4:2 . . . . . . . .',
-  'B4:3 D5:3 G5:2 F5:2 D5:2 B4:2 G4:2',
+  'G5:3 Eb5:3 C5:2 . . . . . . . .',
+  'C5:3 Eb5:3 G5:2 F5:2 Eb5:2 D5:2 C5:2',
 ].join(' ');
 
 const climaxTurnStr = ['Bb5:3 F5:3 D5:2 Bb5:2 A5:2 G5:2 F5:2', 'G5:3 D5:3 B4:2 F5:2 D5:2 B4:2 G4:2'].join(
@@ -314,7 +314,7 @@ const hatNotes = accent([
 ]);
 const openHatNotes = [...barsGrid(0, 28, '..x...x...x...x.'), ...barsGrid(36, 45, '..x...x...x...x.')];
 const tomNotes = [
-  ...seq('G3 E3 C3 G2', { step: 0.25, start: at(3) + 3, v: 0.94 }),
+  ...seq('G3 Eb3 C3 G2', { step: 0.25, start: at(3) + 3, v: 0.94 }),
   ...seq('G3 G3 Eb3 Eb3 C3 C3 G2 G2', { step: 0.25, start: at(19) + 2, v: 0.95 }),
   ...seq('A3 A3 F3 F3 D3 D3 A2 A2', { step: 0.25, start: at(35) + 2, v: 1 }),
   ...seq('A3 A3 G3 F3 Eb3 D3 C3 G2', { step: 0.25, start: at(45) + 2, v: 1 }),
