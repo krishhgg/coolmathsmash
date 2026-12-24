@@ -1,5 +1,5 @@
 import type { PathShape } from '../../../render/rig/types';
-import { fill, linear, modelled, ring, strips, taper, type Tone } from './light';
+import { fill, linear, modelled, placed, ring, strips, taper, type Tone } from './light';
 import { ellipse, poly, smooth, type P } from './shapes';
 
 /**
@@ -409,6 +409,54 @@ const FIERCE_BROWS = [
   ...brow([1.95, -3.96], [3.5, -4.86], 0.02, 0.54),
 ];
 
+/** Turns shapes `deg` degrees about (x, y), then drops them by `dy`. */
+const tipped =
+  (deg: number, x: number, y: number, dy: number) =>
+  (shapes: PathShape[]): PathShape[] => {
+    const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+    return placed(shapes, { a: c, b: s, c: -s, d: c, tx: x - c * x + s * y, ty: y - s * x - c * y + dy });
+  };
+
+/** A swirl on the lens round (x, y), for a head that is still spinning. */
+const swirl = (x: number, y: number, r: number): PathShape =>
+  fill(
+    taper(
+      Array.from({ length: 11 }, (_, i): P => {
+        const [a, k] = [i * 1.05 + x, r * (1 - i / 11.5)];
+        return [x + Math.cos(a) * k, y + Math.sin(a) * k * 0.78];
+      }),
+      0.26,
+      0.35,
+    ),
+    'teeth',
+  );
+
+/** Square, clenched teeth inside a snarl. */
+const SNARL: P[] = [
+  [-0.35, -1.0, 0.4],
+  [0.35, -1.32],
+  [1.5, -1.22],
+  [2.6, -1.34],
+  [3.08, -0.98, 0.4],
+  [2.86, -0.3],
+  [2.2, 0.04],
+  [1.4, -0.06],
+  [0.55, 0.06],
+  [-0.12, -0.32],
+];
+const snarlTeeth: P[] = [
+  [-0.08, -0.94, 0.3],
+  [0.42, -1.16],
+  [1.5, -1.07],
+  [2.52, -1.18],
+  [2.84, -0.92, 0.3],
+  [2.66, -0.4],
+  [2.14, -0.12],
+  [1.4, -0.21],
+  [0.62, -0.1],
+  [0.1, -0.4],
+];
+
 /** The expressions, by symbol name. `grit`, his resting face, is the cocky grin. */
 const EXPRESSIONS: Record<string, Expression> = {
   grit: { brows: COCKY_BROWS, mouth: grinMouth },
@@ -449,6 +497,120 @@ const EXPRESSIONS: Record<string, Expression> = {
         ),
       ],
     ),
+  },
+  effort: {
+    drop: 0.12,
+    brows: FIERCE_BROWS,
+    mouth: [
+      ...maw(SNARL, [
+        teeth(snarlTeeth),
+        fill(
+          taper(
+            [
+              [-0.02, -0.66],
+              [1.4, -0.62],
+              [2.76, -0.68],
+            ],
+            0.1,
+          ),
+          'skinLine',
+        ),
+        ...[0.45, 1.1, 1.75, 2.35].map((x) =>
+          fill(
+            taper(
+              [
+                [x, -1.1],
+                [x + 0.02, -0.18],
+              ],
+              0.08,
+            ),
+            'teethLo',
+          ),
+        ),
+      ]),
+      // The cheek bunched up beside the snarl.
+      fill(
+        taper(
+          [
+            [-0.42, -1.78],
+            [-0.82, -1.2],
+            [-0.52, -0.55],
+          ],
+          0.2,
+        ),
+        'skinLine',
+      ),
+    ],
+  },
+  uneasy: {
+    brows: [...brow([0.85, -4.85], [-1.15, -4.3], 0.16, 0.46), ...brow([1.95, -4.8], [3.3, -4.3], 0.1, 0.42)],
+    mouth: maw(
+      [
+        [-0.1, -0.55, 0.4],
+        [0.6, -1.2],
+        [1.5, -1.36],
+        [2.4, -1.2],
+        [2.95, -0.6, 0.4],
+        [2.3, -0.52],
+        [1.5, -0.66],
+        [0.6, -0.48],
+      ],
+      [
+        teeth([
+          [0.2, -0.68, 0.3],
+          [0.7, -1.06],
+          [1.5, -1.2],
+          [2.3, -1.06],
+          [2.7, -0.7, 0.3],
+          [1.5, -0.8],
+        ]),
+      ],
+    ),
+  },
+  dazed: {
+    drop: 0.3,
+    slide: 0.12,
+    brows: [
+      ...brow([0.85, -4.75], [-1.15, -4.3], 0.3, 0.46),
+      ...brow([1.95, -4.35], [3.25, -4.5], 0.3, 0.42),
+    ],
+    slip: tipped(5, 1, -3.4, 0.12),
+    over: [swirl(0.15, -3.22, 0.62), swirl(2.5, -3.26, 0.56)],
+    mouth: [
+      ...maw(
+        [
+          [0.05, -0.95, 0.5],
+          [0.9, -1.15],
+          [1.7, -0.98],
+          [2.6, -1.12, 0.5],
+          [2.45, -0.3],
+          [1.7, 0.18],
+          [0.7, 0.06],
+        ],
+        [],
+      ),
+      // The tongue lolls out over his lip.
+      ...modelled(
+        smooth([
+          [1.15, -0.5, 0.4],
+          [2.2, -0.5, 0.4],
+          [2.42, 0.2],
+          [2.12, 0.82],
+          [1.52, 0.8],
+          [1.22, 0.2],
+        ]),
+        {
+          line: 'skinLine',
+          base: 'tongue',
+          shade: 'tongue',
+          deep: 'tongue',
+          light: 'tongue',
+          rim: 'tongue',
+        },
+        [0.1, 0.16],
+        { shade: 0.1 },
+      ),
+    ],
   },
   smirk: {
     brows: [...brow([0.95, -4.5], [-1.15, -4.5], 0.5, 0.48), ...brow([1.95, -4.16], [3.3, -4.5], 0.0, 0.46)],
@@ -493,6 +655,8 @@ const EXPRESSIONS: Record<string, Expression> = {
   hurt: {
     drop: 0.25,
     slide: -0.25,
+    // The hit knocks his shades askew.
+    slip: tipped(-7, 1, -3.4, 0.1),
     brows: [
       ...brow([0.85, -4.72], [-1.15, -4.2], 0.1, 0.46),
       ...brow([1.95, -4.62], [3.25, -4.2], 0.06, 0.42),

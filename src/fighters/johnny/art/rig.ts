@@ -30,7 +30,7 @@ export const rig: Rig = {
     { name: 'body', parent: 'root', x: 0, y: -8.5 },
     { name: 'hip', parent: 'body', x: 0.4, y: 4.5 },
     { name: 'torso', parent: 'hip', x: 0, y: 0 },
-    { name: 'neck', parent: 'torso', x: 0.2, y: -6.6 },
+    { name: 'neck', parent: 'torso', x: 0.2, y: -6.4 },
     { name: 'head', parent: 'neck', x: 0, y: 0 },
     { name: 'face', parent: 'head', x: 0, y: 0 },
     { name: 'hair', parent: 'head', x: HAIR_AT[0], y: HAIR_AT[1] },

@@ -473,6 +473,8 @@ export const GRIT = { face: 'grit' };
 export const SHOUT = { face: 'shout' };
 export const SMIRK = { face: 'smirk' };
 export const HURT = { face: 'hurt' };
+export const UNEASY = { face: 'uneasy' };
+export const DAZED = { face: 'dazed' };
 
 export const FIST_F = { foreF: 'fist', foreFLine: 'fistLine' };
 export const FIST_B = { foreB: 'fistFar', foreBLine: 'fistFarLine' };
@@ -517,14 +519,14 @@ export const FRONT_LEG_IN_FRONT = above('torso', ['thighFLine', 'shinFLine', 'th
 export const STANCE = hands(
   mix(
     feet(
-      { hip: { x: -0.2, y: 0.25 }, body: { rot: -2 }, torso: { rot: -3 }, neck: { rot: 4 } },
+      { hip: { x: -0.2, y: 0.35 }, body: { rot: -2 }, torso: { rot: -3 }, neck: { rot: 4 } },
       [3.2, 0],
       [-2.4, 0],
     ),
     { footF: { sx: -1 } },
   ),
-  [6.6, -9.3],
-  [-3.1, -5.9],
+  [5.25, -8.9],
+  [-2.55, -6.05],
   -1,
   -1,
 );
