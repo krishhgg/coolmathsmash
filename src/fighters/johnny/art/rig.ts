@@ -2,6 +2,7 @@ import type { Rig, Slot } from '../../../render/rig/types';
 import { torso } from './body';
 import { BURST_LOOP, burstSymbols } from './burst';
 import { coinSymbols } from './coins';
+import { chests } from './emblems';
 import { CURL_AT, HAIR_AT, faces, hair, head } from './head';
 import { FORE_ARM, SHIN, THIGH, UPPER_ARM, limbs } from './parts';
 import { strikeFx, strikeLoops } from './strikeFx';
@@ -80,6 +81,7 @@ export const rig: Rig = {
     curlLine: hair.curlLine,
     curl: hair.curl,
     torso: torso(true),
+    ...chests,
     ...limbs,
     ...strikeFx,
     ...strikeLoops,
