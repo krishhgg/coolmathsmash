@@ -410,9 +410,10 @@ export const effects: Record<string, ArtSymbol> = {
     fill(DROP, 'sweat'),
     fill(ellipse(-0.24, 0.32, 0.17, 0.3, 14), 'shine'),
   ],
+  // The lips' ink, as wide as the ball's: the fill below comes 0.13 back out into it.
   biteInk: [fill(blob(grown(LIPS, 0.46)), 'line')],
   bite: [
-    fill(blob(LIPS), 'body'),
+    fill(blob(grown(LIPS, 0.13)), 'body'),
     // The underside of the lower lip, and the light on the upper one.
     fill(
       brush(

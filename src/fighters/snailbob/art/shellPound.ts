@@ -54,13 +54,13 @@ const LAND_FAF = 55;
 const PEEK = IN_SHELL;
 const SHUT = { ...IN_SHELL, lip: 'lipHole' };
 /** The drop: stretched tall and thin, fall lines streaming off the top of the shell. */
-const DROP_POSE: Pose = mix(ball(0, 0.86, 1.16), { fx1: at(0, -10.9, 0, [1.25, 1.4]) });
+const DROP_POSE: Pose = mix(ball(0, 0.86, 1.16), { fx1: at(0, -9.0, 0, [1.2, 1.4]) });
 const DROPPING = { ...SHUT, fx1: 'fallLines' };
 /**
  * The scoop: a smear sweeping up off the front of the shell over the rising hit's boxes. It keeps its place until it
  * is hidden, so it never swings under him on the way out.
  */
-const SCOOP: Pose = { fx1: at(2.4, -3.4, -38, [1.35, 1.25]) };
+const SCOOP: Pose = { fx1: at(1.6, -5.6, 4, 1.1) };
 /** Pulling in: the neck and stalks shrink towards the shell. */
 const PULL_IN: Pose = mix(CROUCH, { neck: { rot: -18, sy: 0.6 } }, stalks(-30, 20, -20, 20, 0.45));
 
@@ -87,11 +87,11 @@ const downB: AnimClip = {
     key(HOP - 1, ball(-10, 1.2, 0.8, 0, -0.9), { ease: 'in' }),
     key(HOP, mix(ball(20, 0.9, 1.14, 0, 1.0), SCOOP, { fx4: at(-3.6, 0, 0, 0.9) }), {
       ease: 'out',
-      swaps: { ...SHUT, fx1: 'sideSmear', fxBack: 'dust' },
+      swaps: { ...SHUT, fx1: 'scoopSmear', fxBack: 'dust' },
     }),
     key(12, mix(ball(32, 0.93, 1.1, 0, 0.6), SCOOP), {
       ease: 'linear',
-      swaps: { ...SHUT, fx1: 'sideSmear' },
+      swaps: { ...SHUT, fx1: 'scoopSmear' },
     }),
     key(13, mix(ball(50, 0.96, 1.06), SCOOP), { ease: 'linear', swaps: SPINNING }),
     key(17, ball(170), { ease: 'linear' }),
