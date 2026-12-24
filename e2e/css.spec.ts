@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /** Tile names and player panels the Ready to fight banner overlaps (KRI-44: it used to hide the second row). */
 const underBanner = (page: Page) =>
@@ -56,6 +56,15 @@ test('character select: pick, join a second keyboard as P2, add and remove a CPU
   expect(errors).toEqual([]);
 });
 
+/** What a path is filled with: its colour, or its gradient's colours, because each icon has its own gradient ids. */
+const paintOf = (path: Locator) =>
+  path.evaluate((p) => {
+    const fill = p.getAttribute('fill')!;
+    const id = /^url\(#(.+)\)$/.exec(fill)?.[1];
+    if (!id) return fill;
+    return [...document.getElementById(id)!.children].map((stop) => stop.getAttribute('stop-color')).join(' ');
+  });
+
 test('Fireboy shows the chosen colour and fits above his name in every panel size', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
@@ -66,10 +75,11 @@ test('Fireboy shows the chosen colour and fits above his name in every panel siz
   await tile.click();
   const panel = page.locator('.css-panel').first();
   const flame = panel.locator('.css-panel-portrait path').first();
-  const red = await flame.getAttribute('fill');
+  const red = await paintOf(flame);
+  expect(red).toMatch(/^#[0-9a-f]{6}( #[0-9a-f]{6})*$/);
   await page.locator('[data-key="panel:0:next"]').click();
-  await expect(flame).not.toHaveAttribute('fill', red!);
-  await expect(tile.locator('path').first()).toHaveAttribute('fill', red!);
+  await expect.poll(() => paintOf(flame)).not.toBe(red);
+  await expect.poll(() => paintOf(tile.locator('path').first())).toBe(red);
   for (const count of [2, 3, 4]) {
     if (count > 2) await page.locator('.css-add').click();
     await expect(page.locator('.css-panel')).toHaveCount(count);
