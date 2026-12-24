@@ -8,16 +8,17 @@ import { GAZE, NOSE } from './face';
 import { flat, type V3 } from './model';
 import { moved } from './move';
 import { BODY, rig } from './rig';
-import { cabinName, eyesName, hullName, jawName, level, mouthName, tyreName, wingsName } from './views';
+import { YAW, cabinName, eyesName, hullName, jawName, level, mouthName, tyreName, wingsName } from './views';
 
 /**
- * His portrait, for the HUD card, the stocks and the menus: turned further to the viewer than he parks, wearing his
- * grin. The HUD's SVG reader has no transforms, so each part is moved into place here, path by path.
+ * His portrait, for the HUD card, the stocks and the menus: parked, with his head turned to the viewer and his grin on.
+ * It is a wide picture, which the select screen counts on. The HUD's SVG reader has no transforms, so each part is moved
+ * into place here, path by path.
  */
-const TURN = 54;
+const TURN = YAW;
 const HEAD = 63;
-/** The cabin sits a little high, so the bonnet leaves his eyes clear. */
-const UP = 0.45;
+/** The cabin sits a touch high, so the bonnet leaves his eyes clear. */
+const UP = 0.1;
 
 /** Shapes smaller than this across are left out: a stock icon is about 26 pixels wide. */
 const SPECK = 0.62;
