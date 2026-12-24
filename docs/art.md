@@ -49,11 +49,13 @@ rig point `(6, -6)`.
   layer: `swaps` (slot -> symbol, or `null` to hide) and `z` (slot -> draw order; slot _i_ draws at _i_, so
   2.5 sits between slots 2 and 3) hold until a later key changes them, and `swaps: {}` returns to the clip's
   own swaps. A key without `pose` only changes symbols, like a keyframe on the symbol layer.
-- **Palettes** map keys to colours. `default` is the fighter's main look; alternates (the mannequin's `light`,
+- **Palettes** map keys to colours. `default` is the fighter's main look; alternates (Fireboy's `light`,
   `ice`, `crystal` and `twin`) dress other ports.
 - **Costume swaps** (`costumeSwaps`: palette name -> slot -> symbol, or `null`) replace slot defaults for one
   costume, below clip and key swaps, so a costume can wear a hat the others don't (The Duck's `crown`).
-- `icon` is a standalone SVG string for stock icons and portraits, `projectiles` holds props such as the
+- `icon` is a standalone SVG string for stock icons and portraits. Optional `costumeIcons` map costume names
+  to portraits for the player panels, match HUD and results.
+- `projectiles` holds props such as the
   fireball (`PropArt { symbols, symbol, scale, preview }`), and `ledgeGrip` is the rig point the ledge's top
   corner should touch while hanging. `preview` places the prop in lab sheets of the move that spawns it: on
   clip frame `frame` on it sits at (`x`, `y`) from the feet (x forward, y up), then moves `vx`, `vy` units a
@@ -251,10 +253,9 @@ Every drawing is made by hand in the rig's own path data. Nothing is traced, ext
 original game files (no SWF shapes, bitmaps, sprites or audio), and no file derived from one may be committed.
 Reference images are for looking at while drawing; they stay in the crew's handoffs, never in the repo.
 
-Until a fighter's own drawing lands, `src/fighters/fireboy/art/parts.ts` dresses Fireboy's rig as a plain
-wooden mannequin (an egg head with dot eyes, inked tube limbs, orange fire effects). A fighter's drawing replaces
-the symbols under the same names (`headFront`, `headSide`, `headUp`, the `face*` set, the limbs, `fist`,
-`mitten`, `fxBall`, `fxJet`, `fxFlame`), so the clips keep working unchanged.
+Fireboy and Watergirl share limb drawings and clips. Each supplies `headFront`, `headSide`, `headUp`, `headDown`
+and the `face*` expressions. Fireboy's flames loop on the match clock. Watergirl still uses the wooden mannequin
+head in `src/fighters/watergirl/art/parts.ts`. Their portraits use the same symbols as their idle poses.
 
 ## Authoring helpers
 

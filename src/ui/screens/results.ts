@@ -66,7 +66,11 @@ export const screen: ScreenDef = {
 
 const name = (p: PlayerResult) => getFighter(p.fighter).name;
 const portrait = (p: PlayerResult, className: string) =>
-  h('div', { class: className }, svg(fighterIcon(p.fighter) ?? SILHOUETTE_SVG));
+  h(
+    'div',
+    { class: className, data: { fighter: p.fighter } },
+    svg(fighterIcon(p.fighter, p.costume) ?? SILHOUETTE_SVG),
+  );
 const portVar = (p: PlayerResult) => (p.cpu ? '--port:var(--cpu)' : `--port:var(--p${(p.port % 4) + 1})`);
 
 /**

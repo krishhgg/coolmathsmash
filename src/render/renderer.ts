@@ -273,6 +273,7 @@ export class Renderer {
           VIEW_HEIGHT,
         ),
       })),
+      this.costumes,
     );
     this.inputDisplay.container.visible = this.overlays.inputs;
     if (this.overlays.inputs) this.inputDisplay.update(state.players);

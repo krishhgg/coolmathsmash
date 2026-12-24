@@ -1,13 +1,10 @@
 import { getFighter } from '../../fighters/registry';
+import { fighterIcon } from '../../session/roster';
 import type { MatchState } from '../../sim/match';
 import { Hud, type HudOccluder } from './hud';
 import type { HudPlayer } from './types';
 
-/** The icon SVG a fighter's art ships (`art.icon`), if any. */
-export function fighterIcon(id: string): string | undefined {
-  const art = getFighter(id).art as { icon?: unknown } | undefined;
-  return typeof art?.icon === 'string' ? art.icon : undefined;
-}
+export { fighterIcon };
 
 /**
  * The bottom damage HUD for a running match. `step` runs after every simulated frame (with the camera) and remembers
@@ -36,7 +33,7 @@ export class MatchHud {
     });
   }
 
-  players(state: MatchState): HudPlayer[] {
+  players(state: MatchState, costumes?: readonly string[]): HudPlayer[] {
     const fresh = this.config !== state.config;
     return state.fighters.map((f, i) => ({
       port: f.port,
@@ -44,14 +41,14 @@ export class MatchHud {
       damage: f.damage,
       stocks: f.stocks,
       maxStocks: state.config.stocks,
-      icon: fighterIcon(f.fighter),
+      icon: fighterIcon(f.fighter, costumes?.[f.port] ?? state.config.ports[f.port]?.costume),
       eliminated: f.action === 'out',
       cpu: this.cpus.has(i),
       hitFrame: fresh ? -1 : (this.hitFrames[i] ?? -1),
     }));
   }
 
-  update(state: MatchState, occluders: readonly HudOccluder[]): void {
-    this.hud.update(this.players(state), state.frame, occluders);
+  update(state: MatchState, occluders: readonly HudOccluder[], costumes: readonly string[]): void {
+    this.hud.update(this.players(state, costumes), state.frame, occluders);
   }
 }
