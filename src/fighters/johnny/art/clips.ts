@@ -13,6 +13,7 @@ import {
   FISTS,
   GRIT,
   GUARD,
+  HEAD_IN_FRONT,
   HURT,
   PALM_B,
   PALM_F,
@@ -374,20 +375,26 @@ const LAND_RISE = hands(
 
 /** Jump take-off: the superhero launch, far fist thrust overhead, near fist at his hip, legs trailing. */
 const RISE = aloft(
-  hands(
-    mix(AIR, {
-      body: { rot: -6, sx: 0.95, sy: 1.06 },
-      thighF: { rot: 10 },
-      shinF: { rot: 30 },
-      thighB: { rot: -6 },
-      shinB: { rot: 24 },
-      footF: { rot: 40 },
-      footB: { rot: 30 },
-    }),
-    [4.4, -16.4],
-    [-3.4, -6.4],
-    -1,
+  fist(
+    fist(
+      mix(AIR, {
+        body: { rot: -6, sx: 0.95, sy: 1.06 },
+        armB: { x: 0.7 },
+        thighF: { rot: 10 },
+        shinF: { rot: 30 },
+        thighB: { rot: -6 },
+        shinB: { rot: 24 },
+        footF: { rot: 40 },
+        footB: { rot: 30 },
+      }),
+      'B',
+      [5.6, -17.4],
+      1.45,
+    ),
+    'F',
+    [-3.2, -6.2],
     1,
+    -1,
   ),
 );
 
@@ -692,11 +699,12 @@ export const clips: Record<string, AnimClip> = {
     length: 40,
     swaps: { ...SHOUT, ...FISTS },
     keys: [
-      key(0, RISE, { ease: 'out' }),
+      key(0, RISE, { ease: 'out', z: BACK_ARM_OVER_HEAD }),
       key(16, aloft(mix(RISE, { body: { sx: 1, sy: 1, rot: -3 } })), {
         ease: 'inOut',
         swaps: { ...GRIT, ...FISTS },
       }),
+      key(26, undefined, { z: {} }),
       key(40, APEX),
     ],
   },
@@ -704,12 +712,13 @@ export const clips: Record<string, AnimClip> = {
     length: 30,
     swaps: { ...SHOUT, ...FISTS },
     keys: shortTurns([
-      key(0, DJ_OPEN, { ease: 'out' }),
+      key(0, DJ_OPEN, { ease: 'out', z: HEAD_IN_FRONT }),
       // Two drawings into the ball, the fists coming down from the V to his shins as the knees come up.
       key(4, aloft(mix(between(DJ_OPEN, BALL, 0.45), { neck: { rot: -4 }, body: { rot: 8 } })), {
         ease: 'linear',
       }),
       key(5, spun(between(DJ_OPEN, BALL, 0.72), 19), { ease: 'linear', swaps: { ...GRIT, ...FISTS } }),
+      key(6, undefined, { z: {} }),
       ...spin(() => BALL, 30, 330, 6, 14, 1),
       key(15, spun(BALL, 345), { ease: 'linear' }),
       key(17, spun(blend(BALL, SPREAD, 0.55), 360), { ease: 'linear' }),

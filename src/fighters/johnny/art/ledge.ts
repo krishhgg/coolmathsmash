@@ -193,21 +193,20 @@ function onFloorFrom(start: number, end: number, keys: Key[]): Key[] {
   return clip.keys.map((k) => ({ ...k, frame: k.frame + start }));
 }
 
-/** The ledge attack's wind-up: weight back, the far fist cocked up by his ear, the near fist out as a guard. */
+/** The ledge attack's wind-up: weight back, the far fist cocked up by his ear, the near elbow drawn back. */
 const PUNCH_WIND = fist(
   fist(
-    mix(feet({ body: { rot: -8, x: -0.6 }, hip: { y: 1.4 }, neck: { rot: 6 } }, [3.4, 0], [-2.6, 0]), {
+    mix(feet({ body: { rot: -12, x: -0.8 }, hip: { y: 1.4 }, neck: { rot: 6 } }, [3.4, 0], [-2.6, 0]), {
       footF: { sx: -1 },
     }),
     'B',
-    [0.6, -12.6],
-    1,
-    1,
+    [4.4, -12.0],
+    1.05,
   ),
   'F',
-  [3.6, -9.4],
+  [-3.8, -6.6],
   1,
-  1,
+  -1,
 );
 /** The punch: a lunge onto the front boot, the far fist driven straight out past the lip. */
 const PUNCH = fist(
@@ -218,11 +217,11 @@ const PUNCH = fist(
     1.3,
   ),
   'F',
-  [0.4, -8.8],
+  [0.2, -7.4],
   1,
   1,
 );
-const PUNCH_HIT = mix(PUNCH, { fx1: star([10.9, -9.6], 1.3), fx2: trail([4.6, -9.6], [10.4, -9.6], 1.2) });
+const PUNCH_HIT = mix(PUNCH, { fx1: star([10.9, -9.6], 1.3), fx3: trail([4.6, -9.6], [11.2, -9.6], 1.9) });
 
 export const ledge: Record<string, AnimClip> = {
   ledgeCatch: {

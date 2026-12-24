@@ -45,7 +45,10 @@ type Swaps = Record<string, string | null>;
 /** Impact star of radius `r` on rig point `at` (fx1). */
 export const star = ([x, y]: Pt, r: number, rot = 0): BonePose => ({ x, y, rot, sx: r, sy: r });
 
-/** Motion smear (fx2) whose blunt head sits on `to` and whose tail trails back to `from`, half-width `w`. */
+/**
+ * Motion smear (fx3) whose blunt head sits on `to` and whose tail trails back to `from`, half-width `w`. It is
+ * drawn behind him (`fxBack`), wider than the limb it follows, so the fist or boot stays clear in front of it.
+ */
 export function trail(from: Pt, to: Pt, w: number): BonePose {
   const rot = (Math.atan2(from[1] - to[1], from[0] - to[0]) * 180) / Math.PI;
   return { x: to[0], y: to[1], rot, sx: Math.hypot(from[0] - to[0], from[1] - to[1]), sy: w };
@@ -63,7 +66,7 @@ const swing = ([x, y]: Pt, r: number, deg: number, flip = false): BonePose => ({
 /** A leg folded short under the hip while it swings from one side of the body to the other, passing in front. */
 const pass = (pose: Pose, side: 'B' | 'F', ankle: Pt) => tuck(pose, side, ankle, 20, 0.55);
 
-export const HIT = { fx1: 'impact', fx2: 'smear' };
+export const HIT = { fx1: 'impact', fxBack: 'smear' };
 
 /** Holds `pose` from `from` to `to` (the active window), with the strike's swaps and draw order. */
 function strike(
@@ -96,7 +99,7 @@ const JAB_WIND = fist(
 );
 const JAB_BASE = feet({ body: { rot: 9, x: 0.8 }, hip: { y: 0.4 } }, [3.4, 0], [-2.0, 0]);
 const JAB = fist(fist(JAB_BASE, 'B', [7.4, -10.1], 1.1), 'F', [0.4, -7.9], 1, 1);
-const JAB_HIT = mix(JAB, { fx1: star([7.5, -10], 1.1), fx2: trail([4.6, -10.0], [7.0, -10.0], 0.9) });
+const JAB_HIT = mix(JAB, { fx1: star([7.5, -10], 1.1), fx3: trail([4.6, -10.0], [7.8, -10.0], 1.4) });
 
 // --- Jab 2: One-Two's second punch, a straight right thrown across the body. ----------------------------
 const JAB2_WIND = fist(
@@ -109,26 +112,26 @@ const JAB2_WIND = fist(
 const JAB2 = fist(
   fist(feet({ body: { rot: 14, x: 1.6 }, hip: { y: 0.5 } }, [4.2, 0], [-1.8, 0]), 'B', [3.2, -10.6]),
   'F',
-  [7.8, -10.0],
-  1.5,
+  [9.0, -9.8],
+  1.75,
   1,
 );
-const JAB2_HIT = mix(JAB2, { fx1: star([8.2, -10], 1.1), fx2: trail([3.0, -10.0], [7.6, -10.0], 1.0) });
+const JAB2_HIT = mix(JAB2, { fx1: star([8.2, -10], 1.1), fx3: trail([3.0, -10.0], [8.4, -10.0], 1.6) });
 
 // --- Jab 3: the Rush, fists traded at chest height (frames 3, 6, 9, 12), then a finishing far-hand punch. ---
 const RUSH = feet({ body: { rot: 10, x: 1.2 }, hip: { y: 0.6 } }, [4.0, 0], [-2.0, 0]);
 /** Both fists pulled in: the flurry starts and restarts here, so frame 14 flows back into frame 1. */
 const RUSH_PULL = mix(fist(fist(RUSH, 'B', [4.8, -9.6]), 'F', [1.4, -8.0], 1, 1), {
   fx1: star([7.0, -10], 0.3),
-  fx2: trail([2.0, -10.0], [5.0, -10.0], 0.6),
+  fx3: trail([2.0, -10.0], [5.8, -10.0], 0.9),
 });
 /** One flurry punch: the far fist (`far`) or the near one out to `y`, the other pulled back. */
 const rushPunch = (far: boolean, y: number) =>
   mix(
     far
       ? fist(fist(RUSH, 'B', [8.6, y], 1.2), 'F', [1.4, -8.0], 1, 1)
-      : fist(fist(RUSH, 'B', [4.0, -10.8]), 'F', [8.2, y], 1.5, 1),
-    { fx1: star([8.8, y], 1.2), fx2: trail([3.0, y], [8.4, y], 1.4) },
+      : fist(fist(RUSH, 'B', [4.0, -10.8]), 'F', [9.2, y + 0.2], 1.75, 1),
+    { fx1: star([8.8, y], 1.2), fx3: trail([1.0, y], [9.0, y], 2.2) },
   );
 const RUSH_END_WIND = fist(
   fist(feet({ body: { rot: -12, x: -0.6 }, hip: { y: 0.6 } }, [3.4, 0], [-2.6, 0]), 'B', [3.4, -10.4]),
@@ -140,13 +143,13 @@ const RUSH_END_WIND = fist(
 const RUSH_END = fist(
   fist(feet({ body: { rot: 18, x: 2.6 }, hip: { y: 0.7 } }, [6.0, 0], [-2.0, 0]), 'B', [9.8, -10.0], 1.4),
   'F',
-  [0.8, -8.8],
+  [0.4, -7.2],
   1,
   1,
 );
 const RUSH_END_HIT = mix(RUSH_END, {
   fx1: star([10, -10], 1.9),
-  fx2: trail([4.4, -10.0], [9.6, -10.0], 1.7),
+  fx3: trail([4.4, -10.0], [10.4, -10.0], 2.6),
 });
 
 // --- Ftilt: Hero Kick, a chambered side kick at chest height with the near leg. ---------------------------
@@ -159,7 +162,7 @@ const KICK_BASE = fist(
 );
 const FTILT_CHAMBER = leg(KICK_BASE, 'F', [4.4, -7.4], -50, 1.0);
 const FTILT = leg(KICK_BASE, 'F', [8.7, -8.1], -6, 1.55);
-const FTILT_HIT = mix(FTILT, { fx1: star([11, -8], 1.3), fx2: trail([3.0, -8.2], [10.6, -8.0], 1.4) });
+const FTILT_HIT = mix(FTILT, { fx1: star([11, -8], 1.3), fx3: trail([3.0, -8.2], [11.4, -8.0], 2.2) });
 
 // --- Utilt: Axe Kick, the near leg swung up over his head and chopped down in front. ----------------------
 const AXE_BASE = fist(
@@ -171,7 +174,7 @@ const AXE_BASE = fist(
 );
 const UTILT_UP = leg(AXE_BASE, 'F', [6.0, -12.4], -100, 1.55);
 const UTILT = leg(AXE_BASE, 'F', [7.8, -10.4], -50, 1.55);
-const UTILT_HIT = mix(UTILT, { fx1: star([9, -10], 1.3), fx2: trail([5.2, -19.6], [9.2, -9.6], 1.5) });
+const UTILT_HIT = mix(UTILT, { fx1: star([9, -10], 1.3), fx3: trail([5.2, -19.6], [9.2, -9.6], 2.3) });
 
 // --- Dtilt: Low Kick, a sprawled shin kick along the floor. -----------------------------------------------
 const LOW = fist(
@@ -186,7 +189,7 @@ const LOW = fist(
   1,
 );
 const DTILT = leg(LOW, 'B', [8.9, -1.3], 0, 1.45);
-const DTILT_HIT = mix(DTILT, { fx1: star([11, -2.5], 1.3), fx2: trail([4.4, -2.4], [10.6, -2.5], 1.3) });
+const DTILT_HIT = mix(DTILT, { fx1: star([11, -2.5], 1.3), fx3: trail([4.4, -2.4], [11.4, -2.5], 2.0) });
 
 // --- Dash attack: Speed-Upgrade Shoulder, a running shoulder charge. --------------------------------------
 const SHOULDER = fist(
@@ -196,7 +199,7 @@ const SHOULDER = fist(
   1,
   1,
 );
-const DASH_HIT = mix(SHOULDER, { fx1: star([6.6, -9.4], 1.0), fx3: trail([-3.0, -9.2], [6.0, -9.2], 2.4) });
+const DASH_HIT = mix(SHOULDER, { fx1: star([7.6, -7.6], 1.3), fx3: trail([-7.0, -8.6], [6.4, -8.8], 3.4) });
 
 // --- Fsmash: Power Punch, the attack-power upgrade wound up into one huge straight punch. -----------------
 const PUNCH_WIND = fist(
@@ -212,8 +215,8 @@ const PUNCH_WIND = fist(
   -1,
 );
 const PUNCH_BASE = feet({ body: { rot: 18, x: 2.6 }, hip: { y: 0.7 } }, [6.0, 0], [-2.0, 0]);
-const FSMASH = fist(fist(PUNCH_BASE, 'B', [12.0, -10.0], 1.4), 'F', [0.8, -8.8], 1, 1);
-const FSMASH_HIT = mix(FSMASH, { fx1: star([13, -10], 2.0), fx2: trail([4.6, -10.0], [12.4, -10.0], 1.8) });
+const FSMASH = fist(fist(PUNCH_BASE, 'B', [12.0, -10.0], 1.4), 'F', [0.4, -7.2], 1, 1);
+const FSMASH_HIT = mix(FSMASH, { fx1: star([13, -10], 2.0), fx3: trail([4.6, -10.0], [13.2, -10.0], 2.8) });
 
 // --- Usmash: Double Uppercut, a rising near fist, then the far fist driven up overhead. ------------------
 const LOW_WIND = fist(
@@ -224,11 +227,11 @@ const LOW_WIND = fist(
   1,
 );
 const UP1 = fist(
-  fist(feet({ body: { rot: -4, x: 0.6 }, hip: { y: 0.6 } }, [3.0, 0], [-2.0, 0]), 'F', [5.6, -10.4], 1.15, 1),
+  fist(feet({ body: { rot: 3, x: 1.2 }, hip: { y: 0.6 } }, [3.4, 0], [-2.0, 0]), 'F', [7.9, -11.6], 1.6, 1),
   'B',
   [4.6, -7.0],
 );
-const UP1_HIT = mix(UP1, { fx1: star([6, -10], 1.2), fx2: trail([4.6, -5.0], [5.9, -10.2], 1.1) });
+const UP1_HIT = mix(UP1, { fx1: star([7.9, -12.6], 1.4), fx3: trail([4.6, -5.0], [6.1, -11.0], 1.7) });
 const UP2 = fist(
   fist(
     feet(
@@ -256,7 +259,7 @@ const SWEEP_BASE = fist(
   1,
 );
 const DSMASH_1 = leg(SWEEP_BASE, 'F', [8.9, -1.6], 4, 1.6);
-const DSMASH_1_HIT = mix(DSMASH_1, { fx1: star([11, -3], 1.4), fx2: trail([4.0, -2.8], [10.7, -3.0], 1.4) });
+const DSMASH_1_HIT = mix(DSMASH_1, { fx1: star([11, -3], 1.4), fx3: trail([4.0, -2.8], [11.5, -3.0], 2.2) });
 /**
  * The near leg folded under him on its way back to the stance after the second sweep, the knee bowed out as in the
  * stance it steps into.
@@ -267,17 +270,17 @@ const SWEEP_2 = tuck(SWEEP_BASE, 'F', [3.2, -0.55], 0);
 const DSMASH_2 = mix(leg(SWEEP_2, 'B', [-8.9, -1.6], 184, 1.6, -1), { footB: { sy: -1 } });
 const DSMASH_2_HIT = mix(DSMASH_2, {
   fx1: star([-11, -3], 1.4),
-  fx2: trail([-4.0, -2.8], [-10.7, -3.0], 1.4),
+  fx3: trail([-4.0, -2.8], [-11.5, -3.0], 2.2),
 });
 
 // --- Aerials. ----------------------------------------------------------------------------------------------
 export const AIR_GUARD = fist(fist(AIR, 'B', [6.0, -9.4]), 'F', [1.5, -7.6], 1, 1);
 /** Nair: Double Kick, the near boot then the far one. */
 const NAIR_1 = leg(mix(AIR_GUARD, { body: { rot: -10 } }), 'F', [4.6, -7.4], -8, 1.25);
-const NAIR_1_HIT = mix(NAIR_1, { fx1: star([5.4, -8], 1.2), fx2: trail([1.0, -6.8], [5.0, -8.0], 1.2) });
+const NAIR_1_HIT = mix(NAIR_1, { fx1: star([5.4, -8], 1.2), fx3: trail([1.0, -6.8], [5.8, -8.2], 1.9) });
 /** The far kick: the leg driven out straight at the target, unstretched. */
 const NAIR_2 = leg(mix(AIR_GUARD, { body: { rot: -14 } }), 'B', [4.8, -7.8], -4);
-const NAIR_2_HIT = mix(NAIR_2, { fx1: star([6.4, -8], 1.3), fx2: trail([1.6, -7.2], [6.0, -8.0], 1.3) });
+const NAIR_2_HIT = mix(NAIR_2, { fx1: star([6.4, -8], 1.3), fx3: trail([1.6, -7.2], [6.8, -8.1], 2.0) });
 
 /** Fair: The Knee, the far knee thrown forward with his whole weight behind it. */
 const KNEE_BASE = fist(
@@ -293,7 +296,7 @@ const KNEE_WIND = mix(KNEE_BASE, {
   body: { rot: 4, x: 1.0, y: -1.8 },
 });
 const KNEE = mix(KNEE_BASE, { thighB: { rot: -114, sy: 1.35 }, shinB: { rot: 124 } });
-const KNEE_HIT = mix(KNEE, { fx1: star([8.2, -7], 1.0), fx2: trail([3.0, -6.6], [7.6, -7.0], 1.3) });
+const KNEE_HIT = mix(KNEE, { fx1: star([8.2, -7], 1.0), fx3: trail([3.0, -6.6], [8.4, -7.1], 2.0) });
 
 /** Bair: Backhand, the near fist swung round behind him. */
 const BACKHAND = fist(
@@ -301,7 +304,7 @@ const BACKHAND = fist(
   'B',
   [3.4, -8.0],
 );
-const BAIR_HIT = mix(BACKHAND, { fx1: star([-10, -9], 1.2), fx2: trail([-4.2, -12.6], [-9.6, -9.1], 1.3) });
+const BAIR_HIT = mix(BACKHAND, { fx1: star([-10, -9], 1.2), fx3: trail([-4.2, -12.6], [-10.3, -8.7], 2.0) });
 
 /** Uair: Flip Kick, a quick backflip that swings both boots overhead. */
 const FLIP = fist(
@@ -353,7 +356,7 @@ const STOMP = fist(
   1,
   1,
 );
-const STOMP_HIT = mix(STOMP, { fx1: star([1, 0.4], 1.3), fx2: trail([1.0, -6.0], [1.0, 0.2], 1.6) });
+const STOMP_HIT = mix(STOMP, { fx1: star([1, 0.4], 1.3), fx3: trail([1.0, -6.0], [1.0, 0.2], 2.5) });
 
 // --- Getup attack: flat on his back, he sits up kicking in front, then sweeps behind. ----------------------
 const SIT = hands(
@@ -367,36 +370,36 @@ const ROLL_UP = hands(
   [-0.2, -4.4],
 );
 const GETUP_1 = leg(SIT, 'F', [8.6, -2.6], 0, 1.6);
-const GETUP_1_HIT = mix(GETUP_1, { fx1: star([9, -3], 1.4), fx2: trail([3.6, -2.8], [8.8, -3.0], 1.4) });
+const GETUP_1_HIT = mix(GETUP_1, { fx1: star([9, -3], 1.4), fx3: trail([3.6, -2.8], [9.6, -3.0], 2.2) });
 const SIT_2 = hands(
   tuck(tuck({ body: { rot: 10, x: 0.6 }, hip: { y: 2.6 } }, 'B', [3.4, -0.55], 0), 'F', [2.4, -0.55], 0),
   [3.0, -0.6],
   [0.6, -0.6],
 );
 const GETUP_2 = mix(leg(SIT_2, 'B', [-8.6, -2.4], 184, 1.6, -1), { footB: { sy: -1 } });
-const GETUP_2_HIT = mix(GETUP_2, { fx1: star([-9, -3], 1.4), fx2: trail([-3.6, -2.8], [-8.8, -3.0], 1.4) });
+const GETUP_2_HIT = mix(GETUP_2, { fx1: star([-9, -3], 1.4), fx3: trail([-3.6, -2.8], [-9.6, -3.0], 2.2) });
 
 // --- Grabs: a lunge with the far hand open, the near one ready to clamp. ----------------------------------
 const OPEN = { ...PALM_F, ...PALM_B };
 const GRAB = fist(
   fist(feet({ body: { rot: 16, x: 1.8 }, hip: { y: 0.6 } }, [4.6, 0], [-1.8, 0]), 'B', [7.9, -8.2], 1.15),
   'F',
-  [4.6, -6.8],
-  1,
+  [5.4, -5.8],
+  1.05,
   1,
 );
 const DASH_GRAB = fist(
   fist(feet({ body: { rot: 24, x: 2.8 }, hip: { y: 0.9 } }, [6.6, 0], [-2.0, 0]), 'B', [9.0, -8.2], 1.25),
   'F',
-  [5.8, -6.6],
-  1,
+  [6.6, -5.4],
+  1.1,
   1,
 );
 const PIVOT_GRAB = fist(
   fist(feet({ body: { rot: 20, x: 2.6 }, hip: { y: 0.8 } }, [6.2, 0], [-2.2, 0]), 'B', [9.4, -8.0], 1.3),
   'F',
-  [6.0, -6.6],
-  1,
+  [6.8, -5.4],
+  1.1,
   1,
 );
 
@@ -422,11 +425,11 @@ const FTHROW_WIND = fist(
 const FTHROW = fist(
   fist(feet({ body: { rot: 16, x: 2.2 }, hip: { y: 0.6 } }, [5.8, 0], [-2.0, 0]), 'B', [9.4, -9.4], 1.3),
   'F',
-  [0.6, -8.8],
+  [0.2, -7.3],
   1,
   1,
 );
-const FTHROW_HIT = mix(FTHROW, { fx1: star([10.2, -9.4], 1.8), fx2: trail([4.0, -9.4], [9.8, -9.4], 1.6) });
+const FTHROW_HIT = mix(FTHROW, { fx1: star([10.2, -9.4], 1.8), fx3: trail([4.0, -9.4], [10.6, -9.4], 2.5) });
 /** Bthrow: Spin Throw, heaves him overhead and slings him down behind. */
 const BTHROW_UP = fist(
   fist(feet({ body: { rot: -8, x: -0.2 }, hip: { y: 0.3 } }, [3.2, 0], [-2.0, 0]), 'B', [4.0, -16.0], 1.2),
@@ -484,7 +487,7 @@ const DTHROW = fist(
   1.15,
   1,
 );
-const DTHROW_HIT = mix(DTHROW, { fx1: star([7.2, -2.6], 2.0), fx2: trail([5.6, -12.0], [7.2, -1.4], 1.6) });
+const DTHROW_HIT = mix(DTHROW, { fx1: star([7.2, -2.6], 2.0), fx3: trail([5.6, -12.0], [7.2, -1.4], 2.5) });
 
 // --- Side special: Upgrade Dash, a wound-up burst dash that ends in a punch. ------------------------------
 const DASH_WIND = fist(
@@ -505,14 +508,13 @@ const BURST_FX = mix(BURST, { fx3: trail([-8.0, -8.6], [2.0, -8.6], 3.0) });
 const DASH_PUNCH = fist(
   fist(feet({ body: { rot: 22, x: 2.8 }, hip: { y: 0.8 } }, [6.0, 0], [-2.6, 0]), 'B', [9.4, -9.2], 1.35),
   'F',
-  [1.0, -8.6],
+  [0.6, -7.2],
   1,
   1,
 );
 const DASH_PUNCH_HIT = mix(DASH_PUNCH, {
   fx1: star([9.6, -9], 1.8),
-  fx2: trail([4.0, -9.2], [9.0, -9.2], 1.6),
-  fx3: trail([-6.0, -8.6], [2.0, -8.6], 2.4),
+  fx3: trail([-6.0, -8.8], [9.8, -9.2], 2.7),
 });
 
 // --- Up special: Double-Jump Boots, a knee off the floor, then a rising uppercut on a jet from the boots. -
@@ -695,7 +697,7 @@ const clips: Record<string, AnimClip> = {
     keys: [
       key(0, READY, { ease: 'out' }),
       key(8, LOW_WIND, { ease: 'in' }),
-      ...strike(13, 15, UP1_HIT, { ...HIT, ...SHOUT }, HEAD_IN_FRONT, 'linear'),
+      ...strike(13, 15, UP1_HIT, { ...HIT, ...SHOUT }, undefined, 'linear'),
       done(16),
       key(18, fist(fist(mix(UP1, { body: { rot: -6 } }), 'B', [6.8, -11.4]), 'F', [3.4, -8.0], 1, 1), {
         ease: 'in',
