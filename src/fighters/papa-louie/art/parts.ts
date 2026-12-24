@@ -1,3 +1,4 @@
+import { form, type FormOptions } from '../../../render/rig/shade';
 import type { Paint, PathShape } from '../../../render/rig/types';
 
 /**
@@ -99,6 +100,17 @@ export function inked(shapes: [string, Paint][], details: PathShape[] = [], widt
   ];
 }
 
+/**
+ * The shared light on one filled shape, to go over it as details: its shadow (`Lo`), highlight (`Hi`) and rim
+ * (src/render/rig/shade.ts). `key` is the shape's palette key.
+ */
+const lit = (d: string, key: string, options: FormOptions): PathShape[] =>
+  form(
+    d,
+    { line: 'line', base: key, shade: `${key}Lo`, light: `${key}Hi`, rim: 'rim' },
+    { ...options, ink: null },
+  ).slice(1);
+
 const line = (d: string, color = 'line', width = 0.12): PathShape => ({ d, stroke: { color, width } });
 
 /** A shape with its own outline on top of whatever it overlaps (a nose on a face). */
@@ -120,7 +132,7 @@ function legPart(len: number, r0: number, r1: number) {
     line: [{ d: tube(0, 0, len, r0 + LINE, r1 + LINE), fill: 'line' }],
     fill: [
       { d: tube(0, 0, len, r0, r1), fill: 'pants' },
-      { d: tube(-r0 * 0.45, len * 0.05, len * 0.9, r0 * 0.38, r1 * 0.32), fill: 'pantsLo' },
+      ...lit(tube(0, 0, len, r0, r1), 'pants', { shade: r1 * 0.7, light: r1 * 0.22, rim: 0 }),
     ],
   } satisfies { line: PathShape[]; fill: PathShape[] };
 }
@@ -147,20 +159,14 @@ export const shoe = inked(
 
 // --- Body ------------------------------------------------------------------------------------------------
 
+const COAT =
+  'M-2.32 0.38C-2.22 -0.65 -1.89 -1.6 -1.71 -2.8C-1.58 -3.7 -1.61 -4.8 -0.87 -5.18C-0.32 -5.46 0.64 -5.28 1.2 -4.96C1.77 -4.62 1.65 -3.67 1.96 -2.8C2.23 -1.93 2.6 -0.89 2.69 0.42C1.05 0.83 -0.78 0.83 -2.32 0.38Z';
 /** The white chef's coat: the hips at the origin, the shoulders 5 up, the round belly forward (+x). */
 export const torso = resize(
   inked(
+    [[COAT, 'coat']],
     [
-      [
-        'M-2.32 0.38C-2.22 -0.65 -1.89 -1.6 -1.71 -2.8C-1.58 -3.7 -1.61 -4.8 -0.87 -5.18C-0.32 -5.46 0.64 -5.28 1.2 -4.96C1.77 -4.62 1.65 -3.67 1.96 -2.8C2.23 -1.93 2.6 -0.89 2.69 0.42C1.05 0.83 -0.78 0.83 -2.32 0.38Z',
-        'coat',
-      ],
-    ],
-    [
-      {
-        d: 'M-2.32 0.38C-2.22 -0.65 -1.89 -1.6 -1.71 -2.8C-1.58 -3.7 -1.61 -4.8 -0.87 -5.18C-1.01 -3.74 -1.29 -1.97 -1.34 -0.87C-1.39 -0.23 -1.4 0.24 -1.42 0.61Z',
-        fill: 'coatLo',
-      },
+      ...lit(COAT, 'coat', { shade: 1.15, light: 0, rim: 0.14 }),
       line('M0.24 -5.1C0.47 -3.4 0.52 -1.66 0.88 0.62', 'coatLo', 0.13),
       ...[
         [0.09, -4.1],
@@ -174,20 +180,16 @@ export const torso = resize(
   0.98,
 );
 
+const APRON =
+  'M-2.26 -0.69C-0.78 -0.32 1.19 -0.33 2.53 -0.78L2.47 -0.17C2.37 0.03 2.04 0.1 1.75 0.17C1.94 0.6 2.18 1.39 2.11 1.8C1.68 2.09 0.92 2.01 0.4 1.84C-0.17 1.99 -0.87 1.9 -1.25 1.62C-1.59 1.75 -1.97 1.51 -2.15 1.27C-2.15 0.69 -1.94 0.18 -1.95 -0.02C-2.09 -0.13 -2.25 -0.35 -2.26 -0.69Z';
 /** The red apron tied round his middle, with the bow's tail flying behind. Origin at the hips. */
 export const apron = inked(
   [
-    [
-      'M-2.26 -0.69C-0.78 -0.32 1.19 -0.33 2.53 -0.78L2.47 -0.17C2.37 0.03 2.04 0.1 1.75 0.17C1.94 0.6 2.18 1.39 2.11 1.8C1.68 2.09 0.92 2.01 0.4 1.84C-0.17 1.99 -0.87 1.9 -1.25 1.62C-1.59 1.75 -1.97 1.51 -2.15 1.27C-2.15 0.69 -1.94 0.18 -1.95 -0.02C-2.09 -0.13 -2.25 -0.35 -2.26 -0.69Z',
-      'apron',
-    ],
+    [APRON, 'apron'],
     ['M-2.11 -0.59C-2.85 -0.55 -3.18 -0.02 -3.16 0.48C-2.74 0.13 -2.39 0.19 -2.08 -0.14Z', 'apron'],
   ],
   [
-    {
-      d: 'M-1.95 -0.02C-1.63 0.1 -1.32 0.16 -1.16 0.18C-1.38 0.68 -1.49 1.25 -1.25 1.62C-1.59 1.75 -1.97 1.51 -2.15 1.27C-2.15 0.69 -1.94 0.18 -1.95 -0.02Z',
-      fill: 'apronLo',
-    },
+    ...lit(APRON, 'apron', { shade: 0.55, light: 0.16, rim: 0.1 }),
     line('M-1.95 -0.02C-0.72 0.33 0.71 0.42 1.75 0.17', 'apronLo', 0.12),
     line('M0.4 0.31C0.24 0.89 0.37 1.32 0.4 1.84', 'apronLo', 0.14),
   ],
@@ -201,35 +203,34 @@ export const royWaist = inked(
   [line('M1.55 0.04C1.51 0.25 1.41 0.39 1.22 0.49', 'pantsLo', 0.1)],
 );
 
+const SCARF = 'M-1.25 -0.35C-0.4 0.1 0.6 0.1 1.45 -0.35L1.6 0.3C0.7 0.85 -0.45 0.85 -1.3 0.35Z';
 /** The red neckerchief, knotted at the front with two tails. Origin where the neck meets the coat. */
 export const scarf = inked(
   [
-    ['M-1.25 -0.35C-0.4 0.1 0.6 0.1 1.45 -0.35L1.6 0.3C0.7 0.85 -0.45 0.85 -1.3 0.35Z', 'scarf'],
+    [SCARF, 'scarf'],
     ['M1 0.45L0.5 1.6L1.2 1.3Z', 'scarf'],
     ['M1.35 0.45L2.05 1.5L2.3 0.85Z', 'scarf'],
     [ellipse(1.18, 0.38, 0.46, 0.38), 'scarf'],
   ],
-  [{ d: ellipse(1.05, 0.48, 0.22, 0.17), fill: 'scarfLo' }],
+  [
+    ...lit(SCARF, 'scarf', { shade: 0.3, light: 0.1, rim: 0 }),
+    outlined(ellipse(1.18, 0.38, 0.46, 0.38), 'scarf', 0.1),
+    { d: ellipse(1.28, 0.5, 0.24, 0.17), fill: 'scarfLo' },
+  ],
 );
 
 // --- Head ------------------------------------------------------------------------------------------------
 
+const SKULL =
+  'M0 -1.75C0.95 -1.75 1.45 -1 1.45 0C1.45 0.9 0.85 1.45 0.05 1.45C-0.8 1.45 -1.35 0.9 -1.35 0C-1.35 -1 -0.9 -1.75 0 -1.75Z';
 /**
  * His tall bald egg of a head, centred on the origin, turned three-quarters to the right like Flipline's art: no
  * nose or ears drawn, just the dot eyes, high arched brows and the moustache doing all the work.
  */
 export const head = inked(
+  [[SKULL, 'skin']],
   [
-    [
-      'M0 -1.75C0.95 -1.75 1.45 -1 1.45 0C1.45 0.9 0.85 1.45 0.05 1.45C-0.8 1.45 -1.35 0.9 -1.35 0C-1.35 -1 -0.9 -1.75 0 -1.75Z',
-      'skin',
-    ],
-  ],
-  [
-    {
-      d: 'M-0.45 -1.68C-1.05 -1.45 -1.35 -0.8 -1.35 0C-1.35 0.9 -0.8 1.45 0.05 1.45C-0.55 1.2 -0.9 0.65 -0.95 0C-1 -0.75 -0.8 -1.3 -0.45 -1.68Z',
-      fill: 'skinLo',
-    },
+    ...lit(SKULL, 'skin', { shade: 0.5, light: 0, rim: 0.1 }),
     { d: ellipse(-0.25, -1.2, 0.55, 0.26), fill: 'skinHi' },
   ],
 );
@@ -326,28 +327,20 @@ export const stacheGrit: PathShape[] = [
   ...stacheShapes(),
 ];
 
+const TOQUE_BAND =
+  'M-1.44 0.23C-1.59 -0.52 -1.84 -1.11 -2.06 -1.89L0.34 -2.35C0.68 -1.54 1.09 -0.7 1.37 -0.19C0.52 0.24 -0.38 0.47 -1.44 0.23Z';
+const TOQUE_PUFF =
+  'M-2.02 -1.45C-2.57 -1.26 -3.36 -1.54 -3.1 -2.18C-3.94 -2.3 -4.02 -3.24 -3.42 -3.62C-2.83 -4.03 -1.88 -3.99 -1.2 -3.28C-1 -3.83 -0.19 -4.01 0.29 -3.69C0.63 -3.48 0.74 -3.09 0.6 -2.83C1.18 -3.1 1.87 -2.64 1.68 -2.11C1.55 -1.67 0.9 -1.45 0.41 -1.63C0.18 -2.07 -0.03 -2.27 -0.26 -2.27C-0.96 -2.3 -1.86 -1.9 -2.02 -1.45Z';
 /** The chef's toque: its band sits on the head at the origin, the puff rises above it. */
 export const hat = resize(
   inked(
     [
-      [
-        'M-1.44 0.23C-1.59 -0.52 -1.84 -1.11 -2.06 -1.89L0.34 -2.35C0.68 -1.54 1.09 -0.7 1.37 -0.19C0.52 0.24 -0.38 0.47 -1.44 0.23Z',
-        'hat',
-      ],
-      [
-        'M-2.02 -1.45C-2.57 -1.26 -3.36 -1.54 -3.1 -2.18C-3.94 -2.3 -4.02 -3.24 -3.42 -3.62C-2.83 -4.03 -1.88 -3.99 -1.2 -3.28C-1 -3.83 -0.19 -4.01 0.29 -3.69C0.63 -3.48 0.74 -3.09 0.6 -2.83C1.18 -3.1 1.87 -2.64 1.68 -2.11C1.55 -1.67 0.9 -1.45 0.41 -1.63C0.18 -2.07 -0.03 -2.27 -0.26 -2.27C-0.96 -2.3 -1.86 -1.9 -2.02 -1.45Z',
-        'hat',
-      ],
+      [TOQUE_BAND, 'hat'],
+      [TOQUE_PUFF, 'hat'],
     ],
     [
-      {
-        d: 'M-1.44 0.23C-1.47 0.02 -1.56 -0.23 -1.64 -0.51C-0.64 -0.31 0.33 -0.48 1.03 -0.84L1.37 -0.19C0.52 0.24 -0.38 0.47 -1.44 0.23Z',
-        fill: 'hatLo',
-      },
-      {
-        d: 'M-2.02 -1.45C-2.57 -1.26 -3.36 -1.54 -3.1 -2.18C-3.65 -2.26 -3.91 -2.7 -3.78 -3.07C-3.59 -2.56 -2.71 -2.56 -2.33 -2.66C-2.12 -2.55 -1.93 -2.5 -1.61 -2.52C-1.94 -2.22 -2.06 -1.91 -2.02 -1.45Z',
-        fill: 'hatLo',
-      },
+      ...lit(TOQUE_BAND, 'hat', { shade: 0.7, light: 0, rim: 0 }),
+      ...lit(TOQUE_PUFF, 'hat', { shade: 0.62, light: 0, rim: 0.13 }),
       line('M-1.2 -3.28C-1.31 -2.96 -1.26 -2.74 -1.11 -2.53', 'hatLo', 0.13),
       line('M0.6 -2.83C0.49 -2.6 0.27 -2.39 0.06 -2.32', 'hatLo', 0.13),
       line('M-1.52 -1.86L-1.07 -0.42M-0.88 -2.04L-0.44 -0.48M-0.26 -2.14L0.24 -0.58', 'hatLo', 0.11),
@@ -423,7 +416,7 @@ function sleevePart(len: number, r0: number, r1: number, cuff: boolean) {
     line: [{ d: tube(0, 0, len, r0 + LINE, r1 + LINE), fill: 'line' }],
     fill: [
       { d: tube(0, 0, len, r0, r1), fill: 'coat' },
-      { d: tube(-r0 * 0.45, len * 0.1, len * 0.85, r0 * 0.35, r1 * 0.3), fill: 'coatLo' },
+      ...lit(tube(0, 0, len, r0, r1), 'coat', { shade: r1 * 0.75, light: 0, rim: 0 }),
       ...(cuff ? [{ d: tube(0, len - 0.2, len, r1 + 0.02, r1 + 0.04), fill: 'coatLo' }] : []),
     ],
   } satisfies { line: PathShape[]; fill: PathShape[] };
