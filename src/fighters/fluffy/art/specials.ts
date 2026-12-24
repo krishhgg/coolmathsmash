@@ -169,7 +169,7 @@ export const SPECIALS: Record<string, AnimClip> = {
           look: [0.5, -0.5],
           pawB: reach(-39, 6.9),
           footB: [-5.0, -1.9, 38],
-          footF: [-2.6, -0.4, 38],
+          footF: [-2.6, -1.2, 38],
         }),
         {
           ease: 'linear',
@@ -186,7 +186,7 @@ export const SPECIALS: Record<string, AnimClip> = {
           look: [0.5, -0.5],
           pawB: reach(-39, 6.9),
           footB: [-5.0, -1.9, 38],
-          footF: [-2.6, -0.4, 38],
+          footF: [-2.6, -1.2, 38],
         }),
         {
           ease: 'inOut',
@@ -201,7 +201,7 @@ export const SPECIALS: Record<string, AnimClip> = {
           tilt: -10,
           pawB: [3, -6],
           footB: [-2.4, -0.6, 20],
-          footF: [0.6, 0, 20],
+          footF: [0.6, -0.7, 20],
         }),
         {
           ease: 'out',
@@ -459,7 +459,7 @@ export const SPECIALS: Record<string, AnimClip> = {
    */
   downB: {
     length: 100,
-    swaps: { ...FIERCE, ...GRAB, ...PUFF, ...FEET, pawF: 'mittFist' },
+    swaps: FIERCE,
     keys: [
       key(0, ball({ look: [0.2, 0.3], footB: [-2.4, 0], footF: [2, 0] }), { ease: 'out', swaps: FOCUS }),
       key(

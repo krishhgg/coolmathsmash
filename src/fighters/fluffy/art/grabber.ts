@@ -194,7 +194,16 @@ export function cord(turns: number, slack = 0, waves = 2): PathShape[] {
   };
   const each = (from: number, to: number, half: number, shift = 0) =>
     Array.from({ length: turns }, (_, k) => strip(k * per + from, k * per + to, half, shift)).join('');
+  /** The steel cable the coil is wound on, which shows between its turns when it is pulled out. */
+  const cable = (half: number) => {
+    const points = slack ? Array.from({ length: 41 }, (_, i) => i / 40) : [0, 1];
+    return poly([
+      ...points.map((t): Pt => [t, middle(t) - half]),
+      ...points.reverse().map((t): Pt => [t, middle(t) + half]),
+    ]);
+  };
   return [
+    fill(cable(0.24), 'line'),
     fill(strip(0, steps, THICK + 0.24), 'line'),
     fill(strip(0, steps, THICK), 'cordLo'),
     // The rising half of each turn is the strand in front.
