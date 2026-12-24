@@ -1,9 +1,21 @@
 import type { HitboxDef } from '../fighters/types';
 import { neutralInput } from '../input/types';
+import { resolveHits } from '../sim/combat/hits';
+import { feedControl } from '../sim/control';
+import { resolveEntityContacts } from '../sim/entities/contacts';
 import { entityDef, entityHitboxes, spawnEntity } from '../sim/entities/entities';
+import { stepEntities } from '../sim/entities/step';
 import type { EntityState } from '../sim/entities/types';
+import { emit } from '../sim/events';
 import type { FighterState } from '../sim/fighter';
+import { holdStill } from '../sim/finalSmash';
+import { stageHits } from '../sim/hazards';
+import { stepItems } from '../sim/items/spawn';
 import { stepMatch, type MatchState } from '../sim/match';
+import { settleMeters } from '../sim/meters';
+import { pushApart } from '../sim/movement';
+import { advanceStage, posedStage } from '../sim/movingStage';
+import { stepFighter } from '../sim/step';
 import type { MoveProbe, ProbeSpawn } from './knowledge';
 import { overlaps, setEntities, soloMatch, type Sample } from './look';
 
@@ -89,49 +101,53 @@ export function shotHit(
   m.fighters[0]!.intangible = Number.MAX_SAFE_INTEGER;
   const coming = target.shots ?? [];
   let nextFoe = 0;
-  // The CPU's entities from here on are the move's and what they turn into, except what its shots already out turn
-  // into: a grenade out bursts where it was destroyed, and the burst is not this move's to score. Those shots are in
-  // the copy to meet the other fighters' shots, so an incoming one they clank first no longer stops this one.
-  const from = m.nextEntityId;
-  const older = new Set(m.entities.filter((e) => e.owner === 0).map((e) => e.id));
+  // Only the proposed move's spawns and what they turn into (a grenade's burst) score; the CPU's shots already out
+  // stay in the copy to meet other fighters' shots (so an incoming one they clank first no longer stops this one)
+  // without their own bursts counting as this move's hits.
+  const mine = new Set<number>();
   const end = target.path.length;
   const struck = new Set<number>();
   let hit: ShotHit | null = null;
   let next = 0;
   for (let t = 0; t < end; t++) {
-    stepMatch(m, NEUTRAL);
-    for (const e of m.entities) {
-      if (e.owner !== 0 || e.id < from || older.has(e.id)) continue;
-      const fromOlder = m.events.some(
-        (v) => v.type === 'entityDestroy' && older.has(v.id) && v.x === e.pos.x && v.y === e.pos.y,
-      );
-      if (fromOlder) older.add(e.id);
-    }
     const appear: EntityState[] = [];
     for (; nextFoe < coming.length && coming[nextFoe]!.t <= t; nextFoe++) {
-      if (coming[nextFoe]!.t === t)
-        appear.push({ ...coming[nextFoe]!.e, id: m.nextEntityId++, hitVictims: [] });
+      if (coming[nextFoe]!.t === t) appear.push(coming[nextFoe]!.e);
     }
-    joinFoes(m, state, me, appear);
-    for (; next < p.spawns.length && offset + p.spawns[next]!.t === t; next++) {
-      const s = p.spawns[next]!;
-      const pos = place(s, t);
-      const n = out.get(s.kind) ?? 0;
-      if (!pos || (s.max !== undefined && n >= s.max)) continue;
-      out.set(s.kind, n + 1);
-      const e = spawnEntity(m, { kind: s.kind, owner: 0, pos, move: p.plays });
-      Object.assign(e, {
-        age: 1,
-        vel: { x: s.vx * facing, y: s.vy },
-        facing: (s.facing * facing) as 1 | -1,
-        lifetime: s.lifetime,
-        damageMul: s.damageMul,
-        data: { ...s.data },
-      });
-    }
-    const live = m.entities.filter(
-      (e) => e.owner === 0 && e.id >= from && !older.has(e.id) && !struck.has(e.id),
+    const spawning: ProbeSpawn[] = [];
+    for (; next < p.spawns.length && offset + p.spawns[next]!.t === t; next++) spawning.push(p.spawns[next]!);
+    stepFrame(
+      m,
+      appear.length || spawning.length
+        ? () => {
+            if (appear.length) joinAppearing(m, state, me, appear);
+            for (const s of spawning) {
+              const pos = place(s, t);
+              const n = out.get(s.kind) ?? 0;
+              if (!pos || (s.max !== undefined && n >= s.max)) continue;
+              out.set(s.kind, n + 1);
+              const e = spawnEntity(m, { kind: s.kind, owner: 0, pos, move: p.plays });
+              Object.assign(e, {
+                age: 1,
+                vel: { x: s.vx * facing, y: s.vy },
+                facing: (s.facing * facing) as 1 | -1,
+                lifetime: s.lifetime,
+                damageMul: s.damageMul,
+                data: { ...s.data },
+              });
+              mine.add(e.id);
+            }
+          }
+        : undefined,
     );
+    for (const e of m.entities) {
+      if (e.owner !== 0 || mine.has(e.id)) continue;
+      const fromMine = m.events.some(
+        (v) => v.type === 'entityDestroy' && mine.has(v.id) && v.x === e.pos.x && v.y === e.pos.y,
+      );
+      if (fromMine) mine.add(e.id);
+    }
+    const live = m.entities.filter((e) => mine.has(e.id) && !struck.has(e.id));
     if (!live.length) {
       if (next >= p.spawns.length) break;
       continue;
@@ -176,17 +192,62 @@ export function shotThreat(
   let next = 0;
   let hit: { t: number; until: number } | null = null;
   for (let t = 0; t < frames; t++) {
-    stepMatch(m, NEUTRAL);
     const appear: EntityState[] = [];
     for (; next < coming.length && coming[next]!.t <= t; next++) {
-      if (coming[next]!.t === t) appear.push({ ...coming[next]!.e, id: m.nextEntityId++, hitVictims: [] });
+      if (coming[next]!.t === t) appear.push(coming[next]!.e);
     }
-    joinFoes(m, state, me, appear);
+    stepFrame(m, appear.length ? () => joinAppearing(m, state, me, appear) : undefined);
     if (m.events.some((e) => e.type === 'hit' && e.victim === 0 && e.entity !== undefined)) {
       hit = hit ? { t: hit.t, until: t } : { t, until: t };
     } else if (hit && t - hit.until > BURST_GAP) break;
   }
   return hit;
+}
+
+/**
+ * Advance `m` one frame like `stepMatch`, injecting already-stepped snapshots right after `stepEntities` and before
+ * `resolveEntityContacts` and `resolveHits`. In the real match a projectile spawned on frame `t` ages to 1 and runs
+ * its first script in `stepEntities`, then resolves clanks, reflectors, absorbers and fighter hits on that same frame.
+ */
+function stepFrame(m: MatchState, inject?: () => void): void {
+  if (!inject) {
+    stepMatch(m, NEUTRAL);
+    return;
+  }
+  m.events = [];
+  const before = m.fighters.map((f) => f.action);
+  for (const player of m.players) feedControl(player.control, NEUTRAL[player.port] ?? neutralInput());
+  for (const f of m.fighters) stepFighter(m, f, m.players[f.port]!);
+  pushApart(m, posedStage(m));
+  advanceStage(m);
+  stepItems(m);
+  stepEntities(m);
+  inject();
+  const owed = resolveEntityContacts(m);
+  resolveHits(m, posedStage(m), (struck) => stageHits(m, struck));
+  m.fighters.forEach((f, i) => (f.hitlag = Math.max(f.hitlag, owed[i]!)));
+  settleMeters(m);
+  holdStill(m);
+  m.fighters.forEach((f, i) => {
+    if (i < before.length && f.action !== before[i])
+      emit(m, { type: 'action', port: f.port, from: before[i]!, to: f.action });
+  });
+  m.frame++;
+}
+
+/** Insert newly appearing foreseen snapshots with fresh ids and empty hit histories, after `stepEntities`. */
+function joinAppearing(
+  m: MatchState,
+  state: Readonly<MatchState>,
+  me: Readonly<FighterState>,
+  appear: readonly EntityState[],
+): void {
+  joinFoes(
+    m,
+    state,
+    me,
+    appear.map((e) => ({ ...e, id: m.nextEntityId++, hitVictims: [], hitEntities: [] })),
+  );
 }
 
 /** Frames between two hits of one shot (Johnny's upgraded laser bursts into a hit every 6 frames) that still run on. */

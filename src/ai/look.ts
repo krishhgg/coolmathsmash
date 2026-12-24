@@ -142,6 +142,7 @@ export function setEntities(
   }
   if (keep) for (const e of m.entities) if (e.owner === ABSENT + owner.port) e.owner = standIn;
   Object.assign(m.fighters[standIn]!, {
+    fighter: owner.fighter,
     pos: { ...owner.pos },
     prevPos: { ...owner.pos },
     facing: owner.facing,

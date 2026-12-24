@@ -8,8 +8,8 @@ import { stage as runTunnel } from '../stages/run-tunnel/geometry';
 import { createCpu } from './index';
 import { press } from './inputs';
 import { knowledge } from './knowledge';
-import { run, soloMatch } from './look';
-import { seenShots, shotHit, shotThreat } from './shots';
+import { run, soloMatch, type Driver } from './look';
+import { seenShots, shotHit, shotThreat, type ForeseenShot } from './shots';
 
 const STAGE = 'battlefield';
 
@@ -54,6 +54,24 @@ function fireball(m: MatchState) {
     errX: 0,
     seen: seenShots(m, me!, 0),
   });
+}
+
+/** Shots `opp` spawns over `frames` frames in a solo look-ahead, as `Cpu.foresee` records them at lag 0. */
+function foreseen(m: MatchState, oppPort: number, frames: number, drive?: Driver): ForeseenShot[] {
+  const opp = m.fighters[oppPort]!;
+  const solo = soloMatch(m, opp);
+  solo.nextEntityId = m.nextEntityId;
+  const shots: ForeseenShot[] = [];
+  const seen = new Set<number>();
+  run(solo, frames, drive, (_f, t) => {
+    for (const e of solo.entities) {
+      if (e.owner !== 0 || e.dead || e.id < m.nextEntityId || seen.has(e.id)) continue;
+      seen.add(e.id);
+      shots.push({ t, e: { ...structuredClone(e), owner: opp.port } });
+    }
+    return false;
+  });
+  return shots;
 }
 
 describe("CPUs and their opponent's shots", () => {
@@ -241,6 +259,131 @@ describe("CPUs and their opponent's shots", () => {
       struck ||= m.events.some((x) => x.type === 'hit' && x.victim === 0);
     }
     expect([clanks, struck]).toEqual([2, false]);
+  });
+
+  it('see a predicted shot that appears already touching the CPU on its spawn frame, as the match has it', () => {
+    // Fireboy at x 10 facing left spawns a Fireball at x 4 (radius 2.4), already inside port 0's hurtbox at x 0
+    // (radius 4). Before resolving appearance-frame contacts, shotThreat reported the hit a frame late.
+    const fb = duel();
+    Object.assign(fb.fighters[0]!, { pos: { x: 0, y: 0 }, prevPos: { x: 0, y: 0 }, facing: 1 });
+    Object.assign(fb.fighters[1]!, { pos: { x: 10, y: 0 }, prevPos: { x: 10, y: 0 }, facing: -1 });
+    for (let i = 0; i < 10; i++)
+      stepMatch(fb, [neutralInput(), i === 0 ? press({ buttons: Btn.Special }) : neutralInput()]);
+    const fbComing = foreseen(fb, 1, 20);
+    expect(fbComing).toHaveLength(1);
+    const fbThreat = shotThreat(fb, fb.fighters[0]!, [], fbComing, 36);
+    let fbHitAt = -1;
+    for (let t = 0; t < 20 && fbHitAt < 0; t++) {
+      stepMatch(fb, [neutralInput(), neutralInput()]);
+      if (fb.events.some((e) => e.type === 'hit' && e.victim === 0 && e.entity !== undefined)) fbHitAt = t;
+    }
+    expect(fbHitAt).toBe(fbComing[0]!.t);
+    expect(fbThreat?.t).toBe(fbHitAt);
+
+    // Johnny at x 8 facing left spawns a Laser at x -0.5 (radius 1.44, speed 4.6) inside Runner's hurtbox at x 0
+    // (radius 3.5). On the next frame the laser moves to x -5.1 and misses, so resolving a frame late missed it
+    // altogether.
+    const lz = createMatch({
+      seed: 1,
+      stage: STAGE,
+      stocks: 3,
+      ports: [{ fighter: 'runner' }, { fighter: 'johnny' }],
+    });
+    for (let i = 0; i < 30; i++) stepMatch(lz, [neutralInput(), neutralInput()]);
+    Object.assign(lz.fighters[0]!, { pos: { x: 0, y: 0 }, prevPos: { x: 0, y: 0 }, facing: 1 });
+    Object.assign(lz.fighters[1]!, { pos: { x: 8, y: 0 }, prevPos: { x: 8, y: 0 }, facing: -1 });
+    for (let i = 0; i < 3; i++)
+      stepMatch(lz, [neutralInput(), i === 0 ? press({ buttons: Btn.Special }) : neutralInput()]);
+    const lzComing = foreseen(lz, 1, 15);
+    expect(lzComing).toHaveLength(1);
+    const lzThreat = shotThreat(lz, lz.fighters[0]!, [], lzComing, 36);
+    let lzHitAt = -1;
+    for (let t = 0; t < 15 && lzHitAt < 0; t++) {
+      stepMatch(lz, [neutralInput(), neutralInput()]);
+      if (lz.events.some((e) => e.type === 'hit' && e.victim === 0 && e.entity !== undefined)) lzHitAt = t;
+    }
+    expect(lzHitAt).toBe(lzComing[0]!.t);
+    expect(lzThreat?.t).toBe(lzHitAt);
+  });
+
+  it('clank a shot on its first frame against a seen or foreseen shot, as the match has it', () => {
+    // Two Fireboys at x -5 and x 5 fire on the same frame: port 0's Fireball spawns at x 1 (overlapping port 1 at
+    // x 5) and port 1's spawns at x -1 (overlapping port 0 at x -5). Both Fireballs also overlap each other on their
+    // spawn frame, so in the real match they clank before resolveHits and neither fighter is hit.
+    const both = duel();
+    Object.assign(both.fighters[0]!, { pos: { x: -5, y: 0 }, prevPos: { x: -5, y: 0 }, facing: 1 });
+    Object.assign(both.fighters[1]!, { pos: { x: 5, y: 0 }, prevPos: { x: 5, y: 0 }, facing: -1 });
+    const fireOn0: Driver = (t) => (t === 0 ? press({ buttons: Btn.Special }) : neutralInput());
+    const oppPath = run(soloMatch(both, both.fighters[1]!), 40, fireOn0);
+    const oppComing = foreseen(both, 1, 40, fireOn0);
+    expect(oppComing).toHaveLength(1);
+    const p = knowledge('fireboy', STAGE).ground.neutralB!;
+    const me0 = both.fighters[0]!;
+    const hitBoth = shotHit(both, me0, p, 0, 1, (s) => ({ x: me0.pos.x + s.dx, y: me0.pos.y + s.dy }), {
+      path: oppPath,
+      errX: 0,
+      shots: oppComing,
+    });
+    expect(hitBoth).toBeNull();
+    let clankAt = -1;
+    let clanks = 0;
+    let struck = false;
+    for (let t = 0; t < 30; t++) {
+      const inp = t === 0 ? press({ buttons: Btn.Special }) : neutralInput();
+      stepMatch(both, [inp, inp]);
+      const c = both.events.filter((e) => e.type === 'entityDestroy' && e.reason === 'clank').length;
+      if (c > 0 && clankAt < 0) clankAt = t;
+      clanks += c;
+      struck ||= both.events.some((e) => e.type === 'hit');
+    }
+    expect([clankAt, clanks, struck]).toEqual([oppComing[0]!.t, 2, false]);
+
+    // Same spawn point against an already-flying seen shot (a charged Stun Gun shot, 6%, zero gravity) arriving at
+    // (1, 8) on frame 16, the exact frame port 0's Fireball spawns there.
+    const vsSeen = duel();
+    Object.assign(vsSeen.fighters[0]!, { pos: { x: -5, y: 0 }, prevPos: { x: -5, y: 0 }, facing: 1 });
+    Object.assign(vsSeen.fighters[1]!, { pos: { x: 5, y: 0 }, prevPos: { x: 5, y: 0 }, facing: -1 });
+    const arrive = spawnEntity(vsSeen, {
+      kind: 'bob-the-robber/stunShotFull',
+      owner: 1,
+      pos: { x: 1 + 1.8 * 16, y: 8 },
+    });
+    Object.assign(arrive, { age: 1, vel: { x: -1.8, y: 0 }, facing: -1, lifetime: 48 });
+    const hitSeen = fireball(vsSeen);
+    expect(hitSeen).toBeNull();
+    let seenClankAt = -1;
+    let seenClanks = 0;
+    let seenStruck = false;
+    for (let t = 0; t < 30; t++) {
+      stepMatch(vsSeen, [t === 0 ? press({ buttons: Btn.Special }) : neutralInput(), neutralInput()]);
+      const c = vsSeen.events.filter((e) => e.type === 'entityDestroy' && e.reason === 'clank').length;
+      if (c > 0 && seenClankAt < 0) seenClankAt = t;
+      seenClanks += c;
+      seenStruck ||= vsSeen.events.some((e) => e.type === 'hit' && e.victim === 1);
+    }
+    expect([seenClankAt, seenClanks, seenStruck]).toEqual([16, 2, false]);
+
+    // Defensive side: port 1's foreseen Fireball spawns on frame 0 at (-1, 8) overlapping port 0 at x -5, while
+    // port 0's own shot arrives at (-1, 8) on that same frame and clanks it first.
+    const def = duel();
+    Object.assign(def.fighters[0]!, { pos: { x: -5, y: 0 }, prevPos: { x: -5, y: 0 }, facing: 1 });
+    Object.assign(def.fighters[1]!, { pos: { x: 5, y: 0 }, prevPos: { x: 5, y: 0 }, facing: -1 });
+    for (let i = 0; i < 16; i++)
+      stepMatch(def, [neutralInput(), i === 0 ? press({ buttons: Btn.Special }) : neutralInput()]);
+    const defComing = foreseen(def, 1, 10);
+    expect(defComing).toHaveLength(1);
+    expect(defComing[0]!.t).toBe(0);
+    expect(shotThreat(def, def.fighters[0]!, [], defComing, 36)?.t).toBe(0);
+    const guard = spawnEntity(def, {
+      kind: 'bob-the-robber/stunShotFull',
+      owner: 0,
+      pos: { x: -1 - 1.8, y: 8 },
+    });
+    Object.assign(guard, { age: 1, vel: { x: 1.8, y: 0 }, facing: 1, lifetime: 48 });
+    expect(shotThreat(def, def.fighters[0]!, [], defComing, 36)).toBeNull();
+    stepMatch(def, [neutralInput(), neutralInput()]);
+    expect(def.events.filter((e) => e.type === 'entityDestroy' && e.reason === 'clank')).toHaveLength(2);
+    expect(def.events.some((e) => e.type === 'hit' && e.victim === 0)).toBe(false);
   });
 });
 

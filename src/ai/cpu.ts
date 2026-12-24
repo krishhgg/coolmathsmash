@@ -13,6 +13,8 @@ import {
   TECH_WINDOW,
 } from '../sim/constants';
 import { buffered, type ControlState } from '../sim/control';
+import { entityDef } from '../sim/entities/entities';
+import type { EntityState } from '../sim/entities/types';
 import { statusDef, statusLength } from '../sim/statuses';
 import type { FighterState } from '../sim/fighter';
 import { finalReach } from '../sim/finalSmash';
@@ -261,11 +263,11 @@ export class Cpu {
    * one fires first and the other sees that shot out and defends instead of meeting it.
    */
   private noteClanks(state: Readonly<MatchState>): void {
-    const mine = this.ownHistory.at(-1)?.entities;
-    if (!mine?.length) return;
-    const clank = state.events.some(
-      (e) => e.type === 'entityDestroy' && e.reason === 'clank' && mine.some((x) => x.id === e.id),
-    );
+    const mine = this.ownHistory.at(-1)?.entities ?? [];
+    const own = (id: number) =>
+      mine.some((x) => x.id === id) ||
+      state.events.some((e) => e.type === 'entitySpawn' && e.owner === this.port && e.id === id);
+    const clank = state.events.some((e) => e.type === 'entityDestroy' && e.reason === 'clank' && own(e.id));
     if (!clank) return;
     this.holdShotsUntil = state.frame + 30 + Math.floor(this.rand() * 60);
   }
@@ -690,7 +692,7 @@ export class Cpu {
     state: Readonly<MatchState>,
     opp: Readonly<FighterState>,
     horizon = HORIZON,
-  ): { path: Sample[]; far?: Sample[]; snap: FighterState; shots: ForeseenShot[] } {
+  ): { path: Sample[]; far?: Sample[]; snap: FighterState; out: EntityState[]; shots: ForeseenShot[] } {
     const lag = Math.min(this.lv.reaction, this.history.length - 1);
     const snap = this.seen(opp.port, lag);
     const m = soloMatch(state, snap);
@@ -699,23 +701,39 @@ export class Cpu {
     const info = stageInfo(state);
     const drive = assumedInput(snap, info, state);
     // The shots the opponent puts out after the frame the CPU sees it on (a Fireball it started before the CPU could
-    // see it come out): as they are now (t = 0) for those already out by now, and as they appear for the rest.
+    // see it come out): `out` holds those already in the air now (end of frame lag - 1, before t = 0 steps), and
+    // `shots` holds those that appear on future frames (t = 0 on). Platforms aren't shots (soloMatch copies those
+    // already out), and a burst from a shot already recorded isn't added again because that shot bursts on its own in
+    // the preview if it survives.
+    const out: EntityState[] = [];
     const shots: ForeseenShot[] = [];
     const seen = new Set<number>();
     const look = (t: number) => {
-      if (t < lag) return;
+      if (t < lag - 1) return;
       for (const e of m.entities) {
         if (e.owner !== 0 || e.dead || e.id < state.nextEntityId || seen.has(e.id)) continue;
         seen.add(e.id);
-        shots.push({ t: t - lag, e: { ...structuredClone(e), owner: opp.port } });
+        if (entityDef(e.kind).platform) continue;
+        const fromSeen = m.events.some(
+          (v) => v.type === 'entityDestroy' && seen.has(v.id) && v.x === e.pos.x && v.y === e.pos.y,
+        );
+        if (fromSeen) continue;
+        const copy: EntityState = {
+          ...structuredClone(e),
+          owner: opp.port,
+          hitVictims: [],
+          hitEntities: e.hitEntities.filter((id) => id < state.nextEntityId),
+        };
+        if (t === lag - 1) out.push(copy);
+        else shots.push({ t: t - lag, e: copy });
       }
     };
     const n = lag + Math.max(horizon, HORIZON) + 1;
     const samples = runAmong(m, n, drive, lag, this.ownHistory, opp.port, look);
     const far = samples.slice(lag);
     while (far.length < Math.max(horizon, HORIZON)) far.push(far.at(-1) ?? samplesFallback(snap));
-    if (horizon <= HORIZON) return { path: far, snap, shots };
-    return { path: far.slice(0, HORIZON), far, snap, shots };
+    if (horizon <= HORIZON) return { path: far, snap, out, shots };
+    return { path: far.slice(0, HORIZON), far, snap, out, shots };
   }
 
   private think(state: Readonly<MatchState>, me: Readonly<FighterState>, info: StageInfo): void {
@@ -726,8 +744,8 @@ export class Cpu {
       return;
     }
     const k = this.knowledge(state, me);
-    const { path, far, snap, shots } = this.foresee(state, opp, k.shoots ? SHOT_HORIZON : HORIZON);
-    const seen = seenShots(state, me, Math.min(this.lv.reaction, this.history.length - 1));
+    const { path, far, snap, out, shots } = this.foresee(state, opp, k.shoots ? SHOT_HORIZON : HORIZON);
+    const seen = [...seenShots(state, me, Math.min(this.lv.reaction, this.history.length - 1)), ...out];
     const target: Target = {
       path,
       errX: (this.rand() * 2 - 1) * this.lv.spacingError,
