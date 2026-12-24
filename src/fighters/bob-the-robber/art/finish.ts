@@ -143,7 +143,7 @@ const WIND: [RegExp, { feather: number; scarf: number }][] = [
 const CALM = { feather: 0, scarf: -64 };
 
 /**
- * Turning round takes him past the camera over a few frames, whatever its keys do in between: he keeps his full width
+ * Turning round takes him past the camera over a few frames, whatever its keys do in between: he keeps his whole width
  * until `frames` before the middle of the turn, shows his front within `front` of it, and narrows to no less than
  * `body` of his width and `head` of his head's, so he never thins to a sliver. His head comes upright on the way.
  */
@@ -199,6 +199,17 @@ function bake(name: string, clip: Grounded): Key[] {
     const next = widths[f + 1] ?? w;
     if (w * next < 0) edges.push(f + w / (w - next));
   });
+  /** His width on each frame with the narrowing of a turn left out: whatever else sizes him, as rolling up does, stays. */
+  const full = widths.map(Math.abs);
+  for (const edge of edges)
+    for (const [from, way] of [
+      [Math.floor(edge), -1],
+      [Math.ceil(edge), 1],
+    ] as const) {
+      let to = from;
+      while (full[to + way]! > full[to]!) to += way;
+      for (let f = from; f !== to; f += way) full[f] = full[to]!;
+    }
   /** The front views shown on the frames he is edge-on. */
   const fronts: Record<number, Record<string, string>> = {};
   const poses = Array.from({ length: count }, (_, f) => {
@@ -208,7 +219,7 @@ function bake(name: string, clip: Grounded): Key[] {
     const near = Math.min(...edges.map((e) => Math.abs(e - f)), TURNING.frames);
     if (edges.length) {
       const wide = TURNING.body + (1 - TURNING.body) * (near / TURNING.frames) ** 2;
-      body!.sx = body!.sx < 0 ? -wide : wide;
+      body!.sx = Math.sign(body!.sx) * wide * full[f]!;
       head!.sx *= Math.max(wide, TURNING.head) / wide;
       pose.world = worldTransforms(rig, pose.local);
     }
@@ -291,7 +302,10 @@ function bake(name: string, clip: Grounded): Key[] {
     }
 
     // The feather: its quill swings about the fold, and the bend above it whips after the quill.
-    const quill = pose.world.feather!;
+    const { hat: under } = pose.local;
+    const capped = { ...under!, y: under!.y + set.hat.y!, rot: under!.rot + set.hat.rot! };
+    const quill = worldTransforms(rig, { ...pose.local, hat: capped }).feather!;
+    quill.ty -= lifts[f]!;
     const across = -clamp((ax * quill.a + ay * quill.b) / (Math.hypot(quill.a, quill.b) || 1), 2);
     const speed = feather.v;
     pull(feather, wind.feather, across * 7 - twist * 0.5, 0.15, 0.24, 34);

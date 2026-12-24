@@ -784,25 +784,22 @@ export const clips: Record<string, Grounded> = {
       key(40, APEX),
     ],
   },
-  doubleJump: floorContact(
-    {
-      length: 30,
-      swaps: SIDE,
-      keys: continuous(
-        [
-          // Evenly into the flip: eased, the forearm would turn 77 degrees in the first frame.
-          key(0, mix(RISE, { body: { sy: 1.05 } }), { ease: 'linear' }),
-          key(4, flip(70, -1.1), { ease: 'linear', swaps: BLINK }),
-          key(9, flip(190, -1.4), { ease: 'linear' }),
-          key(15, flip(310, -0.8), { ease: 'out' }),
-          key(21, mix(AIR, { body: { rot: 360 } }), { swaps: {} }),
-          key(30, mix(APEX, { body: { rot: 360 } })),
-        ],
-        { onScreen: true },
-      ),
-    },
-    false,
-  ),
+  doubleJump: {
+    length: 30,
+    swaps: SIDE,
+    keys: continuous(
+      [
+        // Evenly into the flip: eased, the forearm would turn 77 degrees in the first frame.
+        key(0, mix(RISE, { body: { sy: 1.05 } }), { ease: 'linear' }),
+        key(4, flip(70, -1.1), { ease: 'linear', swaps: BLINK }),
+        key(9, flip(190, -1.4), { ease: 'linear' }),
+        key(15, flip(310, -0.8), { ease: 'out' }),
+        key(21, mix(AIR, { body: { rot: 360 } }), { swaps: {} }),
+        key(30, mix(APEX, { body: { rot: 360 } })),
+      ],
+      { onScreen: true },
+    ),
+  },
   fall: {
     length: 40,
     loop: true,

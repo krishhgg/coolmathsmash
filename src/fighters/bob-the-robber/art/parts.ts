@@ -15,7 +15,7 @@ import * as props from './props';
  */
 
 export { ANKLE, FORE_ARM, SHIN, THIGH, UPPER_ARM } from './body';
-export { BATON_TIP, SACK_BOTTOM, TASER_TIP } from './props';
+export { TASER_TIP } from './props';
 
 /** The sack is drawn lit from this many directions, so its light stays put as it swings. */
 export const SACK_TURNS = 8;

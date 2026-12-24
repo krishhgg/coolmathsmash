@@ -219,16 +219,50 @@ describe('bob the robber art', () => {
   });
 
   it('keeps every costume off the floor where he rolls or lies down', () => {
-    for (const [name, to] of [
-      ['down', 0],
-      ['getupStand', 27],
-      ['techRoll', 39],
-    ] as const)
-      for (const costume of ['spy', 'black', 'explorer'])
-        for (let frame = 0; frame <= to; frame += 3) {
+    const low = /^(down|getup(Stand|Attack|Roll|RollBack)|techRoll(Back)?|roll(Forward|Back)|ledgeRoll)$/;
+    const clips = Object.entries(art.clips).filter(([name]) => low.test(name));
+    expect(clips).toHaveLength(10);
+    for (const costume of ['spy', 'black', 'explorer'])
+      for (const [name, { length }] of clips)
+        for (let frame = 0; frame <= length; frame++) {
           const pose = samplePose(art, name, frame, frame, costume);
           expect(poseBounds(art, pose)[3], `${costume} ${name}@${frame}`).toBeLessThanOrEqual(0.14);
         }
+  });
+
+  it('rolls forwards as round as he rolls backwards', () => {
+    for (const name of ['rollForward', 'rollBack'])
+      for (let frame = 8; frame <= 20; frame++) {
+        const { sx, sy } = samplePose(art, name, frame, frame).local.body!;
+        expect(Math.abs(sx), `${name}@${frame}`).toBeCloseTo(sy, 5);
+      }
+  });
+
+  it('has both hands open and empty once a move has put its prop away', () => {
+    for (const name of [
+      'dashAttack',
+      'getupAttack',
+      'ledgeAttack',
+      'nair',
+      'fair',
+      'bair',
+      'uair',
+      'dair',
+      'fthrow',
+      'bthrow',
+      'uthrow',
+      'dthrow',
+      'upB',
+    ]) {
+      const { length } = art.clips[name]!;
+      const { baton, sack, handF, handB } = samplePose(art, name, length, length).symbols;
+      expect({ baton, sack, handF, handB }, name).toEqual({
+        baton: null,
+        sack: null,
+        handF: 'handOpen',
+        handB: 'handOpen',
+      });
+    }
   });
 
   it('draws a sole across the bottom of both shoe views', () => {

@@ -169,9 +169,6 @@ export function fx(x: number, y: number, rot = 0, sx = 1, sy = sx): BonePose {
   return { x, y, rot, sx, sy };
 }
 
-/** Rig point of the baton's tip in `pose`. */
-export const tipOf = (pose: Pose, along = 7.5): Pt => pointOf(rig, pose, 'baton', along, 0);
-
 const look = (head: string, face: string, hat: string) => ({ head, face, hat });
 /** Facing the camera, as in the game's own idle sprite. */
 export const FRONT = {
@@ -199,6 +196,8 @@ export const SPREAD = { handF: 'handSpread', handB: 'handSpread' };
 export const SACK = { sack: 'sack0', handB: null };
 /** The loot sack slung over his shoulder. */
 export const SACK_ON_BACK = { sackBack: 'swag0', handB: 'fist' };
+/** Both hands open and empty, on the last key of a move that held something: a slot left out would show it again. */
+export const EMPTY_HANDED = { ...SIDE, baton: null, sack: null, handF: 'handOpen', handB: 'handOpen' };
 
 const index = (slot: string) => rig.slots.findIndex((s) => s.name === slot);
 /** Draw orders: the front arm (and what it holds) over the head, the back arm in front of the body, and so on. */

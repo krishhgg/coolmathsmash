@@ -123,8 +123,6 @@ export const batonShort = (): PathShape[] => [
 
 // The loot sack (it hangs from its tied neck at the origin, down +y) ----------------------------------------------
 
-export const SACK_BOTTOM = 4.45;
-
 const BAG: P[] = [
   [-0.44, 0.16],
   [0.46, 0.16],

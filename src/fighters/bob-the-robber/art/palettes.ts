@@ -5,6 +5,10 @@ import type { Palette } from '../../../render/rig/types';
  * `Dp` for the deepest shade.
  */
 const original: Palette = {
+  // His cap and feather first: the character select screen shows a costume's first two colors.
+  hat: '#52c73d',
+  feather: '#2f9cf0',
+
   line: '#1f1424',
   rim: '#c9ecff',
   rimLo: '#7f93c8',
@@ -34,13 +38,11 @@ const original: Palette = {
   tongue: '#e8606a',
   tongueHi: '#ff9d96',
 
-  hat: '#52c73d',
   hatLo: '#26893f',
   hatDp: '#14563a',
   hatHi: '#b4f07a',
   cuff: '#3fb03a',
   hatBand: '#1e6b34',
-  feather: '#2f9cf0',
   featherLo: '#2163c4',
   featherHi: '#a9e6ff',
 

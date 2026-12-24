@@ -373,6 +373,14 @@ const RAISE = swing(
   [3.4, -10.4],
   -100,
 );
+/** Between the two his fist comes down in front of him, then goes under his chin with the baton behind his head. */
+const LOWER = swing(
+  feet({ body: { rot: 10 }, hip: { y: 1.1 }, neck: { rot: -9 } }, floor(-2.2), floor(2.1)),
+  [3.8, -5.0],
+  -60,
+  -1,
+);
+const TUCK_UNDER = swing(between(LOWER, BACKSWING, 0.5), [1.0, -2.8], -125, -1);
 /** The launch: up and through at 60 degrees, the baton's tip high in front. */
 const UPPERCUT = reachF(
   swing(
@@ -506,8 +514,10 @@ function cinematic(): AnimClip {
     key(374, mix(BOW(16), stars(7)), { ease: 'inOut' }),
     key(380, mix(BOW(), stars(8)), { ease: 'inOut' }),
     key(400, mix(swing(STANCE, [2.4, -6.2], -40), stars(10)), { ease: 'in', swaps: { ...SPOT, ...ANGRY } }),
-    key(410, mix(RAISE, stars(11)), { ease: 'inOut' }),
-    key(launch - 4, mix(BACKSWING, stars(12)), { ease: 'in', z: {} }),
+    key(410, mix(RAISE, stars(11)), { ease: 'in' }),
+    key(415, mix(LOWER, stars(11)), { ease: 'linear', z: {} }),
+    key(418, mix(TUCK_UNDER, stars(12)), { ease: 'linear' }),
+    key(launch - 4, mix(BACKSWING, stars(12)), { ease: 'in' }),
     // Lights on: the launch. The stars go out where they are, over the foe.
     key(launch, mix(trail(UPPERCUT, true, 0.4, LAUNCH_SWEEP), spark([9.0, -10.4], 2.2, -30), stars(12)), {
       ease: 'out',
@@ -522,7 +532,7 @@ function cinematic(): AnimClip {
         swaps: { ...FINISH, smear: null },
       },
     ),
-    key(launch + 6, FOLLOW, { ease: 'inOut', swaps: { ...GRIN, ...BATON } }),
+    key(launch + 6, mix(FOLLOW, spark([9.2, -11.4], 0.1)), { ease: 'inOut', swaps: { ...GRIN, ...BATON } }),
     key(launch + 14, BATON_READY, { ease: 'inOut' }),
     key(length, BATON_READY),
   ];
