@@ -736,6 +736,11 @@ export function measureLufs(path: string): number {
     { encoding: 'utf8' },
   );
   if (res.error) throw res.error;
+  if (res.status !== 0 || res.signal) {
+    throw new Error(
+      `ffmpeg loudness check failed (status=${res.status ?? 'null'}, signal=${res.signal ?? 'none'}): ${(res.stderr ?? '').trim()}`,
+    );
+  }
   const r = `${res.stdout ?? ''}\n${res.stderr ?? ''}`;
   const m = /I:\s+(-?[\d.]+) LUFS/.exec(r.split('Summary:').pop() ?? '');
   if (!m) throw new Error('could not measure loudness');

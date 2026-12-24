@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SR, dbGain, loudness } from '../dsp.ts';
+import { Rng, SR, dbGain, loudness } from '../dsp.ts';
+import { INSTRUMENTS } from './instruments.ts';
 import { seq } from './notes.ts';
-import { renderSong, type Song } from './render.ts';
+import { measureLufs, renderSong, type Song } from './render.ts';
 
 function maxTruePeak(ch: Float32Array): number {
   let p = 0;
@@ -105,5 +106,67 @@ describe('renderSong', () => {
     // Seam sample jump is bounded by local signal slew (no click).
     const seamStep = Math.max(Math.abs(r.left[b - 1]! - r.left[a]!), Math.abs(r.right[b - 1]! - r.right[a]!));
     expect(seamStep).toBeLessThan(0.15);
+  });
+
+  it('keeps leadGuitar vibrato at real-time 5.8 Hz and avoids tail truncation clicks in stereoTimpani and superArp', () => {
+    const gtr = INSTRUMENTS.leadGuitar!(440, 1.5, 0.9, new Rng(1));
+    expect(gtr).toBeInstanceOf(Float32Array);
+    const mono = gtr as Float32Array;
+    // Estimate instantaneous pitch in 20 ms frames across [0.35 s, 1.35 s] via autocorrelation near 440 Hz.
+    const freqs: number[] = [];
+    const hop = Math.round(0.02 * SR);
+    const win = Math.round(0.03 * SR);
+    for (let pos = Math.round(0.35 * SR); pos + win < Math.round(1.35 * SR); pos += hop) {
+      let bestLag = 100;
+      let bestCorr = -Infinity;
+      for (let lag = 85; lag <= 115; lag++) {
+        let s = 0;
+        for (let i = 0; i < win - lag; i++) s += mono[pos + i]! * mono[pos + i + lag]!;
+        if (s > bestCorr) {
+          bestCorr = s;
+          bestLag = lag;
+        }
+      }
+      freqs.push(SR / bestLag);
+    }
+    const mean = freqs.reduce((a, b) => a + b, 0) / freqs.length;
+    let upward = 0;
+    for (let i = 1; i < freqs.length; i++) {
+      if (freqs[i - 1]! <= mean && freqs[i]! > mean) upward++;
+    }
+    // 5.8 Hz over ~1 s -> 5 or 6 cycles (catches the old 2x 11.6 Hz bug).
+    expect(upward).toBeGreaterThanOrEqual(4);
+    expect(upward).toBeLessThanOrEqual(7);
+
+    // stereoTimpani has no hard step at t = 1.800 s when dry ends into drumStereoRoom.
+    const timp = INSTRUMENTS.stereoTimpani!(440 * 2 ** ((35 - 69) / 12), 1, 0.96, new Rng(1)) as readonly [
+      Float32Array,
+      Float32Array,
+    ];
+    const boundary = Math.round(1.8 * SR);
+    const stepAtEnd = Math.max(
+      Math.abs(timp[0][boundary]! - timp[0][boundary - 1]!),
+      Math.abs(timp[1][boundary]! - timp[1][boundary - 1]!),
+    );
+    expect(stepAtEnd).toBeLessThan(0.01);
+
+    // superArp fades cleanly to zero at its tail even on short 16th notes.
+    const arp = INSTRUMENTS.superArp!(440 * 2 ** ((65 - 69) / 12), 0.066, 0.95, new Rng(1)) as readonly [
+      Float32Array,
+      Float32Array,
+    ];
+    expect(Math.abs(arp[0][arp[0].length - 1]!)).toBeLessThan(0.002);
+    expect(Math.abs(arp[1][arp[1].length - 1]!)).toBeLessThan(0.002);
+  });
+
+  it('surfaces ffmpeg exit status in measureLufs when the encoder fails', () => {
+    const prev = process.env.FFMPEG;
+    process.env.FFMPEG = '/bin/false';
+    try {
+      expect(() => measureLufs('nonexistent.wav')).toThrow(/status=1/);
+    } finally {
+      if (prev === undefined) delete process.env.FFMPEG;
+      else process.env.FFMPEG = prev;
+    }
   });
 });

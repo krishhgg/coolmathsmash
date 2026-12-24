@@ -1270,15 +1270,18 @@ const leadGuitar: Instrument = (f, dur, vel, rng, o) => {
   const muted = dur < 0.18;
   const len = dur + (muted ? 0.06 : 0.16);
   const L = len * 2;
-  const pitch = expressive(f / 2, {
+  const rawPitch = expressive(f / 2, {
     glide: o?.glide,
     scoop: -0.15,
     rate: 5.8,
     depth: 0.009,
     delay: 0.24,
   });
+  // `osc` runs at 2x sample rate over L = len * 2, so scale `t` by 0.5 to keep real-time vibrato/glide rates.
+  const pitch = (t: number) => rawPitch(t * 0.5);
   const s1 = osc(L, pitch, 'saw', { phase: rng.next() });
   const s2 = osc(L, (t) => pitch(t) * 1.003, 'pulse', { width: 0.38, phase: rng.next() });
+  // 2x SR: 0.02 s @ 1600 Hz decimates to a crisp 10 ms @ 3200 Hz pick transient.
   const pick = mul(filter(noise(0.02, rng), 'bandpass', 1600, 1), decay(0.02, 0.004, 0.0004));
   let x = layer(L, [s1, 0.65], [s2, 0.42], [pick, 0.55 * vel]);
   x = drive(mul(x, 1.15 + 0.9 * vel), 4.4);
@@ -1313,6 +1316,7 @@ const powerRhythm: Instrument = (f, dur, vel, rng) => {
     [osc(L, h * 1.4983 * 2 ** (d1 / 1200), 'saw', { phase: rng.next() }), 0.38],
     [osc(L, h * 2 * 2 ** (-d0 / 1200), 'saw', { phase: rng.next() }), 0.26],
   );
+  // 2x SR: 0.016 s @ 1400 Hz decimates to an 8 ms @ 2800 Hz pick click.
   const pick = mul(filter(noise(0.016, rng), 'bandpass', 1400, 1), decay(0.016, 0.0035, 0.0003));
   let x = filter(layer(L, [src, 1], [pick, 0.45]), 'lowpass', (palm ? 1300 + 600 * vel : 3800) / 2);
   x = drive(mul(x, 1.1 + vel), 4.8);
@@ -1419,6 +1423,18 @@ const stereoTom: StereoInstrument = (tuned, _d, vel, rng) => {
   return drumStereoRoom(dry, 0.3, 0.08);
 };
 
+/** Smooth half-cosine tail fade so long-decay hits and plucks never end with a truncation step. */
+function fadeOut(x: Float32Array, tailSec: number): Float32Array {
+  const n = Math.min(x.length, Math.max(1, Math.round(tailSec * SR)));
+  const out = x.slice();
+  const start = out.length - n;
+  for (let i = 0; i < n; i++) {
+    const u = (i + 1) / n;
+    out[start + i]! *= 0.5 * (1 + Math.cos(Math.PI * u));
+  }
+  return out;
+}
+
 /** Stereo concert timpani: resonant tuned modes, crisp felt impact, warm orchestral low boom. */
 const stereoTimpani: StereoInstrument = (f, _d, vel, rng) => {
   const len = 1.8;
@@ -1446,7 +1462,7 @@ const stereoTimpani: StereoInstrument = (f, _d, vel, rng) => {
     filter(drumNoise(rng, 0.05), 'bandpass', 900 + 700 * vel, 0.85),
     decay(0.05, 0.01, 0.0008),
   );
-  const dry = mul(drive(layer(len, [head, 0.86], [mallet, 0.6]), 1.45), vel * 0.78);
+  const dry = fadeOut(mul(drive(layer(len, [head, 0.86], [mallet, 0.6]), 1.45), vel * 0.78), 0.08);
   return drumStereoRoom(dry, 0.38, 0.11);
 };
 
@@ -1537,7 +1553,7 @@ const superArp: StereoInstrument = (f, dur, vel, rng) => {
     drift: 0.0015,
   });
   const top = Math.min(12000, f * 14) * (0.55 + 0.45 * vel);
-  const amp = decay(len, 0.15 + 0.25 * dur, 0.0018);
+  const amp = fadeOut(decay(len, 0.15 + 0.25 * dur, 0.0018), 0.03);
   return mapStereo(pair, (ch) =>
     mul(
       filter(
