@@ -235,5 +235,18 @@ function finishClip(name: string, clip: AnimClip): AnimClip {
   return { ...clip, keys };
 }
 
-export const finish = (clips: Record<string, AnimClip>): Record<string, AnimClip> =>
-  Object.fromEntries(Object.entries(clips).map(([name, clip]) => [name, finishClip(name, clip)]));
+/** `clips` finished, each clip's keys worked out the first time something plays it: a few milliseconds then, none at load. */
+export function finish(clips: Record<string, AnimClip>): Record<string, AnimClip> {
+  return Object.fromEntries(
+    Object.entries(clips).map(([name, clip]) => {
+      let keys: Key[] | undefined;
+      const finished = {
+        ...clip,
+        get keys() {
+          return (keys ??= finishClip(name, clip).keys);
+        },
+      };
+      return [name, finished];
+    }),
+  );
+}
