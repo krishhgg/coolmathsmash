@@ -28,27 +28,26 @@ function turned(list: readonly PathShape[], deg: number, k = 1): PathShape[] {
 /**
  * One of the raining balls: Red Ball himself, finished like the fighter, tucked and furious with the heat of the fall
  * packed up in front and his wake streaming back the way he came. Drawn at Red Ball's size and scaled to its radius-16
- * hitbox by the prop. The ball turns a little between drawings, under a light that stays put.
+ * hitbox by the prop. Only the wake changes between drawings.
  */
-function rainBall(cut: 0 | 1 | 2, spin: number): PathShape[] {
-  const face = ['seam', 'eyesFurious', 'browFurious', 'mouthRoar'];
-  const [seam, ...features] = face.map((name) => turned(shapes(name), spin));
-  return [
-    ...turned(shapes(`comet${cut}`), FALL, 0.94),
-    ...shapes('ballLine'),
-    ...shapes('ballFill'),
-    ...seam!,
-    ...shapes('ballShade'),
-    ...features.flat(),
-    ...shapes('ballShine'),
-    ...turned(shapes('bow'), FALL),
-  ];
-}
+const [seam, ...features] = ['seam', 'eyesFurious', 'browFurious', 'mouthRoar'].map((name) =>
+  turned(shapes(name), 14),
+);
+const tucked: PathShape[] = [
+  ...shapes('ballLine'),
+  ...shapes('ballFill'),
+  ...seam!,
+  ...shapes('ballShade'),
+  ...features.flat(),
+  ...shapes('ballShine'),
+  ...turned(shapes('bow'), FALL),
+];
+const rainBall = (cut: 0 | 1 | 2): PathShape[] => [...turned(shapes(`comet${cut}`), FALL, 0.94), ...tucked];
 
 /** The raining ball's drawings and its flicker loop (`fxRainBall`), for the rig's symbols. */
 export const rainBallSymbols: Record<string, ArtSymbol> = {
-  fxRainBall0: rainBall(0, 14),
-  fxRainBall1: rainBall(1, 18),
-  fxRainBall2: rainBall(2, 10),
+  fxRainBall0: rainBall(0),
+  fxRainBall1: rainBall(1),
+  fxRainBall2: rainBall(2),
   fxRainBall: { loop: ['fxRainBall0', 'fxRainBall1', 'fxRainBall2'], fps: 20 },
 };

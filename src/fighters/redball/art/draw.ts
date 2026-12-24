@@ -198,7 +198,7 @@ export function meet(a: Span, b: Partial<Span>): Span {
 }
 
 /** Path data of a span: `n` points along each edge, closer together at the ends, where round shapes turn fastest. */
-export function spanPath({ x0, x1, top, bot }: Span, n = 11): string {
+export function spanPath({ x0, x1, top, bot }: Span, n = 9): string {
   if (x1 - x0 < 1e-3) return '';
   const up: Pt[] = [];
   const down: Pt[] = [];

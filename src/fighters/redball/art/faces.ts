@@ -202,12 +202,12 @@ function spiral(cx: number, cy: number, r: number, turns: number, from: number):
     return [cx + Math.cos(a) * at, cy + Math.sin(a) * at] as Pt;
   });
 }
-const plain = (size: number | [number, number]) =>
-  pairOf({ gaze: [0, 0], iris: 0.01, pupil: 0.001, size, shade: 0.3 }).filter((s) =>
-    ['eyeLine', 'eyeWhite'].includes(s.fill as string),
-  );
+/** Bare eyes, without iris or lid, for the spirals. */
+const BLANK = pairOf({ gaze: [0, 0], size: [1.02, 0.86] }).filter(
+  (s) => s.fill === 'eyeLine' || s.fill === 'eyeWhite',
+);
 const dizzy = (from: number): PathShape[] => [
-  ...plain([1.02, 0.86]),
+  ...BLANK,
   fill(brush(spiral(NEAR.cx, NEAR.cy, 1.42, 2.4, from), 0.3, 0.1, 0.08), 'iris'),
   fill(brush(spiral(FAR.cx, FAR.cy, 1.12, 2.2, from + 2), 0.27, 0.1, 0.08), 'iris'),
 ];
