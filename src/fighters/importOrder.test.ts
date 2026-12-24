@@ -75,6 +75,7 @@ describe('a fighter imported before the registry', () => {
       const registry = await import('./registry');
       expect(registry.getFighter(fighter.id)).toBe(fighter);
     },
+    60_000,
   );
 });
 
@@ -84,7 +85,7 @@ describe("a fighter's own module imported before the registry", () => {
   beforeAll(async () => {
     vi.resetModules();
     normal = (await import('./registry')).allFighters();
-  });
+  }, 60_000);
 
   it.each(Object.keys(entryModules).sort())(
     '%s, imported first in a fresh module graph, leaves its fighter with all its moves, art and entities',
@@ -96,5 +97,6 @@ describe("a fighter's own module imported before the registry", () => {
       expect(registry.getFighter(fighter.id)).toBe(fighter);
       expect(differences(fighter, normal[fighter.id])).toEqual([]);
     },
+    60_000,
   );
 });

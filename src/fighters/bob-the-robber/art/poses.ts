@@ -1,7 +1,6 @@
 import { pointOf, reach, type Pose } from '../../../render/rig/author';
-import { poseBounds } from '../../../render/rig/geometry';
-import { samplePose } from '../../../render/rig/sample';
-import type { AnimClip, BonePose, FighterArt, Key } from '../../../render/rig/types';
+import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
+import { sunk, type Grounded } from './finish';
 import { ANKLE } from './parts';
 import { FOOT, HAND, rig } from './rig';
 
@@ -117,37 +116,16 @@ export const lift = (pose: Pose, dy: number): Pose => mix(pose, { body: { y: (po
 export const FLOOR_DECALS = ['shadowPool', 'shadowVeil'];
 
 /**
- * Bake contact poses on whole frames so joint tweens can't put a shoe, sleeve or beanie below the floor. Drawings
- * whose symbol starts with one of `decals` are left out of the measure.
+ * Marks a clip to be set on the floor on every frame (finish.ts), so joint tweens can't put a shoe, sleeve or cap below
+ * it. `settle` lowers him onto it as well. Drawings whose symbol starts with one of `decals` are left out of the measure.
  */
-export function floorContact(clip: AnimClip, settle = true, decals: string[] = []): AnimClip {
-  const art: FighterArt = { rig, clips: { contact: clip }, palettes: { default: {} }, height: 0, icon: '' };
-  const keys = new Map(clip.keys.map((k) => [k.frame, k]));
-  return {
-    ...clip,
-    keys: Array.from({ length: clip.length + 1 }, (_, frame) => {
-      const sampled = samplePose(art, 'contact', frame, frame);
-      const drawn = rig.slots.filter((s) => !decals.some((d) => sampled.symbols[s.name]?.startsWith(d)));
-      const bottom = poseBounds({ ...art, rig: { ...rig, slots: drawn } }, sampled)[3];
-      const pose: Pose = Object.fromEntries(
-        rig.bones.map(({ name, x, y, rot = 0, sx = 1, sy = 1 }) => {
-          const p = sampled.local[name]!;
-          return [name, { x: p.x - x, y: p.y - y, rot: p.rot - rot, sx: p.sx / sx, sy: p.sy / sy }];
-        }),
-      );
-      const { ease, swaps, z } = keys.get(frame) ?? {};
-      return key(frame, lift(pose, settle ? bottom : Math.max(0, bottom)), {
-        ease: ease === 'step' ? 'step' : 'linear',
-        swaps,
-        z,
-      });
-    }),
-  };
-}
+export const floorContact = (clip: AnimClip, settle = true, decals: string[] = []): Grounded => ({
+  ...clip,
+  floor: { settle, decals },
+});
 
 /** `pose` moved up or down so its lowest drawn part rests on the floor. */
-export const grounded = (pose: Pose): Pose =>
-  floorContact({ length: 0, keys: [key(0, pose)] }).keys[0]!.pose!;
+export const grounded = (pose: Pose): Pose => lift(pose, sunk(key(0, pose)));
 
 /** World rotation of a bone in `pose` (degrees; 0 = its rest axes line up with the rig's). */
 export function worldRot(pose: Pose, bone: string): number {
@@ -163,6 +141,9 @@ export function aim(pose: Pose, bone: string, deg: number): Pose {
   const rest = rig.bones.find((b) => b.name === bone)?.rot ?? 0;
   return mix(pose, { [bone]: { rot: Math.round((deg - base - rest) * 100) / 100 } });
 }
+/** The front arm by the way each half of it points on screen (0 ahead, 90 down), where its path matters more than its hand. */
+export const armTo = (pose: Pose, upper: number, fore: number): Pose =>
+  aim(aim(pose, 'armF', upper - 90), 'foreF', fore - 90);
 
 /** A planted foot: the ankle's rig point for a sole at (x, y). */
 export const floor = (x: number, y = 0): Pt => [x, y - ANKLE];
@@ -186,13 +167,16 @@ export function hands(pose: Pose, back: Pt | null, front: Pt | null, bend: 1 | -
   return p;
 }
 
+/** "Shh": the front hand's pointing finger held upright, its tip across the lips and the cuff below the chin. */
+export function fingerToLips(pose: Pose, back: Pt): Pose {
+  const [x, y] = pointOf(rig, pose, 'face', 0.62, 2.03);
+  return aim(hands(pose, back, [x + 0.15, y + 1.98], -1), 'handF', 180);
+}
+
 /** Effect bone pose (fx bones hang from the root, so this is rig space): at (x, y), turned `rot`, scaled. */
 export function fx(x: number, y: number, rot = 0, sx = 1, sy = sx): BonePose {
   return { x, y, rot, sx, sy };
 }
-
-/** Rig point of the baton's tip in `pose`. */
-export const tipOf = (pose: Pose, along = 7.5): Pt => pointOf(rig, pose, 'baton', along, 0);
 
 const look = (head: string, face: string, hat: string) => ({ head, face, hat });
 /** Facing the camera, as in the game's own idle sprite. */
@@ -202,9 +186,6 @@ export const FRONT = {
   footF: 'shoeFront',
 };
 export const FRONT_BLINK = { ...FRONT, face: 'faceFrontBlink' };
-export const FRONT_GRIN = { ...FRONT, face: 'faceFrontGrin' };
-export const FRONT_HURT = { ...FRONT, face: 'faceFrontHurt' };
-export const FRONT_STRAIN = { ...FRONT, face: 'faceFrontStrain' };
 export const FRONT_DAZED = { ...FRONT, face: 'faceFrontDazed' };
 export const FRONT_WIDE = { ...FRONT, face: 'faceFrontWide' };
 /** Three-quarter view towards his facing, as in the official art. */
@@ -217,19 +198,22 @@ export const HURT = { ...SIDE, face: 'face3qHurt' };
 export const WIDE = { ...SIDE, face: 'face3qWide' };
 
 /** The night-stick out of his belt and in his front fist. */
-export const BATON = { baton: 'baton', handF: 'fist' };
-export const FISTS = { handF: 'fist', handB: 'fist' };
-export const FIST_B = { handB: 'fist' };
+export const BATON = { baton: 'baton', handF: null };
+/** Hands thrown open in a fall or a fright. */
+export const SPREAD = { handF: 'handSpread', handB: 'handSpread' };
 /** The loot sack in his back fist. */
-export const SACK = { sack: 'sack', handB: 'fist' };
+export const SACK = { sack: 'sack0', handB: null };
 /** The loot sack slung over his shoulder. */
-export const SACK_ON_BACK = { sackBack: 'sack', handB: 'fist' };
+export const SACK_ON_BACK = { sackBack: 'swag0', handB: 'fist' };
+export const OPEN_HANDS = { handF: 'handOpen', handB: 'handOpen' };
+/** Both hands open and empty, on the last key of a move that held something: a slot left out would show it again. */
+export const EMPTY_HANDED = { ...SIDE, ...OPEN_HANDS, baton: null, sack: null };
 
 const index = (slot: string) => rig.slots.findIndex((s) => s.name === slot);
 /** Draw orders: the front arm (and what it holds) over the head, the back arm in front of the body, and so on. */
 const above = (slot: string, names: string[]) =>
   Object.fromEntries(names.map((name, i) => [name, index(slot) + 0.05 + i * 0.01]));
-export const FRONT_ARM_OVER_HEAD = above('gear', [
+export const FRONT_ARM_OVER_HEAD = above('gearFront', [
   'armFLine',
   'foreFLine',
   'armF',
@@ -240,22 +224,15 @@ export const FRONT_ARM_OVER_HEAD = above('gear', [
 ]);
 export const BACK_ARM_IN_FRONT = above('torso', ['armBLine', 'foreBLine', 'armB', 'foreB', 'sack', 'handB']);
 export const ARMS_OVER_HEAD = {
-  ...above('gear', ['armBLine', 'foreBLine', 'armB', 'foreB', 'sack', 'handB']),
-  ...above('handB', []),
+  ...above('gearFront', ['armBLine', 'foreBLine', 'armB', 'foreB', 'sack', 'handB']),
   ...Object.fromEntries(
     ['armFLine', 'foreFLine', 'armF', 'foreF', 'baton', 'gun', 'handF'].map((n, i) => [
       n,
-      index('gear') + 0.2 + i * 0.01,
+      index('gearFront') + 0.2 + i * 0.01,
     ]),
   ),
 };
 export const SACK_IN_FRONT = above('fx3', ['sack']);
-export const HEAD_BEHIND = {
-  head: index('fxBack') + 0.2,
-  face: index('fxBack') + 0.21,
-  hat: index('fxBack') + 0.22,
-  gear: index('fxBack') + 0.23,
-};
 
 /** Standing at ease, facing the camera, arms hanging just off the shirt. */
 export const STAND: Pose = feet({}, floor(-1.05), floor(1.05), true);
@@ -268,11 +245,18 @@ export const BREATHE: Pose = feet(
   true,
 );
 
-/** The fighting stance: side-on, knees bent, weight forward, fists up. */
-export const READY: Pose = hands(
-  feet({ body: { rot: 4 }, hip: { y: 0.24 }, neck: { rot: -3 } }, floor(-1.6), floor(1.5), false),
-  [-0.2, -4.37],
-  [2.6, -4.55],
+/** `pose` with both hands hanging loose from the wrists, the way he creeps about. */
+export const limp = (pose: Pose, front = -48, back = 28): Pose =>
+  aim(aim(pose, 'handF', front), 'handB', back);
+
+/** The fighting stance: side-on, knees bent, weight forward, hands loose. */
+export const READY: Pose = limp(
+  hands(
+    feet({ body: { rot: 5 }, hip: { y: 0.26 }, neck: { rot: -4 } }, floor(-1.8), floor(1.7), false),
+    [-2.97, -4.35],
+    [2.69, -4.85],
+    -1,
+  ),
 );
 
 export const CROUCH: Pose = hands(

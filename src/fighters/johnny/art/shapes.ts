@@ -42,19 +42,6 @@ export function ellipse(x: number, y: number, rx: number, ry = rx): string {
   ].join('');
 }
 
-/** Closed capsule along the y axis from (x, y0) radius r0 to (x, y1) radius r1. */
-export function tube(x: number, y0: number, y1: number, r0: number, r1: number): string {
-  return [
-    `M${n(x + r0)} ${n(y0)}`,
-    `L${n(x + r1)} ${n(y1)}`,
-    `C${n(x + r1)} ${n(y1 + K * r1)} ${n(x + K * r1)} ${n(y1 + r1)} ${n(x)} ${n(y1 + r1)}`,
-    `C${n(x - K * r1)} ${n(y1 + r1)} ${n(x - r1)} ${n(y1 + K * r1)} ${n(x - r1)} ${n(y1)}`,
-    `L${n(x - r0)} ${n(y0)}`,
-    `C${n(x - r0)} ${n(y0 - K * r0)} ${n(x - K * r0)} ${n(y0 - r0)} ${n(x)} ${n(y0 - r0)}`,
-    `C${n(x + K * r0)} ${n(y0 - r0)} ${n(x + r0)} ${n(y0 - K * r0)} ${n(x + r0)} ${n(y0)}Z`,
-  ].join('');
-}
-
 /** Moves and scales a point list: (x, y) -> (dx + x * s, dy + y * s). */
 export function place(points: readonly P[], dx: number, dy: number, sx = 1, sy = sx): P[] {
   return points.map((p) =>
