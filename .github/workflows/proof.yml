@@ -1,0 +1,65 @@
+name: Proof
+on:
+  push:
+    branches: ['capture/**']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  proof:
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: stills, base: 048472ea72cb3ffcfb0bceb83d58c576d709595d }
+          - { job: gif, base: 048472ea72cb3ffcfb0bceb83d58c576d709595d }
+          - { job: hash, base: affc0c162738bf8930df49dda7bd302fc6b57e52 }
+          - { job: load, base: 048472ea72cb3ffcfb0bceb83d58c576d709595d }
+          - { job: perf, base: 048472ea72cb3ffcfb0bceb83d58c576d709595d }
+          - { job: clips, base: 048472ea72cb3ffcfb0bceb83d58c576d709595d }
+
+    env:
+      FIGHTER: fireboy
+      REPO: ${{ github.workspace }}/repo
+      BASE: ${{ github.workspace }}/base
+      WORK: ${{ github.workspace }}
+      OUT: ${{ github.workspace }}/out
+      STATES: "idle@10,run@6,crouch@10,jump@4,ledgeHang@10,down@10,rollForward@10,fsmash@16,nair@8,hitstun@4"
+      FOE: ""
+      SEEDS: ""
+      START: ""
+      CLIPS: ""
+      PALETTE: ""
+      STEP: "5"
+      TESTS: ""
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: kit }
+      - uses: actions/checkout@v4
+        with: { path: repo, ref: de3d23314cdb9a207b8cb3a68db87ab4e86e29ed }
+      - uses: actions/checkout@v4
+        with: { path: base, ref: '${{ matrix.base }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: repo/.nvmrc, cache: npm, cache-dependency-path: repo/package-lock.json }
+      - run: |
+          (cd repo && npm ci) & (cd kit && npm init -y >/dev/null && npm i --no-audit --no-fund gifenc@1.0.3) & wait %1 && wait %2
+          if cmp -s repo/package-lock.json base/package-lock.json; then ln -s ../repo/node_modules base/node_modules; else (cd base && npm ci); fi
+      - run: cd repo && npx playwright install --with-deps chromium
+        if: matrix.job != 'check' && matrix.job != 'load'
+      - if: matrix.job != 'check' && matrix.job != 'load' && matrix.job != 'profile'
+        run: |
+          (cd repo && npx vite build --logLevel error --outDir ../dist-new) & a=$!; (cd base && npx vite build --logLevel error --outDir ../dist-base) & b=$!
+          wait $a && wait $b
+      - name: Run
+        shell: bash
+        run: |
+          mkdir -p out; f=kit/jobs/${{ matrix.job }}
+          if [ -f $f.sh ]; then bash $f.sh; else node $f.mjs; fi 2>&1 | tee out/${{ matrix.job }}.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'proof-${{ matrix.job }}', path: out, retention-days: 5 }
