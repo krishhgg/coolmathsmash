@@ -13,7 +13,7 @@ export const HEAD = 9;
 export const YAWS = [-90, -72, -54, -36, -18, 0, 18, 36, 54, 72, 90];
 export const PITCHES = [-12, 0, 12, 24, 36];
 export const BENDS = [-12, -6, 0, 6, 12];
-export const HEADS = [-81, -63, -45, -27, -9, 9, 27, 45, 63, 81, 90];
+export const HEADS = [-90, -81, -63, -45, -27, -9, 9, 27, 45, 63, 81, 90];
 
 export const nearest = (list: readonly number[], v: number): number =>
   list.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));

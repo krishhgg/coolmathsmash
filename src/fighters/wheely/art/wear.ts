@@ -1,4 +1,4 @@
-import type { ArtSymbol, PathShape } from '../../../render/rig/types';
+import type { ArtSymbol, BonePose, PathShape } from '../../../render/rig/types';
 import {
   C,
   arcPts,
@@ -15,8 +15,9 @@ import {
   type Node,
   type Pt,
 } from './draw';
-import { GAZE, sockets } from './face';
+import { GAZE, LOOKS, sockets } from './face';
 import { flat } from './model';
+import { moved } from './move';
 import { HEAD, YAW, level } from './views';
 
 /**
@@ -236,40 +237,56 @@ function dial(): PathShape[] {
   ];
 }
 
-/** Lashes at the outer corner of each eye, for the upper lid `down` (0 open to 1 shut), about the eyes' middle. */
-function lashes(down: number): PathShape[] {
-  const [far, near] = sockets(level(YAW + HEAD));
-  const middle = eyeMiddle();
-  return [far!, near!].flatMap((e) => {
+/** Three lashes sweeping up and out from the outer corner of an eye on the right, which is the origin. */
+const lash: PathShape[] = [-46, -20, 8].map((deg, i) => {
+  const [a, tip] = [rad(deg), rad(deg - 24)];
+  const len = 1.15 - 0.14 * i;
+  const [x, y] = [0.04 * i, 0.42 * i];
+  const sweep: Pt[] = [
+    [x - 0.12 * Math.cos(a), y - 0.12 * Math.sin(a)],
+    [x + len * 0.55 * Math.cos(a), y + len * 0.55 * Math.sin(a)],
+    [x + len * Math.cos(tip), y + len * Math.sin(tip)],
+  ];
+  return fill(taper(sweep, 0.4, 0.3, 0.2), 'browLine');
+});
+
+const SHUT = new Set(['shut', 'happy', 'wince']);
+/** Where the lashes sit on the far eye and the near one, about the point the eyes are drawn round. */
+function corners(headYaw: number, down: readonly [number, number]): [BonePose, BonePose] {
+  const view = level(headYaw);
+  const [mx, my] = flat(GAZE, view);
+  const [far, near] = sockets(view);
+  const place = (e: NonNullable<typeof far>, d: number): BonePose => {
     const s = e.near ? -1 : 1;
-    const [x, y] = [e.x - middle[0] + s * e.rx * 0.82, e.y - middle[1] - e.ry * (0.62 - 1.05 * down)];
-    return [-46, -20, 8].map((deg, i) => {
-      const a = rad((s > 0 ? deg : 180 - deg) + (down > 0.6 ? s * 28 : 0));
-      const len = 1.15 - 0.14 * i;
-      const [bx, by] = [x + s * 0.04 * i, y + i * 0.42];
-      const bend = rad((s > 0 ? -1 : 1) * 24);
-      return fill(
-        taper(
-          [
-            [bx - 0.12 * Math.cos(a), by - 0.12 * Math.sin(a)],
-            [bx + len * 0.55 * Math.cos(a), by + len * 0.55 * Math.sin(a)],
-            [bx + len * Math.cos(a + bend), by + len * Math.sin(a + bend)],
-          ],
-          0.4,
-          0.3,
-          0.2,
-        ),
-        'browLine',
-      );
-    });
+    return {
+      x: e.x - mx + s * e.rx * 0.82,
+      y: e.y - my - e.ry * (0.62 - 1.05 * d),
+      sx: s,
+      rot: d > 0.6 ? s * 28 : 0,
+    };
+  };
+  return [place(far!, down[0]), place(near!, down[1])];
+}
+/** The lashes' places for a look, lowered with the lid of each eye. */
+export function lashCorners(look: string, headYaw: number): [BonePose, BonePose] {
+  const { near, ...far } = LOOKS[look] ?? {};
+  const shut = (as?: string) => (as && SHUT.has(as) ? 0.9 : 0);
+  return corners(headYaw, [shut(far.as), shut((near ?? far).as)]);
+}
+
+/** Both eyes' lashes in one drawing on the parked head, `down` with the lids, for the blinking loop. */
+function lashes(down: number): PathShape[] {
+  return corners(YAW + HEAD, [down, down]).flatMap(({ x = 0, y = 0, sx = 1, rot = 0 }) => {
+    const [c, s] = [Math.cos(rad(rot)), Math.sin(rad(rot))];
+    return moved(lash, { a: c * sx, b: s * sx, c: -s, d: c, tx: x, ty: y });
   });
 }
-const eyeMiddle = (): Pt => flat(GAZE, level(YAW + HEAD));
 
 export const WEAR: Record<string, () => PathShape[]> = {
   'wear/board': board,
   'wear/bow': bow,
   'wear/dial': dial,
+  lash: () => lash,
   'lash/open': () => lashes(0),
   'lash/half': () => lashes(0.35),
   'lash/low': () => lashes(0.72),
@@ -292,6 +309,6 @@ export const lashLoop = (hold: number): ArtSymbol => ({
 /** What each costume puts in the slots kept for it. */
 export const COSTUMES: Record<string, Record<string, string>> = {
   blue: { load: 'wear/board' },
-  jolie: { wear: 'wear/bow', lashIdle: 'lash/idle', lashOpen: 'lash/open', lashShut: 'lash/shut' },
+  jolie: { wear: 'wear/bow', lashIdle: 'lash/idle', lashFar: 'lash', lashNear: 'lash' },
   timeTravel: { wear: 'wear/dial' },
 };

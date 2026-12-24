@@ -5,6 +5,7 @@ import { AXLE, CABIN, TRACK, TYRE, cabinRim, hullRim, pipeEnd } from './body';
 import { rad, type Pt } from './draw';
 import { GAZE, NOSE } from './face';
 import { BAY, HINGE } from './gadgets';
+import { lashCorners } from './wear';
 import { MIDDLE, flat, hull, type V3, type View } from './model';
 import { PLAIN_TURN } from './poses';
 import { BODY, EYE_YAWS, REACHES, rig } from './rig';
@@ -51,6 +52,13 @@ const EFFECTS = [
   ['prop', 'prop'],
 ] as const;
 
+/** What sort of effect a drawing is: every stage of a cloud is the same sort. */
+const kind = (name: string) =>
+  name
+    .replace('fxSmoke', 'fxPuff')
+    .replace(/^fxDust$/, 'fxPuffDust')
+    .replace(/\d$/, '');
+
 /** Everything the channels hold at time `t`. A loop is read up to its last key rather than wrapped. */
 function channelsAt(clip: AnimClip, posed: Key[], t: number): Channels {
   let i = posed.length - 1;
@@ -67,13 +75,17 @@ function channelsAt(clip: AnimClip, posed: Key[], t: number): Channels {
   const k = ease(a.ease ?? 'inOut', Math.min(1, Math.max(0, u)));
   const [p, q] = [a.pose ?? {}, b.pose ?? {}];
   const out: Channels = {};
-  // An effect whose drawing changes at the next key stays where it is until then, rather than sliding to the new one's place.
-  const shown = EFFECTS.some(([, fx]) => p[fx]);
-  const now: Names = shown ? namesFor(clip, a.frame) : {};
-  const then: Names = shown ? namesFor(clip, b.frame) : {};
-  const still = new Set<string>(
-    EFFECTS.filter(([slot]) => now[slot] !== then[slot]).flatMap(([, fx]) => [fx, `${fx}Pin`]),
-  );
+  // An effect slides on while its cloud grows or it fades out. When another effect takes its slot at the next key, or it
+  // is pinned to another part of the car, it stays where it is until then.
+  const still = new Set<string>();
+  if (EFFECTS.some(([, fx]) => p[fx])) {
+    const [now, then] = [namesFor(clip, a.frame), namesFor(clip, b.frame)];
+    for (const [slot, fx] of EFFECTS) {
+      const [from, to] = [now[slot], then[slot]];
+      const other = !!from && !!to && kind(from) !== kind(to);
+      if (other || !q[fx] || p[`${fx}Pin`]?.x !== q[`${fx}Pin`]?.x) still.add(fx).add(`${fx}Pin`);
+    }
+  }
   for (const name of new Set([...Object.keys(p), ...Object.keys(q)])) {
     if (still.has(name)) {
       if (p[name]) out[name] = p[name];
@@ -221,7 +233,7 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
     const rest = mountRest(yaw);
     const mounts = WHEELS.map((w, i) => swung(flat([w.x, TYRE.r, w.z], view), rest[i]));
 
-    const headYaw = nearest(HEADS, yaw >= 90 ? 90 : yaw + HEAD + get(c, 'view', 'x'));
+    const headYaw = nearest(HEADS, Math.abs(yaw) === 90 ? yaw : yaw + HEAD + get(c, 'view', 'x'));
     const cabinView: View = { yaw: headYaw, pitch: headYaw === YAW + HEAD ? pitch : 0, bend: 0 };
     const spare = cabinView.pitch - pitch;
     const on = (p: V3, v: View): Pt => {
@@ -286,8 +298,9 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
         ? clamp(slopeOf(now.rot - p1.rot) - slopeOf(p1.rot - p2.rot), -8, 8)
         : clamp(now[key] - 2 * p1[key] + p2[key], -1.2, 1.2);
     before = [now, p1];
-    const push = -mirror * (jolt('x') * 5.5) - jolt('rot') * 0.34;
-    const lean = springs.lean.step(get(c, 'cab', 'rot'), clamp(push, -3, 3));
+    // The lean is kept as it looks on screen, so it carries on when he turns past the viewer and his drawing mirrors.
+    const push = -jolt('x') * 5.5 - jolt('rot') * 0.34;
+    const lean = mirror * springs.lean.step(mirror * get(c, 'cab', 'rot'), clamp(push, -3, 3));
     const tall = springs.tall.step(c.cab?.sy ?? 1, clamp(jolt('y') * 0.06, -0.05, 0.05));
     const jaw = springs.jaw.step(
       get(c, 'jaw', 'y'),
@@ -336,7 +349,7 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
     pose.mouth = { x: lip[0], y: lip[1], rot: brow };
     pose.jaw = { x: lip[0] + get(c, 'jaw', 'x'), y: lip[1] + jaw, rot: brow + get(c, 'jaw', 'rot') };
 
-    if (footing === 'ground' && yaw > 8) {
+    if (footing === 'ground' && yaw > 8 && Math.abs(slope) < 60) {
       const [jc, js] = [Math.cos(rad(pose.jaw.rot!)), Math.sin(rad(pose.jaw.rot!))];
       const bottom =
         BODY[1] +
@@ -356,13 +369,12 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
       const y0 = BODY[1] + by + my;
       const drop = springs.drop[i]!.step(get(c, 'sus', 'x', 0.35), clamp(-jolt('y') * 0.35, -0.2, 0.2));
       const hang = footing === 'free' ? get(c, 'sus', 'x') : drop;
-      const lift = get(c, 'legs', w.front ? 'x' : 'y');
       let at: Pt;
       if (footing === 'ground' && Math.abs(slope) < 50) {
-        const y = clamp(-TYRE.r, y0 - PRESS, y0 + DROP) + lift;
+        const y = clamp(-TYRE.r, y0 - PRESS, y0 + DROP);
         at = [BODY[0] + bx + mx, Math.min(-TYRE.r, y)];
       } else {
-        const [ex, ey] = swung([0, -MIDDLE], hang + lift);
+        const [ex, ey] = swung([0, -MIDDLE], hang);
         at = [BODY[0] + bx + mx + ex, y0 + ey];
       }
       if (footing === 'free' && w.name === 'B2') {
@@ -405,11 +417,14 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
     const look = swaps.eyes ?? 'idle';
     const seen = EYE_YAWS.includes(headYaw);
     out.eyes = seen ? eyesName(look, headYaw) : null;
-    const shut = look === 'shut' || look === 'happy' || look === 'wince';
-    const facing = headYaw === YAW + HEAD;
-    if (!facing || look !== 'idle') out.lashIdle = null;
-    if (!facing || look === 'idle' || shut) out.lashOpen = null;
-    if (!facing || !shut) out.lashShut = null;
+    // Lashes for the costume that has them: a pair blinking in time with a calm face, or one at the corner of each eye.
+    const blinks = headYaw === YAW + HEAD && (look === 'idle' || look === 'ready');
+    if (!blinks) out.lashIdle = null;
+    const corners = seen && !blinks ? lashCorners(look, headYaw) : null;
+    for (const [i, eye] of (['lashFar', 'lashNear'] as const).entries()) {
+      if (corners) pose[eye] = corners[i]!;
+      else out[eye] = null;
+    }
     const nose = yaw > 8 ? yaw : null;
     out.mouth = nose ? mouthName(swaps.mouth ?? 'smile', nose) : null;
     out.jaw = nose ? jawName(nose) : null;

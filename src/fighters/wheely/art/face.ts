@@ -36,6 +36,7 @@ interface Look {
 
 export const LOOKS: Record<string, Look> = {
   calm: { x: 0.35, y: 0.05, lid: 0.12, tilt: 6, brow: 0.1, frown: 4 },
+  glance: { x: -0.45, y: 0.05, lid: 0.12, tilt: 6, brow: 0.14, frown: 2 },
   blink1: { x: 0.35, y: 0.05, lid: 0.45, tilt: 4, brow: 0.04, frown: 3 },
   blink2: { x: 0.35, y: 0.05, lid: 0.8, low: 0.1, brow: -0.06, frown: 2 },
   shut: { x: 0, y: 0, as: 'shut', brow: -0.12, frown: 6 },

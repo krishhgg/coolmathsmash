@@ -529,9 +529,8 @@ export const attacks: Record<string, AnimClip> = {
       key(
         10,
         mix(tilt(3, 1.8), sag(0.2), face(0), lean(8), jaw(0.3), spin(1000), {
-          fx1: at(3, -0.05, 0.9),
+          fx1: at(0, -0.1, 5),
           fx2: at(10.4, -2.4, 1.25),
-          fx3: trail(0, -1.4, 9.6, 6),
           fx4: at(-7.4, -1.6, 1.3),
         }),
         { ease: 'linear', swaps: { ...ROAR, ...BLUR, fx2: 'fxPuffDust2', fxBack: 'fxDust', fx1: 'fxRing' } },

@@ -120,8 +120,7 @@ export function curve(nodes: readonly Node[], closed = true, stray = STRAY): str
     while (j < last && !ring[j]![2]) j++;
     const t0 = i === 0 && seamDir ? seamDir : heading(i, 1);
     const t1: Pt = j === last && seamDir ? [-seamDir[0], -seamDir[1]] : heading(j, -1);
-    d +=
-      j - i === 1 && !(seamDir && last === 1) ? `L${pt(p[j]![0], p[j]![1])}` : fitRun(p, i, j, t0, t1, stray);
+    d += j - i === 1 ? `L${pt(p[j]![0], p[j]![1])}` : fitRun(p, i, j, t0, t1, stray);
     i = j;
   }
   return closed ? d + 'Z' : d;

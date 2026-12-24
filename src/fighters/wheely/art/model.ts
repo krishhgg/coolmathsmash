@@ -12,11 +12,11 @@ export type V3 = readonly [number, number, number];
 
 export interface View {
   /** Degrees the nose is turned towards the viewer: 0 is a side view, 90 head-on, below 0 shows the tail. */
-  yaw: number;
+  readonly yaw: number;
   /** Degrees the nose is up. */
-  pitch: number;
+  readonly pitch: number;
   /** How far the car bends along its length, in degrees at each end. Positive lifts both ends. */
-  bend: number;
+  readonly bend: number;
 }
 
 /** The middle of the car, which pitches and flips turn about. */
@@ -351,7 +351,7 @@ export function where(s: Skin, field: (k: number) => number, gap = 0.4, least = 
   return d;
 }
 
-/** The outline round a set of points (their convex hull), `grow` bigger and smoothed. */
+/** The outline round a set of points: their convex hull, with its points `gap` apart. */
 export function hull(points: readonly Pt[], gap = 0.55): Node[] {
   const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const half = (list: readonly Pt[]) => {

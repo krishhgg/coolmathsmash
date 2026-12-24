@@ -83,7 +83,7 @@ export function door(out: number): PathShape[] {
       );
     }
   for (let i = 0; i <= links; i++)
-    for (const y of i % 1 ? [] : [-tall, tall])
+    for (const y of [-tall, tall])
       arm.push(
         fill(ellipse(i * w, y, 0.2, 0.2), 'chromeLine'),
         fill(ellipse(i * w - 0.03, y - 0.04, 0.1, 0.1), 'chromeHi'),

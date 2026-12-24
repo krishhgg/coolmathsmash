@@ -13,7 +13,6 @@ import {
   ramp,
   ring,
   skid,
-  sparks,
   speedLines,
   spring,
   stars,
@@ -65,11 +64,19 @@ for (const view of CABIN_VIEWS) lazy(symbols, cabinName(view), () => fromBody(ca
 /** The turns the face shows in: past these he is looking away. */
 export const EYE_YAWS = HEADS.filter((yaw) => yaw > 0);
 const MOUTH_YAWS = YAWS.filter((yaw) => yaw > 8);
-/** He blinks every couple of seconds. */
-const blink = (open: string, yaw: number, hold: number): ArtSymbol => ({
-  loop: [...Array<string>(hold).fill(open), 'blink1', 'blink2', 'shut', 'shut', 'blink2', 'blink1'].map((l) =>
-    eyesName(l, yaw),
-  ),
+/** Frames of a waiting face between blinks, at 35 a second. The lashes blink on the same count. */
+const HOLD = 110;
+/** He blinks every few seconds, and glances at the viewer in between when he has nothing on his mind. */
+const blink = (open: string, yaw: number, aside = open): ArtSymbol => ({
+  loop: [
+    ...Array.from({ length: HOLD }, (_, i) => (i >= 56 && i < 88 ? aside : open)),
+    'blink1',
+    'blink2',
+    'shut',
+    'shut',
+    'blink2',
+    'blink1',
+  ].map((l) => eyesName(l, yaw)),
   fps: 35,
 });
 for (const yaw of EYE_YAWS) {
@@ -80,8 +87,8 @@ for (const yaw of EYE_YAWS) {
       about(eyes({ ...LOOKS.dazed!, turn: -90 * i }, level(yaw)), GAZE, yaw),
     );
   symbols[eyesName('dazed', yaw)] = { loop: [0, 1, 2, 3].map((i) => eyesName(`dazed${i}`, yaw)), fps: 9 };
-  symbols[eyesName('idle', yaw)] = blink('calm', yaw, 110);
-  symbols[eyesName('ready', yaw)] = blink('focus', yaw, 90);
+  symbols[eyesName('idle', yaw)] = blink('calm', yaw, 'glance');
+  symbols[eyesName('ready', yaw)] = blink('focus', yaw);
 }
 for (const yaw of MOUTH_YAWS) {
   for (const kind of MOUTH_NAMES)
@@ -93,7 +100,7 @@ for (const yaw of YAWS) {
   lazy(symbols, tyreName(yaw, 'blur'), () => tyre(yaw, 0, true));
 }
 for (const [name, make] of Object.entries(WEAR)) lazy(symbols, name, make);
-symbols['lash/idle'] = lashLoop(110);
+symbols['lash/idle'] = lashLoop(HOLD);
 
 /** The tail lamp lit up while he brakes. */
 const TAIL = flat([AXLE.back - 1.95, 4.75, TRACK + 0.1], PARKED);
@@ -117,7 +124,6 @@ const effects: Record<string, () => PathShape[]> = {
       ),
     ];
   },
-  fxWaves: () => waves(3),
   fxHonk: () => waves(3, 0.55),
   fxBeep: () => beep(2),
   fxHonkBlast: () => beep(4),
@@ -126,7 +132,6 @@ const effects: Record<string, () => PathShape[]> = {
   fxSwipe: () => swoosh(64, 0.24),
   fxGravel: () => gravel,
   fxSkid: () => skid,
-  fxSparks: () => sparks,
   fxRing: () => ring,
   fxRamp: () => ramp,
   fxSpeed: () => speedLines,
@@ -138,7 +143,7 @@ const effects: Record<string, () => PathShape[]> = {
 };
 for (const i of [0, 1, 2, 3, 4]) {
   effects[`fxPuff${i}`] = () => puff(i, 'smoke');
-  effects[`fxPuffDust${i}`] = () => puff(i, 'dust');
+  if (i) effects[`fxPuffDust${i}`] = () => puff(i, 'dust');
 }
 for (const i of [0, 1, 2]) {
   effects[`fxFlame${i}`] = () => flame(i);
@@ -180,6 +185,8 @@ export const rig: Rig = {
     bone('shell', 'body'),
     bone('cabin', 'shell'),
     bone('eyes', 'cabin'),
+    bone('lashFar', 'eyes'),
+    bone('lashNear', 'eyes'),
     bone('wear', 'cabin'),
     bone('load', 'cabin'),
     bone('mouth', 'shell'),
@@ -204,8 +211,8 @@ export const rig: Rig = {
     slot('load', 'load'),
     slot('eyes', 'eyes', eyesName('idle', YAW + HEAD)),
     slot('lashIdle', 'eyes'),
-    slot('lashOpen', 'eyes'),
-    slot('lashShut', 'eyes'),
+    slot('lashFar', 'lashFar'),
+    slot('lashNear', 'lashNear'),
     slot('hull', 'shell', hullName(PARKED)),
     slot('hoodBay', 'shell'),
     slot('doorGap', 'shell'),

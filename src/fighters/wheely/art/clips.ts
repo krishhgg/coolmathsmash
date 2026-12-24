@@ -901,7 +901,7 @@ export const authored: Record<string, AnimClip> = {
       key(20, mix(tilt(-11, 0, -1.3), hang(0.9), lean(4), jaw(0.3), spin(-360))),
     ],
   },
-  /** Swings round to the viewer, rears up on his back wheels with a grin, honks twice, winks and drops back. */
+  /** Rears up on his back wheels and honks twice, drops, swings round to the viewer and winks. */
   taunt: {
     length: 60,
     swaps: CALM,
@@ -933,6 +933,7 @@ export const authored: Record<string, AnimClip> = {
       key(47, undefined, { swaps: mood('calm', 'grin') }),
       key(50, mix(sag(0.05), face(54), lean(3, 1), spin(0, 720)), { ease: 'inOut', swaps: WINK }),
       key(54, mix(sag(0.1), face(54), lean(0, 0.98), spin(0, 720)), { ease: 'inOut', swaps: WINK }),
+      key(57, undefined, { swaps: mood('calm', 'grin') }),
       key(60, spin(0, 720), { swaps: CALM }),
     ],
   },

@@ -141,7 +141,7 @@ export const gravel: PathShape[] = (() => {
   ];
 })();
 
-/** Two lines of rubber laid back from the origin, with a wisp of smoke. */
+/** Two lines of rubber laid back from the origin. */
 export const skid: PathShape[] = [-0.09, 0.09].map((y) =>
   fill(
     taper(
@@ -158,23 +158,6 @@ export const skid: PathShape[] = [-0.09, 0.09].map((y) =>
     grad([0, 0], [-5, 0], [0, 'skid', 0.85], [1, 'skid', 0]),
   ),
 );
-
-/** Sparks scraping off metal, thrown back and up from the origin. */
-export const sparks: PathShape[] = (
-  [
-    [-0.3, -0.2, -2.6, -1.5],
-    [-0.2, -0.3, -1.6, -2.4],
-    [-0.4, -0.05, -3.4, -0.5],
-    [0.1, -0.3, -0.4, -1.9],
-    [-0.9, -0.5, -2.0, -1.0],
-  ] as const
-).flatMap(([x0, y0, x1, y1]) => [
-  fill(curve([C(x0 + 0.1, y0 - 0.12), C(x1, y1), C(x0 - 0.1, y0 + 0.12)]), 'fire'),
-  fill(
-    curve([C(x0 + 0.04, y0 - 0.05), C(x0 + (x1 - x0) * 0.7, y0 + (y1 - y0) * 0.7), C(x0 - 0.04, y0 + 0.05)]),
-    'fireCore',
-  ),
-]);
 
 // ---------------------------------------------------------------- fire
 
@@ -306,7 +289,7 @@ const wave = (r: number, thick: number, half: number): string => {
   return strip(outer, inner, FINE);
 };
 /** The horn's sound: crescents opening forward from the origin. */
-export const waves = (count: number, thick = 0.4): PathShape[] =>
+export const waves = (count: number, thick: number): PathShape[] =>
   Array.from({ length: count }, (_, i) => [0.95 + i * 0.85, thick * (1 - i * 0.08)] as const).flatMap(
     ([r, w], i) => [
       fill(wave(r, w + 0.24, 52 - i * 2), 'soundLine'),

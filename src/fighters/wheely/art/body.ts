@@ -527,7 +527,7 @@ const INK = [0.24, 0.42] as const;
 /** The lower body and the far wings, with the far lamp, the door and the number. The tyres go over it. */
 export function hull(view: View): PathShape[] {
   const s = skin(HULL, view, 49, 25);
-  const far = ([1, -1] as const).map((e) => skin(wing(e, -1), view, 25, 13));
+  const far = farWings(view).map((panel) => skin(panel, view, 25, 13));
   const body = outline(s);
   const shape = far.map((q) => outline(q));
   const tail = view.yaw < 0;
@@ -563,7 +563,7 @@ export function hull(view: View): PathShape[] {
     ...number(hullSide, view),
     ...seam(BONNET_SEAM, hullTop, view, 'seam', 0.15),
     ...(tail ? [] : lamp(LAMPS[0]!, view)),
-    ...(tail ? tailEnd(view) : []),
+    ...(tail && !isEndOn(view) ? tailEnd(view) : []),
     ...wells(view),
   ];
 }
@@ -705,6 +705,7 @@ function open(shape: Node[], cx: number, view: View): string {
 
 /** The near wings with their lips, the near lamp and the tail lamp. They go over the near tyres. */
 export function wings(view: View): PathShape[] {
+  if (isEndOn(view)) return endOn(view);
   const parts = ([-1, 1] as const).map((e) => {
     const panel = wing(e, 1);
     const s = skin(panel, view, 33, 17);
@@ -765,11 +766,34 @@ export function wings(view: View): PathShape[] {
     ...(view.yaw > 0 ? lamp(LAMPS[1]!, view) : []),
   ];
 }
-/** The near wings' outline, drawn behind the hull so it only shows round the silhouette. */
+/**
+ * Seen dead ahead or from right behind, the arches are edge-on: a wing bulges on each side of him, with the lamps or the
+ * tail over them.
+ */
+function endOn(view: View): PathShape[] {
+  const end = view.yaw > 0 ? 1 : -1;
+  return [
+    ...([-1, 1] as const).flatMap((side) => {
+      const s = skin(wing(end, side), view, 33, 17);
+      const shape = outline(s);
+      return [fill(curve(grow(shape, 0.1, 0.18)), 'line'), ...painted(s, shape, { sun: 0.42, rim: false })];
+    }),
+    ...(end > 0 ? LAMPS.flatMap((seat) => lamp(seat, view)) : tailEnd(view)),
+  ];
+}
+
+/** Whether he is seen dead ahead or from right behind, with a wing on each side rather than a near pair and a far one. */
+const isEndOn = (view: View) => Math.abs(view.yaw) === 90;
+/** The wings the hull stands in front of: the far pair, or end on, the pair at his other end. */
+const farWings = (view: View): Panel[] => {
+  const other = view.yaw > 0 ? -1 : 1;
+  return isEndOn(view) ? [wing(other, -1), wing(other, 1)] : [wing(1, -1), wing(-1, -1)];
+};
+/** The outline of the wings that go over the hull, drawn behind it so it only shows round the silhouette. */
 function wingEdge(view: View): PathShape[] {
-  return ([-1, 1] as const).map((e) =>
-    fill(curve(grow(outline(skin(wing(e, 1), view, 25, 13)), ...INK)), 'line'),
-  );
+  const end = view.yaw > 0 ? 1 : -1;
+  const near = isEndOn(view) ? [wing(end, -1), wing(end, 1)] : [wing(1, 1), wing(-1, 1)];
+  return near.map((panel) => fill(curve(grow(outline(skin(panel, view, 25, 13)), ...INK)), 'line'));
 }
 
 // ---------------------------------------------------------------- where the car ends

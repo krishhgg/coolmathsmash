@@ -12,7 +12,7 @@ import type { Pt } from './draw';
  * - `sus`: how far he sinks on his springs (y), and how far the wheels hang in the air (x).
  * - `car`: squash and stretch from the floor. `cab`: the cabin's own lean and stretch. `jaw`: the bumper's drop.
  * - `view`: degrees turned from the parked view (rot), the head's own turn (x), and the bend along his length (y).
- * - `spinB`, `spinF`, `steer`, `legs`: wheels rolled, front wheels turned, and front (x) and back (y) wheels lifted.
+ * - `spinB`, `spinF`, `steer`: the wheels rolled, and the front ones turned.
  * - `shake`, `thin`, `door`, `hood`, and the effects `fx1` to `fx4` and `prop`.
  */
 
