@@ -147,6 +147,11 @@ Every strip is another shape to fill on every frame, so spend them on large form
 may add at most 100,000 corners and 60 draw calls to a frame. Count them. Frame times vary more from run to run than the
 art changes them.
 
+A symbol with 200 corners or more gets a draw call of its own, and a smaller one is drawn together with its neighbors.
+So a small part that a fighter has many of, such as the outline of an arm or a leg, has to stay under 200. A stroke takes
+many more corners than a fill. On a limb, run it down both sides and round the near end only, where no other part covers
+it. Papa Louie's limb outlines went from 203 corners to 143 that way.
+
 If you time it as well, compare two builds, not two moments: build both versions, serve each on its own port, and step
 the same seeded match in one browser, the builds taking turns every few frames, for at least 300 frames each. Elapsed
 time is unreliable on a busy machine, so compare the processor time the browser used. Time a build against itself first.

@@ -269,7 +269,7 @@ describe('papa louie art', () => {
       expect(limb[0] - line[0], name).toBeCloseTo(0.2, 2);
       expect(line[2] - limb[2], name).toBeCloseTo(0.2, 2);
       const extra = shapes(`${name}Line`).reduce((most, { stroke }) => Math.max(most, stroke?.width ?? 0), 0);
-      expect(0.2 + extra / 2, name).toBeCloseTo(0.28, 2);
+      expect(0.2 + extra / 2, name).toBeCloseTo(0.32, 2);
     }
   });
 

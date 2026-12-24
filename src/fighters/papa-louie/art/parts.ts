@@ -12,7 +12,7 @@ const K = 0.5523;
 export const n = (v: number) => String(Math.round(v * 1000) / 1000);
 
 /** Ink width: the outline shows this far outside every part. */
-export const LINE = 0.28;
+export const LINE = 0.32;
 /**
  * How much of a limb's outline is a filled shape, with the rest a stroke round it. His clips set him on the floor by
  * the shapes and leave strokes out (`poseBounds`), so a wider line has to be a stroke or it moves his feet.
@@ -148,14 +148,21 @@ const soft = (
   ],
 });
 
-/** The outline of a limb segment, behind its fill. */
-const limbLine = (len: number, r0: number, r1: number, end = 1): PathShape[] => [
-  {
-    d: tube(0, 0, len, r0 + SOLID, r1 + SOLID, end),
-    fill: 'line',
-    stroke: { color: 'line', width: (LINE - SOLID) * 2 },
-  },
-];
+/**
+ * The outline of a limb segment, behind its fill. The stroke runs down both sides and round the near end only: the
+ * next part covers the far end, and an open path has fewer corners, so Pixi still draws the limb in one call with
+ * the parts next to it.
+ */
+const limbLine = (len: number, r0: number, r1: number, end = 1): PathShape[] => {
+  const [a, b, k] = [n(r0 + SOLID), n(r1 + SOLID), n(K * (r0 + SOLID))];
+  return [
+    { d: tube(0, 0, len, r0 + SOLID, r1 + SOLID, end), fill: 'line' },
+    {
+      d: `M${b} ${n(len)}L${a} 0C${a} -${k} ${k} -${a} 0 -${a}C-${k} -${a} -${a} -${k} -${a} 0L-${b} ${n(len)}`,
+      stroke: { color: 'line', width: (LINE - SOLID) * 2 },
+    },
+  ];
+};
 
 const line = (d: string, color = 'line', width = 0.12): PathShape => ({ d, stroke: { color, width } });
 
