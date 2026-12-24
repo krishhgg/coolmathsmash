@@ -1,6 +1,6 @@
 import { pointOf, type Pose } from '../../../render/rig/author';
 import type { AnimClip, BonePose, Ease, Key } from '../../../render/rig/types';
-import { JET_TIP } from './parts';
+import { JET_TIP } from './fire';
 import {
   AIR,
   ANGRY,
@@ -27,6 +27,7 @@ import {
   type Pt,
 } from './poses';
 import { FOOT, HAND, rig } from './rig';
+import { withSwap } from './swap';
 
 /**
  * Fireboy's moves. Frames use Smash numbering (frame 1 = first frame of the move, length = FAF - 1). Each
@@ -38,10 +39,11 @@ type Swaps = Record<string, string | null>;
 
 /**
  * Fire streaking from a limb's end in `pose` (the hand, or the foot of a leg) to `to`: the jet's round hot
- * head sits on `to`, at the hitbox, and its tongues trail back until they touch the limb.
+ * head sits on `to`, at the hitbox, and its tongues trail back until they touch the limb, `rise` over its end.
  */
-function streak(pose: Pose, limb: 'foreF' | 'foreB' | 'shinF', to: Pt, r: number): BonePose {
-  const [x, y] = pointOf(rig, pose, limb, 0, limb === 'shinF' ? FOOT : HAND);
+function streak(pose: Pose, limb: 'foreF' | 'foreB' | 'shinF', to: Pt, r: number, rise = 0): BonePose {
+  const [x, end] = pointOf(rig, pose, limb, 0, limb === 'shinF' ? FOOT : HAND);
+  const y = end - rise;
   const s = r / BALL;
   const back = (Math.atan2(y - to[1], x - to[0]) * 180) / Math.PI;
   return { x: to[0], y: to[1], rot: back + 90, sx: s, sy: Math.hypot(x - to[0], y - to[1]) / JET_TIP };
@@ -134,8 +136,8 @@ const DTILT = mix(
   ),
   { thighF: { rot: -92 }, shinF: { rot: -2 } },
 );
-/** The flame skimming the floor from the low kick, its head resting on the floor line. */
-const DTILT_FX = streak(DTILT, 'shinF', [7.4, -2.6], 1.4);
+/** The flame skimming the floor from the low kick. Its tail sways, so it leaves from just over the foot. */
+const DTILT_FX = streak(DTILT, 'shinF', [7.4, -2.6], 1.4, 0.45);
 
 /** Smash wind-up: coiled back over the loaded back leg, both fists drawn back by the hip. */
 const WIND = hands(
@@ -262,6 +264,15 @@ const LIE = feet(
   [3.7, 0],
   [4.6, 0],
 );
+
+/** The down special's face by clip frame: eyes shut as the twin gathers, then a shout through the change. */
+function swapFace(frame: number): Swaps {
+  if (frame < 7 || frame >= 20) return {};
+  return frame < 8 ? BLINK : { face: 'faceFrontShout' };
+}
+
+/** The down special's spread stance, arms thrown out. */
+const SWAP_POSE = hands(stance(0, 0, -1.1, 1.1), [-2.4, -4.6], [2.4, -4.6], -1);
 
 export const attacks: Record<string, AnimClip> = {
   jab: {
@@ -884,51 +895,24 @@ export const attacks: Record<string, AnimClip> = {
       }),
     ],
   },
+  // The burst that hides the change of twin is drawn frame by frame (swap.ts), on the clock of these poses.
   downB: {
     active: [[9, 12]],
     length: 39,
     swaps: ANGRY,
-    keys: [
-      key(0, READY, { ease: 'out' }),
-      // A flame flickers up from his middle and grows into the pillar. A ball here grew to the pillar's size
-      // between frames 7 and 8, still drawn as a ball, and sank up to 1.47 under the floor on the frames between.
-      key(
-        7,
-        mix(hands(CROUCH, [-1.3, -2.6], [1.3, -2.6], -1), {
-          head: { sx: 1.1, sy: 0.88 },
-          fx4: flame(0, -4.5, 1.6, -90),
+    keys: withSwap(
+      [
+        key(0, READY, { ease: 'out' }),
+        key(7, mix(hands(CROUCH, [-1.3, -2.6], [1.3, -2.6], -1), { head: { sx: 1.1, sy: 0.88 } }), {
+          ease: 'in',
         }),
-        { ease: 'in', swaps: { ...BLINK, fxBack: 'fxJet' } },
-      ),
-      ...strike(
-        8,
-        12,
-        hands(
-          stance(0, 0, -1.1, 1.1, {
-            fx4: flame(0, -6.2, 7, -90, 1.05),
-            fx1: ball(-6.6, -3, 2.6, 180),
-            fx2: ball(6.6, -3, 2.6, 0),
-            fx3: flame(0, -13, 2.4, -90),
-          }),
-          [-2.4, -4.6],
-          [2.4, -4.6],
-          -1,
-        ),
-        { fxBack: 'fxJet', fx1: 'fxBall', fx2: 'fxBall', fx3: 'fxJet', face: 'faceFrontShout' },
-      ),
-      key(
-        19,
-        mix(STAND, {
-          fx4: flame(0, -5, 1, -90),
-          fx1: ball(-8, -3, 0.5, 180),
-          fx2: ball(8, -3, 0.5, 0),
-          fx3: flame(0, -15, 0.5, -90),
-        }),
-        { ease: 'inOut' },
-      ),
-      done(20),
-      key(39, STAND),
-    ],
+        key(8, SWAP_POSE, { ease: 'linear' }),
+        key(12, SWAP_POSE, { ease: 'out' }),
+        key(19, STAND, { ease: 'inOut' }),
+        key(39, STAND),
+      ],
+      swapFace,
+    ),
   },
   getupAttack: {
     active: [[18, 20]],
