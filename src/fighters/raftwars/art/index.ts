@@ -6,14 +6,16 @@ import { attacks, frameData } from './attacks';
 import { duckRaftClips, duckRaftPopProp, duckRaftProp } from './duckRaft';
 import { fullArsenalClips, fullArsenalProps } from './fullArsenal';
 import { LEDGE_GRIP, clips } from './clips';
-import { hat, head } from './parts';
+import { lazily } from './lazy';
+import { alive } from './life';
+import { hat, head } from './big';
 import { palettes } from './palettes';
-import { onFloor, shortTurns } from './poses';
+import { shortTurns } from './poses';
 import { rig } from './rig';
 
 /** Square viewBox around the head and bucket hat, for the HUD icon. */
 function iconBox(): [number, number, number, number] {
-  const [x0, y0, x1, y1] = shapesBounds([...head, ...hat]);
+  const [x0, y0, x1, y1] = shapesBounds([...head(), ...hat()]);
   const size = Math.max(x1 - x0, y1 - y0) + 0.6;
   return [(x0 + x1 - size) / 2, (y0 + y1 - size) / 2, size, size];
 }
@@ -50,35 +52,14 @@ const projectiles: Record<string, PropArt> = Object.fromEntries(
   }),
 );
 
-/**
- * Ground clips whose tweens between planted poses dip a sneaker or a knee into the floor: keyed on every frame and
- * lifted there (poses.ts `onFloor`).
- */
-const FLOORED = new Set([
-  'run',
-  'spotDodge',
-  'rollBack',
-  'getupStand',
-  'grabHold',
-  'techRollBack',
-  'getupRollBack',
-  'dtilt',
-  'dashAttack',
-  'fsmash',
-  'getupAttack',
-  'pivotGrab',
-  'pummel',
-  'uthrow',
-  'runBrake',
-]);
-
-/** Every clip turns each part the short way; the floored ones are lifted out of the floor. */
-const drawn = Object.fromEntries(
-  Object.entries({ ...clips, ...attacks, ...aimedShotClips, ...duckRaftClips, ...fullArsenalClips }).map(
-    ([name, clip]) => {
-      const short = { ...clip, keys: shortTurns(clip.keys) };
-      return [name, FLOORED.has(name) ? onFloor(short) : short];
-    },
+/** Every clip turns each part the short way round and gets its springs (life.ts), the first time it plays. */
+const authored = { ...clips, ...attacks, ...aimedShotClips, ...duckRaftClips, ...fullArsenalClips };
+const drawn = lazily(
+  Object.fromEntries(
+    Object.entries(authored).map(([name, clip]) => [
+      name,
+      () => alive(name, { ...clip, keys: shortTurns(clip.keys) }),
+    ]),
   ),
 );
 

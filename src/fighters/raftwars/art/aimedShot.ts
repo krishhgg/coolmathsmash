@@ -91,8 +91,8 @@ function atMuzzle(pose: Pose, ahead: number, s: number, gun: number): Pose {
   return mix(pose, { fx1: fx(mx + Math.cos(t) * ahead, my + Math.sin(t) * ahead, s, gun) });
 }
 
-/** Big kid gritting his teeth, his brother scared of the bang. */
-const BRACE = { face: 'faceGrit', broFace: 'broScared' };
+/** The big kid with one eye shut over the sights, his brother screwing his face up for the bang. */
+const BRACE = { face: 'faceAim', broFace: 'broHurt' };
 
 function shotClip(legs: Legs, faf: number): AnimClip {
   const P = poses(legs);
