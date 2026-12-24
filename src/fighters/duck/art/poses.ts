@@ -1,6 +1,4 @@
 import type { Pose } from '../../../render/rig/author';
-import { flattenPath } from '../../../render/rig/geometry';
-import { continuous, floorContact } from '../../../render/rig/keys';
 import {
   samplePose,
   toLocal,
@@ -9,19 +7,20 @@ import {
   type BoneTransform,
 } from '../../../render/rig/sample';
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
-import { LEG, WING } from './parts';
+import { ANKLE, SHIN, THIGH } from './parts';
 import { HEAD_X, HEAD_Y, rig } from './rig';
+import { WING } from './wings';
 
 /**
- * Authoring vocabulary for the Duck's clips: placing the head, legs and wings on rig points, effect placement
- * and swap sets. Rig space: y down, feet at the origin, facing right; rot > 0 is clockwise (the body leans
- * forwards).
+ * Authoring vocabulary for the Duck's clips: placing the head, legs and wings on rig points, effect placement and swap
+ * sets. Rig space: y down, feet at the origin, facing right; rot > 0 is clockwise (the body leans forwards). finish.ts
+ * works out what follows from a pose: the neck, the loose feathers and which side of a wing shows.
  */
 
 export type Pt = readonly [number, number];
-const DEG = 180 / Math.PI;
+export const DEG = 180 / Math.PI;
 
-function locals(pose: Pose): Record<string, BoneTransform> {
+export function locals(pose: Pose): Record<string, BoneTransform> {
   const out: Record<string, BoneTransform> = {};
   for (const bone of rig.bones) {
     const p = pose[bone.name] ?? {};
@@ -41,7 +40,7 @@ export function world(pose: Pose): Record<string, Affine> {
 }
 
 /** World rotation of a bone's frame in degrees (scale and mirroring left out). */
-function angle(m: Affine): number {
+export function angle(m: Affine): number {
   return Math.atan2(m.b, m.a) * DEG;
 }
 
@@ -58,9 +57,15 @@ export function key(frame: number, pose?: Pose, extra: Omit<Key, 'frame' | 'pose
   return pose ? { frame, pose, ...extra } : { frame, ...extra };
 }
 
+/** Rig point of a bone's origin (or of a point in its space) in `pose`. */
+export function at(pose: Pose, bone: string, x = 0, y = 0): [number, number] {
+  const m = world(pose)[bone]!;
+  return [m.a * x + m.c * y + m.tx, m.b * x + m.d * y + m.ty];
+}
+
 /**
- * Puts the head's centre on rig point `to`, measured in the belly's frame so the head rides the body, with the
- * beak pointing at world angle `aim` (degrees, 0 = forwards, 90 = down).
+ * Puts the head's centre on rig point `to`, measured in the belly's frame so the head rides the body, with the beak
+ * pointing at world angle `aim` (degrees, 0 = forwards, 90 = down).
  */
 export function headAt(pose: Pose, to: Pt, aim: number): Pose {
   const w = world(pose).body!;
@@ -69,40 +74,69 @@ export function headAt(pose: Pose, to: Pt, aim: number): Pose {
   const sy = Math.hypot(w.c, w.d);
   const frame: Affine = { a: w.a / sx, b: w.b / sx, c: w.c / sy, d: w.d / sy, tx: w.tx, ty: w.ty };
   const [lx, ly] = toLocal(frame, to[0], to[1]);
-  const head = rig.bones.find((b) => b.name === 'head')!;
   const bs = pose.body ?? {};
   return mix(pose, {
-    head: { x: round(lx / (bs.sx ?? 1) - head.x), y: round(ly / (bs.sy ?? 1) - head.y), rot: tilt },
+    head: { x: round(lx / (bs.sx ?? 1) - HEAD_X), y: round(ly / (bs.sy ?? 1) - HEAD_Y), rot: tilt },
   });
 }
 
+/** How far a foot's planted point sits above its sole, so ankles are placed as heights off the floor. */
+const HEEL = 0.19;
+/** The furthest a leg stretches, as a share of its length. */
+const STRETCH = 1.26;
+/** From the planted point up to the ankle, for a foot at world angle `toe`. */
+const lift = (toe: number): Pt => [
+  (ANKLE - HEEL) * Math.sin(toe / DEG),
+  -(ANKLE - HEEL) * Math.cos(toe / DEG),
+];
+
 /**
- * Plants a leg: the ankle goes on rig point `to` (the leg stretches or shortens to reach) and the foot points
- * at world angle `toe` (degrees, 0 = flat forwards, 90 = straight down).
+ * Plants a leg: the sole goes on rig point `to` (0.19 above the floor is standing on it) with the foot at world angle
+ * `toe` (degrees, 0 = flat forwards, 90 = straight down). The knee bends forwards, or back with `bend` -1. A leg that
+ * can't reach stretches a little, thinning, and past that the foot comes off its mark.
  */
-export function leg(pose: Pose, side: 'B' | 'F', to: Pt, toe = 0): Pose {
+export function leg(pose: Pose, side: 'B' | 'F', to: Pt, toe = 0, bend: 1 | -1 = 1, most = STRETCH): Pose {
   const w = world(pose);
   const hip = w[`leg${side}`]!;
-  const vx = to[0] - hip.tx;
-  const vy = to[1] - hip.ty;
+  const [ox, oy] = lift(toe);
+  const vx = to[0] + ox - hip.tx;
+  const vy = to[1] + oy - hip.ty;
+  const whole = THIGH + SHIN;
+  const d = Math.min(whole * most, Math.max(0.35, Math.hypot(vx, vy)));
+  // Folded tight the leg draws in a little, so a short reach doesn't throw the knee far out.
+  const k = Math.max(0.8, d / (whole * 0.985), Math.min(1, 0.62 + (0.38 * d) / 1.7));
+  const [a, b] = [THIGH * k, SHIN * k];
+  const reach = Math.min(d, a + b - 1e-4);
   const along = Math.atan2(-vx, vy) * DEG;
+  const hipTurn =
+    Math.acos(Math.min(1, Math.max(-1, (a * a + reach * reach - b * b) / (2 * a * reach)))) * DEG;
+  const kneeTurn = Math.acos(Math.min(1, Math.max(-1, (a * a + b * b - reach * reach) / (2 * a * b)))) * DEG;
+  const thigh = along - bend * hipTurn;
+  const shin = thigh + bend * (180 - kneeTurn);
+  const thin = round(k > 1 ? Math.max(0.72, 1 / Math.sqrt(k)) : 1);
   return mix(pose, {
-    [`leg${side}`]: {
-      rot: round(along - angle(w.body!)),
-      sy: round(Math.max(0.2, Math.hypot(vx, vy) / LEG)),
-    },
-    [`foot${side}`]: { rot: round(toe - along) },
+    [`leg${side}`]: { rot: round(thigh - angle(w.body!)), sy: round(k), sx: thin },
+    [`shin${side}`]: { rot: round(shin - thigh), sy: round(k), sx: thin },
+    [`foot${side}`]: { rot: round(toe - shin) },
   });
+}
+
+/** Where a foot stands in `pose`, as `leg` takes it, and its world angle. */
+export function footing(pose: Pose, side: 'B' | 'F'): { to: Pt; toe: number } {
+  const m = world(pose)[`foot${side}`]!;
+  const toe = angle(m);
+  const [ox, oy] = lift(toe);
+  return { to: [m.tx - ox, m.ty - oy], toe };
 }
 
 /** Both feet planted on the ground at x positions `back` and `front`. */
 export function feet(pose: Pose, back: number, front: number, toeB = 0, toeF = 0): Pose {
-  return leg(leg(pose, 'B', [back, -0.19], toeB), 'F', [front, -0.19], toeF);
+  return leg(leg(pose, 'B', [back, -HEEL], toeB), 'F', [front, -HEEL], toeF);
 }
 
 /**
- * Points a wing at world angle `to` (degrees: 0 forwards, 90 down, -90 up, 180 back) from its shoulder,
- * stretched along its length by `reach`.
+ * Points a wing at world angle `to` (degrees: 0 forwards, 90 down, -90 up, 180 back) from its shoulder, stretched along
+ * its length by `reach`.
  */
 export function wing(pose: Pose, side: 'B' | 'F', to: number, reach = 1, thick = 1): Pose {
   const w = world(pose);
@@ -112,8 +146,8 @@ export function wing(pose: Pose, side: 'B' | 'F', to: number, reach = 1, thick =
 }
 
 /**
- * Swings an open wing so rig point `to` lies `frac` of the way along it (where the wing is broad), stretching
- * the wing to reach and fattening it by `thick`.
+ * Swings an open wing so rig point `to` lies `frac` of the way along it (where the wing is broad), stretching the wing
+ * to reach and fattening it by `thick`.
  */
 export function wingTo(pose: Pose, side: 'B' | 'F', to: Pt, frac = 0.6, thick = 1): Pose {
   const [sx, sy] = at(pose, `wing${side}`);
@@ -122,74 +156,19 @@ export function wingTo(pose: Pose, side: 'B' | 'F', to: Pt, frac = 0.6, thick = 
   return wing(pose, side, Math.atan2(dy, dx) * DEG, Math.max(1, Math.hypot(dx, dy) / (WING * frac)), thick);
 }
 
-/** Rig point of a bone's origin (or of a point in its space) in `pose`. */
-export function at(pose: Pose, bone: string, x = 0, y = 0): [number, number] {
-  const m = world(pose)[bone]!;
-  return [m.a * x + m.c * y + m.tx, m.b * x + m.d * y + m.ty];
-}
+/** Both wings at once: [angle, reach, thickness?] each, or null to leave one alone. */
+export type W = [number, number, number?];
+export const wings = (pose: Pose, f: W | null, b: W | null) => {
+  let p = pose;
+  if (f) p = wing(p, 'F', f[0], f[1], f[2]);
+  if (b) p = wing(p, 'B', b[0], b[1], b[2]);
+  return p;
+};
 
 /** An effect bone: its symbol centred on rig point (x, y), scaled by `s` and turned by `rot`. */
 export function fx(x: number, y: number, s: number, rot = 0, sy = s): BonePose {
   return { x, y, rot, sx: s, sy };
 }
-
-/**
- * Tweens each part the short way round on screen. The base and the belly keep their whole turns, so rolls, flips and
- * the getup's sit-up still spin and carry the rest with them.
- */
-export const smooth = (keys: Key[]): Key[] =>
-  continuous(rig, keys, { onScreen: true, keep: ['base', 'body'] });
-
-/** Effect slots, placed in rig space: `onFloor` doesn't lift him for them. */
-const FX_SLOTS = new Set(['fx1', 'fx2', 'fxBack']);
-
-/** The lowest rig y of drawing `symbol` on `bone` in `pose`. */
-function lowest(pose: Pose, bone: string, symbol: string | null | undefined): number {
-  const shapes = symbol ? rig.symbols[symbol] : undefined;
-  if (!Array.isArray(shapes)) return -Infinity;
-  const m = world(pose)[bone]!;
-  let y = -Infinity;
-  for (const shape of shapes)
-    for (const p of flattenPath(shape.d, 4))
-      for (let i = 0; i < p.length; i += 2) y = Math.max(y, m.b * p[i]! + m.d * p[i + 1]! + m.ty);
-  return y;
-}
-
-/**
- * Raises any leg whose foot (drawn as `symbols` has it) would dip below the floor until it rests on it, the leg
- * shortening to reach and the foot keeping its angle. It works on the duck at his own size, facing right: the base
- * only grows, squashes or mirrors him about his feet, which keeps the floor where it is.
- */
-export function plantFeet(pose: Pose, symbols: Record<string, string | null>): Pose {
-  const { sx = 1, sy = 1 } = pose.base ?? {};
-  let p = mix(pose, { base: { sx: 1, sy: 1 } });
-  for (const side of ['B', 'F'] as const)
-    for (let i = 0; i < 3; i++) {
-      const dip = Math.max(
-        lowest(p, `foot${side}`, symbols[`foot${side}`]),
-        lowest(p, `leg${side}`, symbols[`leg${side}`]),
-      );
-      if (dip <= 0.01) break;
-      const [x, y] = at(p, `foot${side}`);
-      p = leg(p, side, [x, y - dip], angle(world(p)[`foot${side}`]!));
-    }
-  return mix(p, { base: { sx, sy } });
-}
-
-/**
- * `clip` baked on whole frames with the whole duck lifted on any frame where something would dip below the floor;
- * with `feet`, a foot that dips is first raised onto the floor (`plantFeet`) instead. `settle` also lowers frames
- * where he floats. `from` leaves the frames before it as they are, for a ledge getup that only stands on the stage
- * once the engine has moved it there.
- */
-export const onFloor = (clip: AnimClip, { feet = false, settle = false, from = 0 } = {}): AnimClip =>
-  floorContact(rig, clip, {
-    bone: 'base',
-    settle,
-    from,
-    skip: (slot) => FX_SLOTS.has(slot),
-    ...(feet && { adjust: plantFeet }),
-  });
 
 /** How far the head goes from its resting place, in units, before the belly loses the head's shadow. */
 export const NECK_REACH = 1.3;
@@ -241,52 +220,48 @@ export const SHOUT = { face: 'faceShout' };
 export const HURT = { face: 'faceHurt' };
 export const BLINK = { face: 'faceBlink' };
 export const DIZZY = { face: 'faceDizzy' };
+export const HAPPY = { face: 'faceHappy' };
+export const SHOCK = { face: 'faceShock' };
+export const STRAIN = { face: 'faceStrain' };
+export const PUFF = { face: 'facePuff' };
 export const LOOK_UP = { face: 'faceUp' };
 export const LOOK_DOWN = { face: 'faceDown' };
 export const WINGS = { wingF: 'wingOpen', wingB: 'wingOpen' };
 export const WING_F = { wingF: 'wingOpen' };
+export const CURLED = { wingF: 'wingCurl', wingB: 'wingCurl' };
 export const WEB = { footF: 'footWeb', footB: 'footWeb' };
 export const WEB_F = { footF: 'footWeb' };
-/** Duck Life's flight: the line wing flapping on the match clock. */
-export const FLYING = { wingF: 'wingFlap' };
 
-/** Standing, as Duck Life draws him: upright, one leg in front of the other so only one shows. */
-export const STAND: Pose = feet({}, -0.55, -0.55);
-
-/** The idle breath: belly swells a touch and the head settles. */
-export const BREATHE: Pose = feet({ body: { sx: 1.02, sy: 0.975 }, head: { y: 0.1, rot: 2 } }, -0.55, -0.55);
+/** Standing his ground: chest out, chin up, feet apart. */
+export const STAND: Pose = feet({ body: { rot: -5 }, head: { rot: 3 } }, 0.62, -0.95);
 
 /** Squatting: belly squashed wide, head sunk into it, feet planted a little apart. */
 export const CROUCH: Pose = feet(
-  { body: { sx: 1.14, sy: 0.8, y: 0.9 }, head: { y: 0.55, x: 0.25, rot: 4 } },
-  -1.1,
-  -0.1,
+  { body: { sx: 1.13, sy: 0.82, y: 0.85, rot: 4 }, head: { y: 0.5, x: 0.3, rot: 0 } },
+  0.95,
+  -1.35,
 );
 
-/** In the air: legs hanging straight down, feet pointing down and forwards (Duck Life's jump). */
+/** In the air: legs hanging loose, toes down. */
 export function air(extra: Pose = {}, toeB = 55, toeF = 40): Pose {
   const pose = mix({ body: { sy: 1.02 } }, extra);
   const [hbx, hby] = at(pose, 'legB');
   const [hfx, hfy] = at(pose, 'legF');
-  return leg(leg(pose, 'B', [hbx - 0.35, hby + 1.45], toeB), 'F', [hfx + 0.15, hfy + 1.5], toeF);
+  return leg(leg(pose, 'B', [hbx - 0.55, hby + 2.35], toeB), 'F', [hfx - 0.1, hfy + 2.5], toeF);
 }
 
-/** Balled up for rolls and spins: legs folded flat under the belly, head pulled down. */
+/** Balled up for rolls and spins: knees to the belly, feet flat under it, head pulled down. */
 export function tucked(extra: Pose = {}): Pose {
-  const pose = mix({ head: { y: 0.5, x: 0.2, rot: 10 } }, extra);
-  const [hx, hy] = at(pose, 'legF');
-  const [bx, by] = at(pose, 'legB');
+  const pose = mix({ head: { y: 0.55, x: 0.35, rot: 12 } }, extra);
   const down = angle(world(pose).body!);
-  const r = (down * Math.PI) / 180;
-  return leg(
-    leg(
-      pose,
-      'B',
-      [bx - 0.3 * Math.cos(r) - 0.6 * Math.sin(r), by + 0.6 * Math.cos(r) - 0.3 * Math.sin(r)],
-      down,
-    ),
-    'F',
-    [hx + 0.2 * Math.cos(r) - 0.6 * Math.sin(r), hy + 0.6 * Math.cos(r) + 0.2 * Math.sin(r)],
-    down,
-  );
+  const [c, s] = [Math.cos(down / DEG), Math.sin(down / DEG)];
+  let p = pose;
+  for (const [side, x, y] of [
+    ['B', 0.35, 1.25],
+    ['F', 0.15, 1.35],
+  ] as const) {
+    const [hx, hy] = at(pose, `leg${side}`);
+    p = leg(p, side, [hx + x * c - y * s, hy + x * s + y * c], down);
+  }
+  return p;
 }
