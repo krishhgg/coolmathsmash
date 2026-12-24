@@ -1,4 +1,5 @@
 import type { ArtSymbol, PathShape, Rig, Slot } from '../../../render/rig/types';
+import { down, faces, front, side } from './head';
 import {
   FORE_ARM,
   SHIN,
@@ -6,12 +7,8 @@ import {
   UPPER_ARM,
   balls,
   blasts,
-  faces,
   fist,
   foreArm,
-  headFront,
-  headSide,
-  headUp,
   jets,
   mitten,
   shin,
@@ -41,12 +38,31 @@ function limbSymbols(
   );
 }
 
-const frames = (name: string, drawings: ArtSymbol[]) =>
+const frames = (name: string, drawings: readonly ArtSymbol[]) =>
   Object.fromEntries(drawings.map((d, i) => [`${name}${i}`, d]));
-const loop = (name: string, count: number, fps: number, order = [0, 1, 2]) => ({
-  loop: order.slice(0, count).map((i) => `${name}${i}`),
+const loop = (name: string, fps: number, order: number[]) => ({
+  loop: order.map((i) => `${name}${i}`),
   fps,
 });
+
+/** The twins share limbs and effect loops. Watergirl supplies her own water drawings. */
+export const sharedSymbols = {
+  ...limbSymbols({ upperArm, foreArm, mitten, fist, thigh, shin, torso }),
+  ...frames('fxBall', balls),
+  /** A fireball of radius 3.6 trailing towards -x, flickering through three drawings. */
+  fxBall: loop('fxBall', 30, [0, 2, 1]),
+  ...frames('fxJet', jets),
+  /** A flame tongue pointing up from its base: the strike flame at a faster flicker. */
+  fxFlame: loop('fxJet', 30, [1, 2, 0]),
+  /** A strike flame: a yellow-cored teardrop with swept tongues, flickering through three drawings. */
+  fxJet: loop('fxJet', 20, [0, 1, 2]),
+  ...frames('fxBlast', blasts),
+  /** Fire Blast, the Final Smash's fire at world scale, its two fireballs rolling a third of a turn a drawing. */
+  fxBlast: loop('fxBlast', 15, [0, 1, 2]),
+};
+
+const headOrder = front.map((_, i) => i);
+const frontLoop = loop('headFront', 15, headOrder);
 
 export const HIP_Y = -(THIGH + SHIN);
 /** Head centre above the chin: the head symbols are drawn around the head centre. */
@@ -96,22 +112,15 @@ export const rig: Rig = {
     { name: 'fx3', bone: 'fx3', symbol: null },
   ],
   symbols: {
-    headFront,
-    headSide,
-    headUp,
+    ...sharedSymbols,
+    ...frames('headFront', front),
+    ...frames('headSide', side),
+    ...frames('headDown', down),
+    headFront: frontLoop,
+    headSide: loop('headSide', 15, headOrder),
+    headDown: loop('headDown', 15, headOrder),
+    headUp: frontLoop,
     ...faces,
-    ...limbSymbols({ upperArm, foreArm, mitten, fist, thigh, shin, torso }),
-    ...frames('fxBall', balls),
-    /** A fireball of radius 3.6 trailing towards -x, flickering through three drawings. */
-    fxBall: loop('fxBall', 3, 30, [0, 2, 1]),
-    ...frames('fxJet', jets),
-    /** A flame tongue pointing up from its base: the strike flame at a faster flicker. */
-    fxFlame: loop('fxJet', 3, 30, [1, 2, 0]),
-    /** A strike flame: a yellow-cored teardrop with swept tongues, flickering through three drawings. */
-    fxJet: loop('fxJet', 3, 20, [0, 1, 2]),
-    ...frames('fxBlast', blasts),
-    /** Fire Blast, the Final Smash's fire at world scale, its two fireballs rolling a third of a turn a drawing. */
-    fxBlast: loop('fxBlast', 3, 15, [0, 1, 2]),
   },
 };
 
