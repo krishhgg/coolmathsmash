@@ -65,8 +65,8 @@ const scaled = (points: readonly Pt[], k: number, [dx, dy]: Pt = [0, 0]): Pt[] =
 const BALL = rounded(0, 0, 1, [1, 2], [1, 2]);
 /** Pressed onto the floor: a flat foot, sides bulging out low down, still round on top. */
 const BUN = rounded(0, 0.2, 1, [1.2, 2.1], [0.8, 3.3]);
-/** The Cube Squash box, and the Evil Box. */
-const CUBE = rounded(0, 0, 1, [1, 3.4], [1, 3.4]);
+/** The Cube Squash box, and the Evil Box. Squarer below, so it covers BUN when a clip swaps that in under the Evil Box. */
+const CUBE = rounded(0, 0, 1, [1, 3.4], [1, 4.3]);
 
 const RUBBER: Paint = {
   type: 'radial',

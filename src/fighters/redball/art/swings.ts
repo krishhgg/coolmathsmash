@@ -15,7 +15,6 @@ export const FLOOR_FX: Record<string, string> = {
 
 /** Clips where he rolls, flips or spins: his face rides round the ball with them. */
 const SPINNING = [
-  'taunt',
   'fsmash',
   'neutralB',
   'chargeRoll1',

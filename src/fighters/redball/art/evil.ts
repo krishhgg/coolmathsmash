@@ -93,22 +93,22 @@ export const evilShine: PathShape[] = [
 ];
 
 /**
- * The grin: a torn slot glowing from inside, with jagged teeth top and bottom. Deep enough to cover every mouth the ball
- * makes, because clips still swap those in under it.
+ * The grin: a torn slot glowing from inside, with jagged teeth top and bottom. Just deep enough to cover every mouth the
+ * ball makes, because clips still swap those in under it, and no deeper, or it would leave the box when his face tips.
  */
 const TOP = height([
   [-3.4, 1.35],
-  [-1.6, 1.72],
-  [0.6, 1.6],
+  [-1.6, 1.6],
+  [0.6, 1.56],
   [2.6, 1.12],
   [4.3, 0.3],
 ]);
 const BOTTOM = height([
   [-3.4, 1.5],
-  [-2.4, 3.3],
-  [-0.5, 4.2],
-  [1.6, 4.3],
-  [3.4, 3.35],
+  [-2.4, 3.05],
+  [-0.5, 3.98],
+  [1.4, 4.16],
+  [3.4, 3.24],
   [4.3, 0.5],
 ]);
 const SLOT: Span = { x0: -3.4, x1: 4.3, top: TOP, bot: BOTTOM };
