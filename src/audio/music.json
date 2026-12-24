@@ -9,16 +9,16 @@
   "bloxorz-platform": {
     "file": "music/bloxorz-platform.mp3",
     "title": "Bloxorz Board",
-    "evokes": "an original theme in the spirit of Bloxorz's calm, cerebral puzzle music",
+    "evokes": "an original kinetic prog-rock and quartal-orchestral puzzle theme in the spirit of Bloxorz",
     "loopStart": 0,
-    "loopEnd": 37.5
+    "loopEnd": 63
   },
   "bob-the-robber-level-1": {
     "file": "music/bob-the-robber-level-1.mp3",
     "title": "Bob's First Heist",
-    "evokes": "Bob the Robber (Flazm): an original sneaky heist-jazz theme in the spirit of the game",
+    "evokes": "Bob the Robber (Flazm): an original blazing big-band spy-rock heist theme",
     "loopStart": 0,
-    "loopEnd": 40
+    "loopEnd": 63.614467
   },
   "coolmath-planet": {
     "file": "music/coolmath-planet.mp3",
@@ -79,9 +79,9 @@
   "snail-bob-construction": {
     "file": "music/snail-bob-construction.mp3",
     "title": "Snail Bob",
-    "evokes": "Snail Bob's construction site (Hunter Hamster): an original tiptoeing cartoon caper",
+    "evokes": "Snail Bob's construction site (Hunter Hamster): an original frenetic cartoon-orchestral chase",
     "loopStart": 0,
-    "loopEnd": 45
+    "loopEnd": 61.463424
   },
   "wheely-trucks": {
     "file": "music/wheely-trucks.mp3",
