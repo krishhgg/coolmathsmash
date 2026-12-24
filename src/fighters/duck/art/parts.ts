@@ -166,6 +166,8 @@ const NECK: PathShape = {
 };
 export const bodyLine: PathShape[] = ring(BELLY);
 export const body: PathShape[] = lit(BELLY, 1.25, -178, [NECK]);
+/** The belly for a head stretched away from it, where `body`'s neck shadow would stay behind (`neckShadow`). */
+export const bodyBare: PathShape[] = lit(BELLY, 1.25, -178);
 export const headLine: PathShape[] = ring(SKULL);
 export const head: PathShape[] = lit(SKULL, 0.85);
 
