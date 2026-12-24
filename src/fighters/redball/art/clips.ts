@@ -170,7 +170,7 @@ function getup(
 
 const BITE_AT = (frame: number, moveEnd: number, dist: number): Pose => {
   const [cx, cy] = cornerAt(frame, moveEnd, dist);
-  return mix(fx('fx2', cx, cy), fx('fx3', cx, cy));
+  return mix(fx('fx2', cx, cy), fx('fx3', cx, cy), fx('fx4', -4.4, -8.6, 0.4));
 };
 /** Heaving himself up for a getup: the face still slid off the bite. */
 const HEAVE = mix(body(1.08, 0.94), roll(-34), look(-1.75, -0.35, 0.95), drag(0.2));
@@ -196,8 +196,8 @@ export const clips: Record<string, AnimClip> = {
     length: 11,
     swaps: { ...FURY, fx1: 'dust' },
     keys: [
-      key(0, mix(ground(1.2, 0.84, -0.6), roll(-16), drag(0.1), dustBehind(-4.4, 0.5)), { ease: 'out' }),
-      key(3, mix(ground(1.24, 0.82, 0.7), roll(26), drag(-0.2), dustBehind(-6.4, 0.8)), { ease: 'in' }),
+      key(0, mix(ground(1.2, 0.84, -0.6), RUN, roll(-16), drag(0.1), dustBehind(-4.4, 0.5)), { ease: 'out' }),
+      key(3, mix(ground(1.24, 0.82, 0.7), RUN, roll(26), drag(-0.2), dustBehind(-6.4, 0.8)), { ease: 'in' }),
       key(6, undefined, { swaps: { fx1: 'dustThin', fxBack: 'speed' } }),
       key(11, mix(ground(1.13, 0.9, 0.5), RUN, roll(180), dustBehind(-8.4, 0.95))),
     ],
@@ -329,13 +329,12 @@ export const clips: Record<string, AnimClip> = {
     keys: [
       key(0, ground()),
       key(4, mix(ground(1.36, 0.73), drag(0.3)), { swaps: { ...GRIN, ...BUN }, ease: 'out' }),
-      key(6, undefined, { swaps: GRIN }),
+      key(5, undefined, { swaps: GRIN }),
       key(9, mix(ground(0.8, 1.24, 0, 4.0), drag(0.2, 0.15)), { ease: 'out' }),
       key(13, mix(ground(1.03, 0.97, 0, 6), roll(-8), drag(-0.2)), { ease: 'in' }),
       key(18, ground(0.88, 1.12, 0, 1.2), { ease: 'out' }),
-      key(20, undefined, { swaps: { ...GRIN, ...BUN } }),
-      key(21, mix(ground(1.4, 0.71), drag(0.35)), { ease: 'out' }),
-      key(23, undefined, { swaps: GRIN }),
+      key(21, mix(ground(1.4, 0.71), drag(0.35)), { ease: 'out', swaps: { ...GRIN, ...BUN } }),
+      key(22, undefined, { swaps: GRIN }),
       key(27, mix(ground(0.82, 1.2, 0, 4.4), roll(20)), { ease: 'out' }),
       key(33, mix(ground(1.02, 0.98, 0, 6.8), roll(170)), { ease: 'in' }),
       key(39, mix(ground(0.9, 1.1, 0, 1.4), roll(330)), { ease: 'out' }),
@@ -455,9 +454,9 @@ export const clips: Record<string, AnimClip> = {
         ease: 'out',
         swaps: { fx4: 'swirl' },
       }),
-      key(9, mix(body(0.92, 1.08), roll(290), fx('fx4', 0, -R, 1.0, 230))),
+      key(9, mix(body(0.92, 1.08), roll(290), fx('fx4', 0, -R, 1.0, 170))),
       key(10, undefined, { swaps: {} }),
-      key(13, mix(body(1.04, 0.96), roll(352), fx('fx4', 0, -R, 1.0, 280))),
+      key(13, mix(body(1.04, 0.96), roll(352), fx('fx4', 0, -R, 1.0, 215))),
       key(16, mix(body(), roll(360)), { swaps: DETERMINED }),
       key(29, mix(body(0.97, 1.03), roll(360), drag(-0.15))),
       key(52, mix(body(), roll(360))),

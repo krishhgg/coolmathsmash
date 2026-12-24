@@ -79,6 +79,7 @@ const REV_CLIP_LENGTH = 77;
 /** Revving on the spot, spinning faster and faster: the blades close in, the dust thickens and the heat comes up. */
 function rev(): Key[] {
   let deg = -5;
+  let blades = 0;
   return Array.from({ length: REV_CLIP_LENGTH - REV_START + 1 }, (_, i) => {
     const f = REV_START + i;
     const pulse = (i >= 19 && i < 22) || (i >= 44 && i < 47);
@@ -94,12 +95,11 @@ function rev(): Key[] {
       roll(Math.round(deg)),
       fx('fx1', -5.4 - dust * 2.6, -0.35 - dust * 0.5, 0.45 + dust * (0.3 + 0.3 * build)),
       fx('fx2', x, cy, flash ? 1.02 + 0.06 * (i % 3) : 0.96),
-      pulse
-        ? swirl(x, cy, 1.9 + 0.35 * (i % 3))
-        : swirl(x, cy, 1.02, ((i * (24 + 40 * build)) % 360) * (i < 2 ? 0 : 1)),
+      pulse ? swirl(x, cy, 1.72 + 0.2 * (i % 3), blades) : swirl(x, cy, 1.02, blades),
       wake(x + 0.6, cy, 0, 0.62 + 0.12 * build, 0.86),
     );
     deg += 20 + 42 * build;
+    blades += pulse ? 0 : 20 + 32 * build;
     return key(f, pose, {
       ease: 'linear',
       swaps: {
@@ -288,7 +288,10 @@ export const attacks = {
     active: [[5, 10]],
     keys: [
       key(0, ground()),
-      key(2, mix(ground(1.4, 0.71), look(0, 0.2), drag(0.3)), { swaps: { ...GRIT_UP, ...BUN }, ease: 'out' }),
+      key(2, mix(ground(1.4, 0.71), look(0, 0.2), drag(0.3), fx('fx1', 0, 0, 0.5)), {
+        swaps: { ...GRIT_UP, ...BUN },
+        ease: 'out',
+      }),
       key(3, undefined, { swaps: { ...GRIT_UP, fx1: 'crown' } }),
       key(4, mix(ground(0.74, 1.36, 0, 1.5), roll(-4), drag(0.35, 0.3), fx('fx1', 0, 0, 1.0)), {
         z: { fx1: 0.5 },
@@ -716,6 +719,7 @@ export const attacks = {
       key(0, mix(ground(1.18, 0.86), roll(-25), fx('fx1', 5.4, -0.3, 0.5)), { swaps: { fx1: 'dust' } }),
       key(6, undefined, { swaps: { fx1: 'dustThin' } }),
       key(8, mix(ground(0.9, 1.1, 0.4), roll(-12), drag(0.1), fx('fx1', 7.6, -0.7, 0.9)), { ease: 'out' }),
+      key(9, undefined, { swaps: {} }),
       key(11, lash(1.4, [10.6, -5.5], 1.2, 0.86), { swaps: LICK_AIM }),
       key(13, lash(1.5, [11.0, -5.6], 1.16, 0.88)),
       key(19, lash(0.6, [5.2, -4.5], 1, 1)),
@@ -777,13 +781,25 @@ export const attacks = {
     keys: [
       key(0, HOLD, { swaps: LICK_AIM }),
       key(6, lick(mix(ground(1.24, 0.82), roll(-5)), [6.8, -5.0])),
-      key(10, mix(ground(1.36, 0.74), drag(0.25), TONGUE_IN), { swaps: { ...FURY, ...BUN }, ease: 'out' }),
+      key(10, mix(ground(1.36, 0.74), drag(0.25), TONGUE_IN, fx('fx4', -0.3, -6.4, -0.9, 0, 0.9)), {
+        swaps: { ...FURY, ...BUN },
+        ease: 'out',
+      }),
       key(11, undefined, { swaps: { ...FURY, fx4: 'swirl' } }),
       key(12, mix(ground(0.84, 1.18, -0.6, 1.6), roll(-40), fx('fx4', -0.6, -7.2, -0.9, 0, 0.9))),
-      key(17, mix(ground(0.95, 1.05, -1.5, 5), roll(-180), fx('fx4', -1.5, -10.4, -1, -140, 1)), {
-        ease: 'in',
-      }),
-      key(22, undefined, { swaps: { ...ROAR, ...BUN, fx1: 'dust', fx2: 'dust' } }),
+      key(
+        17,
+        mix(
+          ground(0.95, 1.05, -1.5, 5),
+          roll(-180),
+          fx('fx4', -1.5, -10.4, -1, -140, 1),
+          fx('fx1', -7.4, -0.4, 0.4),
+          fx('fx2', 1.4, -0.4, -0.4, 0, 0.4),
+        ),
+        { ease: 'in' },
+      ),
+      key(22, undefined, { swaps: ROAR }),
+      key(23, undefined, { swaps: { ...ROAR, ...BUN, fx1: 'dust', fx2: 'dust' } }),
       key(
         24,
         mix(
@@ -797,7 +813,17 @@ export const attacks = {
         { ease: 'out' },
       ),
       key(27, undefined, { swaps: GRIT }),
-      key(30, mix(ground(0.9, 1.1, -1.5), roll(-360), drag(-0.2)), { swaps: DETERMINED }),
+      key(
+        30,
+        mix(
+          ground(0.9, 1.1, -1.5),
+          roll(-360),
+          drag(-0.2),
+          fx('fx1', -12, -0.7, 1),
+          fx('fx2', 6, -0.7, -1, 0, 1),
+        ),
+        { swaps: DETERMINED },
+      ),
       key(41, mix(ground(), roll(-360))),
     ],
   },
@@ -812,6 +838,7 @@ export const attacks = {
         swaps: { ...GRIT_UP, ...BUN },
         ease: 'out',
       }),
+      key(14, undefined, { swaps: GRIT_UP }),
       key(15, undefined, { swaps: { ...ROAR_UP, smear: 'launch' } }),
       key(16, mix(ground(0.7, 1.42, 0, 1.6), drag(0.3, 0.25), fx('smear', 0, 0, 0.94, 0, 0.98))),
       key(
@@ -926,16 +953,36 @@ export const attacks = {
       key(0, ground()),
       key(2, undefined, { swaps: { ...GRIT_UP, ...BUN } }),
       key(3, mix(ground(1.46, 0.69), look(0, 0.2), drag(0.3))),
-      key(7, mix(ground(1.85, 0.54), look(0, 0.2), drag(0.2)), { ease: 'out' }),
+      key(7, mix(ground(1.66, 0.6), look(0, 0.2), drag(0.2)), { ease: 'out' }),
       key(8, mix(ground(0.6, 1.68, 0, 0.4), drag(0.45, 0.35), fx('smear', 0, 0, 1.08, 0, 1.15)), {
         swaps: { ...ROAR_UP, smear: 'launch' },
         ease: 'out',
       }),
-      key(10, undefined, { swaps: { ...ROAR_UP, smear: 'comet', fx1: 'ring' } }),
+      key(
+        9,
+        mix(
+          ground(0.62, 1.62, 0, 0.3),
+          roll(1.5),
+          drag(0.4, 0.3),
+          fx('smear', 0, 0, 1.04, 0, 1.15),
+          fx('fx1', 0, 1.6, 1.0),
+        ),
+      ),
+      key(
+        10,
+        mix(
+          body(0.64, 1.56),
+          roll(3),
+          drag(0.36, 0.26),
+          wake(0, -3.2, -90, 1.05, 0.68),
+          fx('fx1', 0, 2.6, 1.25),
+        ),
+        { swaps: { ...ROAR_UP, smear: 'comet', fx1: 'ring' }, z: { fx1: 0.5 } },
+      ),
       key(
         12,
         mix(body(0.68, 1.46), roll(6), drag(0.3, 0.2), wake(0, -3.4, -90, 1.0, 0.68), fx('fx1', 0, 4.4, 1.7)),
-        { swaps: { ...ROAR_UP, smear: 'comet' } },
+        { swaps: { ...ROAR_UP, smear: 'comet' }, z: {} },
       ),
       key(17, mix(body(0.8, 1.24), roll(26), wake(0, -4.4, -90, 0.66, 0.72)), { swaps: WHEE }),
       key(22, mix(body(0.92, 1.08), roll(80))),
