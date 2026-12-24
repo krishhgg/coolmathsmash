@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { neutralInput } from '../../input/types';
 import { DEFAULT_MATCH, createMatch, stepMatch } from '../../sim/match';
-import { MatchHud } from './match';
+import { MatchHud, fighterIcon } from './match';
 
 const idle = () => [neutralInput(), neutralInput()];
 
@@ -21,6 +21,19 @@ describe('MatchHud', () => {
       eliminated: false,
     });
     expect(p2!.port).toBe(1);
+  });
+
+  it('uses the resolved mirror costume and follows Fireboy through a swap', () => {
+    const m = createMatch({ ...DEFAULT_MATCH, ports: [{ fighter: 'fireboy' }, { fighter: 'fireboy' }] });
+    const hud = new MatchHud();
+    const icons = () => hud.players(m, ['default', 'light']).map((p) => p.icon);
+    const [red, gold] = icons();
+    expect(gold).toBe(fighterIcon('fireboy', 'light'));
+    expect(gold).not.toBe(red);
+    m.fighters[1]!.fighter = 'watergirl';
+    expect(icons()[1]).toBe(fighterIcon('watergirl'));
+    m.fighters[1]!.fighter = 'fireboy';
+    expect(icons()).toEqual([red, gold]);
   });
 
   it('remembers the frame damage last went up, and treats the first frame as the baseline', () => {
