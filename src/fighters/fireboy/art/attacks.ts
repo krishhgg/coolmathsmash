@@ -258,7 +258,7 @@ const DASH_BALL = hands(
 );
 
 const LIE = feet(
-  { body: { rot: -90, y: 1.0, x: 0.6 }, neck: { rot: -10 }, armF: { rot: -40 }, armB: { rot: 60 } },
+  { body: { rot: -90, y: 2.35, x: 0.6 }, neck: { rot: -10 }, armF: { rot: -40 }, armB: { rot: 60 } },
   [3.7, 0],
   [4.6, 0],
 );
@@ -935,8 +935,8 @@ export const attacks: Record<string, AnimClip> = {
     length: 49,
     swaps: ANGRY,
     keys: [
-      key(0, LIE, { ease: 'inOut' }),
-      key(12, mix(LIE, { body: { rot: -60, y: 1.6 } }), { ease: 'in' }),
+      key(0, LIE, { ease: 'inOut', swaps: { head: 'headDown' } }),
+      key(12, mix(LIE, { body: { rot: -60, y: 1.6 } }), { ease: 'in', swaps: {} }),
       ...strike(
         17,
         20,

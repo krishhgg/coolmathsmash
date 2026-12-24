@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { poseBounds, slotsCovering } from '../../../render/rig/geometry';
-import { samplePose } from '../../../render/rig/sample';
+import { flattenPath, poseBounds, shapesContain, slotsCovering } from '../../../render/rig/geometry';
+import { resolveSymbol, samplePose } from '../../../render/rig/sample';
 import { moveClipFrame } from '../../../render/rig/timing';
 import {
   AIR_DODGE_NEUTRAL,
@@ -133,10 +133,47 @@ describe('fireboy art', () => {
         expect(poseBounds(art, samplePose(art, name, f, f))[3], `${name}@${f}`).toBeLessThan(FLOOR);
   });
 
+  it('flickers on the match clock and keeps the flame colours inside the outline', () => {
+    for (const head of ['headFront', 'headSide', 'headDown', 'headUp']) {
+      const at = (frame: number) => resolveSymbol(art.rig.symbols, head, frame)!;
+      const frames = [0, 4, 8, 12, 16].map(at);
+      expect(at(3)).toBe(at(0));
+      expect(at(20)).toBe(at(0));
+      const outlines = new Set<string>();
+      for (const name of frames) {
+        const shapes = art.rig.symbols[name];
+        if (!Array.isArray(shapes)) throw new Error(`missing flame drawing ${name}`);
+        const [outline, ...colours] = shapes;
+        outlines.add(outline!.d);
+        for (const colour of colours) {
+          const points = flattenPath(colour.d).flat();
+          for (let i = 0; i < points.length; i += 2)
+            expect(shapesContain([outline!], points[i]!, points[i + 1]!), name).toBe(true);
+        }
+      }
+      expect(outlines.size).toBe(5);
+    }
+  });
+
+  it('keeps every flame phase above the stage on knockdown and get-up', () => {
+    const head = { ...art, rig: { ...art.rig, slots: art.rig.slots.filter((s) => s.bone === 'head') } };
+    for (const clip of ['down', 'getupStand', 'getupAttack'])
+      for (let f = 0; f <= art.clips[clip]!.length; f += 0.25)
+        for (const clock of [0, 4, 8, 12, 16]) {
+          const pose = samplePose(art, clip, f, clock);
+          expect(poseBounds(head, pose)[3], `${clip}@${f} ${pose.symbols.head}`).toBeLessThan(FLOOR);
+        }
+  });
+
   it('has costumes with the same colour keys, an icon and a fireball', () => {
     const keys = Object.keys(art.palettes.default).sort();
-    expect(Object.keys(art.palettes).length).toBeGreaterThanOrEqual(2);
-    for (const palette of Object.values(art.palettes)) {
+    expect(Object.keys(art.palettes)).toEqual(['default', 'light', 'ice', 'crystal', 'twin']);
+    expect(art.icon).toBe(art.costumeIcons?.default);
+    for (const [name, palette] of Object.entries(art.palettes)) {
+      const icon = art.costumeIcons?.[name];
+      expect(icon).toContain(palette.fire);
+      expect(icon).toContain(palette.eye);
+      expect(icon).not.toContain('#ff00ff');
       expect(Object.keys(palette).sort()).toEqual(keys);
       for (const c of Object.values(palette)) expect(c).toMatch(/^#[0-9a-f]{6}$/);
     }

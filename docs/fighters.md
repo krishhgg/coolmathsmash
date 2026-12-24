@@ -123,7 +123,7 @@ fsmash: {
     as `367`.
 - **Windboxes.** `pushOnly: true` applies knockback without damage, hitlag, hitstun or interruption. It pushes
   grounded targets horizontally without lifting them, and shields ignore it. Use `damage: 0`; windbox
-  projectiles can be reflected or absorbed as usual, but heal nothing on absorption. Watergirl's Water Stream
+  projectiles can be reflected or absorbed as usual, but heal nothing on absorption, and never clank (see Clanks). Watergirl's Water Stream
   (`src/fighters/watergirl/waterStream.ts`) is the example: F.L.U.D.D.'s windbox pumps, stronger with charge.
 - **Direction.** A hit launches along the attacker's facing unless its box sets `direction`: `'back'` for boxes
   behind him (back aerials, the rear hit of a down smash) and `'away'` for boxes around his body (spins, up
@@ -820,13 +820,18 @@ dthrow: { ..., throw: { frame: 20, hit: { damage: 7, angle: 75, kbg: 45, bkb: 55
   hit that lands (not on a shield), a pummel or a throw's hold hit included, takes it off, reported as `statusEnd` with
   reason `hit`. That hit's hitlag and launch take over, and no hit landing on the same frame can put the same status
   back on. A status that went on this frame stays, so hits landing together give the same result in any port order.
+- **Immune until free.** With `immuneUntilFree`, a fighter that got the status can't get it again until it is free of
+  the hit: it lands, grabs a ledge or can act (no launch waiting and no hitstun left). A hit before then deals its
+  damage and knockback without the status. Hits landing on the frame it went on still take the longer length.
 
-Bob the Robber's paralysis (`src/fighters/bob-the-robber/statuses.ts`) uses all three. It is Ultimate's paralysis
+Bob the Robber's paralysis (`src/fighters/bob-the-robber/statuses.ts`) uses all four. It is Ultimate's paralysis
 (SmashWiki, "Paralyze"): floor(1 + knockback x hitlag multiplier x crouch) frames, at most 90, in place of the hit's
-hitlag:
+hitlag. A paralyzed fighter hit by a paralyzing attack again before it lands, grabs a ledge or can act "takes
+knockback alongside the damage, merely without being paralyzed" (SmashWiki, "Paralyze (effect)"), so back-to-back
+full-charge Stun Gun shots, each landing in the hitstun the last one left, can't hold a fighter for good:
 
 ```ts
-paralyzed: { frames: 1, perKnockback: 1, max: 90, freeze: true, endOnHit: true, color: '#f2c62a' },
+paralyzed: { frames: 1, perKnockback: 1, max: 90, freeze: true, endOnHit: true, immuneUntilFree: true, color: '#f2c62a' },
 ```
 
 Papa Louie's Cheesed (`src/fighters/papa-louie/statuses.ts`) is Inkling's ink (SmashWiki, "Ink (status)"), on two
@@ -973,7 +978,9 @@ neutralB: { kind: 'other', faf: 50, hits: [], spawn: [{ frame: 17, entity: 'fire
   the projectile deals more than 9% more, in which case it passes through the attack (and usually hits). The
   attacker is never interrupted (there is no rebound yet). Two projectiles of different owners clank and each is
   destroyed unless it deals more than 9% more than the other. `transcendent` projectiles never clank, and grab boxes
-  never hit or clank with entities.
+  never hit or clank with entities. Windboxes (`pushOnly`) never clank: a windbox projectile neither cancels nor is
+  cancelled by an attack or another projectile, as F.L.U.D.D.'s water can't clang in Ultimate (SmashWiki, Mario
+  (SSBU)/Down special, hitbox table: clang=f).
 - **Order of a frame.** Fighters act (spawning), the stage moves, entities move, then reflectors, absorbers and clanks, then every hit
   from fighters and entities lands at once, then grabs (an attack or projectile beats a grab on the same frame).
 - **Items.** Items are entities registered as `item/<name>`. `onBreak(m, e, by)` runs when a hittable entity breaks,
