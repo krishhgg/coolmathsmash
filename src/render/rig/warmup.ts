@@ -125,7 +125,6 @@ interface SymbolRef {
   name: string;
   scale: number;
   depth: number;
-  seen: Set<string>;
 }
 
 interface FighterEntry {
@@ -136,29 +135,42 @@ interface FighterEntry {
   cursor: [number, number, number, number];
   defaultsQueued: boolean;
   propsQueued: boolean;
-  seenRig: Set<string>;
+  /** Enqueued symbol names per (symbol table, scale), so repeated swaps and shared prop tables queue once. */
+  queued: Map<Record<string, ArtSymbol>, Map<number, Set<string>>>;
   pending: SymbolRef[];
+  pendingHead: number;
+}
+
+function enqueueSymbol(
+  entry: FighterEntry,
+  table: Record<string, ArtSymbol>,
+  name: string | null | undefined,
+  scale: number,
+  depth = 0,
+): void {
+  if (!name || depth >= 8) return;
+  let byScale = entry.queued.get(table);
+  if (!byScale) entry.queued.set(table, (byScale = new Map()));
+  let names = byScale.get(scale);
+  if (!names) byScale.set(scale, (names = new Set()));
+  if (names.has(name)) return;
+  names.add(name);
+  entry.pending.push({ table, name, scale, depth });
 }
 
 function enqueueProp(entry: FighterEntry, prop: PropArt | undefined): void {
   if (!prop) return;
-  const seen = new Set<string>();
   const scale = MAX_ZOOM * prop.scale;
-  const push = (name: string | undefined) => {
-    if (name) entry.pending.push({ table: prop.symbols, name, scale, depth: 0, seen });
-  };
-  push(prop.symbol);
-  push(prop.front);
-  if (prop.stack) for (const name of prop.stack) push(name);
+  enqueueSymbol(entry, prop.symbols, prop.symbol, scale);
+  enqueueSymbol(entry, prop.symbols, prop.front, scale);
+  if (prop.stack) for (const name of prop.stack) enqueueSymbol(entry, prop.symbols, name, scale);
 }
 
 function enqueueTether(entry: FighterEntry): void {
   const tether = entry.art.tetherLine;
   if (!tether) return;
-  const seen = new Set<string>();
-  entry.pending.push({ table: tether.symbols, name: tether.line, scale: MAX_ZOOM, depth: 0, seen });
-  if (tether.tip)
-    entry.pending.push({ table: tether.symbols, name: tether.tip, scale: MAX_ZOOM, depth: 0, seen });
+  enqueueSymbol(entry, tether.symbols, tether.line, MAX_ZOOM);
+  enqueueSymbol(entry, tether.symbols, tether.tip, MAX_ZOOM);
 }
 
 /**
@@ -203,25 +215,30 @@ export function createMatchWarmup(
       cursor: [0, 0, 0, 0],
       defaultsQueued: false,
       propsQueued: false,
-      seenRig: new Set(),
+      queued: new Map(),
       pending: [],
+      pendingHead: 0,
     });
   };
 
-  // Starting fighters first, then any transform forms they can reach (transitively), in the port's costume.
+  // Starting fighters first, then any forms they can transform or switch into (transitively), in the port's costume.
   for (const p of resolved) addEntry(p.fighter, p.costume);
   const frontier = [...resolved];
-  const visitedTransforms = new Set(resolved.map((p) => `${p.fighter}:${p.costume}`));
+  const visitedForms = new Set(resolved.map((p) => `${p.fighter}:${p.costume}`));
   while (frontier.length) {
     const cur = frontier.shift()!;
     const def = lookup(cur.fighter);
-    if (!def?.moves) continue;
-    for (const move of Object.values(def.moves)) {
-      const into = move.transform?.into;
-      if (!into) continue;
-      const tKey = `${into}:${cur.costume}`;
-      if (visitedTransforms.has(tKey)) continue;
-      visitedTransforms.add(tKey);
+    if (!def) continue;
+    const nextForms: string[] = [...(def.forms ?? [])];
+    if (def.moves) {
+      for (const move of Object.values(def.moves)) {
+        if (move.transform?.into) nextForms.push(move.transform.into);
+      }
+    }
+    for (const into of nextForms) {
+      const fKey = `${into}:${cur.costume}`;
+      if (visitedForms.has(fKey)) continue;
+      visitedForms.add(fKey);
       addEntry(into, cur.costume);
       frontier.push({ fighter: into, costume: cur.costume });
     }
@@ -231,20 +248,7 @@ export function createMatchWarmup(
   let fighterIdx = 0;
   let finished = entries.length === 0;
 
-  const pushRig = (entry: FighterEntry, name: string | null | undefined) => {
-    if (!name || entry.seenRig.has(name)) return;
-    entry.pending.push({
-      table: entry.art.rig.symbols,
-      name,
-      scale: MAX_ZOOM,
-      depth: 0,
-      seen: entry.seenRig,
-    });
-  };
-
   const runSymbolRef = (entry: FighterEntry, ref: SymbolRef): boolean => {
-    if (ref.seen.has(ref.name) || ref.depth >= 8) return false;
-    ref.seen.add(ref.name);
     const sym = ref.table[ref.name];
     if (!sym) return false;
     if (Array.isArray(sym)) {
@@ -252,28 +256,22 @@ export function createMatchWarmup(
       return true;
     }
     for (const next of sym.loop) {
-      if (next && !ref.seen.has(next)) {
-        entry.pending.push({
-          table: ref.table,
-          name: next,
-          scale: ref.scale,
-          depth: ref.depth + 1,
-          seen: ref.seen,
-        });
-      }
+      enqueueSymbol(entry, ref.table, next, ref.scale, ref.depth + 1);
     }
     return true;
   };
 
+  const hasPending = (entry: FighterEntry) => entry.pendingHead < entry.pending.length;
+
   const entryHasTierWork = (entry: FighterEntry, t: 0 | 1 | 2 | 3): boolean =>
-    entry.pending.length > 0 ||
+    hasPending(entry) ||
     (t === 0 && !entry.defaultsQueued) ||
     (t === 1 && !entry.propsQueued) ||
     entry.cursor[t] < entry.tiers[t].length;
 
   /** Runs one unit of work (one clip read or one symbol context build). Returns false when all work is done. */
   const runOne = (): boolean => {
-    while (!finished) {
+    outer: while (!finished) {
       let checked = 0;
       while (checked < entries.length && !entryHasTierWork(entries[fighterIdx]!, tier)) {
         fighterIdx = (fighterIdx + 1) % entries.length;
@@ -290,10 +288,15 @@ export function createMatchWarmup(
       }
 
       const entry = entries[fighterIdx]!;
-      while (entry.pending.length > 0) {
-        const ref = entry.pending.shift()!;
+      while (entry.pendingHead < entry.pending.length) {
+        const ref = entry.pending[entry.pendingHead++]!;
         const didWork = runSymbolRef(entry, ref);
-        if (entry.pending.length === 0) fighterIdx = (fighterIdx + 1) % entries.length;
+        if (entry.pendingHead === entry.pending.length) {
+          entry.pending.length = 0;
+          entry.pendingHead = 0;
+          fighterIdx = (fighterIdx + 1) % entries.length;
+          if (!didWork) continue outer;
+        }
         if (didWork) return true;
       }
 
@@ -302,8 +305,9 @@ export function createMatchWarmup(
         const dress = entry.art.costumeSwaps?.[entry.costume];
         for (const slot of entry.art.rig.slots) {
           const own = dress?.[slot.name];
-          pushRig(entry, own !== undefined ? own : slot.symbol);
+          enqueueSymbol(entry, entry.art.rig.symbols, own !== undefined ? own : slot.symbol, MAX_ZOOM);
         }
+        if (!hasPending(entry)) fighterIdx = (fighterIdx + 1) % entries.length;
         continue;
       }
 
@@ -314,6 +318,7 @@ export function createMatchWarmup(
         }
         enqueueProp(entry, entry.art.reticle);
         enqueueTether(entry);
+        if (!hasPending(entry)) fighterIdx = (fighterIdx + 1) % entries.length;
         continue;
       }
 
@@ -323,12 +328,20 @@ export function createMatchWarmup(
         entry.cursor[tier] = idx + 1;
         const clip = entry.art.clips[clipName];
         if (clip) {
-          if (clip.swaps) for (const sym of Object.values(clip.swaps)) pushRig(entry, sym);
+          if (clip.swaps) {
+            for (const sym of Object.values(clip.swaps)) {
+              enqueueSymbol(entry, entry.art.rig.symbols, sym, MAX_ZOOM);
+            }
+          }
           for (const k of clip.keys) {
-            if (k.swaps) for (const sym of Object.values(k.swaps)) pushRig(entry, sym);
+            if (k.swaps) {
+              for (const sym of Object.values(k.swaps)) {
+                enqueueSymbol(entry, entry.art.rig.symbols, sym, MAX_ZOOM);
+              }
+            }
           }
         }
-        if (entry.pending.length === 0) fighterIdx = (fighterIdx + 1) % entries.length;
+        if (!hasPending(entry)) fighterIdx = (fighterIdx + 1) % entries.length;
         return true;
       }
     }
