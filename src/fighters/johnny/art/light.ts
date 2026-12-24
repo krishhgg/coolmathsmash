@@ -2,10 +2,11 @@ import {
   KEY_LIGHT,
   RIM_SIDE,
   SHADE_SIDE,
-  band,
-  inked,
+  band as drawBand,
+  inked as drawInked,
   normals,
   outline,
+  type BandOptions,
   type Material,
 } from '../../../render/rig/shade';
 import type { ColorRef, LinearGradient, Paint, PathShape, RadialGradient } from '../../../render/rig/types';
@@ -36,6 +37,21 @@ export interface Light {
   turn?: number;
   samples?: number;
 }
+
+/**
+ * His near and far limbs, and his faces, are the same forms in other colours, so each strip and outline is worked out
+ * once and shared.
+ */
+const DRAWN = new Map<string, string>();
+function once(key: string, draw: () => string): string {
+  let d = DRAWN.get(key);
+  if (d === undefined) DRAWN.set(key, (d = draw()));
+  return d;
+}
+const band = (d: string, o: BandOptions) =>
+  once(`${o.towards} ${o.width} ${o.spread} ${o.inset} ${o.samples} ${d}`, () => drawBand(d, o));
+export const inked = (d: string, thin: number, thick: number, samples = 48) =>
+  once(`${thin} ${thick} ${samples} ${d}`, () => drawInked(d, thin, thick, samples));
 
 export const fill = (d: string, color: Paint): PathShape => ({ d, fill: color });
 export const line = (d: string, color: ColorRef, width: number): PathShape => ({

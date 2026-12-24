@@ -30,7 +30,8 @@ function iconBox(): [number, number, number, number] {
   const size = Math.max(x1 - x0, y1 - y0) + 0.3;
   return [(x0 + x1 - size) / 2, (y0 + y1 - size) / 2, size, size];
 }
-const icon = (palette: Palette): string => symbolsToSvg({ portrait }, ['portrait'], palette, iconBox());
+const box = iconBox();
+const icon = (palette: Palette): string => symbolsToSvg({ portrait }, ['portrait'], palette, box);
 
 /** Johnny Upgrade (Gameshot, 2012), drawn by hand in the game's Flash style. Plain data: no Pixi imports. */
 export const art: FighterArt = {
