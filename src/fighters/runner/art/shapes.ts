@@ -1,3 +1,4 @@
+import { flattenPath } from '../../../render/rig/geometry';
 import type { PathShape } from '../../../render/rig/types';
 
 /** Path helpers for the Runner's drawings: capsules, ellipses and smooth outlines through points. */
@@ -31,6 +32,34 @@ export function ellipse(x: number, y: number, rx: number, ry: number, rot = 0): 
     `C${at(-1, -K)} ${at(-K, -1)} ${at(0, -1)}`,
     `C${at(K, -1)} ${at(1, -K)} ${at(1, 0)}Z`,
   ].join('');
+}
+
+/** The convex outline round `pts`, as the ones on it in order. */
+export function convex(pts: Pts): Pts {
+  const sorted = [...pts].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const half = (ordered: Pts) => {
+    const out: Pts[number][] = [];
+    for (const p of ordered) {
+      while (out.length > 1) {
+        const [a, b] = [out[out.length - 2]!, out[out.length - 1]!];
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  return [...half(sorted), ...half(sorted.reverse())];
+}
+
+/** The convex outline round all of `paths`. */
+export function around(...paths: string[]): string {
+  const pts: Pts[number][] = [];
+  for (const poly of paths.flatMap((d) => flattenPath(d)))
+    for (let i = 0; i < poly.length; i += 2) pts.push([poly[i]!, poly[i + 1]!]);
+  return `M${convex(pts)
+    .map(([x, y]) => `${n(x)} ${n(y)}`)
+    .join('L')}Z`;
 }
 
 /** A smooth closed outline through points (Catmull-Rom as cubic Béziers). */

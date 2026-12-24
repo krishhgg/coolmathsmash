@@ -2,8 +2,9 @@ import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
 import { LEDGE_ATTACK, LEDGE_CLIMB, LEDGE_ROLL } from '../../../sim/constants';
 import { attacks } from './attacks';
 import { boxDropClips } from './box-drop';
-import { LEDGE_GRIP, clips } from './clips';
+import { LEDGE_GRIP, belowFloor, clips } from './clips';
 import { finalSmashClips, tunnelFlipView } from './finalSmash';
+import { lean } from './lean';
 import { costumeSwaps, palettes } from './palettes';
 import { charging, followThrough } from './motion';
 import { shortTurns, turnovers } from './poses';
@@ -12,8 +13,8 @@ import { rig } from './rig';
 import { strafeDashClips } from './strafe-dash';
 
 /**
- * Ground clips whose tweens between planted poses dip a foot or a knee into the floor: keyed on every frame and
- * lifted there (motion.ts).
+ * Ground clips whose tweens between planted poses dip a foot or a knee into the floor: lifted out of
+ * it there (motion.ts).
  */
 const FLOORED = new Set([
   'run',
@@ -38,6 +39,8 @@ const FLOORED = new Set([
   'dashAttack',
   'bthrow',
   'finalSmash',
+  'ledgeRoll',
+  'ledgeAttack',
 ]);
 
 /** Clips that keep her down on the floor from start to end. */
@@ -51,11 +54,15 @@ const AIRBORNE =
   /^(jump|doubleJump|fall|helpless|tumble|hitstun|airDodge|ledge.*|upB|respawn|grabbed|shieldBreak|nair|fair|bair|uair|dair|.*Air)$/;
 
 /** The frame the engine has her standing on the stage from, in the clips that climb up to it. */
-const UP_FROM_LEDGE: Record<string, number> = {
-  ledgeClimb: LEDGE_CLIMB.moveEnd,
-  ledgeRoll: LEDGE_ROLL.moveEnd,
-  ledgeAttack: LEDGE_ATTACK.moveEnd,
-};
+const UP_FROM_LEDGE = Object.fromEntries(
+  Object.entries({ ledgeClimb: LEDGE_CLIMB, ledgeRoll: LEDGE_ROLL, ledgeAttack: LEDGE_ATTACK }).map(
+    ([name, { moveEnd }]) => {
+      let frame = 0;
+      while (belowFloor(frame, moveEnd) > 0) frame++;
+      return [name, frame];
+    },
+  ),
+);
 
 /** `clip` with its keys worked out the first time something plays it: a millisecond or three then, and none at load. */
 function onDemand(clip: AnimClip, bake: () => AnimClip): AnimClip {
@@ -68,7 +75,7 @@ function onDemand(clip: AnimClip, bake: () => AnimClip): AnimClip {
   };
 }
 
-/** Every clip turns each part the short way. Box Drop's stay as they are keyed, since she is a crate for most of them. */
+/** Every clip turns each part the short way. Box Drop's turn as they are keyed, since she is a crate for most of them. */
 const drawn = Object.fromEntries(
   Object.entries({ ...clips, ...attacks, ...boxDropClips, ...strafeDashClips, ...finalSmashClips }).map(
     ([name, clip]) => {
@@ -101,7 +108,7 @@ const costumeIcons = Object.fromEntries(
 /** The Runner (Run, Run 2 and Run 3, Joseph Cloutier, 2008-2014), drawn from scratch. Plain data: no Pixi. */
 export const art: FighterArt = {
   height: 13,
-  rig,
+  rig: { ...rig, symbols: lean(rig.symbols) },
   clips: drawn,
   palettes,
   costumeSwaps,

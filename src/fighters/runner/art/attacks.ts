@@ -370,29 +370,27 @@ const DROPKICK_TUCK = mix(between(DROPKICK_DOWN, DROPKICK_SQUAT, 0.25), TUCKED_L
  * Handstand Flip: upside down on her near hand, kicking both feet straight up while the far hand jabs out in front.
  * Her antennae splay out flat to either side, since her head is nearly on the floor.
  */
-const HANDSTAND = (spread: number, jab: Pt = [7.0, -4.6]): Pose =>
-  hands(
-    mix(FLIP, {
-      root: { sy: -1, y: -13.3 },
-      body: { y: -1.35 },
-      // Nearer straight than flat, because the flip throws them back under her head.
-      antB: { rot: -10 },
-      antF: { rot: 22 },
-      thighB: { rot: -spread },
-      shinB: { rot: 0 },
-      thighF: { rot: spread },
-      shinF: { rot: 0 },
-      // The near shoulder slides up her side towards the floor, so the arm is a prop under her and not a belt.
-      armF: { x: -0.4, y: -2.2, sy: 1.5 },
-      foreF: { sy: 1.2 },
-      armB: { x: 0.6, sy: 1.5 },
-      foreB: { sy: 1.15 },
-    }),
-    jab,
-    [-4.7, -0.7],
-    1,
-    -1,
-  );
+const HANDSTAND = (spread: number, jab: Pt = [7.0, -4.6]): Pose => {
+  const pose = mix(FLIP, {
+    root: { sy: -1, y: -13.3 },
+    body: { y: -1.35 },
+    // Nearer straight than flat, because the flip throws them back under her head.
+    antB: { rot: -10 },
+    antF: { rot: 22 },
+    thighB: { rot: -spread },
+    shinB: { rot: 0 },
+    thighF: { rot: spread },
+    shinF: { rot: 0 },
+    // The near shoulder slides up her side towards the floor, so the arm is a prop under her and not a belt.
+    armF: { x: -0.4, y: -2.2, sy: 1.5 },
+    foreF: { sy: 1.2 },
+    armB: { x: 0.6, sy: 1.5 },
+    foreB: { sy: 1.15 },
+  });
+  // `reach` takes the root to be upright. Drawn upside down, an arm ends up as far on the other side of its shoulder.
+  const over = (shoulder: string, [x, y]: Pt): Pt => [x, 2 * pointOf(rig, pose, shoulder)[1] - y];
+  return hands(pose, over('armB', jab), over('armF', [-4.7, -0.7]), 1, -1);
+};
 /** Loaded up for the Handstand Flip, hands low. */
 const USMASH_CROUCH = P({
   y: 1.6,
@@ -1090,7 +1088,11 @@ export const attacks: Record<string, AnimClip> = {
     [
       key(0, READY, { ease: 'out' }),
       key(5, USMASH_CROUCH, { ease: 'step' }),
-      ...somersault(5, USMASH_CROUCH, 8, HANDSTAND(40), TUCK),
+      // Her near arm hangs back while she tips over, then reaches down for the floor.
+      ...somersault(5, USMASH_CROUCH, 8, HANDSTAND(40), TUCK).map((k, i) => ({
+        ...k,
+        pose: mix(k.pose!, { armF: { rot: [-7.5, 52][i] } }),
+      })),
       key(8, mix(HANDSTAND(40), { body: { rot: 26 } }), { ease: 'out', swaps: {} }),
       ...strike(10, 12, USMASH1, HIT2),
       ...strike(13, 15, USMASH2, HIT1),
@@ -1340,8 +1342,8 @@ export const attacks: Record<string, AnimClip> = {
       key(17, mix(SLAP, tileAt(-88), TILE_STREAK), {
         swaps: { ...SHOUT, fx1: 'tile', smear2: 'streak' },
       }),
-      // The flipped tile holds where it is until it goes out, on 28.
       key(22, mix(TILE_BRACE, tileAt(-168), TILE_STREAK), { ease: 'in', swaps: { fx1: 'tile' } }),
+      // Flipped, the tile lies where it is until it goes out, on 28.
       key(25, mix(TILE_BRACE, tileAt(-180))),
       key(28, mix(TILE_BRACE, tileAt(-180)), { swaps: FACE }),
       key(39, READY, { swaps: FACE }),
@@ -1700,7 +1702,8 @@ export const attacks: Record<string, AnimClip> = {
         { ease: 'linear' },
       ),
       ...strike(19, 23, LEDGE_SWEEP, HIT1),
-      key(25, undefined, { swaps: SHOUT }),
+      // The engine's hit is out on frames 24 to 26.
+      key(27, undefined, { swaps: SHOUT }),
       done(30, LEDGE_SWEEP),
       key(42, CROUCH, { swaps: FACE }),
       key(LEDGE_ATTACK.faf - 1, STAND),

@@ -42,7 +42,7 @@ function soles(pose: Pose, back = 0, front = 0): Pose {
 }
 
 /** Plants the soles flat on rig points (the far leg on `back`, the near leg on `front`); knees bend forward. */
-export function feet(pose: Pose, back: Pt, front: Pt, bendB: 1 | -1 = 1, bendF: 1 | -1 = 1): Pose {
+function feet(pose: Pose, back: Pt, front: Pt, bendB: 1 | -1 = 1, bendF: 1 | -1 = 1): Pose {
   const p = reach(rig, pose, 'thighB', 'shinB', FOOT, [back[0], back[1] - ANKLE], bendB);
   return soles(reach(rig, p, 'thighF', 'shinF', FOOT, [front[0], front[1] - ANKLE], bendF));
 }
@@ -186,11 +186,9 @@ const only = (swaps: Record<string, string | null>, effects: boolean) =>
  */
 export function turnovers(keys: Key[]): Key[] {
   const out: Key[] = [];
-  let worn: Record<string, string | null> = {};
   const posed = keys.filter((k) => k.pose);
   for (const k of keys) {
     out.push(k);
-    if (k.swaps) worn = k.swaps;
     if (!k.pose) continue;
     const next = posed[posed.indexOf(k) + 1];
     const [from, to] = [k.pose.body?.sx ?? 1, next?.pose!.body?.sx ?? 1];
@@ -210,6 +208,7 @@ export function turnovers(keys: Key[]): Key[] {
       pose.body = { ...pose.body, sx: Math.sign(near) * width };
       const flips: boolean = !turned && t >= 0.5;
       turned ||= flips;
+      const worn = keys.filter((q) => q.swaps && q.frame <= k.frame + f).at(-1)?.swaps ?? {};
       out.push(
         key(k.frame + f, pose, {
           ease: 'step',

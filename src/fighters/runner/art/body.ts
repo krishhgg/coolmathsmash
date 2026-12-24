@@ -1,6 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
 import { KEY_LIGHT, RIM_SIDE, SHADE_SIDE, band, inked } from '../../../render/rig/shade';
-import { blob, crease, ellipse, tube, type Pts } from './shapes';
+import { around, blob, crease, ellipse, tube, type Pts } from './shapes';
 
 /**
  * The Runner's body, limbs, hands, feet and antennae. She is one plump, rubbery shape: her body is her head, a dome
@@ -186,10 +186,13 @@ const FAR: Skin = { base: 'skinFar', lo: 'skinFarLo', hi: 'skinFarHi' };
 function limb(len: number, r0: number, r1: number, skin: Skin, tucked: number): Part {
   const d = tube(0, 0, len, r0, r1);
   return {
-    line: [{ d: tube(0, 0, len, r0 + INK[0], r1 + INK[0]), fill: 'line' }].concat({
-      d: tube(0.09, 0.05, len, r0 + 0.33, r1 + 0.33),
-      fill: 'line',
-    }),
+    // Two outlines in one, the heavier one nudged towards the shaded side.
+    line: [
+      {
+        d: around(tube(0, 0, len, r0 + INK[0], r1 + INK[0]), tube(0.09, 0.05, len, r0 + 0.33, r1 + 0.33)),
+        fill: 'line',
+      },
+    ],
     fill: [
       { d, fill: skin.base },
       { d: band(d, { towards: 12, width: r0 * 0.75, spread: 88, samples: 28 }), fill: skin.lo },

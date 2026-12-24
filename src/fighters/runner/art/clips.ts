@@ -863,7 +863,11 @@ export const clips: Record<string, AnimClip> = {
         key(0, HANG, { ease: 'linear', z: FAR_ARM_IN_FRONT }),
         key(6, pull(6, 40, 0.6), { ease: 'linear' }),
         key(7, undefined, { z: {} }),
-        ...roll(10, 34, 1, (f) => ({ body: { y: BALL_Y - belowFloor(f, 40) } })),
+        // The antennae trail behind her, clear of the floor she comes down on.
+        ...roll(10, 34, 1, (f) => ({ body: { y: BALL_Y - belowFloor(f, 40) } })).map((k) => {
+          const back = -k.pose!.body!.rot!;
+          return { ...k, pose: turn(k.pose!, { antB: back, antF: back }) };
+        }),
         // A whole turn on from where the roll started, so she doesn't spin back round to stand up.
         key(40, spun(CROUCH, 1), { swaps: FACE }),
         key(50, spun(STAND, 1)),
@@ -896,7 +900,10 @@ export const clips: Record<string, AnimClip> = {
     length: 24,
     loop: true,
     swaps: HURT,
-    keys: [0, 6, 12, 18].map((f) => key(f, mix(SPREAD, { body: { rot: -15 * f } }), { ease: 'linear' })),
+    // The last frame holds, so the turn never unwinds on its way back to the first.
+    keys: [0, 6, 12, 18, 23].map((f) =>
+      key(f, mix(SPREAD, { body: { rot: -15 * f } }), { ease: f === 23 ? 'step' : 'linear' }),
+    ),
   },
   down: {
     length: 60,
@@ -1243,4 +1250,4 @@ clips.getupRollBack = retimeClip(clips.rollBack!, 35, [
  */
 clips.airDodge = retimeClip(clips.airDodge!, 52, [[29, 29]]);
 
-export { BALL_Y, DOWN, GX, GY, SHIELD, belowFloor, roll };
+export { BALL_Y, DOWN, belowFloor };

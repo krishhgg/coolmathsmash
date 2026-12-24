@@ -3,11 +3,11 @@ import { flattenPath } from '../../../render/rig/geometry';
 import { ease, type Affine } from '../../../render/rig/sample';
 import type { AnimClip, Key } from '../../../render/rig/types';
 import { rig } from './rig';
+import { convex, type Pts } from './shapes';
 
 /**
- * Her clips sampled frame by frame while the art loads, for motion.ts to work over. It gives the same poses as the
- * renderer's `samplePose`, but fills flat arrays instead of making objects: her clips are 3,000 frames of 28 bones, and
- * the game waits for them.
+ * Her clips sampled frame by frame, each the first time it plays, for motion.ts to work over. It gives the same poses as the
+ * renderer's `samplePose`, but fills flat arrays instead of making objects, because a match is running while it works.
  */
 
 const BONES = rig.bones.length;
@@ -30,25 +30,12 @@ function hull(symbol: string): Float64Array {
   const known = hulls.get(symbol);
   if (known) return known;
   const drawn = rig.symbols[symbol];
-  const pts: [number, number][] = [];
+  const pts: Pts[number][] = [];
   if (Array.isArray(drawn))
     for (const shape of drawn)
       for (const poly of flattenPath(shape.d, 4))
         for (let i = 0; i < poly.length; i += 2) pts.push([poly[i]!, poly[i + 1]!]);
-  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-  const half = (ordered: [number, number][]) => {
-    const out: [number, number][] = [];
-    for (const p of ordered) {
-      while (out.length > 1) {
-        const [a, b] = [out[out.length - 2]!, out[out.length - 1]!];
-        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
-        out.pop();
-      }
-      out.push(p);
-    }
-    return out;
-  };
-  const found = new Float64Array([...half(pts), ...half(pts.reverse())].flat());
+  const found = new Float64Array(convex(pts).flat());
   hulls.set(symbol, found);
   return found;
 }
@@ -61,7 +48,7 @@ export function depth(symbol: string, m: Affine): number {
   return low + m.ty;
 }
 
-/** Slots left out when a frame is measured against the floor: the effects, which cross it freely, and the stick. */
+/** Slots left out when a frame is measured against the floor: effects and the glow, which cross it freely, and the stick. */
 const LOOSE = new Set(['fxBack', 'smear1', 'smear2', 'fx1', 'fx2', 'fxUnder', 'cane', 'glowB', 'glowF']);
 /** The antennae's bones. They bend out of the floor's way on their own (motion.ts), so she never lies on them. */
 const ANTENNAE = new Set(['antB', 'antB2', 'antF', 'antF2'].map((bone) => BONE[bone]!));
@@ -233,12 +220,12 @@ export class Frames {
   }
 
   /**
-   * Lifts every frame (through `body`) until her lowest point is clear of the floor and, when she `rests` on it, lowers
-   * the ones that float. `sides` holds each frame's mirrored bones.
+   * Lifts every frame from `start` on (through `body`) until her lowest point is clear of the floor and, when she `rests`
+   * on it, lowers the ones that float. `sides` holds each frame's mirrored bones.
    */
-  standOnFloor(sides: Record<string, number>[], rests: boolean): void {
-    for (let f = 0; f < this.count; f++) {
-      const sink = this.lowest(f, sides[f], !rests);
+  standOnFloor(sides: Record<string, number>[], rests: boolean, start = 0): void {
+    for (let f = start; f < this.count; f++) {
+      const sink = this.lowest(f, sides[f]);
       if (sink <= 0 && !rests) continue;
       // An upside-down root (a handstand) lifts the other way.
       const upright = Math.sign(this.local[(f * BONES + BONE.root!) * 5 + 4]!);
