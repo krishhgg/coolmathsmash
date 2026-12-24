@@ -68,6 +68,16 @@ export function rulesSummary(setup: MatchSetup): string {
   return minutes > 0 ? `${stock} · ${minutes}:00` : stock;
 }
 
+/**
+ * Whether `actor` (a human slot index, -1 for nobody, or 'mouse') may edit panel `slot`.
+ * On a shared computer the mouse edits any panel; keyboard and gamepad hands edit only their own panel and CPUs.
+ */
+export function canEditPanel(slots: readonly SlotSetup[], actor: number | 'mouse', slot: number): boolean {
+  const target = slots[slot];
+  if (!target) return false;
+  return actor === 'mouse' || actor === slot || target.kind === 'cpu';
+}
+
 const SVG_ATTR = /([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 const SVG_CONTAINER = /<(svg|g)\b([^>]*)>/gi;
 const SVG_SHAPE = /<(path|circle|ellipse|rect|line|polygon|polyline)\b([^>]*?)\/?>/gi;
@@ -303,7 +313,6 @@ export function characterSelectScreen(flow: Flow): Screen {
   };
   const freeDevices = (except = -1) =>
     DEVICES.filter((d) => !setup.slots.some((s, i) => i !== except && s.kind === 'human' && s.device === d));
-  const canEdit = (actor: number, slot: number) => actor === slot || setup.slots[slot]?.kind === 'cpu';
   const find = (key: string) => el.querySelector<HTMLElement>(`[data-key="${key}"]`);
   const tileKey = (s: SlotSetup) => `tile:${s.fighter ?? ids[0] ?? RANDOM}`;
 
@@ -361,7 +370,7 @@ export function characterSelectScreen(flow: Flow): Screen {
   }
 
   /** Do what the element under `key` does, for `actor` (a slot index, or -1 for nobody) holding `hand`. */
-  function activate(key: string, actor: number, hand: Hand): void {
+  function activate(key: string, actor: number, hand: Hand, fromMouse = false): void {
     const [kind, a, b] = key.split(':');
     if (kind === 'ready') return start();
     if (kind === 'locked') return audio.ui('error');
@@ -383,7 +392,7 @@ export function characterSelectScreen(flow: Flow): Screen {
     if (kind !== 'panel') return;
     const slot = Number(a);
     const s = setup.slots[slot];
-    if (!s || (!canEdit(actor, slot) && !(actor < 0 && s.kind === 'cpu'))) return;
+    if (!s || !canEditPanel(setup.slots, fromMouse ? 'mouse' : actor, slot)) return;
     switch (b) {
       case 'type':
         if (s.kind === 'human')
@@ -546,7 +555,7 @@ export function characterSelectScreen(flow: Flow): Screen {
             btn('next', 'css-step', '›'),
           )
         : null,
-      h('div', { class: 'css-name' }, name),
+      h('div', { class: 'css-name', style: `--chars:${name.length}` }, name),
       h(
         'div',
         { class: 'css-plate' },
@@ -638,7 +647,7 @@ export function characterSelectScreen(flow: Flow): Screen {
     const target = (e.target as HTMLElement).closest<HTMLElement>('[data-key]');
     if (!target || !el.contains(target)) return;
     const slot = mouseSlot();
-    activate(target.dataset.key!, slot, hands.get(slot) ?? mouse);
+    activate(target.dataset.key!, slot, hands.get(slot) ?? mouse, true);
   });
 
   return {
