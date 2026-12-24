@@ -531,3 +531,182 @@ export function simplifySpan(pts: readonly number[], tol: number): number[] {
   }
   return out;
 }
+
+/** One contiguous polyline span within a subpath. Curved spans simplify; straight spans stay pinned. */
+export interface SubpathSpan {
+  pts: number[];
+  curved: boolean;
+}
+
+function orient(ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number {
+  return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+}
+
+function segmentsCross(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number,
+  dx: number,
+  dy: number,
+): boolean {
+  const d1 = orient(cx, cy, dx, dy, ax, ay);
+  const d2 = orient(cx, cy, dx, dy, bx, by);
+  const d3 = orient(ax, ay, bx, by, cx, cy);
+  const d4 = orient(ax, ay, bx, by, dx, dy);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+
+/** Whether point (px, py) lies inside the pocket closed by pts[i..j] and the chord from j back to i. */
+function pointInPocket(px: number, py: number, pts: readonly number[], i: number, j: number): boolean {
+  let inside = false;
+  let xj = pts[2 * j]!;
+  let yj = pts[2 * j + 1]!;
+  for (let k = i; k <= j; k++) {
+    const xi = pts[2 * k]!;
+    const yi = pts[2 * k + 1]!;
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+    xj = xi;
+    yj = yi;
+  }
+  return inside;
+}
+
+/**
+ * Whether replacing pts[i..j] with the chord pts[i] -> pts[j] stays clear of every vertex and edge in `other`
+ * across vertex indices [from, to]: no vertex enters the pocket or touches the chord, and no edge crosses it.
+ */
+function rangeSafe(
+  pts: readonly number[],
+  i: number,
+  j: number,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  other: readonly number[],
+  from: number,
+  to: number,
+): boolean {
+  const ax = pts[2 * i]!;
+  const ay = pts[2 * i + 1]!;
+  const bx = pts[2 * j]!;
+  const by = pts[2 * j + 1]!;
+  const eps = 1e-9;
+  const loX = minX - eps;
+  const hiX = maxX + eps;
+  const loY = minY - eps;
+  const hiY = maxY + eps;
+  for (let k = from; k <= to; k++) {
+    const qx = other[2 * k]!;
+    const qy = other[2 * k + 1]!;
+    const qIsA = Math.abs(qx - ax) <= eps && Math.abs(qy - ay) <= eps;
+    const qIsB = Math.abs(qx - bx) <= eps && Math.abs(qy - by) <= eps;
+    if (!qIsA && !qIsB && qx >= loX && qx <= hiX && qy >= loY && qy <= hiY) {
+      if (pointToSegmentSq(qx, qy, ax, ay, bx, by) <= 1e-12 || pointInPocket(qx, qy, pts, i, j)) return false;
+    }
+    if (k < to) {
+      const dx = other[2 * k + 2]!;
+      const dy = other[2 * k + 3]!;
+      if (
+        (qx < loX && dx < loX) ||
+        (qx > hiX && dx > hiX) ||
+        (qy < loY && dy < loY) ||
+        (qy > hiY && dy > hiY)
+      )
+        continue;
+      const dIsA = Math.abs(dx - ax) <= eps && Math.abs(dy - ay) <= eps;
+      const dIsB = Math.abs(dx - bx) <= eps && Math.abs(dy - by) <= eps;
+      if (!qIsA && !qIsB && !dIsA && !dIsB) {
+        if (segmentsCross(ax, ay, bx, by, qx, qy, dx, dy)) return false;
+      } else if ((qIsA || dIsA) && !qIsB && !dIsB) {
+        if (pointToSegmentSq(bx, by, qx, qy, dx, dy) <= 1e-12) return false;
+      } else if ((qIsB || dIsB) && !qIsA && !dIsA) {
+        if (pointToSegmentSq(ax, ay, qx, qy, dx, dy) <= 1e-12) return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Simplifies every curved span in a subpath within `tol` while rejecting any step that would cross another
+ * edge of the subpath or swallow another vertex into its pocket. Keeps straight spans and span endpoints fixed.
+ */
+export function simplifySubpath(spans: readonly SubpathSpan[], tol: number): number[][] {
+  const tolSq = tol * tol;
+  const live = spans.map((s) => s.pts);
+  for (let si = 0; si < spans.length; si++) {
+    if (!spans[si]!.curved) continue;
+    const pts = live[si]!;
+    const n = pts.length / 2;
+    if (n <= 2) continue;
+    const last = n - 1;
+    const out = [pts[0]!, pts[1]!];
+
+    const ok = (i: number, j: number): boolean => {
+      if (!spanFits(pts, i, j, tolSq)) return false;
+      const ax = pts[2 * i]!;
+      const ay = pts[2 * i + 1]!;
+      const bx = pts[2 * j]!;
+      const by = pts[2 * j + 1]!;
+      let minX = ax < bx ? ax : bx;
+      let maxX = ax > bx ? ax : bx;
+      let minY = ay < by ? ay : by;
+      let maxY = ay > by ? ay : by;
+      for (let k = i + 1; k < j; k++) {
+        const x = pts[2 * k]!;
+        const y = pts[2 * k + 1]!;
+        if (x < minX) minX = x;
+        else if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        else if (y > maxY) maxY = y;
+      }
+      for (let o = 0; o < live.length; o++) {
+        if (o === si) continue;
+        const other = live[o]!;
+        if (!rangeSafe(pts, i, j, minX, maxX, minY, maxY, other, 0, other.length / 2 - 1)) return false;
+      }
+      if (out.length >= 4 && !rangeSafe(pts, i, j, minX, maxX, minY, maxY, out, 0, out.length / 2 - 1)) {
+        return false;
+      }
+      if (j < last && !rangeSafe(pts, i, j, minX, maxX, minY, maxY, pts, j, last)) {
+        return false;
+      }
+      return true;
+    };
+
+    let i = 0;
+    while (i < last) {
+      let lo = i + 1;
+      let hi = Math.min(last, i + 4);
+      while (lo < hi && ok(i, lo + 1)) lo++;
+      if (lo === hi && lo < last) {
+        let step = 4;
+        while (lo < last) {
+          const next = Math.min(last, lo + step);
+          if (ok(i, next)) {
+            lo = next;
+            step *= 2;
+          } else {
+            hi = next;
+            break;
+          }
+        }
+        if (lo < last) {
+          while (lo + 1 < hi) {
+            const mid = (lo + hi) >> 1;
+            if (ok(i, mid)) lo = mid;
+            else hi = mid;
+          }
+        }
+      }
+      out.push(pts[2 * lo]!, pts[2 * lo + 1]!);
+      i = lo;
+    }
+    live[si] = out;
+  }
+  return live;
+}

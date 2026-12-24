@@ -7,9 +7,12 @@ import {
   type Polygon,
 } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
+import { art as duckArt } from '../../fighters/duck/art';
+import { art as watergirlArt } from '../../fighters/watergirl/art';
+import { art as wheelyArt } from '../../fighters/wheely/art';
 import { MAX_ZOOM } from '../camera';
 import { pointToSegmentSq } from './geometry';
-import type { FighterArt } from './types';
+import type { FighterArt, PathShape } from './types';
 import { CURVE_ERROR, createRigView, propView, rigPath, symbolContext } from './view';
 
 const K = 0.5523;
@@ -230,6 +233,75 @@ describe('curve flattening', () => {
         const ours = (rigPath(d, scale).shapePath.shapePrimitives[0]!.shape as Polygon).points.length;
         const pixi = (pixiPath(d, scale).shapePath.shapePrimitives[0]!.shape as Polygon).points.length;
         expect(ours, `radius ${r} at scale ${scale}`).toBeLessThan(pixi);
+      }
+    }
+  });
+
+  it('flattens tapered shading strips from Duck, Watergirl and Wheely without self-crossings', () => {
+    /** Area of the largest self-crossing loop in a closed polygon (same measure as shadeChecks.largestLoop). */
+    const maxLoop = (raw: readonly number[]): number => {
+      const p =
+        raw.length >= 4 &&
+        Math.abs(raw[0]! - raw[raw.length - 2]!) < 1e-9 &&
+        Math.abs(raw[1]! - raw[raw.length - 1]!) < 1e-9
+          ? raw.slice(0, -2)
+          : raw;
+      const n = p.length / 2;
+      const side = (i: number, j: number, k: number) =>
+        (p[2 * j]! - p[2 * i]!) * (p[2 * k + 1]! - p[2 * i + 1]!) -
+        (p[2 * j + 1]! - p[2 * i + 1]!) * (p[2 * k]! - p[2 * i]!);
+      const area = (from: number, to: number) => {
+        let twice = 0;
+        for (let i = from; i !== to; i = (i + 1) % n) twice += side(from, i, (i + 1) % n);
+        return Math.abs(twice) / 2;
+      };
+      let worst = 0;
+      for (let a = 0; a < n; a++) {
+        for (let c = a + 2; c < n; c++) {
+          const [b, d] = [(a + 1) % n, (c + 1) % n];
+          if (d === a) continue;
+          if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) {
+            worst = Math.max(worst, Math.min(area(b, c), area(d, a)));
+          }
+        }
+      }
+      return worst;
+    };
+
+    const duckBody = duckArt.rig.symbols.body as PathShape[];
+    const watergirlHead = watergirlArt.rig.symbols.headFront as PathShape[];
+    const wheelyWingsName = wheelyArt.rig.slots.find((s) => s.name === 'wings')?.symbol;
+    const wheelyWings = wheelyWingsName ? (wheelyArt.rig.symbols[wheelyWingsName] as PathShape[]) : [];
+    const strips: [string, string][] = [
+      ['duck belly highlight', duckBody.find((s) => s.fill === 'bodyHi')!.d],
+      ['duck belly rim', duckBody.find((s) => s.fill === 'rim')!.d],
+      ['watergirl head shade', watergirlHead.find((s) => s.fill === 'waterLo')!.d],
+      ['watergirl head rim', watergirlHead.find((s) => s.fill === 'rim')!.d],
+      ...wheelyWings
+        .filter((s) => s.fill === 'paintHi' || s.fill === 'shine')
+        .slice(0, 2)
+        .map((s, i): [string, string] => [`wheely strip ${i}`, s.d]),
+    ];
+    expect(strips.length).toBeGreaterThanOrEqual(5);
+
+    for (const [label, d] of strips) {
+      for (const scale of [MAX_ZOOM, 30]) {
+        const prims = rigPath(d, scale).shapePath.shapePrimitives;
+        for (const prim of prims) {
+          const pts = (prim.shape as Polygon).points;
+          // Same < 0.001 sq-unit bar as shade.test.ts: Catmull-Rom tips may touch by < 0.0005, never fold over.
+          expect(maxLoop(pts), `${label} at scale ${scale}`).toBeLessThan(0.001);
+        }
+      }
+    }
+
+    // On Wheely's concentric arch strips (whose input curves never touch), flattened paths have zero crossings.
+    for (const s of wheelyWings) {
+      if (s.fill !== 'paintHi' && s.fill !== 'shine') continue;
+      for (const scale of [MAX_ZOOM, 30]) {
+        for (const prim of rigPath(s.d, scale).shapePath.shapePrimitives) {
+          expect(maxLoop((prim.shape as Polygon).points), `wheely ${s.fill} at ${scale}`).toBe(0);
+        }
       }
     }
   });

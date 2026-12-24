@@ -6,6 +6,7 @@ import {
   sampleCubic,
   sampleQuadratic,
   simplifySpan,
+  simplifySubpath,
   slotsCovering,
   transformPath,
 } from './geometry';
@@ -148,5 +149,35 @@ describe('pointToSegmentSq and simplifySpan', () => {
     sampleQuadratic(quad, 0, 0, 1, 2, 2, 0, 0.005);
     expect(quad.slice(-2)).toEqual([2, 0]);
     expect(quad.length).toBeGreaterThan(6);
+  });
+
+  it('prevents a simplified chord from crossing the opposite edge of a narrow crescent', () => {
+    const outer: number[] = [];
+    const inner: number[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const a = -0.7 + 1.4 * t;
+      outer.push(3 * Math.cos(a), 3 * Math.sin(a));
+    }
+    for (let i = 16; i >= 0; i--) {
+      const t = i / 16;
+      const a = -0.7 + 1.4 * t;
+      const w = 0.25 * Math.sin(Math.PI * t) ** 2;
+      inner.push((3 - w) * Math.cos(a), (3 - w) * Math.sin(a));
+    }
+    const [s0, s1] = simplifySubpath([{ pts: outer, curved: true }, { pts: inner, curved: true }], 0.02);
+    const poly = [...s0!, ...s1!.slice(2)];
+    const n = poly.length / 2 - 1;
+    const cross = (i: number, j: number, k: number) =>
+      (poly[2 * j]! - poly[2 * i]!) * (poly[2 * k + 1]! - poly[2 * i + 1]!) -
+      (poly[2 * j + 1]! - poly[2 * i + 1]!) * (poly[2 * k]! - poly[2 * i]!);
+    for (let a = 0; a < n; a++) {
+      for (let b = a + 2; b < n; b++) {
+        if (a === 0 && b === n - 1) continue;
+        const [a2, b2] = [a + 1, b + 1];
+        const intersects = cross(a, a2, b) * cross(a, a2, b2) < 0 && cross(b, b2, a) * cross(b, b2, a2) < 0;
+        expect(intersects, `edges ${a} and ${b}`).toBe(false);
+      }
+    }
   });
 });

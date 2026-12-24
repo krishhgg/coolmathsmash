@@ -1,6 +1,6 @@
 import { Color, Container, FillGradient, Graphics, GraphicsContext, GraphicsPath, Matrix } from 'pixi.js';
 import { MAX_ZOOM } from '../camera';
-import { evenOdd, sampleCubic, sampleQuadratic, simplifySpan } from './geometry';
+import { evenOdd, sampleCubic, sampleQuadratic, simplifySubpath, type SubpathSpan } from './geometry';
 import { resolveColor } from './svg';
 import { resolveSymbol, samplePose } from './sample';
 import type { ArtSymbol, FighterArt, Paint, Palette, PropArt } from './types';
@@ -44,6 +44,8 @@ function toFill(paint: Paint, palette: Palette): string | FillGradient {
  * within this error at the drawn scale, and bones that magnify a symbol pick a higher scale in createRigView.
  */
 export const CURVE_ERROR = 0.1;
+/** Curve tolerance for HUD portraits, which Pixi draws to a texture once via smoothCurves. */
+const ICON_ERROR = 1 / 3;
 
 /** Fraction of the tolerance spent on initial curve sampling; the rest goes to merging steps across curves. */
 const SAMPLE_SHARE = 0.04;
@@ -111,14 +113,28 @@ function quadEndTangent(
  * multiplies vertices on shading bands and ink lines made of short curves.
  */
 export function rigPath(d: string, scale = MAX_ZOOM): GraphicsPath {
-  return smoothCurves(new GraphicsPath(d), scale);
+  return flattenCurves(new GraphicsPath(d), scale);
+}
+
+/**
+ * Makes the curves of `path` and of paths added to it smooth via Pixi's own smoothness parameter. Used by HUD icons,
+ * which are baked to a texture once. For a path nothing has drawn yet.
+ */
+export function smoothCurves(path: GraphicsPath, scale: number): GraphicsPath {
+  const smoothness = 1 - Math.min(0.5, ICON_ERROR / scale);
+  for (const { action, data } of path.instructions) {
+    if (action === 'bezierCurveTo') data[6] = smoothness;
+    else if (action === 'quadraticCurveTo') data[4] = smoothness;
+    else if (action === 'addPath') smoothCurves(data[0] as GraphicsPath, scale);
+  }
+  return path;
 }
 
 /**
  * Flattens the curves of `path` and of paths added to it into straight steps within CURVE_ERROR screen pixels at
- * `scale` pixels per unit. For a path nothing has drawn yet.
+ * `scale` pixels per unit, without introducing self-crossings in tapered strips.
  */
-export function smoothCurves(path: GraphicsPath, scale: number): GraphicsPath {
+function flattenCurves(path: GraphicsPath, scale: number): GraphicsPath {
   let hasCurves = false;
   for (const { action, data } of path.instructions) {
     if (action === 'bezierCurveTo' || action === 'quadraticCurveTo') {
@@ -126,7 +142,7 @@ export function smoothCurves(path: GraphicsPath, scale: number): GraphicsPath {
     } else if (action === 'addPath') {
       const m = data[1] as Matrix | undefined;
       const subScale = m ? scale * Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)) : scale;
-      smoothCurves(data[0] as GraphicsPath, subScale);
+      flattenCurves(data[0] as GraphicsPath, subScale);
     }
   }
   if (!hasCurves) return path;
@@ -141,24 +157,40 @@ export function smoothCurves(path: GraphicsPath, scale: number): GraphicsPath {
   let curY = 0;
   let startX = 0;
   let startY = 0;
+  let spans: SubpathSpan[] = [];
   let run: number[] | null = null;
   let prevTx = 0;
   let prevTy = 0;
   let hasPrevTan = false;
 
-  const flush = () => {
+  const flushRun = () => {
     if (!run) return;
-    const simplified = simplifySpan(run, mergeTol);
-    for (let i = 2; i < simplified.length; i += 2) {
-      path.lineTo(simplified[i]!, simplified[i + 1]!);
-    }
+    spans.push({ pts: run, curved: true });
     run = null;
     hasPrevTan = false;
   };
 
+  const flushSubpath = (closed: boolean) => {
+    flushRun();
+    if (!spans.length) return;
+    const origCount = spans.length;
+    const anyCurved = spans.some((s) => s.curved);
+    if (anyCurved && closed && (Math.abs(curX - startX) > 1e-9 || Math.abs(curY - startY) > 1e-9)) {
+      spans.push({ pts: [curX, curY, startX, startY], curved: false });
+    }
+    const simplified = anyCurved ? simplifySubpath(spans, mergeTol) : spans.map((s) => s.pts);
+    for (let s = 0; s < origCount; s++) {
+      const pts = simplified[s]!;
+      for (let i = 2; i < pts.length; i += 2) {
+        path.lineTo(pts[i]!, pts[i + 1]!);
+      }
+    }
+    spans = [];
+  };
+
   const beginCurve = (inTan: [number, number]): number[] => {
     if (run && hasPrevTan && prevTx * inTan[0] + prevTy * inTan[1] < SMOOTH_COS) {
-      flush();
+      flushRun();
     }
     if (!run) run = [curX, curY];
     return run;
@@ -200,25 +232,35 @@ export function smoothCurves(path: GraphicsPath, scale: number): GraphicsPath {
       } else {
         hasPrevTan = false;
       }
-    } else {
-      flush();
+    } else if (action === 'lineTo') {
+      flushRun();
+      const x = data[0] as number;
+      const y = data[1] as number;
+      if (x !== curX || y !== curY) {
+        spans.push({ pts: [curX, curY, x, y], curved: false });
+        curX = x;
+        curY = y;
+      }
+    } else if (action === 'moveTo') {
+      flushSubpath(false);
       path.instructions.push(inst);
-      if (action === 'moveTo') {
-        curX = startX = data[0] as number;
-        curY = startY = data[1] as number;
-      } else if (action === 'lineTo') {
-        curX = data[0] as number;
-        curY = data[1] as number;
-      } else if (action === 'closePath') {
-        curX = startX;
-        curY = startY;
-      } else if (action === 'arcToSvg') {
+      curX = startX = data[0] as number;
+      curY = startY = data[1] as number;
+    } else if (action === 'closePath') {
+      flushSubpath(true);
+      path.instructions.push(inst);
+      curX = startX;
+      curY = startY;
+    } else {
+      flushSubpath(false);
+      path.instructions.push(inst);
+      if (action === 'arcToSvg') {
         curX = data[5] as number;
         curY = data[6] as number;
       }
     }
   }
-  flush();
+  flushSubpath(false);
   return path;
 }
 
