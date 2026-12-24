@@ -3,8 +3,8 @@ import { flattenPath } from '../../../render/rig/geometry';
 import { continuous } from '../../../render/rig/keys';
 import { samplePose, type Affine } from '../../../render/rig/sample';
 import type { AnimClip, Key } from '../../../render/rig/types';
-import { DEG, NECK_REACH, footing, leg, locals, mix, neckShadow, world } from './poses';
-import { HEAD_X, HEAD_Y, rig } from './rig';
+import { DEG, NECK_REACH, footing, leg, neckShadow, world } from './poses';
+import { rig } from './rig';
 
 /**
  * What follows from a clip's keys, worked out on every frame: feet kept on the floor, the neck stretched from chest to
@@ -26,34 +26,44 @@ export interface Finish {
   loose?: boolean;
 }
 
-/** The outermost points of each drawing, enough to find its lowest point at any angle. */
-const outermost = new Map<string, number[]>();
-function extremes(symbol: string): number[] {
-  const known = outermost.get(symbol);
+/** The corners round the outside of a drawing, and how far the furthest is from its origin. */
+interface Hull {
+  points: number[];
+  reach: number;
+}
+const hulls = new Map<string, Hull>();
+function hullOf(symbol: string): Hull {
+  const known = hulls.get(symbol);
   if (known) return known;
   const shapes = rig.symbols[symbol];
-  const pts = Array.isArray(shapes) ? shapes.flatMap((s) => flattenPath(s.d, 4)) : [];
-  const out: number[] = [];
-  for (let k = 0; k < 48; k++) {
-    const [c, s] = [Math.cos((k * Math.PI) / 24), Math.sin((k * Math.PI) / 24)];
-    let best = -Infinity;
-    let [bx, by] = [0, 0];
-    for (const p of pts)
-      for (let i = 0; i < p.length; i += 2) {
-        const v = p[i]! * c + p[i + 1]! * s;
-        if (v > best) [best, bx, by] = [v, p[i]!, p[i + 1]!];
+  const pts: [number, number][] = [];
+  if (Array.isArray(shapes))
+    for (const { d } of shapes)
+      for (const p of flattenPath(d, 4)) for (let i = 0; i < p.length; i += 2) pts.push([p[i]!, p[i + 1]!]);
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const side = (from: readonly [number, number][]) => {
+    const out: [number, number][] = [];
+    for (const [x, y] of from) {
+      for (; out.length > 1; out.pop()) {
+        const [[ax, ay], [bx, by]] = [out.at(-2)!, out.at(-1)!];
+        if ((bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0) break;
       }
-    if (best > -Infinity) out.push(bx, by);
-  }
-  outermost.set(symbol, out);
-  return out;
+      out.push([x, y]);
+    }
+    return out;
+  };
+  const points = [...side(pts), ...side(pts.reverse())].flat();
+  const hull = { points, reach: Math.max(0, ...pts.map(([x, y]) => Math.hypot(x, y))) };
+  hulls.set(symbol, hull);
+  return hull;
 }
-function lowest(m: Affine, symbol: string | null | undefined): number {
+/** The lowest point of `symbol` drawn with `m`, or -Infinity when all of it is above `floor`. */
+function lowest(m: Affine, symbol: string | null | undefined, floor = 0): number {
   let y = -Infinity;
-  if (symbol) {
-    const p = extremes(symbol);
-    for (let i = 0; i < p.length; i += 2) y = Math.max(y, m.b * p[i]! + m.d * p[i + 1]! + m.ty);
-  }
+  if (!symbol) return y;
+  const { points, reach } = hullOf(symbol);
+  if (m.ty + reach * Math.hypot(m.b, m.d) < floor) return y;
+  for (let i = 0; i < points.length; i += 2) y = Math.max(y, m.b * points[i]! + m.d * points[i + 1]! + m.ty);
   return y;
 }
 
@@ -72,15 +82,16 @@ type Symbols = Record<string, string | null | undefined>;
  */
 function plantFeet(pose: Pose, symbols: Symbols): Pose {
   const { sx = 1, sy = 1 } = pose.base ?? {};
-  let p = mix(pose, { base: { sx: 1, sy: 1 } });
+  const flat: Pose = { ...pose, base: { ...pose.base, sx: 1, sy: 1 } };
+  let p = flat;
   for (const side of ['B', 'F'] as const)
     for (let i = 0; i < 4; i++) {
-      const dip = lowest(world(p)[`foot${side}`]!, symbols[`foot${side}`]);
+      const dip = lowest(world(p, `foot${side}`)[`foot${side}`]!, symbols[`foot${side}`]);
       if (dip <= 0.01) break;
       const { to, toe } = footing(p, side);
       p = leg(p, side, [to[0], to[1] - dip], toe);
     }
-  return mix(p, { base: { sx, sy } });
+  return p === flat ? pose : { ...p, base: { ...p.base, sx, sy } };
 }
 
 /** Lifts the whole duck when any part of him is below the floor. */
@@ -89,7 +100,7 @@ function standUp(pose: Pose, symbols: Symbols): Pose {
   let dip = 0;
   for (const { name, bone, decor } of rig.slots)
     if (!decor && bone !== 'neck') dip = Math.max(dip, lowest(w[bone]!, symbols[name]));
-  return dip > 0 ? mix(pose, { base: { y: (pose.base?.y ?? 0) - dip } }) : pose;
+  return dip > 0 ? { ...pose, base: { ...pose.base, y: (pose.base?.y ?? 0) - dip } } : pose;
 }
 
 /** Stretches the neck from the top of the chest to the head, thinner the further it goes. */
@@ -101,7 +112,7 @@ function neckOf(
   pose: Pose,
   last: number | undefined,
 ): { x: number; y: number; rot: number; sx: number; sy: number } {
-  const w = world({ ...pose, base: {}, root: {} });
+  const w = world({ ...pose, base: {}, root: {} }, 'head');
   const on = (m: Affine, [x, y]: readonly [number, number]) =>
     [m.a * x + m.c * y + m.tx, m.b * x + m.d * y + m.ty] as const;
   const [x, y] = on(w.body!, CHEST);
@@ -141,7 +152,7 @@ const HANGING: Record<string, string> = {
  */
 function sway(poses: Pose[], clip: AnimClip, wind: NonNullable<Finish['wind']>, floorFrom: number): void {
   const blow = typeof wind === 'function' ? wind : () => wind;
-  const worlds = poses.map(world);
+  const worlds = poses.map((pose) => world(pose, ...Object.keys(LOOSE)));
   const m = poses.length;
   const parents = Object.fromEntries(rig.bones.map((b) => [b.name, b.parent!]));
   for (const [bone, { rest, push, most, hang }] of Object.entries(LOOSE)) {
@@ -220,7 +231,13 @@ export function finish(
     ...source,
     keys: continuous(rig, held(source.keys), { onScreen: true, keep: ['base', 'body'] }),
   };
-  const art = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
+  const art = {
+    rig: { ...rig, slots: [] },
+    clips: { clip },
+    palettes: { default: {} },
+    height: 0,
+    icon: '',
+  };
   const defaults = Object.fromEntries(rig.slots.map((s) => [s.name, s.symbol]));
   const worn: Symbols[] = [];
   const order: Key['z'][] = [];
@@ -273,7 +290,7 @@ export function finish(
   let shown = '';
   let layers: Key['z'];
   poses.forEach((pose, frame) => {
-    const w = world({ ...pose, base: { ...pose.base, sx: Math.abs(pose.base?.sx ?? 1) } });
+    const w = world({ ...pose, base: { ...pose.base, sx: Math.abs(pose.base?.sx ?? 1) } }, 'wingB', 'wingF');
     const on = worn[frame]!;
     for (const slot of ['wingF', 'wingB']) {
       const set = SIDES[on[slot] ?? ''];
@@ -283,8 +300,7 @@ export function finish(
       sides[slot] = side;
       on[slot] = set[side]!;
     }
-    const head = locals(pose).head!;
-    if (on.neck === undefined && Math.hypot(head.x - HEAD_X, head.y - HEAD_Y) > NECK_REACH)
+    if (on.neck === undefined && Math.hypot(pose.head?.x ?? 0, pose.head?.y ?? 0) > NECK_REACH)
       on.neck = 'neckLong';
     const out: Key = { frame, pose, ease: 'linear' };
     const wears = JSON.stringify(on);

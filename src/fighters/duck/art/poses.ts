@@ -6,7 +6,7 @@ import {
   type Affine,
   type BoneTransform,
 } from '../../../render/rig/sample';
-import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
+import type { AnimClip, BonePose, Key, Rig } from '../../../render/rig/types';
 import { ANKLE, SHIN, THIGH } from './parts';
 import { HEAD_X, HEAD_Y, rig } from './rig';
 import { WING } from './wings';
@@ -20,9 +20,9 @@ import { WING } from './wings';
 export type Pt = readonly [number, number];
 export const DEG = 180 / Math.PI;
 
-export function locals(pose: Pose): Record<string, BoneTransform> {
+export function locals(pose: Pose, bones = rig.bones): Record<string, BoneTransform> {
   const out: Record<string, BoneTransform> = {};
-  for (const bone of rig.bones) {
+  for (const bone of bones) {
     const p = pose[bone.name] ?? {};
     out[bone.name] = {
       x: bone.x + (p.x ?? 0),
@@ -35,8 +35,25 @@ export function locals(pose: Pose): Record<string, BoneTransform> {
   return out;
 }
 
-export function world(pose: Pose): Record<string, Affine> {
-  return worldTransforms(rig, locals(pose));
+const chains = new Map<string, Rig>();
+/** The rig cut down to `names` and the bones they hang from. */
+function chain(names: readonly string[]): Rig {
+  if (!names.length) return rig;
+  const id = names.join();
+  let part = chains.get(id);
+  if (!part) {
+    const wanted = new Set(names);
+    // Parents come first in the rig, so going backwards finds a bone's whole chain.
+    for (const b of [...rig.bones].reverse()) if (b.parent && wanted.has(b.name)) wanted.add(b.parent);
+    chains.set(id, (part = { bones: rig.bones.filter((b) => wanted.has(b.name)), slots: [], symbols: {} }));
+  }
+  return part;
+}
+
+/** Where the named bones are in `pose`, or all of them. */
+export function world(pose: Pose, ...names: string[]): Record<string, Affine> {
+  const part = chain(names);
+  return worldTransforms(part, locals(pose, part.bones));
 }
 
 /** World rotation of a bone's frame in degrees (scale and mirroring left out). */
@@ -59,7 +76,7 @@ export function key(frame: number, pose?: Pose, extra: Omit<Key, 'frame' | 'pose
 
 /** Rig point of a bone's origin (or of a point in its space) in `pose`. */
 export function at(pose: Pose, bone: string, x = 0, y = 0): [number, number] {
-  const m = world(pose)[bone]!;
+  const m = world(pose, bone)[bone]!;
   return [m.a * x + m.c * y + m.tx, m.b * x + m.d * y + m.ty];
 }
 
@@ -68,7 +85,7 @@ export function at(pose: Pose, bone: string, x = 0, y = 0): [number, number] {
  * pointing at world angle `aim` (degrees, 0 = forwards, 90 = down).
  */
 export function headAt(pose: Pose, to: Pt, aim: number): Pose {
-  const w = world(pose).body!;
+  const w = world(pose, 'body').body!;
   const tilt = aim - angle(w);
   const sx = Math.hypot(w.a, w.b);
   const sy = Math.hypot(w.c, w.d);
@@ -96,7 +113,7 @@ const lift = (toe: number): Pt => [
  * can't reach stretches a little, thinning, and past that the foot comes off its mark.
  */
 export function leg(pose: Pose, side: 'B' | 'F', to: Pt, toe = 0, bend: 1 | -1 = 1, most = STRETCH): Pose {
-  const w = world(pose);
+  const w = world(pose, `leg${side}`);
   const hip = w[`leg${side}`]!;
   const [ox, oy] = lift(toe);
   const vx = to[0] + ox - hip.tx;
@@ -123,7 +140,7 @@ export function leg(pose: Pose, side: 'B' | 'F', to: Pt, toe = 0, bend: 1 | -1 =
 
 /** Where a foot stands in `pose`, as `leg` takes it, and its world angle. */
 export function footing(pose: Pose, side: 'B' | 'F'): { to: Pt; toe: number } {
-  const m = world(pose)[`foot${side}`]!;
+  const m = world(pose, `foot${side}`)[`foot${side}`]!;
   const toe = angle(m);
   const [ox, oy] = lift(toe);
   return { to: [m.tx - ox, m.ty - oy], toe };
@@ -139,7 +156,7 @@ export function feet(pose: Pose, back: number, front: number, toeB = 0, toeF = 0
  * its length by `reach`.
  */
 export function wing(pose: Pose, side: 'B' | 'F', to: number, reach = 1, thick = 1): Pose {
-  const w = world(pose);
+  const w = world(pose, 'body');
   return mix(pose, {
     [`wing${side}`]: { rot: round(to + 180 - angle(w.body!)), sx: round(reach), sy: thick },
   });
@@ -182,7 +199,7 @@ export function neckShadow(clip: AnimClip): AnimClip {
   // Most clips never stretch him that far. Between two keys a movement can overshoot by at most a tenth.
   const far = Math.max(...clip.keys.map((k) => Math.hypot(k.pose?.head?.x ?? 0, k.pose?.head?.y ?? 0)));
   if (far * 1.2 <= NECK_REACH) return clip;
-  const art = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
+  const art = { rig: chain(['head']), clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
   const keys: Key[] = [];
   const rest = [...clip.keys];
   let swaps: Key['swaps'];
@@ -253,7 +270,7 @@ export function air(extra: Pose = {}, toeB = 55, toeF = 40): Pose {
 /** Balled up for rolls and spins: knees to the belly, feet flat under it, head pulled down. */
 export function tucked(extra: Pose = {}): Pose {
   const pose = mix({ head: { y: 0.55, x: 0.35, rot: 12 } }, extra);
-  const down = angle(world(pose).body!);
+  const down = angle(world(pose, 'body').body!);
   const [c, s] = [Math.cos(down / DEG), Math.sin(down / DEG)];
   let p = pose;
   for (const [side, x, y] of [
