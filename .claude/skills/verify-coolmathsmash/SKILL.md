@@ -5,7 +5,7 @@ description: 'Launch Coolmath Smash locally, verify the preview server with doct
 
 # Verify Coolmath Smash
 
-Coolmath Smash is a browser platform fighter built with TypeScript, Vite, and PixiJS 8. The primary surface is the 1280x720 browser UI served at `/` (`index.html`), with a standalone lab view at `/lab.html` for sound tests and visual presets. Release builds also ship a single-file offline HTML bundle, while this skill verifies the current checkout through `vite preview`.
+Coolmath Smash is a browser platform fighter built with TypeScript, Vite, and PixiJS 8. The game runs as a 1280x720 browser app at `/` (`index.html`), with a standalone lab view at `/lab.html` for sound tests and visual presets. This skill builds `dist/` and verifies the checkout through `vite preview`.
 
 Read [features/README.md](./features/README.md) before driving a feature. It indexes one recipe file per user-facing feature.
 

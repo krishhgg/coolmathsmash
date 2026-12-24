@@ -6,7 +6,7 @@ Stage select lists Random and all 13 playable stages, previews the focused stage
 
 - `stage-all-13` lists `Random` first followed by all 13 stages: `battlefield` (`Coolmath Battlefield`), `bloxorz-platform` (`Bloxorz Board`), `bob-the-robber-level-1` (`Bob's First Heist`), `coolmath-planet` (`Coolmath Planet`), `duck-life-world` (`Duck Life Course`), `forest-temple` (`Forest Temple`), `johnny-upgrade-boss` (`Johnny's Level`), `papas-pizzeria` (`Papa's Pizzeria`), `raft-wars-water` (`Raft War Lagoon`), `run-tunnel` (`Run Tunnel`), `snail-bob-construction` (`Construction Site`), `wheely-trucks` (`Truck Convoy`), and `worlds-hardest-game` (`World's Hardest Stage`).
 - `stage-preview` updates `.ss-preview-name` and `.ss-preview-art` whenever keyboard focus or pointer hover moves across tiles.
-- `stage-rules` edits `Stock` (`1`, `2`, `3`, `4`, `5`, `Infinite`), `Time` (`No Limit`, `2:00` through `10:00`), and `Items` (`Off`, `On`), updating `.ss-pill-text` and `.ss-pill-badge` (`Items On`).
+- `stage-rules` edits `Stock` (`1`, `2`, `3`, `4`, `5`, `Infinite`), `Time` (`No Limit`, `2:00`, `3:00`, `4:00`, `5:00`, `6:00`, `7:00`, `8:00`, `10:00`), and `Items` (`Off`, `On`), updating `.ss-pill-text` and `.ss-pill-badge` (`Items On`).
 - `stage-rules-persist` keeps changed rules on the character select `.header-plate` after backing out and reopening stage select.
 - `stage-launch` opens `.match-screen` on the selected stage (or a seed-resolved stage when choosing `Random`).
 

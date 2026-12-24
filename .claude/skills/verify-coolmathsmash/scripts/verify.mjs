@@ -94,9 +94,10 @@ function usage() {
 }
 
 function parsePort(raw) {
-  const port = Number(raw ?? process.env.VERIFY_PORT ?? process.env.PW_PORT ?? 4173);
+  const input = raw ?? process.env.VERIFY_PORT ?? process.env.PW_PORT ?? '4173';
+  const port = Number(input);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) {
-    throw new Error(`Invalid port "${raw}": choose an integer between 1024 and 65535`);
+    throw new Error(`Invalid port "${input}": choose an integer between 1024 and 65535`);
   }
   return port;
 }
@@ -164,7 +165,15 @@ function isPidAlive(pid) {
   }
 }
 
-/** Verify on Linux that a PID is the vite preview server launched from this checkout on this port. */
+function matchesPreviewArgs(argv, port) {
+  const hasVite = argv.some((arg) => arg === 'vite.js' || arg.endsWith('/vite.js'));
+  const hasPreview = argv.includes('preview');
+  const portIndex = argv.indexOf('--port');
+  const exactPort = portIndex >= 0 && argv[portIndex + 1] === String(port);
+  return hasVite && hasPreview && exactPort;
+}
+
+/** Verify that a PID is the vite preview server launched from this checkout on this exact port. */
 function inspectOwnedServer(pid, port) {
   if (!isPidAlive(pid)) return { ok: false, reason: `process ${pid} is not running` };
   if (process.platform === 'linux') {
@@ -173,19 +182,28 @@ function inspectOwnedServer(pid, port) {
       if (resolve(procCwd) !== ROOT) {
         return { ok: false, reason: `process ${pid} cwd is ${procCwd}, expected ${ROOT}` };
       }
-      const cmdline = readFileSync(`/proc/${pid}/cmdline`, 'utf8').replace(/\0/g, ' ');
-      if (
-        !cmdline.includes('vite.js') ||
-        !cmdline.includes('preview') ||
-        !cmdline.includes(`--port ${port}`)
-      ) {
+      const argv = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').filter(Boolean);
+      if (!matchesPreviewArgs(argv, port)) {
         return { ok: false, reason: `process ${pid} command does not match vite preview on port ${port}` };
       }
+      return { ok: true };
     } catch (err) {
       return { ok: false, reason: `could not inspect /proc/${pid}: ${err.message}` };
     }
   }
-  return { ok: true };
+  try {
+    const line = execFileSync('ps', ['-o', 'command=', '-p', String(pid)], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    const argv = line.split(/\s+/).filter(Boolean);
+    if (!matchesPreviewArgs(argv, port)) {
+      return { ok: false, reason: `process ${pid} command does not match vite preview on port ${port}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: `could not inspect process ${pid}: ${err.message}` };
+  }
 }
 
 async function fetchStatus(url, timeoutMs = 4000) {
@@ -243,16 +261,25 @@ async function cmdLaunch(opts) {
   }
 
   if (existsSync(sFile)) {
+    let existing = null;
     try {
-      const existing = JSON.parse(readFileSync(sFile, 'utf8'));
+      existing = JSON.parse(readFileSync(sFile, 'utf8'));
+    } catch {
+      // Unreadable state file will be replaced below.
+    }
+    if (existing?.pid && isPidAlive(existing.pid)) {
+      const ownerCwd = existing.cwd ? resolve(existing.cwd) : null;
+      if (ownerCwd && ownerCwd !== ROOT) {
+        throw new Error(
+          `Port ${port} is owned by another checkout (${ownerCwd}, pid ${existing.pid}). Pick another port with VERIFY_PORT or --port.`,
+        );
+      }
       const check = inspectOwnedServer(existing.pid, port);
       if (check.ok) {
         throw new Error(
           `Preview server for port ${port} is already running (pid ${existing.pid}). Run cleanup or pick another port with --port.`,
         );
       }
-    } catch (err) {
-      if (err.message.includes('already running')) throw err;
     }
     rmSync(sFile, { force: true });
   }
@@ -419,6 +446,13 @@ async function cmdCleanup(opts) {
     } catch {
       state = null;
     }
+    const ownerCwd = state?.cwd ? resolve(state.cwd) : null;
+    if (ownerCwd && ownerCwd !== ROOT && state?.pid && isPidAlive(state.pid)) {
+      throw new Error(
+        `Refusing cleanup on port ${port}: server pid ${state.pid} belongs to another checkout (${ownerCwd}).`,
+      );
+    }
+    let removeStateFiles = true;
     if (state?.pid) {
       const owned = inspectOwnedServer(state.pid, port);
       if (owned.ok) {
@@ -435,13 +469,20 @@ async function cmdCleanup(opts) {
           throw new Error(`Failed to stop preview server pid ${state.pid} on port ${port}`);
         }
         console.log(`CLEANUP OK: stopped preview server pid ${state.pid} on port ${port}.`);
+      } else if (isPidAlive(state.pid)) {
+        removeStateFiles = false;
+        console.log(
+          `CLEANUP OK: skipped signaling pid ${state.pid} (${owned.reason}); left state untouched.`,
+        );
       } else {
-        console.log(`CLEANUP OK: skipped signaling pid ${state.pid} (${owned.reason}).`);
+        console.log(`CLEANUP OK: cleared stale state for exited pid ${state.pid} on port ${port}.`);
       }
     }
-    rmSync(sFile, { force: true });
-    if (state?.logFile) rmSync(state.logFile, { force: true });
-    rmSync(lFile, { force: true });
+    if (removeStateFiles) {
+      rmSync(sFile, { force: true });
+      if (state?.logFile) rmSync(state.logFile, { force: true });
+      rmSync(lFile, { force: true });
+    }
   }
 
   if (existsSync(outDir)) {
@@ -575,9 +616,16 @@ async function openCssFromTitle(page, baseUrl, query = '') {
   await page.locator('.css-screen').waitFor({ state: 'visible', timeout: 15_000 });
 }
 
-async function holdCountdownAndAdvanceToGo(page, outDir, countdownShot, goShot) {
+async function holdCountdownAndAdvanceToGo(page, outDir, countdownShot, goShot, expectClockPrefix) {
   await page.evaluate(() => window.__smash.setManual(true));
   await page.locator('.callout-slot[data-label="3"] svg').waitFor({ state: 'visible', timeout: 30_000 });
+  if (expectClockPrefix) {
+    const clock = (await page.locator('.match-clock').textContent())?.trim() ?? '';
+    assert(
+      clock.startsWith(expectClockPrefix),
+      `Expected clock starting at ${expectClockPrefix}, got "${clock}"`,
+    );
+  }
   const shots = [];
   if (countdownShot) shots.push(await shot(page, outDir, countdownShot));
   await page.evaluate(() => {
@@ -677,7 +725,7 @@ async function runMatchLoop(page, baseUrl, outDir, quality) {
 
   let firstSeed = 0;
   await record('match-countdown-and-go', async () => {
-    const shots = await holdCountdownAndAdvanceToGo(page, outDir, '05-countdown.png', '06-go.png');
+    const shots = await holdCountdownAndAdvanceToGo(page, outDir, '05-countdown.png', '06-go.png', '7:00');
     const cfg = await page.evaluate(() => window.__smash.getState().config);
     firstSeed = cfg.seed;
     assert(cfg.stage === 'battlefield', `Expected stage "battlefield", got "${cfg.stage}"`);
@@ -686,8 +734,6 @@ async function runMatchLoop(page, baseUrl, outDir, quality) {
       cfg.ports[0]?.fighter === 'fireboy',
       `Expected P1 fighter "fireboy", got "${cfg.ports[0]?.fighter}"`,
     );
-    const clock = (await page.locator('.match-clock').textContent())?.trim() ?? '';
-    assert(clock.startsWith('7:00'), `Expected clock starting at 7:00, got "${clock}"`);
     return { seed: firstSeed, shots };
   });
 
@@ -1075,6 +1121,14 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
     (await page.locator('.css-level-value').textContent())?.trim() === '9',
     'Expected CPU level 9 on character select',
   );
+  // Step back down to Level 1 for the item match so the CPU moves in live play without juggling P1 off the planet.
+  for (let lv = 8; lv >= 1; lv--) {
+    await page.locator('[data-key="panel:1:down"]').click();
+  }
+  assert(
+    (await page.locator('.css-level-value').textContent())?.trim() === '1',
+    'Expected CPU level 1 on character select',
+  );
   await pressMenuKey(page, 'Enter');
   await page.locator('.ss-screen').waitFor({ state: 'visible', timeout: 15_000 });
 
@@ -1092,7 +1146,7 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
   const cfg = await page.evaluate(() => window.__smash.getState().config);
   assert(cfg.items === true, `Expected config.items true, got ${cfg.items}`);
 
-  // Confirm the Level 9 CPU actually moves/acts under live frames after GO!.
+  // Confirm the CPU moves/acts under live frames after GO!.
   const cpuStart = await page.evaluate(() => {
     const f = window.__smash.getState().fighters[1];
     return { x: f.pos.x, action: f.action };
@@ -1104,14 +1158,13 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
         return Math.abs(f.pos.x - start.x) > 5 || f.action !== start.action;
       }, cpuStart),
     30_000,
-    'Level 9 CPU acting in live match',
+    'CPU acting in live match',
   );
   const s1 = await shot(page, outDir, 'cpu-01-live.png');
-  steps.push({ step: 'cpu-level-9-live', ok: true, shot: s1 });
+  steps.push({ step: 'cpu-live', ok: true, shot: s1 });
 
   // Hold the sim to advance past the 900-frame item lockout until a Coolmath Planet spawns naturally, then
-  // steer Fireboy with real full-hop + nair keys (KeyA/KeyD/KeyH/KeyF) to break it. Retry once if the Level 9
-  // CPU interrupts Fireboy until that planet expires.
+  // steer Fireboy with real full-hop + nair keys (KeyA/KeyD/KeyH/KeyF) to break it.
   let s2 = null;
   let broke = false;
   for (let attempt = 1; attempt <= 2 && !broke; attempt++) {
@@ -1127,8 +1180,8 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
         planet = hasPlanet();
       }
       if (!planet) return null;
-      // Step until the planet decays to <= 6 HP (age ~1020, ~5 s remaining) so one clean aerial breaks it.
-      while (planet && planet.hp > 6 && planet.age < 1020) {
+      // Step until the planet decays to <= 6 HP and hovers over the main deck so one clean aerial breaks it.
+      while (planet && (planet.hp > 6 || Math.abs(planet.pos.x) > 70) && planet.age < 1080) {
         h.step(30);
         planet = hasPlanet();
       }
@@ -1230,12 +1283,16 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
   assert(broke, 'Failed to break the Coolmath Planet with real Fireboy inputs');
   const s3 = await shot(page, outDir, 'cpu-03-final-ready.png');
 
-  // Press neutral Special (KeyG) with no direction held to unleash Fireboy's Final Smash.
+  // Press neutral Special (KeyG) with no direction held to unleash Fireboy's Final Smash (ground or air).
   await pulseKeyUntil(
     page,
     [],
     'KeyG',
-    () => page.evaluate(() => window.__smash.getState().fighters[0].move === 'finalSmash'),
+    () =>
+      page.evaluate(() => {
+        const m = window.__smash.getState().fighters[0].move;
+        return m === 'finalSmash' || m === 'finalSmashAir';
+      }),
     20_000,
     'Fireboy activating Final Smash via neutral KeyG',
   );
