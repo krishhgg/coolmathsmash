@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath, poseBounds, shapesContain, slotsCovering } from '../../../render/rig/geometry';
-import { resolveSymbol, samplePose } from '../../../render/rig/sample';
+import { resolveSymbol, samplePose, toLocal } from '../../../render/rig/sample';
 import { moveClipFrame } from '../../../render/rig/timing';
 import {
   AIR_DODGE_NEUTRAL,
@@ -14,6 +14,7 @@ import {
   TECH_ROLL,
 } from '../../../sim/constants';
 import { moves } from '../moves';
+import { HEAD_R } from './rig';
 import { art } from '.';
 
 /** Canonical clip lengths (loops: any length). */
@@ -115,6 +116,19 @@ describe('fireboy art', () => {
         }
     }
     expect(misses).toEqual([]);
+  });
+
+  it('keeps the chin on the neck in every clip, over the shadow drawn on the torso', () => {
+    for (const [name, clip] of Object.entries(art.clips))
+      for (let f = 0; f <= clip.length; f += 0.5) {
+        const { world, symbols } = samplePose(art, name, f, 0);
+        if (!symbols.head || !symbols.torso) continue;
+        const { c, d, tx, ty } = world.head!;
+        const [x, y] = toLocal(world.torso!, c * HEAD_R + tx, d * HEAD_R + ty);
+        expect(Math.abs(x), `${name}@${f}`).toBeLessThan(0.25);
+        // The torso's round top is at -1.96. In rolls the head sinks into the body.
+        expect(y, `${name}@${f}`).toBeGreaterThan(-1.7);
+      }
   });
 
   it('stands about 15 units tall and 8 wide, feet on the ground', () => {
