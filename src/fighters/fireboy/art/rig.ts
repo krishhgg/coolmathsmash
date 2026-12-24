@@ -1,21 +1,21 @@
 import type { ArtSymbol, PathShape, Rig, Slot } from '../../../render/rig/types';
+import { merged } from './effects';
+import { fireSymbols } from './fire';
 import { down, faces, front, side } from './head';
 import {
   FORE_ARM,
   SHIN,
   THIGH,
   UPPER_ARM,
-  balls,
-  blasts,
   fist,
   foreArm,
-  jets,
   mitten,
   shin,
   thigh,
   torso,
   upperArm,
 } from './parts';
+import { fireSwap } from './swap';
 
 /** Outline slots for both segments of a limb, then their fills, so joints have no seam. */
 function limbSlots(upper: string, lower: string, upperSym: string, lowerSym: string): Slot[] {
@@ -46,20 +46,10 @@ const loop = (name: string, fps: number, order: number[]) => ({
 });
 
 /** The twins share limbs and effect loops. Watergirl supplies her own water drawings. */
-export const sharedSymbols = {
-  ...limbSymbols({ upperArm, foreArm, mitten, fist, thigh, shin, torso }),
-  ...frames('fxBall', balls),
-  /** A fireball of radius 3.6 trailing towards -x, flickering through three drawings. */
-  fxBall: loop('fxBall', 30, [0, 2, 1]),
-  ...frames('fxJet', jets),
-  /** A flame tongue pointing up from its base: the strike flame at a faster flicker. */
-  fxFlame: loop('fxJet', 30, [1, 2, 0]),
-  /** A strike flame: a yellow-cored teardrop with swept tongues, flickering through three drawings. */
-  fxJet: loop('fxJet', 20, [0, 1, 2]),
-  ...frames('fxBlast', blasts),
-  /** Fire Blast, the Final Smash's fire at world scale, its two fireballs rolling a third of a turn a drawing. */
-  fxBlast: loop('fxBlast', 15, [0, 1, 2]),
-};
+export const sharedSymbols = merged(
+  { ...limbSymbols({ upperArm, foreArm, mitten, fist, thigh, shin, torso }), ...fireSymbols },
+  fireSwap,
+);
 
 const headOrder = front.map((_, i) => i);
 const frontLoop = loop('headFront', 15, headOrder);
@@ -111,8 +101,7 @@ export const rig: Rig = {
     { name: 'fx2', bone: 'fx2', symbol: null },
     { name: 'fx3', bone: 'fx3', symbol: null },
   ],
-  symbols: {
-    ...sharedSymbols,
+  symbols: merged(sharedSymbols, {
     ...frames('headFront', front),
     ...frames('headSide', side),
     ...frames('headDown', down),
@@ -121,7 +110,7 @@ export const rig: Rig = {
     headDown: loop('headDown', 15, headOrder),
     headUp: frontLoop,
     ...faces,
-  },
+  }),
 };
 
 /** Lengths the IK helpers need: hand and foot points are this far down their lower bone. */
