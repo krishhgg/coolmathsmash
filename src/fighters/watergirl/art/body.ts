@@ -10,6 +10,7 @@ import {
   chinShadow,
   ellipse,
   litTube,
+  shifted,
   tube,
 } from '../../fireboy/art/parts';
 
@@ -47,7 +48,7 @@ function arm(hand: number): Part {
     fill: [
       ...sleeve.fill,
       solid(ellipse(0, y, hand, hand), 'waterLo'),
-      solid(ellipse(-0.15 * hand, y - 0.15 * hand, 0.8 * hand, 0.8 * hand), 'water'),
+      solid(ellipse(-0.13 * hand, y - 0.13 * hand, 0.8 * hand, 0.8 * hand), 'water'),
     ],
   };
 }
@@ -62,7 +63,9 @@ const hem = (y: number) =>
   `C1 ${y + 0.3} 0.62 ${y + 0.3} 0.45 ${y} C0.26 ${y + 0.32} -0.2 ${y + 0.32} -0.38 ${y} C-0.58 ${y + 0.3} -0.98 ${y + 0.3} -1.2 ${y - 0.05}`;
 const DRESS = `M0.5 -1.45 C0.5 -0.95 0.62 -0.6 1.22 0.05 ${hem(0.08)} C-0.62 -0.6 -0.5 -0.95 -0.5 -1.45Z`;
 
-export const body: Record<string, Part> = {
+const CHIN = chinShadow(0.48, 'L-0.48 -1.45L0.48 -1.45');
+
+const parts: Record<string, Part> = {
   thigh: limb(THIGH, LEG, LEG * 0.95),
   shin: {
     line: [...shin.line, solid(boot(LINE, HEAVY), 'line')],
@@ -79,7 +82,7 @@ export const body: Record<string, Part> = {
   fist: arm(0.36),
   /** The dress is inked where it lies over her legs too, so its hem shows. Her head shades its neck in every clip. */
   torso: {
-    line: [ink(DRESS, 'line', 2 * LINE)],
+    line: [ink(shifted(DRESS, HEAVY), 'line', 2 * LINE)],
     fill: [
       ink(DRESS, 'hair', 0.15),
       solid(
@@ -87,11 +90,17 @@ export const body: Record<string, Part> = {
         'hairLo',
       ),
       solid(
-        'M-0.3 -1.2 C-0.32 -0.8 -0.45 -0.5 -0.82 -0.05 L-0.42 -0.02 C-0.2 -0.5 -0.12 -0.8 -0.12 -1.2Z',
+        'M-0.33 -0.9 C-0.38 -0.62 -0.55 -0.36 -0.82 -0.05 L-0.42 -0.02 C-0.25 -0.36 -0.16 -0.62 -0.14 -0.88Z',
         'hairHi',
       ),
-      solid(chinShadow(0.48), 'hairLo'),
+      solid(CHIN, 'hairLo'),
       { ...line(`M1.16 0.02 ${hem(0.02)}`, 0.17), stroke: { color: 'foam', width: 0.17 } },
     ],
   },
+};
+
+export const body: Record<string, Part> = {
+  ...parts,
+  /** The dress while her head is behind it, where no chin shades it. */
+  torsoBare: { line: parts.torso!.line, fill: parts.torso!.fill.filter((s) => s.d !== CHIN) },
 };

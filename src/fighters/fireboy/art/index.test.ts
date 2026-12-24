@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath, poseBounds, shapesContain, slotsCovering } from '../../../render/rig/geometry';
 import { resolveSymbol, samplePose, toLocal } from '../../../render/rig/sample';
+import { largestLoop, strays } from '../../../render/rig/shadeChecks';
 import { moveClipFrame } from '../../../render/rig/timing';
 import {
   AIR_DODGE_NEUTRAL,
@@ -14,6 +15,7 @@ import {
   TECH_ROLL,
 } from '../../../sim/constants';
 import { moves } from '../moves';
+import type { PathShape } from '../../../render/rig/types';
 import { HEAD_R } from './rig';
 import { art } from '.';
 
@@ -119,10 +121,18 @@ describe('fireboy art', () => {
   });
 
   it('keeps the chin on the neck in every clip, over the shadow drawn on the torso', () => {
+    // The shadow covers the torso up to its top, so no light shows over it when the chin lifts.
+    const fill = art.rig.symbols.torso as PathShape[];
+    for (let x = -0.6; x <= 0.6; x += 0.1)
+      for (let y = -2; y < -1.2; y += 0.05)
+        if (shapesContain([fill[1]!], x, y))
+          expect(shapesContain([fill.at(-1)!], x, y), `shadow at ${x}, ${y}`).toBe(true);
     for (const [name, clip] of Object.entries(art.clips))
       for (let f = 0; f <= clip.length; f += 0.5) {
-        const { world, symbols } = samplePose(art, name, f, 0);
+        const { world, symbols, z } = samplePose(art, name, f, 0);
         if (!symbols.head || !symbols.torso) continue;
+        // With the head behind it nothing shades the torso.
+        expect(symbols.torso, `${name}@${f}`).toBe(z.head! < z.torso! ? 'torsoBare' : 'torso');
         const { c, d, tx, ty } = world.head!;
         const [x, y] = toLocal(world.torso!, c * HEAD_R + tx, d * HEAD_R + ty);
         expect(Math.abs(x), `${name}@${f}`).toBeLessThan(0.25);
@@ -163,6 +173,8 @@ describe('fireboy art', () => {
           const points = flattenPath(colour.d).flat();
           for (let i = 0; i < points.length; i += 2)
             expect(shapesContain([outline!], points[i]!, points[i + 1]!), name).toBe(true);
+          expect(strays(colour.d, outline!.d), `${name}, ${String(colour.fill)}`).toBeLessThan(0.005);
+          expect(largestLoop(colour.d), `${name}, ${String(colour.fill)}`).toBeLessThan(0.01);
         }
       }
       expect(outlines.size).toBe(5);

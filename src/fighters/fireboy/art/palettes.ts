@@ -1,12 +1,12 @@
 import type { Palette } from '../../../render/rig/types';
 
-/** The first three colours also make up each costume swatch. */
+/** The first two colours that aren't black or white also make up each costume swatch. */
 const fire: Palette = {
   fire: '#ff2a12',
   fireMid: '#ff6a18',
   fireHot: '#ffa228',
   fireLo: '#d80f08',
-  rim: '#f0525e',
+  rim: '#e23a5c',
   line: '#160606',
   eye: '#fff45c',
   eyeLo: '#f2b428',
@@ -37,7 +37,7 @@ export const palettes = {
     fireMid: '#ffe066',
     fireHot: '#fff3b0',
     fireLo: '#f08a00',
-    rim: '#ecc070',
+    rim: '#c9c9a6',
     eye: '#ffffff',
     eyeLo: '#ffdf98',
     mouth: '#5a3000',
@@ -88,7 +88,7 @@ export const palettes = {
     fireMid: '#e070ff',
     fireHot: '#ffa8f4',
     fireLo: '#7a14d8',
-    rim: '#a06aff',
+    rim: '#8c5cf0',
     eye: '#fff0ff',
     eyeLo: '#e2bcff',
     mouth: '#2e0656',
@@ -113,7 +113,7 @@ export const palettes = {
     fireMid: '#55c9ff',
     fireHot: '#affaff',
     fireLo: '#1857d4',
-    rim: '#4aa4f0',
+    rim: '#3a84ce',
     line: '#0b1730',
     eye: '#f0ffff',
     eyeLo: '#b0daf8',

@@ -162,15 +162,31 @@ function clear(p: P, pts: readonly P[], by: number): boolean {
   return true;
 }
 
+/** Whether the straight line from `a` to `b` leaves the closed outline `pts` by more than a hair. */
+function leaves(a: P, b: P, pts: readonly P[]): boolean {
+  for (let t = 0.05; t < 1; t += 0.1) {
+    const p: P = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    let inside = false;
+    for (let i = 0; i < pts.length; i++) {
+      const [c, d] = [pts[i]!, pts[(i + 1) % pts.length]!];
+      if (c[1] > p[1] !== d[1] > p[1] && p[0] < c[0] + ((d[0] - c[0]) * (p[1] - c[1])) / (d[1] - c[1]))
+        inside = !inside;
+    }
+    if (!inside && clear(p, pts, 0.01)) return true;
+  }
+  return false;
+}
+
 /**
  * Path data for a strip along the edge of the closed form `d` (see BandOptions). Empty if none of it faces that way. A
  * strip that goes into the form stops halfway across it, so it can't come out of a narrow part or a sharp notch, and it
- * turns a sharp corner with one straight cut.
+ * turns a sharp corner with one straight cut. Where such a cut would leave the form, the strip ends and starts again.
  */
 export function band(d: string, options: BandOptions): string {
   const { towards, width, min = 0, spread = 90, inset = 0, samples = 48 } = options;
   const pts = outline(d, samples);
   if (!pts.length) return '';
+  const m = pts.length;
   const ns = normals(pts);
   const [lx, ly] = [Math.cos(rad(towards)), Math.sin(rad(towards))];
   const edge = Math.cos(rad(spread));
@@ -190,18 +206,41 @@ export function band(d: string, options: BandOptions): string {
    * fold back over itself, and beside a sharp tip a point can have no form to move into. Both are left out, and the
    * edge starts a new stretch after them. A point that folds back is nearer the outline than it was moved.
    */
+  const free = (i: number, by: number) => {
+    const moved = Math.abs(reach(i, by));
+    const stuck = moved < 1e-6 && by > 1e-6;
+    return !stuck && clear(move(i, by), pts, 0.9 * moved - 1e-6);
+  };
   const stretches = (run: readonly number[], by: (i: number) => number): P[][] => {
     const out: P[][] = [[]];
     for (const i of run) {
-      const p = move(i, by(i));
-      const moved = Math.abs(reach(i, by(i)));
-      const stuck = moved < 1e-6 && by(i) > 1e-6;
-      if (!stuck && clear(p, pts, 0.9 * moved - 1e-6)) out.at(-1)!.push(p);
+      if (free(i, by(i))) out.at(-1)!.push(move(i, by(i)));
       else if (out.at(-1)!.length) out.push([]);
     }
     return out.filter((s) => s.length);
   };
-  const m = pts.length;
+  /** The parts of `run` where both long edges can be drawn, cut wherever a line across a gap would leave the form. */
+  const pieces = (run: readonly number[]): number[][] => {
+    const out: number[][] = [];
+    for (const i of run) {
+      if (!free(i, inset) || !free(i, inset + widths[i]!)) continue;
+      const last = out.at(-1)?.at(-1);
+      const cut =
+        last === undefined ||
+        ((last + 1) % m !== i &&
+          (leaves(move(last, inset), move(i, inset), pts) ||
+            leaves(move(last, inset + widths[last]!), move(i, inset + widths[i]!), pts)));
+      if (cut) out.push([i]);
+      else out.at(-1)!.push(i);
+    }
+    return out.filter((piece) => piece.length > 1);
+  };
+  const strip = (run: readonly number[]): P[][] => [
+    ...stretches(run, () => inset),
+    ...stretches([...run].reverse(), (j) => inset + widths[j]!),
+  ];
+  const path = (sides: P[][]) =>
+    `${sides.map((s, j) => `${j ? 'L' : 'M'}${num(s[0]![0])} ${num(s[0]![1])}${through(s)}`).join('')}Z`;
   const start = widths.findIndex((w, i) => w === 0 && widths[(i + 1) % m] !== 0);
   // An outline that never tapers to nothing: the whole ring, with the form itself as its hole.
   if (start < 0) {
@@ -219,12 +258,14 @@ export function band(d: string, options: BandOptions): string {
     run.push(i);
     if (widths[i] !== 0 || run.length === 1) continue;
     if (run.length > 2) {
-      const sides = [
-        ...stretches(run, () => inset),
-        ...stretches([...run].reverse(), (j) => inset + widths[j]!),
-      ];
-      out +=
-        sides.map((s, j) => `${j ? 'L' : 'M'}${num(s[0]![0])} ${num(s[0]![1])}${through(s)}`).join('') + 'Z';
+      const sides = strip(run);
+      const whole =
+        width < 0 || !sides.some((s, j) => leaves(s.at(-1)!, sides[(j + 1) % sides.length]![0]!, pts));
+      out += whole
+        ? path(sides)
+        : pieces(run)
+            .map((piece) => path(strip(piece)))
+            .join('');
     }
     run = [i];
   }

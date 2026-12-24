@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flattenPath, poseBounds, slotsCovering } from '../../../render/rig/geometry';
+import { flattenPath, poseBounds, shapesContain, slotsCovering } from '../../../render/rig/geometry';
 import { resolveSymbol, samplePose, toLocal } from '../../../render/rig/sample';
 import type { PathShape } from '../../../render/rig/types';
 import { SINK } from '../../../render/rig/swingChecks';
@@ -116,14 +116,22 @@ describe('watergirl art', () => {
   });
 
   it('keeps the chin on the neck in every clip, over the shadow drawn on the torso', () => {
+    // The shadow covers the dress up to its top, so no light shows over it when the chin lifts.
+    const chin = (art.rig.symbols.torso as PathShape[]).filter((s) => s.d.includes('-1.45L0.48 -1.45'));
+    expect(chin).toHaveLength(1);
+    for (let x = -0.45; x <= 0.45; x += 0.1)
+      for (let y = -1.44; y < -1.2; y += 0.05)
+        expect(shapesContain(chin, x, y), `shadow at ${x}, ${y}`).toBe(true);
     for (const [name, clip] of Object.entries(art.clips))
       for (let f = 0; f <= clip.length; f += 0.5) {
-        const { world, symbols } = samplePose(art, name, f, 0);
+        const { world, symbols, z } = samplePose(art, name, f, 0);
         if (!symbols.head || !symbols.torso) continue;
+        // With the head behind it nothing shades the dress.
+        expect(symbols.torso, `${name}@${f}`).toBe(z.head! < z.torso! ? 'torsoBare' : 'torso');
         const { c, d, tx, ty } = world.head!;
         const [x, y] = toLocal(world.torso!, c * HEAD_R + tx, d * HEAD_R + ty);
         expect(Math.abs(x), `${name}@${f}`).toBeLessThan(0.25);
-        // The torso's round top is at -1.96. In rolls the head sinks into the body.
+        // The dress ends at -1.45, and its outline at -1.61. In rolls the head sinks into the body.
         expect(y, `${name}@${f}`).toBeGreaterThan(-1.7);
       }
   });
@@ -199,8 +207,7 @@ describe('watergirl art', () => {
     /** Each list goes from the darkest color to the lightest. */
     const ramps = {
       fireboy: [
-        ['fireLo', 'fire', 'skinHi'],
-        ['fireLo', 'rim', 'skinHi'],
+        ['fireLo', 'rim', 'fire', 'skinHi'],
         ['skinLo', 'skin', 'skinHi'],
         ['eyeLo', 'eye'],
       ],

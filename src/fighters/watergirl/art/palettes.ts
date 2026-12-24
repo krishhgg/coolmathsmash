@@ -1,6 +1,6 @@
 import type { Palette } from '../../../render/rig/types';
 
-/** The first three colours also make up each costume swatch. */
+/** The first two colours that aren't black or white also make up each costume swatch. */
 const water: Palette = {
   water: '#4cc0ff',
   hair: '#1c6cf0',
@@ -40,7 +40,7 @@ export const palettes = {
     hair: '#f2a40c',
     foam: '#fffbe0',
     waterLo: '#f4b93c',
-    rim: '#f2d078',
+    rim: '#dcdcc0',
     hairHi: '#ffc83e',
     hairLo: '#b86a00',
     line: '#241000',

@@ -17,6 +17,13 @@ export function tube(x: number, y0: number, y1: number, r0: number, r1: number):
   ].join('');
 }
 
+/** `d` moved `dx` to the right. Every number in it must be part of an absolute x and y pair. */
+export const shifted = (d: string, dx: number): string =>
+  d.replace(
+    /(-?[\d.]+)([ ,]+)(-?[\d.]+)/g,
+    (_, x: string, gap: string, y: string) => `${n(+x + dx)}${gap}${y}`,
+  );
+
 /** Ellipse centred at (x, y), with an optional taller top half for Watergirl. */
 export function ellipse(x: number, y: number, rx: number, ry: number, top = ry): string {
   return [
@@ -32,7 +39,7 @@ export function ellipse(x: number, y: number, rx: number, ry: number, top = ry):
 export const LINE = 0.16;
 /**
  * How far the body's outlines are moved to the right: that much thinner on the side towards the light and that much
- * thicker on the shaded one. They stay as long as they were, so the feet still meet the floor.
+ * thicker on the shaded one. They stay as long as they were, so a straight leg still meets the floor.
  */
 export const HEAVY = 0.05;
 
@@ -42,7 +49,7 @@ export const HEAVY = 0.05;
  * the edge (src/render/rig/shade.ts) comes out lumpy on parts this thin.
  */
 export const litTube = (y0: number, y1: number, r0: number, r1: number): string =>
-  tube(-0.17 * Math.min(r0, r1), y0 - 0.2 * r0, y1, 0.8 * r0, 0.8 * r1);
+  tube(-0.12 * Math.min(r0, r1), y0 - 0.14 * r0, y1, 0.8 * r0, 0.8 * r1);
 
 /**
  * A limb segment from the origin to (0, len), as two symbols: the outline, drawn in a slot behind both segments
@@ -60,9 +67,13 @@ function limb(len: number, r0: number, r1: number, glow = 0.55): { line: PathSha
   };
 }
 
-/** Where the head's shadow falls on a torso `r` wide at the neck: deepest in the middle, under the chin. */
-export const chinShadow = (r: number): string =>
-  `M${n(-r)} -1.4L${n(r)} -1.4L${n(r)} -1.16C${n(0.6 * r)} -0.94 ${n(-0.6 * r)} -0.94 ${n(-r)} -1.16Z`;
+/**
+ * Where the head's shadow falls on a torso `r` wide at the neck: deepest in the middle, under the chin. `neck` is the
+ * torso's own top edge from its left side to its right. The shadow goes all the way up to it, so no light shows
+ * between them when the head squashes and the chin lifts.
+ */
+export const chinShadow = (r: number, neck: string): string =>
+  `M${n(-r)} -1.16${neck}L${n(r)} -1.16C${n(0.6 * r)} -0.94 ${n(-0.6 * r)} -0.94 ${n(-r)} -1.16Z`;
 
 export const THIGH = 0.95;
 export const SHIN = 1.05;
@@ -97,12 +108,19 @@ export const fist = {
  * the tops of both legs so body and legs read as one piece. The head never leaves it in any clip, so the shadow
  * under the chin is part of the drawing.
  */
+const NECK = 0.65;
+const neck =
+  `L${-NECK} -1.3C${-NECK} ${n(-1.3 - K * NECK)} ${n(-K * NECK)} ${-1.3 - NECK} 0 ${-1.3 - NECK}` +
+  `C${n(K * NECK)} ${-1.3 - NECK} ${NECK} ${n(-1.3 - K * NECK)} ${NECK} -1.3`;
 export const torso = {
   line: [{ d: tube(HEAVY, -1.3, -0.25, 0.66 + LINE, 0.7 + LINE), fill: 'line' }],
   fill: [
     { d: tube(0, -1.3, -0.25, 0.66, 0.7), fill: 'skinLo' },
     { d: tube(-0.11, -1.3, -0.23, 0.55, 0.59), fill: 'skin' },
-    { d: tube(-0.24, -1, -0.3, 0.34, 0.16), fill: 'skinHi' },
-    { d: chinShadow(0.65), fill: 'skinLo' },
+    { d: tube(-0.3, -0.72, -0.25, 0.17, 0.12), fill: 'skinHi' },
+    { d: chinShadow(NECK, neck), fill: 'skinLo' },
   ],
 };
+
+/** The torso while the head is behind it (HEAD_BEHIND in poses.ts), where no chin shades it. */
+export const torsoBare = { line: torso.line, fill: torso.fill.slice(0, -1) };
