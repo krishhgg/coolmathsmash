@@ -26,7 +26,7 @@ const beside = (shapes: PathShape[]): PathShape[] =>
 const SIZE = 3;
 
 /** What every costume's portrait has in common, worked out once. */
-const shared = lazily<PathShape[]>({
+const shared: Record<string, PathShape[]> = lazily({
   bro: () =>
     beside([
       ...['broHead', 'broHair', 'broFace'].flatMap((name) => smooth[name]!),
