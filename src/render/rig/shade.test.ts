@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath, shapesContain } from './geometry';
 import { KEY_LIGHT, SHADE_SIDE, band, form, inked, normals, outline } from './shade';
+import { largestLoop, strays } from './shadeChecks';
 
 /** A circle of radius `r` about the origin, clockwise on screen, and the same one drawn the other way round. */
 const K = 0.5523;
@@ -15,30 +16,6 @@ const at = (deg: number, r: number): [number, number] => [
   r * Math.cos((deg * Math.PI) / 180),
   r * Math.sin((deg * Math.PI) / 180),
 ];
-/**
- * The largest loop the closed polygon `p` (x and y in turn) makes by crossing itself, in square units. Where a strip
- * tapers to nothing its two edges touch, which makes loops far too thin to see.
- */
-function largestLoop(p: number[]): number {
-  const n = p.length / 2;
-  const side = (i: number, j: number, k: number) =>
-    (p[2 * j]! - p[2 * i]!) * (p[2 * k + 1]! - p[2 * i + 1]!) -
-    (p[2 * j + 1]! - p[2 * i + 1]!) * (p[2 * k]! - p[2 * i]!);
-  const area = (from: number, to: number) => {
-    let twice = 0;
-    for (let i = from; i !== to; i = (i + 1) % n) twice += side(from, i, (i + 1) % n);
-    return Math.abs(twice) / 2;
-  };
-  let largest = 0;
-  for (let a = 0; a < n; a++)
-    for (let c = a + 2; c < n; c++) {
-      const [b, d] = [(a + 1) % n, (c + 1) % n];
-      if (d === a) continue;
-      const [s, t, u, v] = [side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)];
-      if (s * t < 0 && u * v < 0) largest = Math.max(largest, Math.min(area(b, c), area(d, a)));
-    }
-  return largest;
-}
 const covers = (d: string, [x, y]: [number, number]) => shapesContain([{ d, fill: 'x' }], x, y);
 
 describe('shade', () => {
@@ -77,21 +54,31 @@ describe('shade', () => {
     const sliver = 'M-3 0C-1 -0.25 1 -0.25 3 0C1 0.25 -1 0.25 -3 0Z';
     for (const d of [leaf, sliver])
       for (const towards of [-90, -45, 0, 45, 90, 180]) {
-        const edge = flattenPath(d, 24)[0]!;
-        const outside = (x: number, y: number) => {
-          if (covers(d, [x, y])) return 0;
-          let gap = Infinity;
-          for (let i = 0; i + 3 < edge.length; i += 2) {
-            const [ax, ay, bx, by] = [edge[i]!, edge[i + 1]!, edge[i + 2]!, edge[i + 3]!];
-            const len = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
-            const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len));
-            gap = Math.min(gap, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
-          }
-          return gap;
-        };
-        for (const poly of flattenPath(band(d, { towards, width: 0.55, inset: 0.19 })))
-          for (let i = 0; i < poly.length; i += 2)
-            expect(outside(poly[i]!, poly[i + 1]!), `towards ${towards}`).toBeLessThan(0.05);
+        const strip = band(d, { towards, width: 0.55, inset: 0.19 });
+        expect(strays(strip, d), `towards ${towards}`).toBeLessThan(0.05);
+      }
+  });
+
+  it('follows a sharp notch down to its corner instead of cutting across it', () => {
+    // A crown of three points, whose notches fall between evenly spaced samples.
+    const crown = 'M-3 3L-3 -3.1L-1.05 0L0 -3.6L1.15 0.1L3 -3.1L3 3Z';
+    for (const samples of [40, 48, 56, 64])
+      for (const towards of [SHADE_SIDE, 0, 180, -90]) {
+        const strip = band(crown, { towards, width: 0.5, inset: 0.06, spread: 100, samples });
+        expect(strays(strip, crown), `${samples} samples, towards ${towards}`).toBeLessThan(0.005);
+      }
+  });
+
+  it('ends a strip where joining its edges would cut across empty space', () => {
+    // Fireboy's flame lying down. The strip's inner edge doesn't fit into its narrow tips.
+    const flame =
+      'M-2.73 0C-2.16 -1.4 -2.16 -2.91 -1.48 -3.97Q-1.25 -3.04 -0.8 -2.75Q-0.15 -5.12 1.42 -7.59' +
+      'Q1.15 -5.19 1.58 -4.03Q2.43 -4.61 3.83 -6.15Q3.26 -4.5 3.37 -3.67Q4.37 -4.27 6.15 -5.95' +
+      'C5.95 -4.49 3.22 -2.22 3.5 0C3.6 1.81 1.89 3.41 0 3.41C-1.58 3.41 -2.73 1.95 -2.73 0Z';
+    for (const samples of [64, 96])
+      for (const towards of [SHADE_SIDE, 0, 20]) {
+        const strip = band(flame, { towards, width: 0.95, inset: 0.1, spread: 100, samples });
+        expect(strays(strip, flame), `${samples} samples, towards ${towards}`).toBeLessThan(0.005);
       }
   });
 
@@ -108,7 +95,9 @@ describe('shade', () => {
     };
     for (const [name, d] of Object.entries({ box, dome, slant }))
       for (const width of [0.3, 0.6]) {
-        for (const poly of flattenPath(band(d, { towards: SHADE_SIDE, width, spread: 100 }))) {
+        const strip = band(d, { towards: SHADE_SIDE, width, spread: 100 });
+        expect(largestLoop(strip), `${name}, ${width} wide`).toBeLessThan(0.001);
+        for (const poly of flattenPath(strip)) {
           const steps: number[][] = [];
           for (let i = 0; i + 3 < poly.length; i += 2) {
             const step = [poly[i + 2]! - poly[i]!, poly[i + 3]! - poly[i + 1]!];
@@ -117,7 +106,6 @@ describe('shade', () => {
           // Only the two ends of the strip, where its edges meet, may turn right back.
           const spikes = steps.filter((s, i) => i > 0 && turn(steps[i - 1]!, s) > 120).length;
           expect(spikes, `${name}, ${width} wide`).toBeLessThanOrEqual(2);
-          expect(largestLoop(poly), `${name}, ${width} wide`).toBeLessThan(0.001);
         }
       }
   });

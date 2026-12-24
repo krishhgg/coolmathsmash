@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath } from '../../../render/rig/geometry';
 import { samplePose } from '../../../render/rig/sample';
+import { KEY_LIGHT } from '../../../render/rig/shade';
 import type { BonePose, PathShape } from '../../../render/rig/types';
 import { art } from '.';
 import { withHair } from './hair';
@@ -35,6 +36,32 @@ describe("watergirl's ponytail", () => {
         const step = apart(points(name, clip.length - 0.01), points(name, 0));
         expect(step, `${name} loops`).toBeLessThan(5);
       }
+  });
+
+  it('is lit along the edge that faces the light, standing, running, falling and lying down', () => {
+    for (const [clip, frame] of [
+      ['idle', 0],
+      ['run', 6],
+      ['fall', 8],
+      ['down', 4],
+    ] as const) {
+      const pose = samplePose(art, clip, frame, 0);
+      const [, , lock, shadow, light] = art.rig.symbols[pose.symbols.hair!] as PathShape[];
+      expect([shadow!.fill, light!.fill]).toEqual(['hairLo', 'hairHi']);
+      // Halfway along the lock: the point on each strip nearest the lock's edge towards the light, and its other edge.
+      const { a, b, c, d } = pose.world.hair!;
+      const towards = KEY_LIGHT * (Math.PI / 180);
+      const lit = (x: number, y: number) =>
+        (a * x + c * y) * Math.cos(towards) + (b * x + d * y) * Math.sin(towards);
+      const middle = (shape: PathShape) => {
+        const edge = flattenPath(shape.d)[0]!;
+        const n = edge.length / 2;
+        const [i, j] = [Math.round(n / 4), n - 1 - Math.round(n / 4)];
+        return lit((edge[2 * i]! + edge[2 * j]!) / 2, (edge[2 * i + 1]! + edge[2 * j + 1]!) / 2);
+      };
+      expect(middle(light!), `${clip}@${frame}`).toBeGreaterThan(middle(lock!));
+      expect(middle(shadow!), `${clip}@${frame}`).toBeLessThan(middle(lock!));
+    }
   });
 
   it('hangs back when she faces the other way too', () => {
