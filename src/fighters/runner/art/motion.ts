@@ -1,7 +1,7 @@
 import type { Pose } from '../../../render/rig/author';
 import { toLocal, type Affine } from '../../../render/rig/sample';
 import type { AnimClip, BonePose } from '../../../render/rig/types';
-import { ANTENNA, HALO } from './body';
+import { ANTENNA, BODY_RX, BODY_RY, HALO } from './body';
 import { CANE_TIP } from './costume';
 import { FRONT, SIDE } from './face';
 import { Frames, depth } from './frames';
@@ -60,11 +60,15 @@ const HANDS = ['handB', 'handF'];
  * limb keeps its shaded side away from the light and a hand its thumb up, or forward when the arm hangs straight; both
  * wait until the arm has clearly swung past before they turn.
  */
-function facings(frames: Frames): { sides: Record<string, number>[]; turning: boolean[] } {
+function facings(frames: Frames, loop: boolean): { sides: Record<string, number>[]; turning: boolean[] } {
   const last: Record<string, number> = {};
   const turning: boolean[] = [];
-  const sides = Array.from({ length: frames.count }, (_, f) => {
+  const sides: Record<string, number>[] = [];
+  // A loop starts as its last frame left her.
+  for (let i = 0; i < frames.count * (loop ? 2 : 1); i++) {
+    const f = i % frames.count;
     const out: Record<string, number> = {};
+    turning[f] = false;
     const place = (bone: string, toward: [number, number], margin: number) => {
       const w = frames.at(f, bone);
       const cos = (w.a * toward[0] + w.b * toward[1]) / (Math.hypot(w.a, w.b) || 1);
@@ -75,15 +79,16 @@ function facings(frames: Frames): { sides: Record<string, number>[]; turning: bo
     // Shade falls to the lower right, and it is drawn on a limb's +x side; so is a hand's thumb.
     for (const bone of LIMBS) place(bone, [0.62, 0.79], 0.2);
     for (const bone of HANDS) place(bone, [0.25, -1], 0.25);
-    return out;
-  });
+    sides[f] = out;
+  }
   return { sides, turning };
 }
 
 /** Half the width of an arm and its outline. */
 const ARM = 0.95;
-/** The furthest a shoulder slides to get out of the way. */
+/** The furthest a shoulder slides to get out of the way, and the most it slides in a frame. */
 const SLIDE = 4;
+const EASE = 1.1;
 
 /** How near the arm on `side` comes to the middle of her eye on frame `f`: under 1, it covers some of it. */
 function overEye(frames: Frames, f: number, side: 'B' | 'F', x: number, y: number): number {
@@ -108,29 +113,48 @@ function overEye(frames: Frames, f: number, side: 'B' | 'F', x: number, y: numbe
 
 /**
  * The eye does the acting, so no arm may hide it: wherever one drawn over the face would, its shoulder slides down her
- * front until the arm passes under the eye, or up over the crown when that is nearer. Hands on a ledge (`gripping`) stay
- * put until they let go, when the far arm drops back behind her.
+ * front until the arm passes under the eye, or up towards the crown when that is nearer, but never off her. It eases into
+ * the slide and out of it. Hands on a ledge (`gripping`) stay put until they let go, when the far arm drops back behind.
  */
 function clearEye(clip: AnimClip, frames: Frames, gripping: boolean): void {
   const orders = clip.keys.filter((k) => k.z);
   for (const side of SIDES) {
     let way = 0;
-    for (let f = 0; f < frames.count; f++) {
+    const holds: boolean[] = [];
+    const slides = Array.from({ length: frames.count }, (_, f) => {
       const face = frames.faces[f];
       const farInFront = orders.filter((k) => k.frame <= f).at(-1)?.z?.armB !== undefined;
+      holds[f] = gripping && farInFront;
       const inFront = gripping ? side === 'F' && !farInFront : side === 'F' || farInFront;
       if (!face || face === 'faceBack' || !inFront || overEye(frames, f, side, 0, 0) >= 1) {
         way = 0;
-        continue;
+        return 0;
       }
+      const [x, y] = frames.offset(f, `arm${side}`);
+      // Its round end still overlaps her from just past her outline. One posed further out may go a little further.
+      const edge = Math.max(1.2, Math.hypot(x / BODY_RX, y / BODY_RY) + 0.3);
       const slide = (dir: number) => {
-        for (let by = 0.1; by <= SLIDE; by += 0.1) if (overEye(frames, f, side, 0, dir * by) >= 1) return by;
-        return Infinity;
+        let by = 0;
+        while (by < SLIDE && overEye(frames, f, side, 0, dir * by) < 1) {
+          if (dir * y > 0 && Math.hypot(x / BODY_RX, (y + dir * by) / BODY_RY) > edge)
+            return { by, clear: false };
+          by += 0.1;
+        }
+        return { by, clear: by < SLIDE };
       };
       const [down, up] = [slide(1), slide(-1)];
-      way ||= up < down ? -1 : 1;
-      const by = way > 0 ? down : up;
-      frames.nudge(f, `arm${side}`, 0, way * Math.min(by, SLIDE));
+      way ||= up.clear && (!down.clear || up.by < down.by) ? -1 : 1;
+      return way * (way > 0 ? down : up).by;
+    });
+    for (let f = 0; f < frames.count; f++) {
+      if (holds[f]) continue;
+      let [low, high] = [0, 0];
+      for (let g = Math.max(0, f - 4); g < Math.min(frames.count, f + 5); g++) {
+        const spread = EASE * Math.abs(g - f);
+        low = Math.min(low, slides[g]! + spread);
+        high = Math.max(high, slides[g]! - spread);
+      }
+      if (low + high) frames.nudge(f, `arm${side}`, 0, low + high);
     }
   }
 }
@@ -164,25 +188,25 @@ function pushed(body: Affine, m: Affine, symbol: string): BonePose | undefined {
 }
 
 /**
- * What holds her up in a clip: `floored` ones are lifted out of the floor, `resting` ones lie or roll on it all the way
+ * What holds her up in a clip: the floor is under her from frame `landed` on, `floored` ones are lifted out of the floor, `resting` ones lie or roll on it all the way
  * through, and in `gripping` ones she hangs by her hands.
  */
 export interface Footing {
-  grounded: boolean;
+  landed: number;
   floored: boolean;
   resting: boolean;
   gripping: boolean;
 }
 
 /**
- * `clip` keyed on every frame with its antennae swinging. `grounded` keeps the tips above the floor, and `floored` lifts
+ * `clip` keyed on every frame with its antennae swinging. From `landed` on the tips stay above the floor, and `floored` lifts
  * the whole of her wherever a tween between two planted poses would dip a foot into it, and `resting` sets her down too.
  * Swaps, draw orders and step keys stay on their frames.
  */
-export function followThrough(clip: AnimClip, { grounded, floored, resting, gripping }: Footing): AnimClip {
+export function followThrough(clip: AnimClip, { landed, floored, resting, gripping }: Footing): AnimClip {
   const frames = new Frames(clip);
   clearEye(clip, frames, gripping);
-  const { sides, turning } = facings(frames);
+  const { sides, turning } = facings(frames, !!clip.loop);
   if (floored || resting) frames.standOnFloor(sides, resting);
   const { count, faces } = frames;
   const bodies = Array.from({ length: count }, (_, f) => frames.at(f, 'body'));
@@ -210,6 +234,7 @@ export function followThrough(clip: AnimClip, { grounded, floored, resting, grip
     const cut = flipped || Math.abs(turned) > 75;
     const out: Record<string, number> = {};
     const lit = glowFor(faces[f]);
+    const grounded = f >= landed;
     glow += (lit - glow) * (lit > glow ? 0.55 : 0.2);
     for (const side of SIDES) {
       const s = state[side]!;
@@ -262,12 +287,13 @@ export function followThrough(clip: AnimClip, { grounded, floored, resting, grip
     const arm = frames.at(f, 'foreB');
     const hand = frames.at(f, 'handB').ty;
     const mirror = Math.sign(arm.a * arm.d - arm.b * arm.c) || 1;
-    const held = (Math.atan2(arm.b, arm.a) * 180) / Math.PI;
+    // The way down the forearm: the stick is drawn along it, and a flipped body doesn't turn that round.
+    const held = (Math.atan2(-arm.c, arm.d) * 180) / Math.PI;
     const hang = clamp(short(held), 120) / 3;
     if (Number.isNaN(stick.at)) stick.at = hang;
     spring(stick, hang, 0, { k: 0.2, c: 0.35 }, 60);
     let angle = stick.at;
-    const foot = (deg: number) => hand + (CANE_TIP + 0.4) * Math.cos((deg * Math.PI) / 180);
+    const foot = (deg: number) => hand + CANE_TIP * Math.cos((deg * Math.PI) / 180) + 0.4;
     // Swung out as far as it takes to keep its foot off the floor.
     if (grounded) while (Math.abs(angle) < 100 && foot(angle) > 0) angle += angle > 0 ? 2 : -2;
     out.cane = mirror * (angle - held);
@@ -288,7 +314,7 @@ export function followThrough(clip: AnimClip, { grounded, floored, resting, grip
       pose[`glow${side}`] = { sx: size, sy: size };
     }
     // Only a head near the floor can push anything into it.
-    if (grounded && Math.max(frames.at(f, 'antB').ty, frames.at(f, 'antF').ty) > -8)
+    if (f >= landed && Math.max(frames.at(f, 'antB').ty, frames.at(f, 'antF').ty) > -8)
       for (const [bone, symbol] of Object.entries(HEADWEAR)) {
         const m = bone in b ? hung(body, REST[bone]!, b[bone]!) : frames.at(f, bone);
         const push = pushed(body, m, symbol);
@@ -306,7 +332,7 @@ export function followThrough(clip: AnimClip, { grounded, floored, resting, grip
       [swaps, spent] = [{ ...worn, smear1: null, smear2: null }, true];
     const z = authored.find((k) => k.z)?.z;
     // A limb about to turn its shadow over is held for the frame, so it can't tween through nothing.
-    const step = authored.find((k) => k.pose)?.ease === 'step' || turning[f + 1];
+    const step = authored.find((k) => k.pose)?.ease === 'step' || turning[(f + 1) % count];
     return key(f, pose, { ease: step ? 'step' : 'linear', ...(swaps && { swaps }), ...(z && { z }) });
   });
   return { ...clip, keys };
@@ -340,8 +366,8 @@ export function charging(clip: AnimClip, hold: number, length: number): AnimClip
       ['B', 1],
       ['F', -1],
     ] as const) {
-      grow(`ant${side}`, { rot: way * (2 + 5 * t) * wave(f, 6) });
-      grow(`ant${side}2`, { rot: way * (3 + 8 * t) * wave(f + 2, 6) });
+      grow(`ant${side}`, { rot: way * swell * (2 + 5 * t) * wave(f, 6) });
+      grow(`ant${side}2`, { rot: way * swell * (3 + 8 * t) * wave(f + 2, 6) });
       const flare = 1 + 0.75 * t + 0.12 * wave(f, 8);
       grow(`glow${side}`, { sx: flare, sy: flare });
     }
@@ -349,6 +375,3 @@ export function charging(clip: AnimClip, hold: number, length: number): AnimClip
   });
   return { length, swaps: clip.swaps, keys };
 }
-
-/** How far the tips stand from the crown at rest, for the tests and the portraits. */
-export const ANTENNA_REACH = ANTENNA.low + ANTENNA.high;

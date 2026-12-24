@@ -6,13 +6,13 @@ import { rig } from './rig';
 
 /**
  * Her clips sampled frame by frame while the art loads, for motion.ts to work over. It gives the same poses as the
- * renderer's `samplePose`, but fills flat arrays instead of making objects: her clips are 2,700 frames of 40 bones, and
+ * renderer's `samplePose`, but fills flat arrays instead of making objects: her clips are 3,000 frames of 28 bones, and
  * the game waits for them.
  */
 
 const BONES = rig.bones.length;
 /** Each bone's place in the arrays. */
-export const BONE = Object.fromEntries(rig.bones.map((b, i) => [b.name, i]));
+const BONE = Object.fromEntries(rig.bones.map((b, i) => [b.name, i]));
 const PARENT = rig.bones.map((b) => (b.parent ? BONE[b.parent]! : -1));
 /** x, y, rot, sx and sy of every bone at rest. */
 const REST = new Float64Array(rig.bones.flatMap(({ x, y, rot = 0, sx = 1, sy = 1 }) => [x, y, rot, sx, sy]));
@@ -183,6 +183,12 @@ export class Frames {
   /** `bone`'s rotation in its parent on frame `f`. */
   rot(f: number, bone: string): number {
     return this.local[(f * BONES + BONE[bone]!) * 5 + 2]!;
+  }
+
+  /** Where `bone` starts in its parent on frame `f`. */
+  offset(f: number, bone: string): [number, number] {
+    const i = (f * BONES + BONE[bone]!) * 5;
+    return [this.local[i]!, this.local[i + 1]!];
   }
 
   /** `bone`'s matrix on frame `f`. */

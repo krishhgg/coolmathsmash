@@ -6,7 +6,6 @@ import { FORE_ARM, UPPER_ARM } from './body';
 import { Frames } from './frames';
 import {
   ANGRY,
-  AWAY,
   BLINK,
   CROUCH,
   DIZZY,
@@ -1244,5 +1243,4 @@ clips.getupRollBack = retimeClip(clips.rollBack!, 35, [
  */
 clips.airDodge = retimeClip(clips.airDodge!, 52, [[29, 29]]);
 
-export { BALL_Y, DOWN, GX, GY, SHIELD, belowFloor, roll, runCycle, strideAt };
-export const swapsFor = { SHOUT, AWAY, turn };
+export { BALL_Y, DOWN, GX, GY, SHIELD, belowFloor, roll };

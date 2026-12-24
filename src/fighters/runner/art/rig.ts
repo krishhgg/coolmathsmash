@@ -17,7 +17,7 @@ import {
   type Part,
 } from './body';
 import { cane, colander, crest, earLow, earTop, scales, sneakers } from './costume';
-import { afterimages, afterimagesFaint, contact, dust, dustThin, glint, streak, swoosh } from './effects';
+import { afterimages, afterimagesFaint, contact, dust, streak, swoosh } from './effects';
 import { faces } from './face';
 import { crate, crateReady, map, tile, tunnel, tunnelFaint } from './props';
 
@@ -136,8 +136,6 @@ export const rig: Rig = {
     crate,
     crateReady,
     dust,
-    dustThin,
-    glint,
     cane,
     map,
     streak,

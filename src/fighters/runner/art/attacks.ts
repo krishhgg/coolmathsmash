@@ -94,9 +94,6 @@ const REACHING: Pose = mix(LONG_B, LONG_F, { armB: { x: 1.2, y: 0.6 }, armF: { x
 const LONG_LEG_B: Pose = { thighB: { sy: 1.15 }, shinB: { sy: 1.15 } };
 const LONG_LEG_F: Pose = { thighF: { sy: 1.15 }, shinF: { sy: 1.15 } };
 
-/** Antennae swung out level to either side of her head (from their rest at -38 and 33 degrees). */
-const ANTENNAE_FLAT: Pose = { antB: { rot: -52 }, antF: { rot: 57 } };
-
 /** Vertical flip about her middle: upside down but still facing the same way (Gravity Switch, handstands). */
 const FLIP: Pose = { root: { sy: -1, y: -13 } };
 
@@ -375,7 +372,7 @@ const DROPKICK_TUCK = mix(between(DROPKICK_DOWN, DROPKICK_SQUAT, 0.25), TUCKED_L
  */
 const HANDSTAND = (spread: number, jab: Pt = [7.0, -4.6]): Pose =>
   hands(
-    mix(FLIP, ANTENNAE_FLAT, {
+    mix(FLIP, {
       root: { sy: -1, y: -13.3 },
       body: { y: -1.35 },
       // Nearer straight than flat, because the flip throws them back under her head.
@@ -1343,7 +1340,7 @@ export const attacks: Record<string, AnimClip> = {
       key(17, mix(SLAP, tileAt(-88), TILE_STREAK), {
         swaps: { ...SHOUT, fx1: 'tile', smear2: 'streak' },
       }),
-      // The streak and the flipped tile hold where they are until they go out, on 22 and 28.
+      // The flipped tile holds where it is until it goes out, on 28.
       key(22, mix(TILE_BRACE, tileAt(-168), TILE_STREAK), { ease: 'in', swaps: { fx1: 'tile' } }),
       key(25, mix(TILE_BRACE, tileAt(-180))),
       key(28, mix(TILE_BRACE, tileAt(-180)), { swaps: FACE }),
@@ -1703,6 +1700,7 @@ export const attacks: Record<string, AnimClip> = {
         { ease: 'linear' },
       ),
       ...strike(19, 23, LEDGE_SWEEP, HIT1),
+      key(25, undefined, { swaps: SHOUT }),
       done(30, LEDGE_SWEEP),
       key(42, CROUCH, { swaps: FACE }),
       key(LEDGE_ATTACK.faf - 1, STAND),

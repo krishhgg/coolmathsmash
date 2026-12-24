@@ -117,13 +117,15 @@ export const crest: PathShape[] = [
     d: 'M-3.05 -2.1C-3.5 -2.9 -3.5 -3.5 -3.36 -3.96C-2.9 -3.55 -2.4 -3.5 -1.9 -3.55C-2.05 -4.8 -1.6 -5.6 -1.02 -6.1C-0.7 -5.2 -0.1 -4.6 0.62 -4.32C0.9 -5.05 1.3 -5.45 1.82 -5.68C1.65 -4.7 1.8 -3.8 2.05 -3L0 -3.1Z',
     fill: 'crest',
   },
-  {
-    d: 'M-2.6 -2.5C-3 -2.95 -3.2 -3.4 -3.3 -3.8C-2.7 -3.3 -2.2 -3.2 -1.7 -3.3ZM-0.9 -3.2C-1.3 -4.2 -1.3 -5.2 -1.04 -5.9C-0.8 -5 -0.2 -4.4 0.4 -4.1L0.2 -3.2ZM1.1 -3.2C1.0 -4.1 1.3 -5 1.72 -5.5C1.55 -4.7 1.66 -3.8 1.86 -3.1Z',
-    fill: 'crestHi',
-  },
+  // One shape each: the HUD's SVG reader takes the second outline of a path for a hole.
+  ...[
+    'M-2.6 -2.5C-3 -2.95 -3.2 -3.4 -3.3 -3.8C-2.7 -3.3 -2.2 -3.2 -1.7 -3.3Z',
+    'M-0.9 -3.2C-1.3 -4.2 -1.3 -5.2 -1.04 -5.9C-0.8 -5 -0.2 -4.4 0.4 -4.1L0.2 -3.2Z',
+    'M1.1 -3.2C1.0 -4.1 1.3 -5 1.72 -5.5C1.55 -4.7 1.66 -3.8 1.86 -3.1Z',
+  ].map((d) => ({ d, fill: 'crestHi' })),
 ];
 
-/** The Lizard's scales, scattered where the others have freckles, and the ridge of plates over the eye (body space). */
+/** The Lizard's scales, scattered down her back where the others have freckles (body space). */
 export const scales: PathShape[] = [
   [-3.1, 0.2],
   [-2.45, -0.45],

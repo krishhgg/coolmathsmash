@@ -48,7 +48,7 @@ const BODY_PTS: Pts = [
   [-2.85, -2.6],
   [-1.6, -3.45],
 ];
-export const BODY = blob(BODY_PTS);
+const BODY = blob(BODY_PTS);
 
 /** The pale, cooler underside, coming up round her front. */
 const BELLY = blob([
@@ -261,43 +261,6 @@ const MITT = blob([
   [-0.86, 0.66],
   [-0.92, -0.1],
 ]);
-/** Clenched: a round fist, knuckles down. */
-const FIST = blob([
-  [-0.5, -0.82],
-  [0.45, -0.84],
-  [1.0, -0.5],
-  [1.18, 0.14],
-  [0.98, 0.78],
-  [0.36, 1.12],
-  [-0.4, 1.1],
-  [-0.96, 0.72],
-  [-1.06, 0.0],
-]);
-/** Open, three fat fingers spread and the thumb out to the side: reaching, slapping, bracing, startled. */
-const PALM = blob([
-  [-0.46, -0.78],
-  [0.44, -0.78],
-  [0.84, -0.4],
-  [1.42, -0.42],
-  [1.72, -0.1],
-  [1.5, 0.24],
-  [0.98, 0.3],
-  [1.08, 0.72],
-  [1.12, 1.3],
-  [0.8, 1.56],
-  [0.46, 1.34],
-  [0.3, 0.92],
-  [0.18, 1.44],
-  [-0.14, 1.72],
-  [-0.46, 1.44],
-  [-0.44, 0.9],
-  [-0.78, 1.3],
-  [-1.14, 1.32],
-  [-1.24, 0.98],
-  [-0.94, 0.36],
-  [-0.86, -0.3],
-]);
-
 function hand(d: string, skin: Skin, details: PathShape[]): Part {
   return {
     line: [{ d: inked(d, INK[0], 0.36, 40), fill: 'line' }],
@@ -318,41 +281,6 @@ const thumbCrease = crease(
   ],
   0.17,
 );
-const knuckles = [
-  crease(
-    [
-      [-0.42, 1.04],
-      [-0.38, 0.72],
-      [-0.44, 0.42],
-    ],
-    0.16,
-  ),
-  crease(
-    [
-      [0.16, 1.1],
-      [0.18, 0.76],
-      [0.1, 0.46],
-    ],
-    0.16,
-  ),
-  // The thumb, folded across the fingers.
-  crease(
-    [
-      [-0.3, 0.3],
-      [0.4, 0.42],
-      [1.02, 0.1],
-    ],
-    0.2,
-  ),
-];
-
-const hands = (skin: Skin) => ({
-  mitt: hand(MITT, skin, [thumbCrease]),
-  fist: hand(FIST, skin, knuckles),
-  palm: hand(PALM, skin, []),
-});
-const [nearHands, farHands] = [hands(NEAR), hands(FAR)];
-
 export const limbs: Record<string, Part> = {
   thigh: limb(THIGH, 1.02, 0.92, NEAR, 0.35),
   thighFar: limb(THIGH, 1.02, 0.92, FAR, 0.35),
@@ -364,12 +292,8 @@ export const limbs: Record<string, Part> = {
   upperArmFar: limb(UPPER_ARM, 0.64, 0.58, FAR, 0),
   foreArm: limb(FORE_ARM - 0.3, 0.58, 0.54, NEAR, 0),
   foreArmFar: limb(FORE_ARM - 0.3, 0.58, 0.54, FAR, 0),
-  hand: nearHands.mitt,
-  handFar: farHands.mitt,
-  fist: nearHands.fist,
-  fistFar: farHands.fist,
-  palm: nearHands.palm,
-  palmFar: farHands.palm,
+  hand: hand(MITT, NEAR, [thumbCrease]),
+  handFar: hand(MITT, FAR, [thumbCrease]),
 };
 
 /** Where the antennae meet the body (body space) and how they splay. */
@@ -405,5 +329,6 @@ export const antennaTip: PathShape[] = [
 /** The light round a lit tip, drawn on a bone that grows with it: discs of thin colour that build up towards the middle. */
 export const tipGlow: PathShape[] = [1, 0.94, 0.88, 0.81, 0.74, 0.66, 0.58, 0.49].map((size) => ({
   d: ellipse(0, 0, HALO * size, HALO * size),
-  fill: 'glowThin',
+  // The costumes that hide the antennae hide this too, so one green does.
+  fill: '#7dff6e24',
 }));

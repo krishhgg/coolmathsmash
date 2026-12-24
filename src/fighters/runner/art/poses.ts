@@ -32,7 +32,7 @@ function worldRot(pose: Pose): Record<string, number> {
 }
 
 /** Turns the feet so their soles meet the world at `back` and `front` degrees (0: flat, toes forward). */
-export function soles(pose: Pose, back = 0, front = 0): Pose {
+function soles(pose: Pose, back = 0, front = 0): Pose {
   const w = worldRot(pose);
   return {
     ...pose,
@@ -174,16 +174,23 @@ export function between(a: Pose, b: Pose, t: number): Pose {
 /** The narrowest her body gets while she turns round: less than this and she would blink out for a frame. */
 const EDGE_ON = 0.58;
 
+const EFFECTS = new Set(['fxBack', 'smear1', 'smear2', 'fx1', 'fx2', 'fxUnder']);
+/** The effects among `swaps`, or everything but them. */
+const only = (swaps: Record<string, string | null>, effects: boolean) =>
+  Object.fromEntries(Object.entries(swaps).filter(([slot]) => EFFECTS.has(slot) === effects));
+
 /**
  * Turning round on her feet: wherever the body's width changes sign between two posed keys, its tween would pass through
  * nothing. These keys take it a frame at a time instead, narrowing to EDGE_ON and coming out the other side, with the
- * next key's drawings from the moment she has turned.
+ * next key's face from the moment she has turned. Its effects wait for the key itself.
  */
 export function turnovers(keys: Key[]): Key[] {
   const out: Key[] = [];
+  let worn: Record<string, string | null> = {};
   const posed = keys.filter((k) => k.pose);
   for (const k of keys) {
     out.push(k);
+    if (k.swaps) worn = k.swaps;
     if (!k.pose) continue;
     const next = posed[posed.indexOf(k) + 1];
     const [from, to] = [k.pose.body?.sx ?? 1, next?.pose!.body?.sx ?? 1];
@@ -206,13 +213,13 @@ export function turnovers(keys: Key[]): Key[] {
       out.push(
         key(k.frame + f, pose, {
           ease: 'step',
-          ...(flips && next.swaps && { swaps: next.swaps }),
+          ...(flips && next.swaps && { swaps: { ...only(worn, true), ...only(next.swaps, false) } }),
           ...(flips && next.z && { z: next.z }),
         }),
       );
     }
   }
-  return out;
+  return out.sort((a, b) => a.frame - b.frame);
 }
 
 /** The parts a somersault takes straight from one pose to the other, whatever the tuck does. */
@@ -305,15 +312,3 @@ export const CROUCH = hands(
   [4.8, -2.7],
   [-4.6, -2.6],
 );
-
-/** Airborne, legs tucked a little and arms out for balance. */
-export const AIR: Pose = {
-  thighB: { rot: -35 },
-  shinB: { rot: 40 },
-  thighF: { rot: 15 },
-  shinF: { rot: 30 },
-  armB: { rot: -40 },
-  foreB: { rot: -20 },
-  armF: { rot: 55 },
-  foreF: { rot: 25 },
-};

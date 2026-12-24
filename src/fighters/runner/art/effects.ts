@@ -80,15 +80,6 @@ export const dust: PathShape[] = [
   },
 ];
 
-/** The dust drifting apart, a beat before it's gone. */
-export const dustThin: PathShape[] = [
-  { d: ellipse(-1.1, -0.42, 0.42, 0.3), fill: 'dustLo' },
-  { d: ellipse(-1.16, -0.5, 0.28, 0.18), fill: 'dust' },
-  { d: ellipse(-0.1, -0.86, 0.34, 0.26), fill: 'dustLo' },
-  { d: ellipse(-0.15, -0.92, 0.22, 0.15), fill: 'dust' },
-  { d: ellipse(0.86, -0.36, 0.3, 0.22), fill: 'dustLo' },
-];
-
 /** Points turned `deg` clockwise about the origin (rig space is y down), then moved to (dx, dy). */
 const place = (pts: Pts, deg: number, dx: number, dy: number): Pts => {
   const r = (deg * Math.PI) / 180;
@@ -176,9 +167,3 @@ const ghosts = (first: number, less: number) =>
     .flat();
 export const afterimages: PathShape[] = ghosts(0.8, 0.2);
 export const afterimagesFaint: PathShape[] = ghosts(0.34, 0.1);
-
-/** The light her eye throws forward on the biggest hits: a thin cross-shaped glint. */
-export const glint: PathShape[] = [
-  { d: 'M-3.4 0Q-0.5 -0.2 0 -1.9Q0.5 -0.2 3.4 0Q0.5 0.2 0 1.9Q-0.5 0.2 -3.4 0Z', fill: 'eyeHot' },
-  { d: 'M-1.9 0Q-0.3 -0.12 0 -1Q0.3 -0.12 1.9 0Q0.3 0.12 0 1Q-0.3 0.12 -1.9 0Z', fill: 'white' },
-];

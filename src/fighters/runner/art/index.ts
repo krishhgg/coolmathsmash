@@ -1,4 +1,5 @@
 import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
+import { LEDGE_ATTACK, LEDGE_CLIMB, LEDGE_ROLL } from '../../../sim/constants';
 import { attacks } from './attacks';
 import { boxDropClips } from './box-drop';
 import { LEDGE_GRIP, clips } from './clips';
@@ -49,6 +50,13 @@ const RESTING = new Set([
 const AIRBORNE =
   /^(jump|doubleJump|fall|helpless|tumble|hitstun|airDodge|ledge.*|upB|respawn|grabbed|shieldBreak|nair|fair|bair|uair|dair|.*Air)$/;
 
+/** The frame the engine has her standing on the stage from, in the clips that climb up to it. */
+const UP_FROM_LEDGE: Record<string, number> = {
+  ledgeClimb: LEDGE_CLIMB.moveEnd,
+  ledgeRoll: LEDGE_ROLL.moveEnd,
+  ledgeAttack: LEDGE_ATTACK.moveEnd,
+};
+
 /** `clip` with its keys worked out the first time something plays it: a millisecond or three then, and none at load. */
 function onDemand(clip: AnimClip, bake: () => AnimClip): AnimClip {
   let keys: Key[] | undefined;
@@ -64,15 +72,14 @@ function onDemand(clip: AnimClip, bake: () => AnimClip): AnimClip {
 const drawn = Object.fromEntries(
   Object.entries({ ...clips, ...attacks, ...boxDropClips, ...strafeDashClips, ...finalSmashClips }).map(
     ([name, clip]) => {
-      const short = () => ({ ...clip, keys: shortTurns(turnovers(clip.keys)) });
-      if (name.startsWith('downB')) return [name, short()];
       const footing = {
-        grounded: !AIRBORNE.test(name),
+        landed: UP_FROM_LEDGE[name] ?? (AIRBORNE.test(name) ? Infinity : 0),
         floored: FLOORED.has(name),
         resting: RESTING.has(name),
         gripping: name.startsWith('ledge'),
       };
-      return [name, onDemand(clip, () => followThrough(short(), footing))];
+      const turned = () => (name.startsWith('downB') ? clip.keys : shortTurns(turnovers(clip.keys)));
+      return [name, onDemand(clip, () => followThrough({ ...clip, keys: turned() }, footing))];
     },
   ),
 );
