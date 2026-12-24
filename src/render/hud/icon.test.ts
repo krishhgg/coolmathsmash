@@ -4,13 +4,14 @@ import {
   GraphicsContext,
   GraphicsPath,
   type FillInstruction,
+  type Graphics,
   type Polygon,
 } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { allFighters } from '../../fighters/registry';
 import { fighterCostumes, fighterIcon } from '../../session/roster';
 import { symbolsToSvg } from '../rig/svg';
-import { markStops, restoreStops, smoothIcon, wholeLines } from './icon';
+import { iconView, markStops, restoreStops, smoothIcon, wholeLines } from './icon';
 
 const K = 0.5523;
 /** A circle of radius `R` as four curves. */
@@ -82,6 +83,24 @@ describe('wholeLines', () => {
   });
 });
 
+describe('iconView', () => {
+  const svg = `<svg viewBox="-3.6 -3.6 7.2 7.2"><path d="${round(3)}" fill="#ffcc00"/><path d="M0 0L1 1M2 0L3 1" fill='none' stroke="#000000" stroke-width="0.4" fill-rule='evenodd'/></svg>`;
+
+  it('smooths the curves and keeps the lines of the icon it returns', () => {
+    const { context, alpha } = iconView(svg, 84.6).children[0] as Graphics;
+    const [fill, line] = context.instructions as [FillInstruction, FillInstruction];
+    expect(deepestCut(fill.data.path, 3) * (84.6 / 7.2)).toBeLessThan(1 / 3);
+    expect(line.data.hole).toBeUndefined();
+    expect(alpha).toBe(1);
+  });
+
+  it('fades the shapes and not the view', () => {
+    const view = iconView(svg, 24, 0.2);
+    expect(view.alpha).toBe(1);
+    expect(view.children[0]!.alpha).toBe(0.2);
+  });
+});
+
 describe('restoreStops', () => {
   it('gives a gradient that fades to nothing its opacity back and paints its texture again', () => {
     const glow = {
@@ -103,7 +122,7 @@ describe('restoreStops', () => {
     );
     const { marked, colors } = markStops(svg);
     expect(colors).toEqual(['#ff8800ff', '#ffffff66', '#ff880000']);
-    const read = [...marked.matchAll(/offset="([^"]*)" stop-color="([^"]*)"/g)];
+    const read = [...marked.matchAll(/stop-color="([^"]*)" offset="([^"]*)"/g)];
     expect(read).toHaveLength(3);
 
     // Node has no canvas for a gradient's texture, so a stand-in notes the colors each one is painted with.
@@ -134,7 +153,7 @@ describe('restoreStops', () => {
         center: { x: 0, y: 0 },
         outerRadius: 2,
         textureSpace: 'global',
-        colorStops: read.map((m) => ({ offset: Number(m[1]), color: m[2]! })),
+        colorStops: read.map((m) => ({ offset: Number(m[2]), color: m[1]! })),
       });
       const context = new GraphicsContext()
         .path(new GraphicsPath(round(2)))
@@ -150,6 +169,19 @@ describe('restoreStops', () => {
     } finally {
       DOMAdapter.set(adapter);
     }
+  });
+
+  it('reads opacity in percent, colors from a style and a stop without a color, which is black', () => {
+    const stops = (svg: string) => markStops(svg).colors;
+    expect(stops('<stop offset="0" stop-opacity="50%" stop-color="#ff0000"/>')).toEqual(['#ff000080']);
+    expect(stops(`<stop offset='0' style='stop-color:#00ff00;stop-opacity:0'/>`)).toEqual(['#00ff0000']);
+    const { marked, colors } = markStops(
+      '<stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-opacity="0"></stop>',
+    );
+    expect(colors).toEqual(['#ff0000ff', '#00000000']);
+    expect(marked).toBe(
+      '<stop stop-color="#000000" offset="0"/><stop stop-color="#000001" offset="1" stop-opacity="0"></stop>',
+    );
   });
 
   it('leaves an icon without see-through stops as it is', () => {
