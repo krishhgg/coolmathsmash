@@ -70,7 +70,8 @@ const nearCorner = (corner: Pt, rel: Pt, sx = 1, sy = 1): Pose =>
 const HANG_REL: Pt = [-4.7, 2.35];
 /** The eyes draw over the lips. */
 const OVER_LIPS = { fx2: 6.5 };
-const BITE = { fxBack: 'biteInk', fx2: 'bite', fx4: 'sweat' };
+/** `costumeMouth` is off: the bite is the Evil Box's mouth too. */
+const BITE = { fxBack: 'biteInk', fx2: 'bite', fx4: 'sweat', costumeMouth: null };
 const HANG = mix(
   nearCorner(LEDGE_GRIP, HANG_REL, 0.95, 1.06),
   roll(-26),
