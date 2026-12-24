@@ -195,12 +195,19 @@ export const apron = inked(
   ],
 );
 
+const JEANS = 'M-2.13 -0.4C-0.85 -0.06 1.21 -0.13 2.4 -0.47L2.44 0.37C1.27 0.7 -0.52 0.73 -2.11 0.4Z';
+const BELT = 'M-2.15 -0.6C-0.84 -0.25 1.28 -0.31 2.44 -0.66L2.42 -0.27C0.98 0.12 -0.78 0.1 -2.14 -0.23Z';
 export const royWaist = inked(
   [
-    ['M-2.13 -0.4C-0.85 -0.06 1.21 -0.13 2.4 -0.47L2.44 0.37C1.27 0.7 -0.52 0.73 -2.11 0.4Z', 'pants'],
-    ['M-2.15 -0.6C-0.84 -0.25 1.28 -0.31 2.44 -0.66L2.42 -0.27C0.98 0.12 -0.78 0.1 -2.14 -0.23Z', 'apron'],
+    [JEANS, 'pants'],
+    [BELT, 'apron'],
   ],
-  [line('M1.55 0.04C1.51 0.25 1.41 0.39 1.22 0.49', 'pantsLo', 0.1)],
+  [
+    ...lit(JEANS, 'pants', { shade: 0.26, light: 0, rim: 0 }),
+    { d: BELT, fill: 'apron' },
+    ...lit(BELT, 'apron', { shade: 0.12, light: 0.08, rim: 0 }),
+    line('M1.55 0.04C1.51 0.25 1.41 0.39 1.22 0.49', 'pantsLo', 0.1),
+  ],
 );
 
 const SCARF = 'M-1.25 -0.35C-0.4 0.1 0.6 0.1 1.45 -0.35L1.6 0.3C0.7 0.85 -0.45 0.85 -1.3 0.35Z';
@@ -350,37 +357,33 @@ export const hat = resize(
   0.79,
 );
 
+const CHUTE =
+  'M-3.2 0.2C-3.6 -1.8 -1.8 -3.4 0 -3.4C1.8 -3.4 3.6 -1.8 3.2 0.2C2.3 -0.3 1.6 0.3 1 -0.1C0.4 0.35 -0.4 0.35 -1 -0.1C-1.6 0.3 -2.3 -0.3 -3.2 0.2Z';
 /** The toque held overhead and puffed out like a parachute: his glide in When Pizzas Attack!. */
 export const hatChute = inked(
+  [[CHUTE, 'hat']],
   [
-    [
-      'M-3.2 0.2C-3.6 -1.8 -1.8 -3.4 0 -3.4C1.8 -3.4 3.6 -1.8 3.2 0.2C2.3 -0.3 1.6 0.3 1 -0.1C0.4 0.35 -0.4 0.35 -1 -0.1C-1.6 0.3 -2.3 -0.3 -3.2 0.2Z',
-      'hat',
-    ],
-  ],
-  [
-    {
-      d: 'M-3.2 0.2C-3.35 -0.6 -3.15 -1.3 -2.7 -1.9C-2.4 -1.2 -1.6 -0.6 -1 -0.1C-1.6 0.3 -2.3 -0.3 -3.2 0.2Z',
-      fill: 'hatLo',
-    },
+    ...lit(CHUTE, 'hat', { shade: 0.8, light: 0, rim: 0 }),
     line('M-1 -0.1C-0.9 -1.2 -0.6 -2.2 -0.1 -3.3', 'hatLo', 0.12),
     line('M1 -0.1C1 -1.2 0.9 -2.3 0.6 -3.3', 'hatLo', 0.12),
   ],
 );
 
+const CAP_CROWN = 'M-1.65 0.09C-1.75 -1.54 -0.72 -2.5 0.55 -2.16C1.48 -1.93 1.83 -0.95 1.5 -0.19Z';
+const CAP_PEAK = 'M0.08 -0.27C1 -1.08 2.48 -0.9 3.05 -0.35C3.51 0.1 2.46 0.49 1.19 0.27Z';
 export const cap = moved(
   inked(
     [
-      ['M-1.65 0.09C-1.75 -1.54 -0.72 -2.5 0.55 -2.16C1.48 -1.93 1.83 -0.95 1.5 -0.19Z', 'hat'],
-      ['M0.08 -0.27C1 -1.08 2.48 -0.9 3.05 -0.35C3.51 0.1 2.46 0.49 1.19 0.27Z', 'scarf'],
+      [CAP_CROWN, 'hat'],
+      [CAP_PEAK, 'scarf'],
     ],
     [
-      {
-        d: 'M-1.65 0.09C-1.72 -0.88 -1.36 -1.64 -0.77 -1.96C-1.03 -1.28 -1.02 -0.65 -0.78 0.03Z',
-        fill: 'hatLo',
-      },
+      ...lit(CAP_CROWN, 'hat', { shade: 0.75, light: 0, rim: 0 }),
       line('M0.55 -2.16C0.97 -1.76 1.04 -1.29 1.02 -0.71', 'hatLo'),
       { d: ellipse(0.44, -1.19, 0.35, 0.32), fill: 'eyeWhite' },
+      // The peak again, over the crown's shadow.
+      { d: CAP_PEAK, fill: 'scarf' },
+      ...lit(CAP_PEAK, 'scarf', { shade: 0.3, light: 0.12, rim: 0 }),
     ],
   ),
   0.22,
@@ -483,16 +486,18 @@ export const paddle = inked(
 );
 
 /** His pepper bomb: a glass shaker of red pepper flakes with a punched metal lid. Centred on the origin. */
+const FLAKES =
+  'M-0.68 -0.1C-0.3 0.05 0.3 -0.1 0.68 0L0.68 0.6C0.68 0.8 0.5 0.92 0.3 0.92L-0.3 0.92C-0.5 0.92 -0.68 0.8 -0.68 0.6Z';
+const BOMB_LID = 'M-0.62 -0.6C-0.62 -1.25 0.62 -1.25 0.62 -0.6Z';
 export const pepperBomb = inked(
   [
     [rrect(-0.75, -0.65, 0.75, 0.95, 0.38), 'glass'],
-    ['M-0.62 -0.6C-0.62 -1.25 0.62 -1.25 0.62 -0.6Z', 'metal'],
+    [BOMB_LID, 'steel'],
   ],
   [
-    {
-      d: 'M-0.68 -0.1C-0.3 0.05 0.3 -0.1 0.68 0L0.68 0.6C0.68 0.8 0.5 0.92 0.3 0.92L-0.3 0.92C-0.5 0.92 -0.68 0.8 -0.68 0.6Z',
-      fill: 'flakes',
-    },
+    { d: FLAKES, fill: 'flakes' },
+    ...lit(FLAKES, 'flakes', { shade: 0.24, light: 0, rim: 0 }),
+    ...lit(BOMB_LID, 'steel', { shade: 0.16, light: 0.1, rim: 0 }),
     ...[
       [-0.35, 0.2],
       [0.1, 0.45],
@@ -509,13 +514,17 @@ export const pepperBomb = inked(
 export const SHAKER_TIP = 1.45;
 
 /** The Parmesan shaker: a taller glass of grated cheese with a green label and a chrome cap. */
+const CHEESE = rrect(-0.56, -0.2, 0.56, 1.1, 0.25);
+const SHAKER_LID = 'M-0.55 -0.8C-0.55 -1.45 0.55 -1.45 0.55 -0.8Z';
 export const shaker = inked(
   [
     [rrect(-0.62, -0.85, 0.62, 1.15, 0.3), 'glass'],
-    ['M-0.55 -0.8C-0.55 -1.45 0.55 -1.45 0.55 -0.8Z', 'metal'],
+    [SHAKER_LID, 'steel'],
   ],
   [
-    { d: rrect(-0.56, -0.2, 0.56, 1.1, 0.25), fill: 'cheese' },
+    { d: CHEESE, fill: 'cheese' },
+    ...lit(CHEESE, 'cheese', { shade: 0.22, light: 0, rim: 0 }),
+    ...lit(SHAKER_LID, 'steel', { shade: 0.15, light: 0.1, rim: 0 }),
     { d: rrect(-0.62, 0.05, 0.62, 0.55, 0.05), fill: 'label' },
     ...[-0.25, 0, 0.25].map((x) => ({ d: ellipse(x, -1.05, 0.05, 0.05), fill: 'line' })),
     { d: ellipse(-0.38, -0.45, 0.09, 0.22), fill: 'glassHi' },
@@ -543,6 +552,11 @@ export const boxes = inked(
   [
     ...[0, 1, 2].map((i) => ({
       d: rrect(-2.25 + i * 0.08, -0.85 * i - 0.3, 2.25 - i * 0.06, -0.85 * i - 0.05, 0.05),
+      fill: 'boxLo',
+    })),
+    // The end away from the light.
+    ...[0, 1, 2].map((i) => ({
+      d: rrect(1.8 - i * 0.06, -0.85 * (i + 1) + 0.05, 2.3 - i * 0.06, -0.85 * i - 0.05, 0.1),
       fill: 'boxLo',
     })),
     line('M-1.2 -2.25C-0.9 -2.45 -0.6 -2.05 -0.3 -2.25C0 -2.45 0.3 -2.05 0.6 -2.25', 'logo', 0.12),
@@ -587,9 +601,11 @@ export const rotorTrail: PathShape[] = [
 ];
 
 /** A brick oven mouth with fire inside (Brick Oven, his back throw). Its floor is at the origin. */
+const OVEN = 'M-3 0L-3 -3C-3 -5.2 3 -5.2 3 -3L3 0Z';
 export const oven = inked(
-  [['M-3 0L-3 -3C-3 -5.2 3 -5.2 3 -3L3 0Z', 'brick']],
+  [[OVEN, 'brick']],
   [
+    ...lit(OVEN, 'brick', { shade: 0.55, light: 0.22, rim: 0 }),
     { d: 'M-1.9 0L-1.9 -2.6C-1.9 -3.9 1.9 -3.9 1.9 -2.6L1.9 0Z', fill: 'ovenDark' },
     {
       d: 'M-1.5 0C-1.7 -0.8 -1.1 -1.4 -0.9 -2.1C-0.6 -1.4 -0.3 -1.5 -0.2 -2.4C0.3 -1.6 0.6 -1.7 0.8 -2.2C1.2 -1.4 1.6 -0.8 1.4 0Z',
