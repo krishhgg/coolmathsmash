@@ -41,6 +41,26 @@ function largestLoop(p: number[]): number {
 }
 const covers = (d: string, [x, y]: [number, number]) => shapesContain([{ d, fill: 'x' }], x, y);
 
+/** How far the strip `strip` gets outside the form `d` at its worst point. */
+function strays(strip: string, d: string): number {
+  const edge = flattenPath(d, 24)[0]!;
+  const outside = (x: number, y: number) => {
+    if (covers(d, [x, y])) return 0;
+    let gap = Infinity;
+    for (let i = 0; i + 3 < edge.length; i += 2) {
+      const [ax, ay, bx, by] = [edge[i]!, edge[i + 1]!, edge[i + 2]!, edge[i + 3]!];
+      const len = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len));
+      gap = Math.min(gap, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
+    }
+    return gap;
+  };
+  let worst = 0;
+  for (const poly of flattenPath(strip))
+    for (let i = 0; i < poly.length; i += 2) worst = Math.max(worst, outside(poly[i]!, poly[i + 1]!));
+  return worst;
+}
+
 describe('shade', () => {
   it('spaces outline points evenly and points normals outwards for either drawing direction', () => {
     for (const d of [circle(3), reversed(3)]) {
@@ -77,21 +97,18 @@ describe('shade', () => {
     const sliver = 'M-3 0C-1 -0.25 1 -0.25 3 0C1 0.25 -1 0.25 -3 0Z';
     for (const d of [leaf, sliver])
       for (const towards of [-90, -45, 0, 45, 90, 180]) {
-        const edge = flattenPath(d, 24)[0]!;
-        const outside = (x: number, y: number) => {
-          if (covers(d, [x, y])) return 0;
-          let gap = Infinity;
-          for (let i = 0; i + 3 < edge.length; i += 2) {
-            const [ax, ay, bx, by] = [edge[i]!, edge[i + 1]!, edge[i + 2]!, edge[i + 3]!];
-            const len = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
-            const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len));
-            gap = Math.min(gap, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
-          }
-          return gap;
-        };
-        for (const poly of flattenPath(band(d, { towards, width: 0.55, inset: 0.19 })))
-          for (let i = 0; i < poly.length; i += 2)
-            expect(outside(poly[i]!, poly[i + 1]!), `towards ${towards}`).toBeLessThan(0.05);
+        const strip = band(d, { towards, width: 0.55, inset: 0.19 });
+        expect(strays(strip, d), `towards ${towards}`).toBeLessThan(0.05);
+      }
+  });
+
+  it('follows a sharp notch down to its corner instead of cutting across it', () => {
+    // A crown of three points, whose notches fall between evenly spaced samples.
+    const crown = 'M-3 3L-3 -3.1L-1.05 0L0 -3.6L1.15 0.1L3 -3.1L3 3Z';
+    for (const samples of [40, 48, 56, 64])
+      for (const towards of [SHADE_SIDE, 0, 180]) {
+        const strip = band(crown, { towards, width: 0.5, inset: 0.06, spread: 100, samples });
+        expect(strays(strip, crown), `${samples} samples, towards ${towards}`).toBeLessThan(0.005);
       }
   });
 
