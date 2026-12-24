@@ -17,9 +17,11 @@ Coolmath Smash is a browser platform fighter (TypeScript, Vite, PixiJS 8). Read 
 
 ## Verification
 
-Use `.claude/skills/verify-coolmathsmash/SKILL.md` to launch the game, drive it through real menus and keys, and capture screenshots as proof. A formal verification skill for simulation properties will follow in its own PR.
+Use `.claude/skills/verify-coolmathsmash/SKILL.md` to launch the game, drive it through real menus and keys, and capture screenshots as proof.
 
-Upkeep rules for `.claude/skills/verify-coolmathsmash/`:
+Run `node scripts/verify-solid-stage.ts` (described in `.claude/skills/verify-solid-stage/SKILL.md`) after changing stage collision (`src/sim/movement.ts`, `src/sim/movingStage.ts`, `src/sim/stage.ts`, `src/sim/context.ts`), a stage's `geometry.ts` or a fighter's box size. It checks on generated matches that no fighter ends up inside solid ground. Follow pstack's `maintain-formal-verification-skill` before such a PR is ready.
+
+Upkeep rules for both skills:
 
 - When a PR adds, changes, or removes a user-facing feature, update the skill and its feature map in the same PR.
 - When a verification step fails or goes stale, find out whether the skill or the game is wrong and fix that one.
