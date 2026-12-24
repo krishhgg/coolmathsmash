@@ -1,5 +1,5 @@
 import { symbolsToSvg } from '../../../render/rig/svg';
-import type { AnimClip, ArtSymbol, FighterArt, Paint, PathShape } from '../../../render/rig/types';
+import type { AnimClip, ArtSymbol, FighterArt, Paint, Palette, PathShape } from '../../../render/rig/types';
 import { ATTACKS } from './attacks';
 import { LOCOMOTION } from './clips';
 import { FINAL_SMASH } from './finalSmash';
@@ -30,36 +30,27 @@ function shifted(shapes: PathShape[], dx: number, dy: number): PathShape[] {
   }));
 }
 
-const clips: Record<string, AnimClip> = Object.fromEntries(
-  Object.entries({ ...LOCOMOTION, ...ATTACKS, ...STATES, ...SPECIALS, ...FINAL_SMASH }).map(
-    ([name, clip]) => [name, trail(turnFace(fitCord(clip)))],
-  ),
+/** Clips in the air or on a ledge, which have no floor under them. */
+const AIRBORNE = new Set(
+  (
+    'jump doubleJump fall helpless tumble hitstun airDodge respawn grabbed shieldBreak nair fair bair uair dair upB ' +
+    'ledgeCatch ledgeHang ledgeClimb ledgeRoll ledgeAttack ledgeJump'
+  ).split(' '),
 );
 
-/**
- * Clips where the puffed, squashed or turning fur would dip below the floor, baked so the ball rests on its lowest
- * tuft (`onFloor`). Fuzz Frenzy's swell lifts its halo with him.
- */
-for (const name of [
-  'jab',
-  'jab2',
-  'dashAttack',
-  'pummel',
-  'rollForward',
-  'rollBack',
-  'techInPlace',
-  'techRoll',
-  'getupRoll',
-  'techRollBack',
-  'getupRollBack',
-  'neutralB',
-  'downB',
-])
-  clips[name] = onFloor(clips[name]!);
-clips.finalSmash = onFloor(clips.finalSmash!, 'root');
-// The cut scene plays over the stage: the ball is lifted onto the floor where its fur would dip through it. Only the
-// ball moves; the grabber, the coil and the flashes stay where they are drawn.
-clips.finalSmashCinematic = onFloor(clips.finalSmashCinematic!);
+/** Every clip, with what follows from its keys worked out: the cord for its length, loose hair, and his fur off the floor. */
+const clips: Record<string, AnimClip> = Object.fromEntries(
+  Object.entries({ ...LOCOMOTION, ...ATTACKS, ...STATES, ...SPECIALS, ...FINAL_SMASH }).map(
+    ([name, clip]) => {
+      const drawn = trail(turnFace(fitCord(clip)));
+      // Fuzz Frenzy's swell lifts its halo with him.
+      return [
+        name,
+        clip.loop || AIRBORNE.has(name) ? drawn : onFloor(drawn, name === 'finalSmash' ? 'root' : 'body'),
+      ];
+    },
+  ),
+);
 
 const costumeSwaps: Record<string, Record<string, string | null>> = {
   candy: { wear: 'candyPin' },
@@ -94,13 +85,15 @@ const ICON: [slot: string, x: number, y: number][] = rig.slots
     for (
       let b = rig.bones.find((o) => o.name === s.bone);
       b && b.name !== 'body';
-      b = rig.bones.find((o) => o.name === b!.parent)
+      b = rig.bones.find((o) => o.name === b.parent)
     ) {
       x += b.x;
       y += b.y;
     }
     return [s.name, x, y];
   });
+
+const PALETTES: Record<string, Palette> = palettes;
 
 /** His head for the HUD and stock icons, at rest, in a costume. */
 function iconFor(costume: string): string {
@@ -112,7 +105,7 @@ function iconFor(costume: string): string {
   }
   const top = costumeSwaps[costume]?.hat ? 9.3 : 7.2;
   const size = top + CENTRE + 0.4;
-  return symbolsToSvg(symbols, Object.keys(symbols), palettes[costume]!, [-size / 2 - 0.3, -top, size, size]);
+  return symbolsToSvg(symbols, Object.keys(symbols), PALETTES[costume]!, [-size / 2 - 0.3, -top, size, size]);
 }
 const costumeIcons = Object.fromEntries(Object.keys(palettes).map((name) => [name, iconFor(name)]));
 
