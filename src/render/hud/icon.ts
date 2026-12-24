@@ -1,4 +1,14 @@
-import { Container, Graphics, GraphicsContext, type LineCap, type LineJoin } from 'pixi.js';
+import {
+  Container,
+  Graphics,
+  GraphicsContext,
+  Rectangle,
+  Sprite,
+  type LineCap,
+  type LineJoin,
+  type Renderer,
+  type Texture,
+} from 'pixi.js';
 import { smoothCurves } from '../rig/view';
 
 /** Neutral head used until a fighter ships its own icon. */
@@ -13,16 +23,40 @@ export const PLACEHOLDER_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox
 <path d="M39 74 Q50 81 61 74" fill="none" stroke="#1b1712" stroke-width="4"/>
 </svg>`;
 
+/** An icon drawn to a texture, with the place of its top left corner and the box the drawing fills, from the centre. */
+interface Picture {
+  texture: Texture;
+  left: number;
+  top: number;
+  bounds: Rectangle;
+}
+
 interface IconArt {
   context: GraphicsContext;
   x: number;
   y: number;
   w: number;
   h: number;
+  picture?: Picture;
 }
 
 /** Built icons by SVG, then by drawn size: a portrait's curves need more points than a stock's. */
 const cache = new Map<string, Map<number, IconArt>>();
+
+/** Texture pixels per HUD pixel, so a portrait stays sharp when it tilts and shakes. */
+const PICTURE_RESOLUTION = 2;
+let renderer: Renderer | undefined;
+
+/**
+ * Gives `iconView` the renderer to draw icons with. A detailed head is thousands of triangles and four cards show up to
+ * sixteen icons, so each icon is drawn to a texture once and shown from there. Without a renderer the icons draw as
+ * shapes.
+ */
+export function drawIconsWith(next: Renderer): void {
+  if (next === renderer) return;
+  renderer = next;
+  cache.clear();
+}
 
 /** The value `attr` takes in the SVG, when every element that sets it sets the same one. */
 function onlyValue(svg: string, attr: string): string | undefined {
@@ -79,17 +113,44 @@ function iconArt(svg: string, size: number): IconArt {
   return art;
 }
 
-/**
- * The icon scaled so its viewBox fits a `size` square centred on the returned container's origin. Pixi's SVG
- * reader does not apply `transform` attributes, so an icon SVG must give its paths in viewBox coordinates.
- */
-export function iconView(svg: string | undefined, size: number): Container {
-  const art = iconArt(svg ?? PLACEHOLDER_ICON, size);
+/** The icon's shapes, scaled and centred for a `size` square. */
+function iconShapes(art: IconArt, size: number): Container {
   const g = new Graphics(art.context);
   const s = size / Math.max(art.w, art.h);
   g.scale.set(s);
   g.position.set(-(art.x + art.w / 2) * s, -(art.y + art.h / 2) * s);
   const holder = new Container();
   holder.addChild(g);
+  return holder;
+}
+
+function drawPicture(shapes: Container, by: Renderer): Picture {
+  const { x, y, width, height } = shapes.getLocalBounds();
+  const left = Math.floor(x);
+  const top = Math.floor(y);
+  const frame = new Rectangle(left, top, Math.ceil(x + width) - left, Math.ceil(y + height) - top);
+  const texture = by.textureGenerator.generateTexture({
+    target: shapes,
+    frame,
+    resolution: PICTURE_RESOLUTION,
+    antialias: true,
+  });
+  shapes.destroy({ children: true });
+  return { texture, left, top, bounds: new Rectangle(x, y, width, height) };
+}
+
+/**
+ * The icon scaled so its viewBox fits a `size` square centred on the returned container's origin. Pixi's SVG
+ * reader does not apply `transform` attributes, so an icon SVG must give its paths in viewBox coordinates. Call it
+ * between frames, not while Pixi renders one: the first view of an icon at each size draws its texture.
+ */
+export function iconView(svg: string | undefined, size: number): Container {
+  const art = iconArt(svg ?? PLACEHOLDER_ICON, size);
+  if (!renderer) return iconShapes(art, size);
+  const { texture, left, top, bounds } = (art.picture ??= drawPicture(iconShapes(art, size), renderer));
+  const sprite = new Sprite(texture);
+  sprite.position.set(left, top);
+  const holder = new Container({ boundsArea: bounds });
+  holder.addChild(sprite);
   return holder;
 }

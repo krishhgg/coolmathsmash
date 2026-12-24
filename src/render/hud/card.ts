@@ -292,7 +292,7 @@ export class DamageCard {
       const icon = iconView(p.icon, ICON_SIZES.stock);
       icon.position.set(left + i * (STOCK_SIZE + 2), STOCK_Y);
       if (i >= remaining) {
-        icon.alpha = 0.2;
+        icon.alpha = 0.36;
         icon.tint = 0x202020;
       }
       this.stocks.addChild(icon);

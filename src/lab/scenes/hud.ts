@@ -3,7 +3,7 @@ import { VIEW_HEIGHT, VIEW_WIDTH } from '../../config';
 import { allFighters } from '../../fighters/registry';
 import { Hud, fighterIcon, loadHudFont, type HudPlayer } from '../../render/hud';
 import { ICON_SIZES } from '../../render/hud/card';
-import { iconView } from '../../render/hud/icon';
+import { drawIconsWith, iconView } from '../../render/hud/icon';
 import type { LabScene } from '../types';
 
 /** Lab-only sample icon to exercise the SVG path (gradients included); fighters ship their own. */
@@ -62,6 +62,7 @@ export const scene: LabScene = {
   title: 'Damage HUD',
   async mount(app, params) {
     await loadHudFont();
+    drawIconsWith(app.renderer);
     if (params.get('stage') !== '0') {
       const sky = new FillGradient({
         type: 'linear',
