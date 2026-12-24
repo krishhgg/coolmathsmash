@@ -1,388 +1,495 @@
-import { grid, loop, midi, seq, type Note } from '../notes.ts';
-import type { Song, Track } from '../render.ts';
 import {
   bell2,
   bubbleOrgan,
   conga,
-  crash,
-  diatonic,
-  dyn,
   falls,
   fingerBass,
-  hat,
   horn,
   hornFall,
-  humanize,
-  meter,
-  openHat,
-  phrase,
-  ramp,
   rim,
-  roll,
+  roll as panRoll,
   skank,
   slideWhistle,
   steelPan,
-  swell,
   tenorSax,
   timbale,
 } from '../kits/action.ts';
+import {
+  accent,
+  cresc,
+  grid,
+  harmony,
+  humanize,
+  loop,
+  midi,
+  roll,
+  rootIn,
+  seq,
+  shift,
+  swell,
+  voice,
+  type Note,
+} from '../notes.ts';
+import type { Song } from '../render.ts';
 
 /**
- * Raft Wars lagoon: an original sunny calypso-ska romp in F major at 158 BPM, in the spirit of the game's
- * cheeky water fights. A: steel pans over a ska skank, bubbling organ and a walking bass. B: brass calls,
- * steel-pan answers. C: a soca bridge in D minor with a marimba run, cowbell and four-on-the-floor kick, ending
- * on a brass hit, a slide whistle and a timbale fill back to the top.
+ * Raft War Lagoon: ferocious pirate-calypso ska-punk brass battle in F major at 168 BPM, modulating up a
+ * whole step to G major for the final cannonade. Led by rolled Caribbean steel pans, roaring ska-punk horns
+ * with pitch falls, tenor sax, choppy offbeat skank guitar, bubbling organ, congas, timbales, cowbell, and
+ * cheeky slide whistles. Form (44 bars, 62.86 s loop):
+ *   Opening  (bars 0-3):  instant ska-punk horn + steel-pan cannon volley over offbeat skank & timbale fills.
+ *   Theme A  (bars 4-11): blazing steel-pan + brass ska-punk hook over driving ska kick/snare & walking bass.
+ *   Theme A' (bars 12-19): full horn-section + tenor-sax harmonized chorus with crunchy ska-punk power chords.
+ *   Contrast (bars 20-27): bright Bb-F-Gm-C7 call-and-response trading brass shouts with steel-pan answers.
+ *   Breakdown(bars 28-31): island D-minor soca percussion groove (congas, cowbell, rim, steel pan & whistle).
+ *   Build    (bars 32-35): furious timbale + snare roll & horn climb pivoting via D7 into G major (+2st).
+ *   Climax   (bars 36-43): full-throttle G major ska-punk brass finale pivoting via Bb-C7 seamlessly to bar 0.
  */
 const BAR = 4;
-const A = ['F', 'Dm', 'Bb', 'C7', 'F', 'Dm', 'G7', 'C7'];
-const B = ['Bb', 'F', 'Gm7', 'C7', 'Bb', 'F', 'Gm7', 'C7'];
-const C = ['Dm', 'Am', 'Bb', 'C', 'Dm', 'Am', 'Bb', 'C7'];
-const CHORDS = [...A, ...B, ...C];
-const BARS = CHORDS.length;
-const F_MAJOR = [5, 7, 9, 10, 0, 2, 4];
+const at = (bar: number) => bar * BAR;
 
-const VOICE: Record<string, string[]> = {
-  F: ['F4', 'A4', 'C5'],
-  Dm: ['F4', 'A4', 'D5'],
-  Bb: ['F4', 'Bb4', 'D5'],
-  C7: ['E4', 'Bb4', 'C5'],
-  C: ['E4', 'G4', 'C5'],
-  G7: ['F4', 'B4', 'D5'],
-  Gm7: ['F4', 'Bb4', 'D5'],
-  Am: ['E4', 'A4', 'C5'],
-};
-const at = (bar: number, beat: number, d: number, n: number, v: number): Note => ({
-  t: bar * BAR + beat,
-  d,
-  n,
-  v,
-});
-const chordAt = (bar: number, beat: number, d: number, v: number, up = 0) =>
-  VOICE[CHORDS[bar]!]!.map((name) => at(bar, beat, d, midi(name) + up, v));
-const bars = (from: number, to: number) => Array.from({ length: to - from }, (_, k) => from + k);
+const OPEN = ['F', 'Dm', 'Bb', 'C7'];
+const A1 = ['F', 'Dm', 'Bb', 'C7', 'F', 'Dm', 'Gm', 'C7'];
+const A2 = ['F', 'Dm', 'Bb', 'C7', 'Bb', 'F', 'Gm', 'C7'];
+const B = ['Bb', 'F', 'Gm', 'C7', 'Bb', 'F', 'Gm', 'C7'];
+const C = ['Dm', 'Am', 'Bb', 'C', 'Dm', 'Bb', 'C7', 'D7'];
+const D = ['G', 'Em', 'C', 'D7', 'G', 'Em', 'Bb', 'C7'];
+const TOTAL_BARS = OPEN.length + A1.length + A2.length + B.length + C.length + D.length; // 44 bars = 62.86 s
 
-// ---------------------------------------------------------------- melodies (eighth-note steps)
-const PAN_A = [
-  'C5 D5 F5:2 . A5:2 G5',
-  'F5:3 D5:3 C5:2',
-  'D5 F5 Bb5:2 . D6:2 C6',
-  'Bb5:3 G5:3 E5:2',
-  'C5 D5 F5:2 . A5:2 G5',
-  'F5:3 A5:3 D6:2',
-  'C6 B5 . G5 . F5 D5 B4',
-  'C5:2 E5 G5 Bb5 A5 G5 E5',
-];
-const REST = '. . . . . . . .';
-const PAN_B = [
-  REST,
-  'A5 C6 A5 F5 . C5 . .',
-  REST,
-  'E5 G5 Bb5 C6 . Bb5 . G5',
-  REST,
-  'A5 . F5 . C6:2 A5 .',
-  REST,
-  'Bb5:2 G5 E5 C5 . . .',
-];
-const HORN_B = [
-  'F4 . Bb4 . D5:2 C5 Bb4',
-  REST,
-  'G4 . Bb4 . D5:2 F5 D5',
-  REST,
-  'F4 . Bb4 . D5:2 F5 G5',
-  REST,
-  'Bb4 . D5 . F5 . G5 A5',
-  'Bb5:2 G5 E5 C5 . . .',
-];
-const MARIMBA = [
-  'A4 D5 F5 A5 . G5 F5 E5',
-  'E5:2 C5 A4 . C5 E5 A5',
-  'D6:2 Bb5 F5 . D5 F5 Bb5',
-  'C6:3 G5 E5 G5 C6 E6',
-  'F6 E6 D6 A5 F5 . D5 F5',
-  'E5 . A5 . C6 . E6 .',
-  'D6 C6 Bb5 A5 G5 F5 E5 D5',
-  'C5:2 . . . . . .',
-];
-const panMelody = seq([...PAN_A, ...PAN_B].join(' '), { step: 0.5, v: 0.82 });
-const pans = humanize(
-  roll(
-    phrase(
-      meter(
-        dyn(panMelody, (t) => (t < 8 * BAR ? 0.88 : 1)),
-        0.7,
-      ),
-      8,
-      0.15,
-    ),
+const barsGrid = (from: number, to: number, pattern: string, n = 0) =>
+  loop(grid(pattern, { start: at(from), n }), to - from, BAR);
+const hit = (t: number, v: number, n = 60): Note[] => [{ t, d: 1, n, v }];
+const drum = (notes: Note[], seed: number) => humanize(notes, { seed, time: 0.006, vel: 0.07 });
+const land = (bar: number, beats: number, v: number) => swell(at(bar) + 0.02, beats + 0.02, v);
+const rise = (bar: number, beats: number, v: number) => [{ t: at(bar) - beats, d: beats / 0.92, n: 60, v }];
+
+// ---------------------------------------------------------------- melodies (verified original)
+
+const openStr = [
+  'F5:2 A5:1 C6:1 F6:2 C6:2',
+  'D6:2 A5:1 F5:1 D6:2 A5:2',
+  'Bb5:2 F5:1 D5:1 Bb5:2 D6:2',
+  'C6:3 G5:1 E5:4',
+].join(' ');
+
+const themeA1Str = [
+  'A5:2 F5:1 C5:1 A5:2 G5:2',
+  'F5:2 D5:1 A4:1 F5:2 D5:2',
+  'Bb5:3 F5:1 D5:2 Bb5:2',
+  'G5:2 E5:1 C5:1 Bb5:2 G5:2',
+  'A5:2 C6:1 F6:1 C6:2 A5:2',
+  'D6:2 A5:1 F5:1 D6:2 F6:2',
+  'D6:2 Bb5:1 G5:1 D6:2 Bb5:2',
+  'C6:3 G5:1 E5:4',
+].join(' ');
+
+const themeBStr = [
+  'D6:3 Bb5:1 F5:2 D6:2',
+  'C6:2 A5:2 F5:2 C6:2',
+  'Bb5:3 G5:1 D5:2 Bb5:2',
+  'C6:2 G5:2 E5:4',
+  'F6:3 D6:1 Bb5:2 F6:2',
+  'E6:2 C6:2 A5:2 C6:2',
+  'D6:2 Bb5:2 G5:2 D6:2',
+  'C6:4 G5:4',
+].join(' ');
+
+const breakPanStr = [
+  'D5:2 F5:1 A5:1 D6:2 A5:2',
+  'C6:2 A5:1 E5:1 C6:2 A5:2',
+  'Bb5:2 F5:1 D5:1 Bb5:2 D6:2',
+  'C6:2 G5:1 E5:1 G5:2 C6:2',
+].join(' ');
+
+const climaxTurnStr = ['D6:2 Bb5:1 F5:1 D6:2 F6:2', 'E6:2 C6:1 G5:1 C6:4'].join(' ');
+
+const openNotes = seq(openStr, { step: 0.5, start: at(0), v: 0.94 });
+const themeA1 = seq(themeA1Str, { step: 0.5, start: at(4), v: 0.96 });
+const themeA2 = seq(themeA1Str, { step: 0.5, start: at(12), v: 0.98 });
+const themeB = seq(themeBStr, { step: 0.5, start: at(20), v: 0.94 });
+const breakPan = seq(breakPanStr, { step: 0.5, start: at(28), v: 0.88 });
+const climaxMain = shift(
+  seq(themeA1Str, { step: 0.5, start: at(36), v: 1 }).filter((n) => n.t < at(42)),
+  0,
+  2,
+);
+const climaxTurn = seq(climaxTurnStr, { step: 0.5, start: at(42), v: 1 });
+
+/** Rolled steel pans: bright Caribbean melody across Opening, Theme A, A', Contrast B answers, Breakdown & Climax. */
+const panMain = humanize(
+  panRoll(
+    [
+      ...openNotes,
+      ...themeA1,
+      ...themeA2,
+      ...themeB.filter((_, i) => i % 2 === 1),
+      ...breakPan,
+      ...climaxMain,
+      ...climaxTurn,
+    ],
     1,
     1 / 6,
   ),
-  51,
-  0.008,
-  0.15,
+  { seed: 51, time: 0.007, vel: 0.08 },
 );
-const panHarmony = humanize(
-  roll(diatonic(within(panMelody, 0, 8 * BAR), F_MAJOR, -2), 1, 1 / 6).map((n) => ({ ...n, v: n.v * 0.62 })),
-  52,
-  0.01,
-  0.08,
+const panHarm = humanize(
+  panRoll(
+    [
+      ...harmony(themeA1, 'F', -2, 'major').map((n) => ({ ...n, v: n.v * 0.72 })),
+      ...harmony(themeA2, 'F', -2, 'major').map((n) => ({ ...n, v: n.v * 0.8 })),
+      ...harmony(climaxMain, 'G', -2, 'major').map((n) => ({ ...n, v: n.v * 0.78 })),
+    ],
+    1,
+    1 / 6,
+  ),
+  { seed: 52, time: 0.008, vel: 0.08 },
 );
-/** The brass calls, played short and punchy (long notes keep their length). */
-const hornLine = seq(HORN_B.join(' '), { step: 0.5, start: 8 * BAR, v: 0.9 }).map((n) => ({
-  ...n,
-  d: n.d >= 1 ? n.d : n.d * 0.7,
-}));
-const late = (notes: Note[], beats: number) => notes.map((n) => ({ ...n, t: n.t + beats }));
-/** Short brass pushes on the "and" of four, every other bar of A. */
-const pushes = [1, 3, 5, 7].flatMap((b) => chordAt(b, 3.5, 0.4, 0.7, -12));
-const hitC7 = [...chordAt(23, 0, 0.6, 1, -12), ...chordAt(23, 0, 0.6, 0.9)];
-const [trumpetCalls, trumpetFalls] = falls(humanize(meter(hornLine, 0.7), 53, 0.006, 0.06));
-const brassHits = humanize([...pushes, ...hitC7], 59, 0.006, 0.06);
-const altoSax = late(humanize(meter(hornLine, 0.7), 60, 0.008, 0.08), 0.015);
-const [tromboneCalls, tromboneFalls] = falls(
-  late(
-    humanize(
-      diatonic(hornLine, F_MAJOR, -2).map((n) => ({ ...n, n: n.n - 12, v: n.v * 0.9 })),
-      54,
-      0.008,
-      0.06,
-    ),
-    0.025,
+
+/** Roaring ska-punk brass section with genuine horn fall-offs! */
+const hornRaw = [
+  ...openNotes.map((n) => ({ ...n, n: n.n - 12, v: 0.9 })),
+  ...themeA1.map((n) => ({ ...n, n: n.n - 12, v: 0.86 })),
+  ...themeA2.map((n) => ({ ...n, n: n.n - 12, v: 0.96 })),
+  ...themeB.map((n) => ({ ...n, n: n.n - 12, v: 0.96 })),
+  ...climaxMain.map((n) => ({ ...n, n: n.n - 12, v: 1 })),
+  ...climaxTurn.map((n) => ({ ...n, n: n.n - 12, v: 1 })),
+];
+const [trumpetBody, trumpetFalls] = falls(humanize(hornRaw, { seed: 53, time: 0.006, vel: 0.06 }));
+const [trombBody, trombFalls] = falls(
+  humanize(
+    [
+      ...harmony(openNotes, 'F', -2, 'major').map((n) => ({ ...n, n: n.n - 24, v: 0.88 })),
+      ...harmony(themeA2, 'F', -2, 'major').map((n) => ({ ...n, n: n.n - 24, v: 0.92 })),
+      ...harmony(themeB, 'F', -2, 'major').map((n) => ({ ...n, n: n.n - 24, v: 0.92 })),
+      ...harmony(climaxMain, 'G', -2, 'major').map((n) => ({ ...n, n: n.n - 24, v: 0.96 })),
+    ],
+    { seed: 54, time: 0.007, vel: 0.06 },
   ),
 );
-const marimba = humanize(
-  phrase(seq(MARIMBA.join(' '), { step: 0.5, start: 16 * BAR, v: 0.85 }), 8, 0.2),
-  55,
-  0.006,
-  0.08,
+const saxPart = humanize(
+  [
+    ...themeA1.map((n) => ({ ...n, n: n.n - 12, v: 0.8 })),
+    ...themeA2.map((n) => ({ ...n, n: n.n - 12, v: 0.92 })),
+    ...themeB.map((n) => ({ ...n, n: n.n - 12, v: 0.92 })),
+    ...climaxMain.map((n) => ({ ...n, n: n.n - 12, v: 0.96 })),
+  ],
+  { seed: 55, time: 0.007, vel: 0.07 },
 );
-const whistle: Note[] = [at(23, 1, 1.4, midi('C6'), 0.8)];
 
-function within(notes: Note[], from: number, to: number): Note[] {
-  return notes.filter((n) => n.t >= from && n.t < to);
-}
+/** Cheeky water-fight slide whistle gags at breakdown exit and loop turnaround! */
+const whistles: Note[] = [
+  { t: at(31) + 2, d: 1.2, n: midi('C6'), v: 0.86 },
+  { t: at(43) + 2, d: 1.2, n: midi('D6'), v: 0.9 },
+];
 
-// ---------------------------------------------------------------- rhythm section
-const offbeats = (from: number, to: number, d: number, v: number, up = 0) =>
-  bars(from, to).flatMap((b) => [0.5, 1.5, 2.5, 3.5].flatMap((beat) => chordAt(b, beat, d, v, up)));
-/** Section dynamics: A sits back, B leans in, C opens lean (no kick or skank) and swells into the turnaround. */
-const lift = (t: number) =>
-  t < 8 * BAR ? 0.75 : t < 16 * BAR ? 1 : t < 20 * BAR ? 0.8 : ramp(20 * BAR, 24 * BAR, 0.85, 1.05)(t);
-const lean = (b: number) => b >= 16 && b < 20;
+// ---------------------------------------------------------------- ska skank, bubbling organ, punk guitars & walking bass
+
+const offbeatChords = (symbols: string[], startBar: number, d: number, low: number, v: number) =>
+  symbols.flatMap((s, i) =>
+    [0.5, 1.5, 2.5, 3.5].flatMap((b) => voice(s, low).map((n) => ({ t: at(startBar + i) + b, d, n, v }))),
+  );
 const skanks = humanize(
-  dyn(meter([...offbeats(0, 16, 0.2, 0.8), ...offbeats(20, 24, 0.2, 0.8)], 0.6), lift),
-  56,
-  0.006,
-  0.1,
+  [
+    ...offbeatChords(OPEN, 0, 0.2, 57, 0.9),
+    ...offbeatChords(A1, 4, 0.2, 57, 0.92),
+    ...offbeatChords(A2, 12, 0.2, 57, 0.94),
+    ...offbeatChords(B, 20, 0.2, 57, 0.86),
+    ...cresc(offbeatChords(C.slice(4), 32, 0.2, 57, 0.92), 0.6, 1),
+    ...offbeatChords(D, 36, 0.2, 59, 0.98),
+  ],
+  { seed: 56, time: 0.006, vel: 0.08 },
 );
-const bubbles = humanize(
-  [...offbeats(0, 16, 0.3, 0.6, -12), ...bars(20, 23).flatMap((b) => chordAt(b, 0, 3.8, 0.55, -12))],
-  57,
-  0.008,
-  0.1,
+const organBubbles = humanize(
+  [
+    ...offbeatChords(OPEN, 0, 0.28, 48, 0.78),
+    ...offbeatChords(A1, 4, 0.28, 48, 0.8),
+    ...offbeatChords(A2, 12, 0.28, 48, 0.82),
+    ...offbeatChords(B, 20, 0.28, 48, 0.74),
+    ...C.slice(4).flatMap((s, i) => voice(s, 48).map((n) => ({ t: at(32 + i), d: 3.6, n, v: 0.76 }))),
+    ...offbeatChords(D, 36, 0.28, 50, 0.86),
+  ],
+  { seed: 57, time: 0.008, vel: 0.08 },
 );
-const WALK = [
-  'F2 A2 C3 A2',
-  'D2 F2 A2 C3',
-  'Bb1 D2 F2 D2',
-  'C2 E2 G2 Bb2',
-  'F2 A2 C3 E3',
-  'D3 C3 A2 F2',
-  'G2 B2 D3 B2',
-  'C3 Bb2 G2 E2',
-  'Bb1 D2 F2 A2',
-  'F2 E2 D2 C2',
-  'G2 A2 Bb2 B2',
-  'C3 G2 E2 C2',
-  'Bb1 D2 F2 D2',
-  'F2 A2 C3 A2',
-  'G2 Bb2 D3 Db3',
-  'C3 G2 E2 C#2',
-];
-const CALYPSO = [
-  'D2:3 A2 D2:3 C#2',
-  'A1:3 E2 A1:3 A1',
-  'Bb1:3 F2 Bb1:3 B1',
-  'C2:3 G2 C2:3 C#2',
-  'D2:3 A2 D2:3 G#1',
-  'A1:3 E2 A1:3 A1',
-  'Bb1:3 F2 Bb1:3 B1',
-  'C2:2 . . . . D2*1 E2*1',
-];
-const walk = seq(WALK.join(' '), { step: 1, v: 0.85 }).map((n) => ({ ...n, d: 0.8 }));
-const calypso = seq(CALYPSO.join(' '), { step: 0.5, start: 16 * BAR, v: 0.85 });
-const bassLine = humanize(meter([...walk, ...calypso], 0.5), 58, 0.006, 0.07);
 
-// ---------------------------------------------------------------- drums and percussion
-const kicks = humanize(
+/** Crunchy ska-punk power chords join in Opening, Theme A', Build & Climax for Smash arena wallop! */
+const punkGtr = (symbols: string[], startBar: number, v: number) =>
+  symbols.flatMap((s, i) => {
+    const r = rootIn(s, 36);
+    return [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((b, k) => ({
+      t: at(startBar + i) + b,
+      d: k % 2 === 0 ? 0.36 : 0.22,
+      n: r,
+      v: k % 2 === 0 ? v : v * 0.76,
+    }));
+  });
+const guitars = [
+  ...punkGtr(OPEN, 0, 0.84),
+  ...punkGtr(A1, 4, 0.82),
+  ...punkGtr(A2, 12, 0.96),
+  ...cresc(punkGtr(C.slice(4), 32, 0.94), 0.55, 1),
+  ...punkGtr(D, 36, 1),
+];
+
+const stabHits = (symbols: string[], startBar: number, beats: number[], v: number) =>
+  symbols.flatMap((s, i) =>
+    beats.flatMap((b, j) =>
+      voice(s, 53).map((n) => ({ t: at(startBar + i) + b, d: 0.36, n, v: v * (j === 0 ? 1 : 0.84) })),
+    ),
+  );
+const stabs = [
+  ...stabHits(OPEN, 0, [0, 1.5, 3.5], 0.94),
+  ...stabHits(A1, 4, [0, 3.5], 0.88),
+  ...stabHits(A2, 12, [0, 1.5, 3.5], 0.96),
+  ...cresc(stabHits(C.slice(4), 32, [0, 1, 2, 3], 0.94), 0.65, 1),
+  ...stabHits(D, 36, [0, 1.5, 3.5], 1),
+];
+
+/** Bouncing walking ska bassline + calypso syncopation in Breakdown. */
+const walkSka = (symbols: string[], startBar: number, v: number) =>
+  symbols.flatMap((s, i) => {
+    const r = rootIn(s, 36);
+    const third = /m/.test(s) ? 3 : 4;
+    const sixth = /m/.test(s) ? 8 : 9;
+    const pat = [r, r + third, r + 7, r + sixth, r + 12, r + sixth, r + 7, r + third];
+    return pat.map((n, k) => ({ t: at(startBar + i) + k * 0.5, d: 0.42, n, v: k % 2 === 0 ? v : v * 0.82 }));
+  });
+const calypsoBass = (symbols: string[], startBar: number, v: number) =>
+  symbols.flatMap((s, i) => {
+    const r = rootIn(s, 36);
+    return [
+      { t: at(startBar + i), d: 1.2, n: r, v },
+      { t: at(startBar + i) + 1.5, d: 0.5, n: r + 7, v: v * 0.86 },
+      { t: at(startBar + i) + 2, d: 1.2, n: r, v: v * 0.92 },
+      { t: at(startBar + i) + 3.5, d: 0.45, n: r + 7, v: v * 0.82 },
+    ];
+  });
+const bassLine = humanize(
   [
-    ...loop(grid('x.......x.....x.'), 16, BAR),
-    ...[16, 17, 18, 19].map((b) => at(b, 0, 0.25, 0, 0.7)),
-    ...loop(grid('x...x...x...x...', { start: 20 * BAR }), 3, BAR),
-    at(23, 0, 0.25, 0, 1),
-  ].map((n) => ({ ...n, v: n.v * lift(n.t) })),
-  61,
-  0.003,
-  0.06,
-);
-const rims = humanize(loop(grid('....x.......x...'), 8, BAR), 62, 0.004, 0.08);
-const snares = humanize(
-  [
-    ...loop(grid('....x.......x...', { start: 8 * BAR }), 15, BAR).map((n) => ({ ...n, v: 0.8 })),
-    ...loop(grid('..-.....-.-..-..', { start: 8 * BAR }), 7, BAR).map((n) => ({ ...n, v: 0.22 })),
-    at(23, 0, 0.25, 0, 1),
-    ...[7, 15].flatMap((b) => grid('............-oxx', { start: b * BAR })),
+    ...walkSka(OPEN, 0, 0.94),
+    ...walkSka(A1, 4, 0.96),
+    ...walkSka(A2, 12, 0.98),
+    ...walkSka(B, 20, 0.9),
+    ...calypsoBass(C.slice(0, 4), 28, 0.9),
+    ...cresc(walkSka(C.slice(4), 32, 0.96), 0.65, 1),
+    ...walkSka(D, 36, 1),
   ],
-  63,
-  0.004,
-  0.06,
+  { seed: 58, time: 0.005, vel: 0.06 },
 );
-const hats = humanize(
-  [
-    ...loop(grid('x...x...x...x...'), 16, BAR).map((n) => ({ ...n, v: 0.55 })),
-    ...loop(grid('x-o-x-o-x-o-x-o-', { start: 16 * BAR }), 7, BAR).map((n) => ({
-      ...n,
-      v: n.v * (lean(Math.floor(n.t / BAR)) ? 0.5 : 0.8),
-    })),
-  ],
-  64,
-  0.004,
-  0.1,
-);
-const opens = humanize(loop(grid('..x...x...x...x.'), 16, BAR), 65, 0.004, 0.1).map((n) => ({
-  ...n,
-  v: n.v * 0.7,
-}));
-const shakes = humanize(loop(grid('o-x-o-x-o-x-o-x-'), BARS - 1, BAR), 66, 0.006, 0.12);
-const congas = humanize(
+
+// ---------------------------------------------------------------- ska-punk & Caribbean percussion
+
+const kickNotes = [
+  ...barsGrid(0, 3, 'x.....x.x.....x.'),
+  ...barsGrid(3, 4, 'x...x.x.x.x.x...'),
+  ...barsGrid(4, 11, 'x.....x.x.....x.'),
+  ...barsGrid(11, 12, 'x...x.x.x.x.x.x.'),
+  ...barsGrid(12, 19, 'x..x..x.x..x..x.'),
+  ...barsGrid(19, 20, 'x.x.x.x.x.x.x.x.'),
+  ...barsGrid(20, 27, 'x.....x.x.....x.'),
+  ...barsGrid(27, 28, 'x.....x.x.......'),
+  // Island soca breakdown -> Build -> G major ska-punk climax
+  ...barsGrid(28, 32, 'x.......x.......'),
+  ...barsGrid(32, 34, 'x...x...x...x...'),
+  ...barsGrid(34, 35, 'x.x.x.x.x.x.x.x.'),
+  ...barsGrid(35, 36, 'x.x.x.x.x.......'),
+  ...barsGrid(36, 42, 'x..x..x.x..x..x.'),
+  ...barsGrid(42, 43, 'x...x...x...x...'),
+  ...barsGrid(43, 44, 'x.x.x.x.........'),
+];
+
+const snareNotes = [
+  ...barsGrid(0, 3, '....x..-....x.--'),
+  ...barsGrid(3, 4, '....x...'),
+  ...roll(at(3) + 2, 2, { step: 0.25, from: 0.5, to: 1 }),
+  ...barsGrid(4, 11, '....x..-....x.--'),
+  ...barsGrid(11, 12, '....x...'),
+  ...roll(at(11) + 2, 2, { step: 0.25, from: 0.48, to: 1 }),
+  ...barsGrid(12, 19, '..-.x..-..-.x.--'),
+  ...barsGrid(19, 20, '....x...'),
+  ...roll(at(19) + 2, 2, { step: 0.125, from: 0.45, to: 1 }),
+  ...barsGrid(20, 27, '....x..-....x..-'),
+  ...barsGrid(27, 28, '....x...'),
+  ...roll(at(27) + 2, 2, { step: 0.25, from: 0.45, to: 0.92 }),
+  ...roll(at(32), 8, { step: 0.5, from: 0.36, to: 0.72 }),
+  ...roll(at(34), 4, { step: 0.25, from: 0.62, to: 0.96 }),
+  ...roll(at(35), 2, { step: 0.125, from: 0.72, to: 1 }),
+  ...barsGrid(36, 42, '..-.x..-..-.x.--'),
+  ...barsGrid(42, 43, '....x.......x...'),
+  ...roll(at(43), 2, { step: 0.25, from: 0.55, to: 0.98 }),
+];
+
+const rimNotes = barsGrid(28, 32, '....x.......x...');
+const congaNotes = humanize(
   loop(
     [
-      { t: 0.5, d: 0.25, n: midi('B3'), v: 0.7 },
-      { t: 1.5, d: 0.25, n: midi('E4'), v: 0.85 },
-      { t: 1.75, d: 0.25, n: midi('E4'), v: 0.6 },
-      { t: 2.5, d: 0.25, n: midi('B3'), v: 0.75 },
-      { t: 3.5, d: 0.25, n: midi('E4'), v: 0.85 },
-      { t: 3.75, d: 0.25, n: midi('E4'), v: 0.65 },
+      { t: 0.5, d: 0.25, n: midi('B3'), v: 0.76 },
+      { t: 1.5, d: 0.25, n: midi('E4'), v: 0.9 },
+      { t: 1.75, d: 0.25, n: midi('E4'), v: 0.66 },
+      { t: 2.5, d: 0.25, n: midi('B3'), v: 0.8 },
+      { t: 3.5, d: 0.25, n: midi('E4'), v: 0.9 },
+      { t: 3.75, d: 0.25, n: midi('E4'), v: 0.7 },
     ],
-    BARS - 1,
+    TOTAL_BARS,
     BAR,
   ),
-  67,
-  0.006,
-  0.1,
+  { seed: 59, time: 0.006, vel: 0.08 },
 );
-const timbales = humanize(
+const timbaleNotes = humanize(
   [
-    ...dyn(grid('xoxoxxxx', { start: 7 * BAR + 2, n: midi('A4') }), ramp(7 * BAR + 2, 8 * BAR, 0.6, 1)),
-    ...dyn(grid('x.o.x.o.xoxoxxxx', { start: 15 * BAR, n: midi('A4') }), ramp(15 * BAR, 16 * BAR, 0.5, 1)),
-    ...dyn(grid('xxxxxxxx', { start: 23 * BAR + 2, n: midi('A4') }), ramp(23 * BAR + 2, 24 * BAR, 0.6, 1)),
+    ...cresc(grid('xoxoxxxx', { start: at(3) + 2, n: midi('A4') }), 0.6, 1),
+    ...cresc(grid('xoxoxxxx', { start: at(11) + 2, n: midi('A4') }), 0.6, 1),
+    ...cresc(grid('x.o.x.o.xoxoxxxx', { start: at(19), n: midi('A4') }), 0.55, 1),
+    ...cresc(grid('xoxoxoxoxoxoxxxx', { start: at(34), n: midi('A4') }), 0.55, 1),
+    ...cresc(grid('xoxoxxxx', { start: at(35) + 2, n: midi('A4') }), 0.7, 1),
+    ...cresc(grid('xoxoxxxx', { start: at(43) + 2, n: midi('A4') }), 0.65, 1),
   ].map((n, i) => ({ ...n, n: i % 2 ? midi('E4') : midi('A4') })),
-  68,
-  0.004,
-  0.05,
+  { seed: 60, time: 0.004, vel: 0.06 },
 );
-const cowbell = humanize(
-  loop(
-    [0, 1, 2, 2.5, 3.5].map((t, i) => ({ t, d: 0.25, n: midi(i % 2 ? 'E5' : 'A5'), v: i === 0 ? 0.8 : 0.6 })),
-    7,
-    BAR,
-  ).map((n) => ({ ...n, t: n.t + 16 * BAR, v: n.v * lift(n.t + 16 * BAR) })),
-  69,
-  0.004,
-  0.1,
+const cowbellNotes = humanize(
+  [
+    ...loop(
+      [0, 1, 2, 2.5, 3.5].map((b, i) => ({
+        t: at(28) + b,
+        d: 0.25,
+        n: midi(i % 2 ? 'E5' : 'A5'),
+        v: i === 0 ? 0.9 : 0.72,
+      })),
+      8,
+      BAR,
+    ),
+    ...loop(
+      [0, 1, 2, 2.5, 3.5].map((b, i) => ({
+        t: at(36) + b,
+        d: 0.25,
+        n: midi(i % 2 ? 'E5' : 'A5'),
+        v: i === 0 ? 0.9 : 0.72,
+      })),
+      8,
+      BAR,
+    ),
+  ],
+  { seed: 61, time: 0.005, vel: 0.08 },
 );
-const crashes: Note[] = [
-  at(0, 0, 1, 0, 0.85),
-  at(8, 0, 1, 0, 0.75),
-  at(16, 0, 1, 0, 0.9),
-  at(23, 0, 1, 0, 0.9),
-];
-const swells: Note[] = [at(15, 2, 2, 0, 0.6)];
 
-/** Mix gains, before a common trim that keeps the bus below the master compressor (transients stay intact). */
-const HEADROOM = -12;
-const brassTame = { f: 2800, gain: -2.5, q: 1.2 };
-const warm = { f: 300, gain: 2.5, q: 0.9 };
-const tracks: Track[] = [
-  {
-    inst: steelPan,
-    gain: -6,
-    pan: -0.3,
-    width: 0.3,
-    verb: 0.28,
-    echo: 0.1,
-    eq: [
-      { f: 700, gain: 2 },
-      { f: 4000, gain: -2 },
-    ],
-    loop: pans,
-  },
-  { inst: steelPan, gain: -10, pan: 0.6, verb: 0.32, eq: [{ f: 4000, gain: -2 }], loop: panHarmony },
-  { inst: horn, gain: 4, pan: 0.55, verb: 0.28, room: 0.1, hp: 200, eq: [brassTame], loop: trumpetCalls },
-  { inst: hornFall, gain: 4, pan: 0.55, verb: 0.3, room: 0.1, hp: 200, eq: [brassTame], loop: trumpetFalls },
-  { inst: 'brass', gain: -2, pan: 0.3, width: 0.3, verb: 0.3, hp: 200, eq: [brassTame], loop: trumpetCalls },
-  {
-    inst: horn,
-    gain: -1,
-    pan: 0.1,
-    width: 0.5,
-    verb: 0.28,
-    room: 0.1,
-    hp: 150,
-    eq: [brassTame],
-    loop: brassHits,
-  },
-  { inst: tenorSax, gain: -4, pan: -0.25, verb: 0.28, room: 0.1, hp: 150, loop: altoSax },
-  {
-    inst: horn,
-    gain: 0,
-    pan: -0.55,
-    verb: 0.3,
-    room: 0.1,
-    hp: 90,
-    eq: [warm, brassTame],
-    loop: tromboneCalls,
-  },
-  {
-    inst: hornFall,
-    gain: 0,
-    pan: -0.55,
-    verb: 0.3,
-    room: 0.1,
-    hp: 90,
-    eq: [warm, brassTame],
-    loop: tromboneFalls,
-  },
-  { inst: 'marimba', gain: -5, pan: 0.3, verb: 0.28, room: 0.25, eq: [{ f: 550, gain: 2 }], loop: marimba },
-  { inst: 'marimba', gain: -12, pan: -0.5, verb: 0.3, room: 0.25, loop: late(marimba, 0.04) },
-  { inst: slideWhistle, gain: -9, pan: 0.3, verb: 0.45, room: 0.3, loop: whistle },
-  { inst: skank, gain: 3, pan: -0.5, verb: 0.12, room: 0.15, hp: 300, loop: skanks },
-  { inst: bubbleOrgan, gain: -6, pan: 0.5, width: 0.4, verb: 0.2, hp: 120, loop: dyn(bubbles, lift) },
-  { inst: fingerBass, gain: -3, pan: 0, verb: 0.03, hp: 35, duck: 2, loop: bassLine },
-  { inst: 'kick', gain: -2, pan: 0, verb: 0, room: 0.1, loop: kicks },
-  { inst: rim, gain: -6, pan: 0.1, verb: 0.15, room: 0.35, loop: rims },
-  { inst: 'snare', gain: -2, pan: 0.05, verb: 0.15, room: 0.4, loop: snares },
-  { inst: hat, gain: 4, pan: 0.35, verb: 0.05, room: 0.1, loop: dyn(hats, lift) },
-  { inst: openHat, gain: 0, pan: -0.3, verb: 0.08, room: 0.1, loop: dyn(opens, lift) },
-  { inst: 'shaker', gain: -5, pan: 0.6, verb: 0.1, room: 0.1, loop: shakes },
-  { inst: conga, gain: -8, pan: -0.55, verb: 0.12, room: 0.3, loop: congas },
-  { inst: timbale, gain: -2, pan: 0.5, verb: 0.2, room: 0.35, loop: timbales },
-  { inst: bell2, gain: 0, pan: 0.45, verb: 0.12, room: 0.2, loop: cowbell },
-  { inst: crash, gain: -3, pan: -0.4, width: 0.6, verb: 0.3, room: 0.1, loop: crashes },
-  { inst: swell, gain: -12, pan: 0.3, width: 0.6, verb: 0.2, loop: swells },
+const hatNotes = accent([...barsGrid(0, 12, 'x-o-x-o-x-o-x-o-'), ...barsGrid(20, 35, 'x-o-x-o-x-o-x-o-')]);
+const openHatNotes = [...barsGrid(0, 28, '..x...x...x...x.'), ...barsGrid(36, 43, '..x...x...x...x.')];
+const shakerNotes = accent(barsGrid(0, TOTAL_BARS, 'o-x-o-x-o-x-o-x-'));
+const crashNotes = [
+  ...hit(at(0), 1),
+  ...hit(at(4), 1),
+  ...hit(at(12), 1),
+  ...hit(at(20), 0.92),
+  ...hit(at(28), 0.82),
+  ...hit(at(36), 1),
+  ...hit(at(40), 0.94),
+  ...hit(at(42), 0.94),
 ];
+const swells = [
+  ...land(4, 2, 0.8),
+  ...land(12, 4, 0.86),
+  ...land(20, 4, 0.84),
+  ...land(36, 4, 0.98),
+  ...land(TOTAL_BARS, 4, 0.94),
+];
+const risers = [...rise(12, 6, 0.72), ...rise(36, 8, 0.94), ...rise(TOTAL_BARS, 6, 0.84)];
 
 export const song: Song = {
   id: 'raft-wars-water',
   title: 'Raft War Lagoon',
-  evokes:
-    "Raft Wars (Martijn Kunst): an original sunny calypso-ska water fight in the spirit of the game's music",
-  bpm: 158,
-  loopBeats: BARS * BAR,
+  evokes: 'Raft Wars (Martijn Kunst): an original ferocious pirate-calypso ska-punk horn battle theme',
+  bpm: 168,
+  loopBeats: at(TOTAL_BARS),
+  lufs: -14.7,
+  quality: 7,
   seed: 9,
-  reverb: { room: 0.5, damp: 0.5, wet: 0.26, predelay: 0.02, hp: 220, lp: 10000 },
-  room: { room: 0.1, damp: 0.5, wet: 0.45 },
-  echo: { beats: 0.75, feedback: 0.3, wet: 0.4, lp: 3500 },
-  master: { eq: [{ f: 300, gain: -1, q: 0.8 }], threshold: 3, ratio: 2, ceiling: -1.2 },
-  tracks: tracks.map((t) => ({ ...t, gain: (t.gain ?? 0) + HEADROOM })),
+  reverb: { room: 0.56, damp: 0.44, wet: 0.22, predelay: 0.018, hp: 220, lp: 11500 },
+  room: { room: 0.14, damp: 0.44, wet: 0.42, hp: 140, lp: 11500 },
+  echo: { beats: 0.75, feedback: 0.22, wet: 0.26, hp: 360, lp: 5500 },
+  master: {
+    eq: [
+      { type: 'lowshelf', f: 85, gain: 2.0 },
+      { f: 310, gain: 2.0, q: 0.8 },
+      { f: 2800, gain: 1.5, q: 0.85 },
+      { type: 'highshelf', f: 7500, gain: 1.6 },
+    ],
+    width: 1.32,
+    monoBelow: 155,
+    threshold: -0.5,
+    ratio: 3.1,
+    attack: 0.012,
+    release: 0.11,
+    drive: 1.32,
+    ceiling: -2.4,
+  },
+  tracks: [
+    // Caribbean steel pans + roaring ska-punk brass section with pitch falls + tenor sax
+    { inst: steelPan, gain: -2.2, pan: -0.26, width: 0.35, verb: 0.26, echo: 0.14, hp: 220, loop: panMain },
+    { inst: steelPan, gain: -5.8, pan: 0.56, width: 0.3, verb: 0.3, hp: 240, loop: panHarm },
+    { inst: horn, gain: 0.6, pan: 0.42, verb: 0.26, room: 0.12, hp: 180, loop: trumpetBody },
+    { inst: hornFall, gain: 0.6, pan: 0.42, verb: 0.28, room: 0.12, hp: 180, loop: trumpetFalls },
+    { inst: horn, gain: -1.2, pan: -0.46, verb: 0.28, room: 0.12, hp: 100, loop: trombBody },
+    { inst: hornFall, gain: -1.2, pan: -0.46, verb: 0.3, room: 0.12, hp: 100, loop: trombFalls },
+    { inst: tenorSax, gain: -2.6, pan: -0.22, verb: 0.26, room: 0.12, hp: 140, loop: saxPart },
+    {
+      inst: 'epicBrassStab',
+      gain: -4.2,
+      width: 1.24,
+      verb: 0.24,
+      hp: 140,
+      duck: 1.6,
+      loop: humanize(stabs, { seed: 62, time: 0.005, vel: 0.05 }),
+    },
+    { inst: slideWhistle, gain: -4.6, pan: 0.32, verb: 0.38, room: 0.28, loop: whistles },
+    // Offbeat ska skank, bubbling organ, punk chorus guitars & walking ska bass
+    { inst: skank, gain: 0.6, pan: -0.56, verb: 0.12, room: 0.16, hp: 280, loop: skanks },
+    {
+      inst: bubbleOrgan,
+      gain: -3.2,
+      pan: 0.54,
+      width: 0.45,
+      verb: 0.2,
+      hp: 130,
+      duck: 1.8,
+      loop: organBubbles,
+    },
+    ...[-0.9, 0.9].map((pan, k) => ({
+      inst: 'powerRhythm',
+      gain: -3.4,
+      pan,
+      transpose: k ? 0.05 : -0.05,
+      verb: 0.06,
+      room: 0.12,
+      hp: 95,
+      duck: 1.8,
+      loop: humanize(guitars, { seed: 63 + k, time: 0.014, vel: 0.07 }),
+    })),
+    { inst: fingerBass, gain: -1.0, verb: 0.03, hp: 32, duck: 3.4, loop: bassLine },
+    // Ska-punk drums + Caribbean congas, timbales & cowbell
+    { inst: 'kick', gain: -1.8, verb: 0, room: 0.08, loop: drum(kickNotes, 65) },
+    { inst: 'stereoSnare', gain: -0.2, pan: 0.04, verb: 0.14, room: 0.36, loop: drum(snareNotes, 66) },
+    { inst: rim, gain: -2.4, pan: 0.14, verb: 0.14, room: 0.34, loop: drum(rimNotes, 67) },
+    {
+      inst: 'hat',
+      gain: -1.4,
+      pan: 0.4,
+      verb: 0.05,
+      room: 0.12,
+      loop: humanize(hatNotes, { seed: 68, time: 0.006, vel: 0.1 }),
+    },
+    { inst: 'openHat', gain: -2.6, pan: -0.36, verb: 0.08, room: 0.12, loop: drum(openHatNotes, 69) },
+    {
+      inst: 'shaker',
+      gain: -4.8,
+      pan: 0.58,
+      verb: 0.08,
+      room: 0.1,
+      loop: humanize(shakerNotes, { seed: 70, time: 0.008, vel: 0.1 }),
+    },
+    { inst: conga, gain: -3.2, pan: -0.58, verb: 0.14, room: 0.3, loop: congaNotes },
+    { inst: timbale, gain: -3.2, pan: 0.52, verb: 0.18, room: 0.34, loop: timbaleNotes },
+    { inst: bell2, gain: -3.8, pan: 0.46, verb: 0.14, room: 0.24, loop: cowbellNotes },
+    { inst: 'stereoCrash', gain: -3.8, width: 1.24, verb: 0.2, room: 0.1, loop: crashNotes },
+    { inst: 'stereoRevCrash', gain: -6.8, width: 1.18, verb: 0.22, loop: swells },
+    { inst: 'stereoRiser', gain: -10.8, width: 1.12, verb: 0.28, loop: risers },
+  ],
 };
