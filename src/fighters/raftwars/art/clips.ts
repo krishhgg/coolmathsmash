@@ -250,28 +250,41 @@ export const GOGGLES_DOWN: Pose = { goggles: { x: 0.1, y: 1.12 } };
  * Run: leaning in with long strides, the ring riding up on every bound, the launcher pumping, and the brother with his
  * goggles down, riding it like a rollercoaster.
  */
-const LEAN: Pose = { body: { rot: 15 }, neck: { rot: -13 } };
-const CONTACT = (pose: Pose): Pose =>
-  mix(LEAN, { body: { y: 1.05, sy: 0.97 }, ring: { y: 0.12 } }, GOGGLES_DOWN, bro(8, 2, -120, 0, 18), pose);
-const BOUND = (pose: Pose): Pose =>
-  mix(
-    LEAN,
-    { body: { y: -0.75, rot: 13, sy: 1.02 }, ring: { y: -0.3 } },
+type Foot = [x: number, lift: number, sole: number];
+/** One moment of the stride: how low they ride, the ring's bounce, the brother, and each sneaker. */
+function stride(
+  low: number,
+  squash: number,
+  bounce: number,
+  rider: Pose,
+  back: Foot,
+  front: Foot,
+  gun: number,
+): Pose {
+  const pose = mix(
+    { body: { y: low, rot: 15, sx: round(2 - squash), sy: squash }, neck: { rot: -13 }, ring: { y: bounce } },
     GOGGLES_DOWN,
-    bro(-4, -8, -150, 0, -12, 0.25),
-    pose,
+    rider,
   );
-const RUN: [Pose, Pose, Pose, Pose] = [
-  step(CONTACT({}), [-2.5, 1.5, 62], [2.7, 0, -12], 6),
-  step(BOUND({}), [2.0, 2.1, 6], [-1.5, 1.5, 62], -2),
-  step(CONTACT({}), [2.9, 0, -12], [-2.4, 1.5, 62], 6),
-  step(BOUND({}), [-1.4, 1.5, 62], [2.1, 2.1, 6], -2),
+  return aim(plant(plant(pose, 'B', ...back), 'F', ...front), gun);
+}
+const RUN: Pose[] = [
+  // A heel lands, takes their weight as the foot passes under them, and the toe pushes off again. Then both feet fly.
+  stride(0.85, 1, 0.1, bro(6, 0, -130, 0, 6), [-2.3, 1.7, 62], [2.35, 0, -14], 2),
+  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [-0.9, 1.9, 48], [0.3, 0, 0], 8),
+  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [1.7, 1.7, 8], [-1.9, 0, 40], 0),
+  stride(-0.15, 1.03, -0.3, bro(-5, -9, -152, 0, -14, 0.25), [2.6, 1.2, -6], [-2.5, 1.2, 62], -4),
+  stride(0.85, 1, 0.1, bro(6, 0, -130, 0, 6), [2.8, 0, -14], [-2.2, 1.7, 62], 2),
+  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [0.8, 0, 0], [-0.8, 1.9, 48], 8),
+  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [-1.6, 0, 40], [1.5, 1.7, 8], 0),
+  stride(-0.15, 1.03, -0.3, bro(-5, -9, -152, 0, -14, 0.25), [-2.4, 1.2, 62], [2.2, 1.2, -6], -4),
 ];
 
-/** A gait loop of four poses: contact, passing, contact and passing on the other leg. */
-function cycle(length: number, poses: [Pose, Pose, Pose, Pose], extra: Partial<AnimClip> = {}): AnimClip {
-  const q = length / 4;
-  return { length, loop: true, keys: poses.map((pose, i) => key(i * q, pose, { ease: 'linear' })), ...extra };
+/** A gait loop: `poses` spread evenly over `length` frames, ending on the first again so every leg swings the short way. */
+function cycle(length: number, poses: Pose[], extra: Partial<AnimClip> = {}): AnimClip {
+  const q = length / poses.length;
+  const keys = [...poses, poses[0]!].map((pose, i) => key(i * q, pose, { ease: 'linear' }));
+  return { length, loop: true, keys, ...extra };
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -596,8 +609,8 @@ export const clips: Record<string, AnimClip> = {
           ease: 'out',
         },
       ),
-      key(4, mix(RUN[1], { fx1: fx(-3.6, -1.1, 0.6) }), { ease: 'linear' }),
-      key(10, mix(RUN[2], { fx1: fx(-4.6, -1.4, 0.2) })),
+      key(4, mix(RUN[3]!, { fx1: fx(-3.6, -1.1, 0.6) }), { ease: 'linear' }),
+      key(10, mix(RUN[4]!, { fx1: fx(-4.6, -1.4, 0.2) })),
     ],
   },
   run: cycle(16, RUN, { swaps: { face: 'faceGrit', ...RACING } }),
