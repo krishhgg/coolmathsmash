@@ -226,10 +226,7 @@ const megaBolt = (k: number): PathShape[] => {
   const wave = [0, 0.14, -0.14][k]!;
   const crackle = (deg: number, r: number): PathShape => {
     const a = ((deg + k * 40) * Math.PI) / 180;
-    const at = (rr: number, off: number): P => [
-      Math.cos(a + off) * rr - 0.2,
-      Math.sin(a + off) * rr,
-    ];
+    const at = (rr: number, off: number): P => [Math.cos(a + off) * rr - 0.2, Math.sin(a + off) * rr];
     return fill(poly([at(r * 0.8, -0.1), at(r * 1.34, 0.02), at(r * 0.8, 0.12)]), 'laser');
   };
   return [

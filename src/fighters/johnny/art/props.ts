@@ -178,8 +178,20 @@ export function magnetShapes(): PathShape[] {
     return modelled(tip, STEEL, INK, { shade: 0.42, light: 0.18, samples: 32 });
   };
   const arc = (points: readonly P[]): PathShape[] => [
-    { d: smooth(points.map(([x, y]): P => [x, y, 0]), false), stroke: { color: 'laser', width: 0.26 } },
-    { d: smooth(points.map(([x, y]): P => [x, y, 0]), false), stroke: { color: 'laserHi', width: 0.11 } },
+    {
+      d: smooth(
+        points.map(([x, y]): P => [x, y, 0]),
+        false,
+      ),
+      stroke: { color: 'laser', width: 0.26 },
+    },
+    {
+      d: smooth(
+        points.map(([x, y]): P => [x, y, 0]),
+        false,
+      ),
+      stroke: { color: 'laserHi', width: 0.11 },
+    },
   ];
   return held([
     glow(4.4, 0, 1.9, 'laser', 0.55),

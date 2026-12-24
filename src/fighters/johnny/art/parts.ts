@@ -33,8 +33,7 @@ const LIMBS: Record<string, Part> = {
   shinFar: shin(FAR),
 };
 const FIST = fist();
-const held = (prop: PathShape[]): Part =>
-  forearm(NEAR, (skin, turn) => [...prop, ...FIST(skin, turn)]);
+const held = (prop: PathShape[]): Part => forearm(NEAR, (skin, turn) => [...prop, ...FIST(skin, turn)]);
 
 /** The name of `symbol` lit for its bone turned `turn` degrees. */
 export const litName = (symbol: string, turn: Turn): string => (turn ? `${symbol}@${turn}` : symbol);

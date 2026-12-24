@@ -81,7 +81,8 @@ function whip(poses: readonly RigPose[], loop: boolean, wind: readonly [number, 
       ? [0, 0]
       : [next.tx - 2 * now.tx + was.tx, next.ty - 2 * now.ty + was.ty];
     const spun = flip ? 0 : wrap(angle(now) - angle(was)) * side;
-    const flutter = 1 + 0.35 * Math.sin((f / (loop ? n : 24)) * 2 * Math.PI * (loop ? Math.max(1, Math.round(n / 12)) : 2));
+    const flutter =
+      1 + 0.35 * Math.sin((f / (loop ? n : 24)) * 2 * Math.PI * (loop ? Math.max(1, Math.round(n / 12)) : 2));
     const blown = (wind[0] * across[0] + wind[1] * across[1]) * 11 * flutter;
     const pull = (accel[0] * across[0] + accel[1] * across[1]) * 9;
     hairV += -0.3 * (hair - blown) - 0.36 * hairV - pull - 0.4 * spun;
@@ -103,9 +104,18 @@ function finishClip(name: string, clip: AnimClip): AnimClip {
   const last = clip.loop && !posed.has(clip.length) ? clip.length - 1 : clip.length;
   const poses = Array.from({ length: last + 1 }, (_, f) =>
     // The last key of a loop that is keyed through to its end: `clipTime` would wrap it to the start.
-    samplePose(clip.loop && f === clip.length ? { ...art, clips: { clip: { ...clip, loop: false } } } : art, 'clip', f, f),
+    samplePose(
+      clip.loop && f === clip.length ? { ...art, clips: { clip: { ...clip, loop: false } } } : art,
+      'clip',
+      f,
+      f,
+    ),
   );
-  const swing = whip(clip.loop && last === clip.length ? poses.slice(0, -1) : poses, !!clip.loop, WIND[name] ?? [0, 0]);
+  const swing = whip(
+    clip.loop && last === clip.length ? poses.slice(0, -1) : poses,
+    !!clip.loop,
+    WIND[name] ?? [0, 0],
+  );
   const turns: Record<string, Turn> = {};
   const keys: Key[] = [];
   let shown = '';
