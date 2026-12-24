@@ -1,5 +1,5 @@
 import { flattenPath } from '../../../render/rig/geometry';
-import { samplePose, type Affine, type RigPose } from '../../../render/rig/sample';
+import { samplePose, worldTransforms, type Affine, type RigPose } from '../../../render/rig/sample';
 import { KEY_LIGHT } from '../../../render/rig/shade';
 import type { AnimClip, BonePose, FighterArt, Key } from '../../../render/rig/types';
 import { BENDS } from './hat';
@@ -130,6 +130,9 @@ const WIND: [RegExp, { feather: number; scarf: number }][] = [
 ];
 const CALM = { feather: 0, scarf: -64 };
 
+/** Turning round squashes him across. Any thinner than this and he would vanish edge-on for a frame. */
+const THINNEST = 0.35;
+
 const LIMBS = ['armB', 'foreB', 'armF', 'foreF', 'thighB', 'shinB', 'thighF', 'shinF'];
 const PALMS = ['palmB', 'palmF'];
 
@@ -164,12 +167,19 @@ function bake(name: string, clip: Grounded): Key[] {
   const poses = Array.from({ length: count }, (_, f) => {
     // A loop's last key is its first again.
     const pose = samplePose(art, 'it', f, f);
+    const { body } = pose.local;
+    if (Math.abs(body!.sx) < THINNEST) {
+      body!.sx = body!.sx < 0 ? -THINNEST : THINNEST;
+      pose.world = worldTransforms(rig, pose.local);
+    }
     const deep = floor ? lowest(pose, floor.decals) : 0;
     lifts[f] = floor?.settle ? deep : Math.max(0, deep);
     for (const bone of CARRIED) pose.world[bone]!.ty -= lifts[f];
     return pose;
   });
   const onFloor = !!floor;
+  /** Whether he faces the other way on the frame after `f`. */
+  const turns = (f: number) => (poses[f + 1]?.local.body!.sx ?? 1) * poses[f]!.local.body!.sx < 0;
 
   // The springs, run round a loop until they repeat themselves.
   const feather: Spring = { at: wind.feather, v: 0 };
@@ -365,7 +375,7 @@ function bake(name: string, clip: Grounded): Key[] {
       frame: f,
       pose,
       // A part about to turn over is held for the frame, so it can't tween through nothing.
-      ease: step || out[f + 1]?.flip ? 'step' : 'linear',
+      ease: step || out[f + 1]?.flip || turns(f) ? 'step' : 'linear',
       ...(nowShown !== shown && { swaps: dressed }),
       ...(nowOrder !== order && over && { z: over }),
     };
