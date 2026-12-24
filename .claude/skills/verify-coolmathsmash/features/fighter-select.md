@@ -5,7 +5,8 @@ Character select presents all 12 playable fighters plus Random, lets each player
 ## Sub-features
 
 - `fighter-grid-12` renders all 12 selectable fighters (`Papa Louie`, `Fireboy`, `Runner`, `Bob the Robber`, `Snail Bob`, `Red Ball`, `The Duck`, `Fluffy`, `Raft Wars Kids`, `Bloxorz Block`, `Johnny Upgrade`, `Wheely`) plus `Random`, with zero locked tiles and no standalone `Watergirl` tile.
-- `fighter-portrait-framing` frames every fighter portrait (all 12 selectable fighters plus `Watergirl`) by its drawn SVG bounds inside a safe card box on character select (2, 3, and 4 player layouts) and results cards, keeping faces, eyes, and mouths clear of name plates, remove buttons, device pills, and costume arrows at 1280x720.
+- `fighter-portrait-framing` frames every fighter portrait (all 12 selectable fighters plus `Watergirl`) by its drawn SVG bounds inside a safe card box on character select (2, 3, and 4 player layouts) and results cards, keeping faces, eyes, and mouths clear of name plates, remove buttons, device pills, and costume arrows at 1280x720. Long fighter names scale down in narrower 4-player cards so every name stays fully visible inside the panel.
+- `fighter-panel-mouse-edit` lets mouse clicks edit any player panel's `Player`/`CPU` toggle, `✕` remove button, device pill, and costume arrows (even after Player 2 joins on Keyboard 2 or a gamepad), while keyboard and gamepad hand cursors stay scoped to their own panel and CPU panels.
 - `fighter-pick-undo` picks a fighter with confirm (`F`/`J`/`A`/click), places a port coin on the tile, and undoes the pick with back (`G`/`K`/`B`) before a second back press returns to the main menu.
 - `fighter-costume-cycle` cycles a fighter's palette swatches with `R`/`T` (P1), `U`/`I` (P2), gamepad `L`/`R`, or the panel prev/next arrows, updating costume-aware panel, HUD, and results portraits (such as Fireboy's flame portrait) while skipping costumes already worn by another slot on the same fighter.
 - `fighter-cpu-token` lets a player click a CPU panel portrait (`[data-key="panel:1:token"]`) and then click any roster tile to assign that fighter to the CPU.
@@ -17,6 +18,7 @@ Character select presents all 12 playable fighters plus Random, lets each player
 - Click a portrait tile or move a hand cursor (`WASD` for P1, `Arrow keys` for P2) and press `F` (P1) or `J` (P2) to pick; press `G` (P1) or `K` (P2) to undo.
 - Press `R` or `T` (P1), `U` or `I` (P2), or click the `‹` and `›` arrows beside the color swatches on a player panel to change costume.
 - Click a CPU panel portrait (`Choose for CPU`), then click a fighter tile to choose that CPU's fighter.
+- Click any player panel's `Player`/`CPU` toggle, `✕` remove button, device pill, or `‹`/`›` costume arrows with the mouse to adjust that slot directly, even when two human players are joined.
 - Pick `Fireboy`, enter any stage, wait for `GO!`, hold `S`, and press `G` to swap to `Watergirl`. Repeat `S + G` after the animation finishes to swap back to `Fireboy`.
 
 ## Driving it with Playwright

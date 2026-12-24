@@ -416,19 +416,28 @@
 }
 
 .css-name {
+  --name-w: 556px;
   position: absolute;
   right: 16px;
   bottom: 58px;
-  max-width: 90%;
+  max-width: calc(100% - 32px);
   font-family: var(--display);
-  font-size: 40px;
+  font-size: min(40px, calc(var(--name-w) / (var(--chars, 1) * 0.62)));
   line-height: 1;
   text-transform: uppercase;
   text-align: right;
   color: #fff;
-  -webkit-text-stroke: 9px var(--ink);
+  -webkit-text-stroke: 0.225em var(--ink);
   paint-order: stroke fill;
   white-space: nowrap;
+}
+
+.css-panels:has(.port-3) .css-name {
+  --name-w: 354px;
+}
+
+.css-panels:has(.port-4) .css-name {
+  --name-w: 270px;
 }
 
 .css-plate {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import '../../fighters/registry';
 import { fighterCostumes, fighterIcon, selectableFighterIds } from '../../session/roster';
+import { cpuSlot, humanSlot } from '../../session/setup';
 import { CPU_SVG, RESET_SVG, SILHOUETTE_SVG } from '../art/icons';
-import { framePortraitSvg, svgDrawnBounds } from './characterSelect';
+import { canEditPanel, framePortraitSvg, svgDrawnBounds } from './characterSelect';
 
 function parseViewBox(markup: string): [number, number, number, number] {
   const m = /viewBox="([^"]+)"/i.exec(markup);
@@ -98,5 +99,33 @@ describe('portrait drawn-bounds framing', () => {
 
     const inlineStyle = `<svg viewBox="0 0 100 100"><rect x="10" y="10" width="20" height="20" style="stroke:#000;stroke-width:8"/></svg>`;
     expect(svgDrawnBounds(inlineStyle)).toBeNull();
+  });
+});
+
+describe('canEditPanel', () => {
+  const slots = [humanSlot('kb1'), humanSlot('kb2'), cpuSlot(5), humanSlot('pad1')];
+
+  it('lets the mouse edit any existing player or CPU panel', () => {
+    expect(canEditPanel(slots, 'mouse', 0)).toBe(true);
+    expect(canEditPanel(slots, 'mouse', 1)).toBe(true);
+    expect(canEditPanel(slots, 'mouse', 2)).toBe(true);
+    expect(canEditPanel(slots, 'mouse', 3)).toBe(true);
+    expect(canEditPanel(slots, 'mouse', -1)).toBe(false);
+    expect(canEditPanel(slots, 'mouse', 4)).toBe(false);
+  });
+
+  it('limits keyboard and gamepad hands to their own panel and CPU panels', () => {
+    expect(canEditPanel(slots, 0, 0)).toBe(true);
+    expect(canEditPanel(slots, 0, 1)).toBe(false);
+    expect(canEditPanel(slots, 0, 2)).toBe(true);
+    expect(canEditPanel(slots, 0, 3)).toBe(false);
+
+    expect(canEditPanel(slots, 1, 0)).toBe(false);
+    expect(canEditPanel(slots, 1, 1)).toBe(true);
+    expect(canEditPanel(slots, 1, 2)).toBe(true);
+    expect(canEditPanel(slots, 1, 3)).toBe(false);
+
+    expect(canEditPanel(slots, -1, 0)).toBe(false);
+    expect(canEditPanel(slots, -1, 2)).toBe(true);
   });
 });

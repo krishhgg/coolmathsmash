@@ -147,6 +147,20 @@ test('every fighter portrait fits clear of names, buttons and costumes in 2, 3 a
         return null;
       });
       expect(issue, `${key} in ${count}P`).toBeNull();
+      const nameClip = await panel.evaluate((p) => {
+        const pr = p.getBoundingClientRect();
+        const name = p.querySelector<HTMLElement>('.css-name')!;
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const tr = range.getBoundingClientRect();
+        const strokeHalf = parseFloat(getComputedStyle(name).webkitTextStrokeWidth) / 2 || 4.5;
+        if (tr.left - strokeHalf < pr.left || tr.right + strokeHalf > pr.right)
+          return `text "${name.textContent}" [${(tr.left - pr.left).toFixed(1)}..${(tr.right - pr.left).toFixed(1)}] clips panel [0..${pr.width.toFixed(1)}]`;
+        if (name.scrollWidth > name.clientWidth + 1)
+          return `text "${name.textContent}" overflows box (${name.scrollWidth} > ${name.clientWidth})`;
+        return null;
+      });
+      expect(nameClip, `${key} name in ${count}P`).toBeNull();
     }
     // Check a CPU panel with a picked fighter and its hovered Choose for CPU hint as well.
     await page.locator('[data-key="panel:1:token"]').click();
@@ -391,4 +405,123 @@ test('a gamepad that presses A joins as P2, ahead of the CPU', async ({ page }) 
   });
   await expect(plates(page)).toHaveText(['P1', 'P2', 'CPU']);
   await expect(page.locator('.css-panel').nth(1)).toContainText('Gamepad 1');
+});
+
+test('mouse edits any player panel while P2 keys still cannot edit P1', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.main-menu')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.css-screen')).toBeVisible();
+
+  // Join P2 on Keyboard 2, and pick fighters for both players so costume arrows show.
+  await page.locator('[data-key="tile:fireboy"]').click();
+  await page.keyboard.press('KeyJ');
+  await expect(plates(page)).toHaveText(['P1', 'P2', 'CPU']);
+  await expect(page.locator('[data-key="panel:1:device"]')).toContainText('Keyboard 2');
+  await page.keyboard.press('KeyJ');
+  await expect(page.locator('.css-panel').nth(1).locator('.css-name')).toHaveText('Papa Louie');
+
+  const activeSwatch = (panelIndex: number) =>
+    page
+      .locator('.css-panel')
+      .nth(panelIndex)
+      .locator('.css-swatch')
+      .evaluateAll((els) => els.findIndex((el) => el.classList.contains('is-on')));
+
+  // Real mouse clicks on P2's costume arrows cycle P2's costume.
+  const p2Swatch0 = await activeSwatch(1);
+  await page.locator('[data-key="panel:1:next"]').click();
+  const p2Swatch1 = await activeSwatch(1);
+  expect(p2Swatch1).not.toBe(p2Swatch0);
+  await page.locator('[data-key="panel:1:prev"]').click();
+  expect(await activeSwatch(1)).toBe(p2Swatch0);
+
+  // Real mouse clicks on P2's device pill cycle P2's device and return to Keyboard 2.
+  await page.locator('[data-key="panel:1:device"]').click();
+  await expect(page.locator('[data-key="panel:1:device"]')).toContainText('Gamepad 1');
+  for (let i = 0; i < 6; i++) {
+    if (((await page.locator('[data-key="panel:1:device"]').textContent()) ?? '').includes('Keyboard 2'))
+      break;
+    await page.locator('[data-key="panel:1:device"]').click();
+  }
+  await expect(page.locator('[data-key="panel:1:device"]')).toContainText('Keyboard 2');
+
+  // P2's own keys still cannot edit P1's panel controls (move P2's hand cursor onto P1's panel and press J).
+  const p1Before = {
+    plates: await plates(page).allTextContents(),
+    device: await page.locator('[data-key="panel:0:device"]').textContent(),
+    swatch: await activeSwatch(0),
+    type: await page.locator('[data-key="panel:0:type"]').textContent(),
+  };
+  // Move P2's hand across P1's panel controls, waiting two animation frames per key so App.tick drains each press.
+  const tick = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    );
+  const hitP1Controls = new Set<string>();
+  for (const key of [
+    'ArrowDown',
+    'ArrowDown',
+    'ArrowDown',
+    'ArrowDown',
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowUp',
+    'ArrowLeft',
+  ]) {
+    await page.keyboard.press(key);
+    await tick();
+    const pointed = await page
+      .locator('.css-panel')
+      .first()
+      .locator('[data-key^="panel:0:"].is-pointed')
+      .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.key!));
+    if (pointed.length > 0) {
+      for (const k of pointed) hitP1Controls.add(k);
+      await page.keyboard.press('KeyJ');
+      await tick();
+    }
+  }
+  expect([...hitP1Controls].sort()).toEqual([
+    'panel:0:device',
+    'panel:0:next',
+    'panel:0:prev',
+    'panel:0:remove',
+    'panel:0:type',
+  ]);
+  expect(await plates(page).allTextContents()).toEqual(p1Before.plates);
+  expect(await page.locator('[data-key="panel:0:device"]').textContent()).toBe(p1Before.device);
+  expect(await activeSwatch(0)).toBe(p1Before.swatch);
+  expect(await page.locator('[data-key="panel:0:type"]').textContent()).toBe(p1Before.type);
+
+  // Real mouse clicks on P2's Player toggle convert P2 to CPU and back to Player.
+  await page.locator('[data-key="panel:1:type"]').click();
+  await expect(plates(page)).toHaveText(['P1', 'CPU', 'CPU']);
+  await page.locator('[data-key="panel:1:type"]').click();
+  await expect(plates(page)).toHaveText(['P1', 'P2', 'CPU']);
+
+  // Real mouse click on P2's X button removes P2.
+  await page.locator('[data-key="panel:1:remove"]').click();
+  await expect(page.locator('.css-panel')).toHaveCount(2);
+  await expect(plates(page)).toHaveText(['P1', 'CPU']);
+
+  // Re-join P2 and confirm P1's panel controls still respond to real mouse clicks too.
+  await page.keyboard.press('KeyJ');
+  await expect(plates(page)).toHaveText(['P1', 'P2', 'CPU']);
+  const p1Swatch0 = await activeSwatch(0);
+  await page.locator('[data-key="panel:0:next"]').click();
+  expect(await activeSwatch(0)).not.toBe(p1Swatch0);
+  await page.locator('[data-key="panel:0:prev"]').click();
+  expect(await activeSwatch(0)).toBe(p1Swatch0);
+  await page.locator('[data-key="panel:0:device"]').click();
+  await expect(page.locator('[data-key="panel:0:device"]')).toContainText('Gamepad 1');
+  await page.locator('[data-key="panel:0:type"]').click();
+  await expect(plates(page)).toHaveText(['P1', 'CPU', 'CPU']);
+  await page.locator('[data-key="panel:0:remove"]').click();
+  await expect(plates(page)).toHaveText(['CPU', 'CPU']);
 });
