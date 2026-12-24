@@ -95,13 +95,17 @@ const ICON: [slot: string, x: number, y: number][] = rig.slots
 
 const PALETTES: Record<string, Palette> = palettes;
 
+/** Whether a shape has no see-through paint, which the match's icon reader would draw solid. */
+const opaque = ({ fill }: PathShape) =>
+  typeof fill !== 'object' || fill.stops.every((s) => (s.alpha ?? 1) === 1);
+
 /** His head for the HUD and stock icons, at rest, in a costume. */
 function iconFor(costume: string): string {
   const symbols: Record<string, ArtSymbol> = {};
   for (const [slot, x, y] of ICON) {
     const swap = costumeSwaps[costume]?.[slot];
     const name = swap === undefined ? rig.slots.find((s) => s.name === slot)!.symbol : swap;
-    if (name) symbols[slot] = shifted(rig.symbols[name] as PathShape[], x, y);
+    if (name) symbols[slot] = shifted((rig.symbols[name] as PathShape[]).filter(opaque), x, y);
   }
   const top = costumeSwaps[costume]?.hat ? 9.3 : 7.2;
   const size = top + CENTRE + 0.4;
