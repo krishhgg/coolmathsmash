@@ -19,6 +19,7 @@ import {
   at,
   ball,
   centreOf,
+  coil,
   key,
   type Aim,
   type Ball,
@@ -31,7 +32,7 @@ import {
  * along the lash's boxes on 29-34; a whiff goes slack and reels in, and he sags. The cinematic: the grabber coils
  * twice round the catch (held 10 units in front, the engine's hold), he rams it with 18 fuzzy bumps, grinds into it
  * with 13 spins of the fur, then unwinds the line, hooks the spiked ball under it and swings it up through the catch
- * on 139, the release, and bounces happily while it reels back in. The caught foe draws its own `grabbed` clip.
+ * on 139, the release, and bounces happily once it is home. The caught foe draws its own `grabbed` clip.
  * Rig points are y down; FRONT is where the coil sits, on a 15-unit foe's middle.
  */
 
@@ -52,13 +53,6 @@ const HOOK_Y = -1.9;
 const lineFrom = (b: Ball, to: Pt, near = 0, lift = 0.6): Aim => {
   const [cx, cy] = centreOf(b);
   return { from: [cx + 1.2, cy - lift], to, near };
-};
-
-/** The grabber coiled short at the ball's centre, pointing `dir` degrees (0 forward, -90 up), `len` long. */
-const coil = (b: Ball, dir: number, len: number): Aim => {
-  const [cx, cy] = centreOf(b);
-  const r = (dir * Math.PI) / 180;
-  return { from: [cx, cy], to: [cx + Math.cos(r) * len, cy + Math.sin(r) * len], near: dir };
 };
 
 /**

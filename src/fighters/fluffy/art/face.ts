@@ -9,7 +9,7 @@ import { TAU, ellipse, fill, pt, rad, spline, stroke, type Pt } from './draw';
 /** Where the face sits on the ball. */
 export const FACE: Pt = [0.5, -1.05];
 
-export interface Eye {
+interface Eye {
   at: Pt;
   rx: number;
   ry: number;
@@ -240,7 +240,7 @@ export function squeezed(eye: Eye): PathShape[] {
 }
 
 /** The middle of his mouth, on the bib under his eyes. */
-export const MOUTH: Pt = [0.15, 3.3];
+const MOUTH: Pt = [0.15, 3.3];
 const M = (x: number, y: number): Pt => [MOUTH[0] + x, MOUTH[1] + y];
 const path = (points: Pt[], close = true) => spline(points, close);
 

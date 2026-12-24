@@ -27,11 +27,12 @@ import {
   YELL,
   at,
   ball,
-  centreOf,
+  coil,
   key,
   type Aim,
   type Ball,
   type Pt,
+  type Swaps,
 } from './poses';
 import { CENTRE, OVER_FACE } from './rig';
 
@@ -50,13 +51,6 @@ function along(near: Pt, far: Pt, back = 6, turn = 0): Aim {
   const ux = (far[0] - near[0]) / len;
   const uy = (far[1] - near[1]) / len;
   return { from: [near[0] - ux * back, near[1] - uy * back], to: far, near: turn };
-}
-
-/** The grabber held short at the ball's centre, pointing at `dir` degrees, `len` units long (coiled, ready). */
-function coil(b: Ball, dir: number, len: number): Aim {
-  const [cx, cy] = centreOf(b);
-  const r = (dir * Math.PI) / 180;
-  return { from: [cx, cy], to: [cx + Math.cos(r) * len, cy + Math.sin(r) * len], near: dir };
 }
 
 /** A pose with the grabber aimed: the ball's own fields plus the aim. */
@@ -190,17 +184,25 @@ function throwClip(o: {
   path: [number, Ball, Aim][];
   /** Swaps on the release frame and the two after it. */
   cast: Key['swaps'];
+  /** The frames his feet show on, from the first up to the second. */
+  feet?: [number, number];
 }): AnimClip {
+  const worn = (f: number, swaps: Key['swaps']) => ({
+    ...swaps,
+    ...(o.feet && f >= o.feet[0] && f < o.feet[1] && FEET),
+  });
+  const after = o.release + 3;
   const keys = [
     key(0, ball(with_(STAND, HOLD)), { ease: 'out', swaps: { ...EFFORT, ...CLAMP } }),
     ...o.path.map(([f, b, a]) =>
       key(f, ball(with_(b, a)), {
         ease: 'inOut',
-        swaps: f < o.release ? { ...EFFORT, ...CLAMP } : { ...HAPPY, ...WHIP, tip: 'tipOpen' },
+        ...(f < o.release && { swaps: worn(f, { ...EFFORT, ...CLAMP }) }),
+        ...(f >= after && { swaps: worn(f, { ...HAPPY, ...WHIP, tip: 'tipOpen' }) }),
       }),
     ),
-    key(o.release, undefined, { swaps: { ...YELL, ...OPEN, ...o.cast } }),
-    key(o.release + 3, undefined, { swaps: { ...HAPPY, ...WHIP, tip: 'tipOpen' } }),
+    key(o.release, undefined, { swaps: worn(o.release, { ...YELL, ...OPEN, ...o.cast }) }),
+    key(after, undefined, { swaps: worn(after, { ...HAPPY, ...WHIP, tip: 'tipOpen' }) }),
     key(o.length - 7, ball(with_({ sx: 1.05, sy: 0.96 }, coil(STAND, -30, 3))), {
       ease: 'out',
       swaps: { ...HAPPY, ...GRAB },
@@ -220,14 +222,82 @@ function throwClip(o: {
 /** An arc smear about the ball's middle that ends at a claw `r` units out; `turn` lines its end up with the claw. */
 const swing = (r: number, turn = 0) => at(0, -CENTRE, r / 16, turn);
 
+/** What he does with the grabber and his body while a smash charges, which its clip passes through on the charge frame. */
+interface Charge {
+  ball: Ball;
+  line: Aim;
+  swaps: Swaps;
+}
+
+const HOLD_BACK: Charge = {
+  ball: {
+    x: -2.4,
+    y: -0.3,
+    sx: 0.8,
+    sy: 1.02,
+    puff: 0.96,
+    tilt: -15,
+    look: [0.55, 0.1],
+    footB: [-3.4, 0],
+    footF: [2.2, 0],
+  },
+  line: { from: P(-2, 5.5), to: P(-10.5, 5.5), near: -180 },
+  swaps: { ...EFFORT, ...GRAB, ...FLAT_FUR, ...FEET },
+};
+const HOLD_LOW: Charge = {
+  ball: { ...SQUAT, sx: 1.34, sy: 0.68, look: [0.4, -0.4], footB: [-3, 0], footF: [2.6, 0], hair: -14 },
+  line: coil({ sx: 1.34, sy: 0.68 }, 8, 8.4),
+  swaps: { ...EFFORT, ...SPIN, ...PUFF, ...FEET },
+};
+const HOLD_FLAT: Charge = {
+  ball: { sx: 1.36, sy: 0.68, look: [0.4, 0.3], face: { y: 0.3 }, hair: 16 },
+  line: coil({ sx: 1.36, sy: 0.68 }, 175, 8.6),
+  swaps: { ...EFFORT, grabLine: 'line', tip: 'tipSpin', ...PUFF },
+};
+
+/** Frames a smash can charge for (SMASH_CHARGE_FRAMES in src/sim/actions/charge.ts). */
+const CHARGE_FRAMES = 60;
+
+/**
+ * A smash held on its charge, one frame for each frame charged: he strains and trembles harder as it builds, in a halo of
+ * glowing fur that grows with it, and breaks into a sweat half way.
+ */
+function charging({ ball: b, line, swaps }: Charge): AnimClip {
+  const drawn = { ...swaps, fxBack: 'aura' };
+  return {
+    length: CHARGE_FRAMES,
+    keys: Array.from({ length: CHARGE_FRAMES / 2 + 1 }, (_, i) => {
+      const build = (i * 2) / CHARGE_FRAMES;
+      const side = i ? (i % 2 ? 1 : -1) * (0.3 + 0.7 * build) : 0;
+      const shaken: Ball = {
+        ...b,
+        x: (b.x ?? 0) + side * 0.24,
+        sy: (b.sy ?? 1) * (1 - 0.04 * build),
+        puff: (b.puff ?? 1) * (1 + 0.05 * build),
+        hair: (b.hair ?? 0) + side * 9,
+      };
+      const [tx, ty] = line.to;
+      const held: Aim = { ...line, to: [tx, ty + side * 0.2] };
+      // The halo stands on the floor and is as squat as he is.
+      const wide = 0.62 + 0.28 * build;
+      const tall = wide * (0.15 + 0.65 * (b.sy ?? 1));
+      const glow = { x: shaken.x, y: -9.7 * tall, sx: wide, sy: tall };
+      return key(i * 2, ball(with_({ ...shaken, fx3: glow }, held)), {
+        ease: 'linear',
+        ...(i === 0 && { swaps: drawn }),
+        ...(build === 0.5 && { swaps: { ...drawn, sweat: 'sweat' } }),
+      });
+    }),
+  };
+}
+
 export const ATTACKS: Record<string, AnimClip> = {
   /** Fuzz Bump: a straight jab out of the fur (hits 3-4). */
   jab: {
     length: 19,
     active: [[3, 4]],
-    swaps: FOCUS,
     keys: [
-      key(0, ball({ ...STAND, pawB: [2, -5], fx3: at(6.5, -5.6, 0.8) }), { ease: 'out' }),
+      key(0, ball({ ...STAND, pawB: [2, -5], fx3: at(6.5, -5.6, 0.8) }), { ease: 'out', swaps: FOCUS }),
       key(
         2,
         ball({
@@ -288,9 +358,11 @@ export const ATTACKS: Record<string, AnimClip> = {
   jab2: {
     length: 20,
     active: [[3, 4]],
-    swaps: FOCUS,
     keys: [
-      key(0, ball({ x: 0.4, pawB: [3, -5], pawF: [2.2, -2.6], fx3: at(6.8, -4.6, 1) }), { ease: 'out' }),
+      key(0, ball({ x: 0.4, pawB: [3, -5], pawF: [2.2, -2.6], fx3: at(6.8, -4.6, 1) }), {
+        ease: 'out',
+        swaps: FOCUS,
+      }),
       key(
         2,
         ball({
@@ -588,29 +660,10 @@ export const ATTACKS: Record<string, AnimClip> = {
           swaps: { ...FIERCE, ...GRAB, ...FLAT_FUR, ...FEET },
         },
       ),
-      key(
-        13,
-        ball(
-          with_(
-            {
-              x: -2.4,
-              y: -0.3,
-              sx: 0.8,
-              sy: 1.02,
-              puff: 0.96,
-              tilt: -15,
-              look: [0.55, 0.1],
-              footB: [-3.4, 0],
-              footF: [2.2, 0],
-            },
-            { from: P(-2, 5.5), to: P(-10.5, 5.5), near: -180 },
-          ),
-        ),
-        {
-          ease: 'in',
-          swaps: { ...EFFORT, ...GRAB, ...FLAT_FUR, ...FEET },
-        },
-      ),
+      key(13, ball(with_(HOLD_BACK.ball, HOLD_BACK.line)), {
+        ease: 'in',
+        swaps: HOLD_BACK.swaps,
+      }),
       key(
         14,
         ball(
@@ -721,6 +774,7 @@ export const ATTACKS: Record<string, AnimClip> = {
       key(61, ball(STAND)),
     ],
   },
+  fsmashCharge: charging(HOLD_BACK),
   /** Spike Arc (charge on 8, hits 13-14 in front, 15-16 overhead, 17-18 behind): the claw swung over his head. */
   usmash: {
     length: 49,
@@ -732,19 +786,10 @@ export const ATTACKS: Record<string, AnimClip> = {
     swaps: EFFORT,
     keys: [
       key(0, ball(STAND), { ease: 'out', swaps: FOCUS }),
-      key(
-        8,
-        ball(
-          with_(
-            { ...SQUAT, sx: 1.34, sy: 0.68, look: [0.4, -0.4], footB: [-3, 0], footF: [2.6, 0], hair: -14 },
-            coil({ sx: 1.34, sy: 0.68 }, 8, 8.4),
-          ),
-        ),
-        {
-          ease: 'inOut',
-          swaps: { ...EFFORT, ...SPIN, ...PUFF, ...FEET },
-        },
-      ),
+      key(8, ball(with_(HOLD_LOW.ball, HOLD_LOW.line)), {
+        ease: 'inOut',
+        swaps: HOLD_LOW.swaps,
+      }),
       key(
         12,
         ball(
@@ -907,6 +952,7 @@ export const ATTACKS: Record<string, AnimClip> = {
       key(49, ball(STAND)),
     ],
   },
+  usmashCharge: charging(HOLD_LOW),
   /** Tail Twister (charge on 6, hits 10-11 in front, 15-16 behind): the claw spun round him along the floor. */
   dsmash: {
     length: 51,
@@ -914,25 +960,18 @@ export const ATTACKS: Record<string, AnimClip> = {
       [10, 11],
       [15, 16],
     ],
-    swaps: { ...EFFORT, grabLine: 'line', tip: 'tip' },
     keys: [
       key(0, ball(STAND), { ease: 'out', swaps: EFFORT }),
       // Coiled short while it turns to point behind him, then let out.
-      key(3, ball(with_({ sx: 1.2, sy: 0.82 }, coil({ sx: 1.2, sy: 0.82 }, 175, 1))), { ease: 'inOut' }),
-      key(
-        6,
-        ball(
-          with_(
-            { sx: 1.36, sy: 0.68, look: [0.4, 0.3], face: { y: 0.3 }, hair: 16 },
-            coil({ sx: 1.36, sy: 0.68 }, 175, 8.6),
-          ),
-        ),
-        {
-          ease: 'inOut',
-          swaps: { ...EFFORT, grabLine: 'line', tip: 'tipSpin', ...PUFF },
-        },
-      ),
-      // Round the front: drawn in by the turn, short and over the ball, as it passes behind him on 13.
+      key(3, ball(with_({ sx: 1.2, sy: 0.82 }, coil({ sx: 1.2, sy: 0.82 }, 175, 1))), {
+        ease: 'inOut',
+        swaps: { ...EFFORT, grabLine: 'line', tip: 'tip' },
+      }),
+      key(6, ball(with_(HOLD_FLAT.ball, HOLD_FLAT.line)), {
+        ease: 'inOut',
+        swaps: HOLD_FLAT.swaps,
+      }),
+      // Drawn in short as he turns, then over the ball as it passes in front of him, here and again on 13.
       key(7, ball(with_({ sx: 1.28, sy: 0.74 }, coil({ sx: 1.28, sy: 0.74 }, 175, 1.2))), { ease: 'linear' }),
       key(
         8,
@@ -1067,6 +1106,7 @@ export const ATTACKS: Record<string, AnimClip> = {
       key(51, ball(STAND)),
     ],
   },
+  dsmashCharge: charging(HOLD_FLAT),
   /** Getup attack (17-18 in front, 25-26 behind; intangible to 26): from lying flat, the claw spun both ways. */
   getupAttack: {
     length: 45,
@@ -1074,7 +1114,6 @@ export const ATTACKS: Record<string, AnimClip> = {
       [17, 18],
       [25, 26],
     ],
-    swaps: { ...FIERCE, ...FLAT_FUR },
     keys: [
       key(0, ball({ sx: 1.42, sy: 0.56, face: { y: 0.75 } }), {
         ease: 'inOut',
@@ -1085,7 +1124,7 @@ export const ATTACKS: Record<string, AnimClip> = {
         ball(with_({ sx: 1.24, sy: 0.74, face: { y: 0.35 } }, coil({ sx: 1.24, sy: 0.74 }, 170, 6.5))),
         {
           ease: 'in',
-          swaps: { ...EFFORT, grabLine: 'line', tip: 'tip' },
+          swaps: { ...EFFORT, ...FLAT_FUR, grabLine: 'line', tip: 'tip' },
         },
       ),
       // Round the front as on 21: drawn in short, then over the ball as it passes.
@@ -1138,6 +1177,18 @@ export const ATTACKS: Record<string, AnimClip> = {
         {
           ease: 'step',
           z: { grabLine: OVER_FACE, tip: OVER_FACE + 0.1 },
+        },
+      ),
+      key(
+        22,
+        ball(
+          with_(
+            { sx: 1.16, sy: 0.84, tilt: -3, face: { x: -0.9, sx: -0.62 } },
+            { from: P(0, 3), to: P(-2.4, 2.8), near: 180 },
+          ),
+        ),
+        {
+          ease: 'linear',
         },
       ),
       key(
@@ -1544,8 +1595,9 @@ export const ATTACKS: Record<string, AnimClip> = {
     active: [[1, 1]],
     swaps: { ...EFFORT, ...GRAB, ...FEET },
     keys: [
+      // The engine starts a pummel on frame 1 and holds it there through the hitlag, so the squeeze is on 1.
       key(
-        0,
+        1,
         ball(
           with_(
             { x: 0.4, sx: 1.22, sy: 0.84, tilt: 4, look: [0.5, 0.1], ...DUG },
@@ -1609,9 +1661,10 @@ export const ATTACKS: Record<string, AnimClip> = {
   dthrow: throwClip({
     length: 43,
     release: 22,
-    cast: { ...PUFF, ...FEET },
+    cast: PUFF,
+    feet: [8, 34],
     path: [
-      [8, { sx: 1.34, sy: 0.68, face: { y: 0.3 } }, HOLD],
+      [8, { sx: 1.34, sy: 0.68, face: { y: 0.3 }, footB: [-3, 0], footF: [2.6, 0] }, HOLD],
       [
         15,
         {
@@ -1653,7 +1706,7 @@ export const ATTACKS: Record<string, AnimClip> = {
         },
         { from: P(4, 10), to: P(6, 8) },
       ],
-      [34, { sx: 1.26, sy: 0.78, face: { y: 0.2 } }, coil(STAND, -10, 3)],
+      [34, { sx: 1.26, sy: 0.78, face: { y: 0.2 }, footB: [-2.6, 0], footF: [2.4, 0] }, coil(STAND, -10, 3)],
     ],
   }),
 };

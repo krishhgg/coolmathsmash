@@ -40,7 +40,7 @@ const STAND: Ball = {};
  */
 export const TARGET: Pt = [22, -19];
 
-/** A ball held along `deg`, for a paw that points or pulls that way: `r` units from the ball's middle. */
+/** Where a paw goes to point or pull along `deg`: `r` units from (0, `cy`), about the ball's middle. */
 const reach = (deg: number, r: number, cy = -5.2): [number, number, number] => {
   const a = (deg * Math.PI) / 180;
   return [Math.cos(a) * r, cy + Math.sin(a) * r, deg];
@@ -159,17 +159,19 @@ export const SPECIALS: Record<string, AnimClip> = {
           swaps: { ...SHOCK, pawB: 'pawFist', ...FEET },
         },
       ),
+      // Off his feet, clear of the floor even when the line missed.
       key(
         28,
         ball({
+          y: -2.1,
           float: true,
           sx: 1.2,
           sy: 0.83,
           tilt: -40,
           look: [0.5, -0.5],
-          pawB: reach(-39, 6.9),
-          footB: [-5.0, -1.9, 38],
-          footF: [-2.6, -1.2, 38],
+          pawB: reach(-39, 6.9, -6.9),
+          footB: [-5.0, -4.0, 38],
+          footF: [-2.6, -3.3, 38],
         }),
         {
           ease: 'linear',
@@ -179,14 +181,15 @@ export const SPECIALS: Record<string, AnimClip> = {
       key(
         40,
         ball({
+          y: -2.1,
           float: true,
           sx: 1.22,
           sy: 0.81,
           tilt: -40,
           look: [0.5, -0.5],
-          pawB: reach(-39, 6.9),
-          footB: [-5.0, -1.9, 38],
-          footF: [-2.6, -1.2, 38],
+          pawB: reach(-39, 6.9, -6.9),
+          footB: [-5.0, -4.0, 38],
+          footF: [-2.6, -3.3, 38],
         }),
         {
           ease: 'inOut',

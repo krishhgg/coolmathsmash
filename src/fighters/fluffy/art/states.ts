@@ -290,9 +290,8 @@ export const STATES: Record<string, AnimClip> = {
   /** Flops into a puddle of fur and lets it pass over him. */
   spotDodge: {
     length: 25,
-    swaps: BLINK,
     keys: [
-      key(0, ball(STAND), { ease: 'out' }),
+      key(0, ball(STAND), { ease: 'out', swaps: BLINK }),
       key(3, ball({ sx: 1.55, sy: 0.46, face: { y: 1.1 }, hair: 22 }), {
         ease: 'inOut',
         swaps: { ...TUCK, ...FLAT_FUR },
@@ -479,6 +478,7 @@ export const STATES: Record<string, AnimClip> = {
   },
   ledgeAttack: {
     length: 55,
+    active: [[24, 26]],
     swaps: { ...EFFORT, ...CLAMP },
     keys: [
       key(0, hang(0), { ease: 'in' }),
@@ -492,7 +492,7 @@ export const STATES: Record<string, AnimClip> = {
         },
       ),
       key(
-        16,
+        18,
         ball({
           grab: { from: [-1, -5], to: [-6, -9], near: -150 },
           x: -0.8,
@@ -507,10 +507,11 @@ export const STATES: Record<string, AnimClip> = {
         },
       ),
       key(
-        22,
+        24,
         ball({
           grab: { from: [2, -5], to: [16, -5] },
           x: 1.6,
+          y: -0.3,
           sx: 1.2,
           sy: 0.85,
           tilt: 11,
@@ -524,10 +525,11 @@ export const STATES: Record<string, AnimClip> = {
         },
       ),
       key(
-        25,
+        27,
         ball({
           grab: { from: [2, -5], to: [16, -5] },
           x: 1.5,
+          y: -0.3,
           sx: 1.14,
           sy: 0.9,
           tilt: 10,
@@ -653,7 +655,7 @@ export const STATES: Record<string, AnimClip> = {
       key(20, ball({ float: true, tilt: -2, pawB: [5.0, -6.0, -14], pawF: [4.7, -2.8, 12], hair: 10 })),
     ],
   },
-  /** Head over heels, limbs out, eyes watering. */
+  /** Head over heels in a ball of puffed-up fur, eyes watering. */
   tumble: {
     length: 32,
     loop: true,
@@ -882,7 +884,6 @@ export const STATES: Record<string, AnimClip> = {
   /** Tosses a peppermint up, can't take his eyes off it, and catches it for a hug. */
   taunt: {
     length: 60,
-    swaps: { ...DELIGHT, prop: 'candy', ...PALMS },
     keys: [
       key(0, ball({ pawB: [3.4, -4.0, -30], pawF: [2.0, -3.0, -30], fx1: at(3.6, -5.4, 0.2) }), {
         ease: 'out',

@@ -1,35 +1,18 @@
 import { symbolsToSvg } from '../../../render/rig/svg';
-import type { AnimClip, ArtSymbol, FighterArt, Paint, Palette, PathShape } from '../../../render/rig/types';
+import type { AnimClip, ArtSymbol, FighterArt, Palette, PathShape } from '../../../render/rig/types';
 import { ATTACKS } from './attacks';
 import { LOCOMOTION } from './clips';
+import { moved } from './draw';
 import { FINAL_SMASH } from './finalSmash';
 import { flatClaw } from './grabber';
 import { palettes } from './palettes';
-import { clearing, fitCord, onFloor, trail, turnFace } from './poses';
+import { fitCord, onFloor, trail, turnFace } from './poses';
 import { CENTRE, rig } from './rig';
 import { SPECIALS, TARGET } from './specials';
 import { LEDGE_GRIP, STATES } from './states';
 
 /** Where the line leaves him in the lab: TETHER.handHeight of his 11-unit height, as tetherOrigin puts it. */
 const HAND = 6.6;
-
-/** `shapes` moved by (dx, dy). */
-function shifted(shapes: PathShape[], dx: number, dy: number): PathShape[] {
-  const paint = (p: Paint): Paint =>
-    typeof p === 'string'
-      ? p
-      : p.type === 'radial'
-        ? { ...p, cx: p.cx + dx, cy: p.cy + dy }
-        : { ...p, x0: p.x0 + dx, y0: p.y0 + dy, x1: p.x1 + dx, y1: p.y1 + dy };
-  return shapes.map((s) => ({
-    ...s,
-    d: s.d.replace(
-      /(-?[\d.]+) (-?[\d.]+)/g,
-      (_, x: string, y: string) => `${+(Number(x) + dx).toFixed(3)} ${+(Number(y) + dy).toFixed(3)}`,
-    ),
-    ...(s.fill !== undefined && { fill: paint(s.fill) }),
-  }));
-}
 
 /** Clips in the air or on a ledge, which have no floor under them. */
 const AIRBORNE = new Set(
@@ -43,7 +26,7 @@ const AIRBORNE = new Set(
 const clips: Record<string, AnimClip> = Object.fromEntries(
   Object.entries({ ...LOCOMOTION, ...ATTACKS, ...STATES, ...SPECIALS, ...FINAL_SMASH }).map(
     ([name, clip]) => {
-      const drawn = trail(turnFace(fitCord(clearing(clip))));
+      const drawn = turnFace(trail(fitCord(clip)));
       // Fuzz Frenzy's swell lifts its halo with him.
       return [
         name,
@@ -106,7 +89,7 @@ function iconFor(costume: string): string {
   for (const [slot, x, y] of ICON) {
     const swap = costumeSwaps[costume]?.[slot];
     const name = swap === undefined ? rig.slots.find((s) => s.name === slot)!.symbol : swap;
-    if (name) symbols[slot] = shifted((rig.symbols[name] as PathShape[]).filter(opaque), x, y);
+    if (name) symbols[slot] = moved((rig.symbols[name] as PathShape[]).filter(opaque), [x, y]);
   }
   const top = costumeSwaps[costume]?.hat ? 9.3 : 7.2;
   const size = top + CENTRE + 0.4;
