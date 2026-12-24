@@ -206,8 +206,8 @@ const PUFFS: readonly (readonly ['front' | 'back', number, number, number, numbe
   ['back', 5.4, -2.4, 7, 0.2, 2],
 ];
 
-/** Steam where fire meets water, rolling out fast, then hanging and thinning away. */
-function steam(t: number, back: boolean): PathShape[] {
+/** Steam where fire meets water, `t` frames after the burst: it rolls out fast, then hangs and thins away. */
+function rolling(t: number, back: boolean): PathShape[] {
   const out = 1 - Math.exp(-0.3 * t);
   const blobs = PUFFS.filter(([side]) => (side === 'back') === back).flatMap(
     ([, x0, y0, dx, dy, size], i) => {
@@ -229,6 +229,12 @@ function steam(t: number, back: boolean): PathShape[] {
     ...fill('waterSteam', ...low.map(([x, y, r]) => circle(x - r * 0.08, y - r * 0.1, r * 0.92))),
   ];
 }
+
+/** The steam behind the figure and in front of it, on each frame of the burst. Both twins' bursts use these. */
+const STEAM = new Map(
+  BURST.map((frame) => [frame - SWITCH, [rolling(frame - SWITCH, true), rolling(frame - SWITCH, false)]]),
+);
+const steam = (t: number, back: boolean): PathShape[] => STEAM.get(t)![back ? 0 : 1]!;
 
 /** Half of the ring the burst throws out round the figure, seen from a little above. */
 function shock(t: number, [edge, middle]: [ColorRef, ColorRef], back: boolean): PathShape[] {

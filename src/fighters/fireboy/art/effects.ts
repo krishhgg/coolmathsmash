@@ -11,7 +11,13 @@ export type Pt = readonly [number, number];
 export type OutlinePt = readonly [number, number, 'tip'?];
 
 export const TAU = Math.PI * 2;
-export const num = (v: number) => String(Math.round(v * 100) / 100);
+/** Every number written so far, by its hundredths. The effects write over 100,000 on import, few of them different. */
+const WRITTEN: string[] = new Array<string>(12_001).fill('');
+/** `v` to two decimals. */
+export function num(v: number): string {
+  const n = Math.round(v * 100);
+  return n < -6000 || n > 6000 ? String(n / 100) : (WRITTEN[n + 6000] ||= String(n / 100));
+}
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 export const smoothstep = (t: number) => clamp01(t) ** 2 * (3 - 2 * clamp01(t));
@@ -19,16 +25,27 @@ export const smoothstep = (t: number) => clamp01(t) ** 2 * (3 - 2 * clamp01(t));
 /** A closed curve through `pts`, bending smoothly at every point but its tips. */
 export function closed(pts: readonly OutlinePt[]): string {
   const m = pts.length;
-  const at = (i: number) => pts[((i % m) + m) % m]!;
-  let d = `M${num(at(0)[0])} ${num(at(0)[1])}`;
+  let [a, b, c] = [pts[m - 1]!, pts[0]!, pts[1 % m]!];
+  // Joined at the end: adding to a string makes a chain of small ones, which took a third of the time here.
+  const d = ['M', num(b[0]), ' ', num(b[1])];
   for (let i = 0; i < m; i++) {
-    const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const e = pts[(i + 2) % m]!;
     // At a tip the curve leaves straight for the next point instead of rounding the corner.
-    const [bx, by] = b[2] ? [c[0] - b[0], c[1] - b[1]] : [(c[0] - a[0]) / 2, (c[1] - a[1]) / 2];
-    const [cx, cy] = c[2] ? [c[0] - b[0], c[1] - b[1]] : [(e[0] - b[0]) / 2, (e[1] - b[1]) / 2];
-    d += `C${num(b[0] + bx / 3)} ${num(b[1] + by / 3)} ${num(c[0] - cx / 3)} ${num(c[1] - cy / 3)} ${num(c[0])} ${num(c[1])}`;
+    const from = b[2] ? b : a;
+    const to = c[2] ? c : e;
+    const k = b[2] ? 3 : 6;
+    const l = c[2] ? 3 : 6;
+    const ux = num(b[0] + (c[0] - from[0]) / k);
+    const uy = num(b[1] + (c[1] - from[1]) / k);
+    const vx = num(c[0] - (to[0] - b[0]) / l);
+    const vy = num(c[1] - (to[1] - b[1]) / l);
+    d.push(`C${ux} ${uy} ${vx} ${vy} ${num(c[0])} ${num(c[1])}`);
+    a = b;
+    b = c;
+    c = e;
   }
-  return `${d}Z`;
+  d.push('Z');
+  return d.join('');
 }
 
 /** A strip along `spine`, `widths[i]` to each side of point i. An end is pointed where its width is 0, else round. */
