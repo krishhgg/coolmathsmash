@@ -1,8 +1,8 @@
 import { reach, type Pose } from '../../../render/rig/author';
 import { flattenPath } from '../../../render/rig/geometry';
 import { between as blend, floorContact } from '../../../render/rig/keys';
-import { worldTransforms, type BoneTransform } from '../../../render/rig/sample';
-import type { AnimClip, Key } from '../../../render/rig/types';
+import { worldTransforms, type Affine, type BoneTransform } from '../../../render/rig/sample';
+import type { AnimClip, Key, Rig } from '../../../render/rig/types';
 import { FOOT, HAND, rig } from './rig';
 
 /**
@@ -30,9 +30,28 @@ export function mix(...poses: Pose[]): Pose {
   return out;
 }
 
-function locals(pose: Pose): Record<string, BoneTransform> {
+const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+
+/** Every bone of two poses mixed by `k` (0 = a, 1 = b), the way the sampler tweens them. */
+export function lerpPose(a: Pose, b: Pose, k: number): Pose {
+  const out: Pose = {};
+  for (const bone of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const p = a[bone] ?? {};
+    const q = b[bone] ?? {};
+    out[bone] = {
+      x: lerp(p.x ?? 0, q.x ?? 0, k),
+      y: lerp(p.y ?? 0, q.y ?? 0, k),
+      rot: lerp(p.rot ?? 0, q.rot ?? 0, k),
+      sx: lerp(p.sx ?? 1, q.sx ?? 1, k),
+      sy: lerp(p.sy ?? 1, q.sy ?? 1, k),
+    };
+  }
+  return out;
+}
+
+function locals(pose: Pose, bones = rig.bones): Record<string, BoneTransform> {
   const out: Record<string, BoneTransform> = {};
-  for (const bone of rig.bones) {
+  for (const bone of bones) {
     const p = pose[bone.name] ?? {};
     out[bone.name] = {
       x: bone.x + (p.x ?? 0),
@@ -45,29 +64,40 @@ function locals(pose: Pose): Record<string, BoneTransform> {
   return out;
 }
 
+/** For each bone, a rig of just it and the bones it hangs from, the outermost first: all that places it. */
+const chains: Record<string, Rig> = {};
+for (const bone of rig.bones)
+  chains[bone.name] = { ...rig, bones: [...(bone.parent ? chains[bone.parent]!.bones : []), bone] };
+
+/** A bone's rig-space matrix for this pose. */
+function worldOf(pose: Pose, bone: string): Affine {
+  const chain = chains[bone]!;
+  return worldTransforms(chain, locals(pose, chain.bones))[bone]!;
+}
+
 /** Where a bone's point (bone space) lands in rig space for this pose. */
 export function pointOf(pose: Pose, bone: string, x = 0, y = 0): [number, number] {
-  const m = worldTransforms(rig, locals(pose))[bone]!;
+  const m = worldOf(pose, bone);
   return [m.a * x + m.c * y + m.tx, m.b * x + m.d * y + m.ty];
 }
 
 /** A bone's direction in rig space, in degrees (0 = its +y axis pointing straight down). */
 function worldRot(pose: Pose, bone: string): number {
-  const m = worldTransforms(rig, locals(pose))[bone]!;
+  const m = worldOf(pose, bone);
   return Math.atan2(m.b, m.a) * DEG;
 }
 
 /** Plants the ankles at rig points (the sole is 1 unit below the ankle) with the shoes flat. Knees bend forwards. */
 export function feet(pose: Pose, back: Pt, front: Pt): Pose {
-  const p = reach(rig, pose, 'thighB', 'shinB', FOOT, back, 1);
-  return aim(aim(reach(rig, p, 'thighF', 'shinF', FOOT, front, 1), 'footB', 0), 'footF', 0);
+  const p = reach(chains.shinB!, pose, 'thighB', 'shinB', FOOT, back, 1);
+  return aim(aim(reach(chains.shinF!, p, 'thighF', 'shinF', FOOT, front, 1), 'footB', 0), 'footF', 0);
 }
 
 /** Puts the wrists on rig points (null leaves an arm alone); `bend` -1 drops the elbows. */
 export function hands(pose: Pose, back: Pt | null, front: Pt | null, bend: 1 | -1 = -1): Pose {
   let p = pose;
-  if (back) p = reach(rig, p, 'armB', 'foreB', HAND, back, bend);
-  if (front) p = reach(rig, p, 'armF', 'foreF', HAND, front, bend);
+  if (back) p = reach(chains.foreB!, p, 'armB', 'foreB', HAND, back, bend);
+  if (front) p = reach(chains.foreF!, p, 'armF', 'foreF', HAND, front, bend);
   return p;
 }
 
@@ -76,9 +106,8 @@ export function hands(pose: Pose, back: Pt | null, front: Pt | null, bend: 1 | -
  * 180 straight up. Use it to aim the paddle, the hands and the feet whatever the arm is doing.
  */
 export function aim(pose: Pose, bone: string, deg: number): Pose {
-  const parent = rig.bones.find((b) => b.name === bone)!.parent!;
-  const rest = rig.bones.find((b) => b.name === bone)!.rot ?? 0;
-  const rot = deg - worldRot(pose, parent) - rest;
+  const { parent, rot: rest = 0 } = chains[bone]!.bones.at(-1)!;
+  const rot = deg - worldRot(pose, parent!) - rest;
   return mix(pose, { [bone]: { rot: ((rot + 540) % 360) - 180 } });
 }
 
@@ -110,7 +139,7 @@ export function tuckApron(pose: Pose, symbols: Record<string, string | null>): P
   if (!Array.isArray(shapes)) return pose;
   let p = pose;
   for (let i = 0; i < 3; i++) {
-    const m = worldTransforms(rig, locals(p)).apron!;
+    const m = worldOf(p, 'apron');
     let [hem, depth] = [-Infinity, 0];
     for (const shape of shapes)
       for (const pts of flattenPath(shape.d, 4))
