@@ -62,7 +62,9 @@ const paintOf = (path: Locator) =>
     const fill = p.getAttribute('fill')!;
     const id = /^url\(#(.+)\)$/.exec(fill)?.[1];
     if (!id) return fill;
-    return [...document.getElementById(id)!.children].map((stop) => stop.getAttribute('stop-color')).join(' ');
+    return [...document.getElementById(id)!.children]
+      .map((stop) => stop.getAttribute('stop-color'))
+      .join(' ');
   });
 
 test('Fireboy shows the chosen colour and fits above his name in every panel size', async ({ page }) => {
