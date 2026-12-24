@@ -96,7 +96,9 @@ or white are the costume's swatch on the character select screen, so add new key
   costume goes to crimson and his blue one to a deeper blue.
 - **Highlight.** A pale tint of the base, `#fffbd0` on yellow. Leave room for it: on the Duck's old pure yellow, `#ffff00`,
   the highlight barely showed at match size, so the base is now a little deeper.
-- **Rim.** Pale and cool, `#d8f4ff` on yellow. On a dark costume use a mid blue, because near-white looks like a scratch.
+- **Rim.** Pale and cool, `#d8f4ff` on yellow, but always dimmer than the highlight. On a form with no highlight, such as
+  Watergirl's face, keep it between the shadow and the base. On a dark costume use a mid blue, because near-white looks
+  like a scratch.
 - **Outline.** A very dark version of the base, `#4a2c00` on yellow. Set it for every costume.
 - **Thin parts.** A part made only of line, like the Duck's legs, needs a lighter color than the outline. In the
   outline's brown his legs vanished against a dark background.
