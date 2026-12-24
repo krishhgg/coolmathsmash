@@ -29,10 +29,10 @@ function sneaker(far: boolean): Part {
   return {
     line: [{ d: inked(SHOE, 0.26, 0.36, 32), fill: 'line' }],
     fill: [
-      { d: SHOE, fill: base! },
-      { d: band(SHOE, { towards: 60, width: 0.62, spread: 80, samples: 32 }), fill: lo! },
+      { d: SHOE, fill: base },
+      { d: band(SHOE, { towards: 60, width: 0.62, spread: 80, samples: 32 }), fill: lo },
       // The side stripe and the toe cap.
-      { d: 'M-0.62 -0.34C-0.1 0.02 0.42 0.02 1.02 -0.3L1.22 -0.14C0.6 0.26 -0.12 0.3 -0.72 0Z', fill: sole! },
+      { d: 'M-0.62 -0.34C-0.1 0.02 0.42 0.02 1.02 -0.3L1.22 -0.14C0.6 0.26 -0.12 0.3 -0.72 0Z', fill: sole },
       {
         d: 'M1.56 -0.3C1.42 -0.06 1.42 0.12 1.5 0.3L2.34 0.3C2.32 0 2 -0.22 1.56 -0.3Z',
         fill: far ? 'shoeLoFar' : 'white',
@@ -40,7 +40,7 @@ function sneaker(far: boolean): Part {
       // The rubber sole.
       {
         d: 'M-1.2 0.3L2.38 0.3C2.44 0.5 2.34 0.62 2.16 0.66L-0.98 0.66C-1.18 0.62 -1.24 0.46 -1.2 0.3Z',
-        fill: sole!,
+        fill: sole,
       },
       { d: 'M-1.2 0.26L2.38 0.26L2.38 0.38L-1.2 0.38Z', fill: 'line' },
       // Laces and the padded cuff.
@@ -60,7 +60,7 @@ function sneaker(far: boolean): Part {
         ],
         0.15,
       ),
-      { d: 'M-0.9 -0.92L0.56 -0.98L0.66 -0.74L-0.98 -0.66Z', fill: lo! },
+      { d: 'M-0.9 -0.92L0.56 -0.98L0.66 -0.74L-0.98 -0.66Z', fill: lo },
     ],
   };
 }

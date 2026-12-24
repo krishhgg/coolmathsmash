@@ -1,6 +1,6 @@
 import type { Paint, PathShape } from '../../../render/rig/types';
 import { STRAFE_DASH } from '../timing';
-import { blob, ellipse, n, type Pts } from './shapes';
+import { blob, ellipse, type Pts } from './shapes';
 
 /** The Runner's smears, dust, impact flashes and afterimages. They sit on the fx bones; colours are palette keys. */
 

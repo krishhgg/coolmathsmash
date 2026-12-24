@@ -27,11 +27,11 @@ import {
   type Pt,
 } from './poses';
 import { THIGH } from './body';
-import { ANKLE, FOOT, HAND, rig } from './rig';
+import { ANKLE, FOOT, rig } from './rig';
 
 /**
  * The Runner's moves, on her frame data: each clip is FAF - 1 frames long and its `active` windows are the move's
- * hit windows, so the renderer plays it frame for frame. Every strike shows a white speed streak from the limb
+ * hit windows, so the renderer plays it frame for frame. Every strike shows a pale speed streak from the limb
  * that throws it to the hitbox, so a still frame of the attack reads as a hit.
  */
 

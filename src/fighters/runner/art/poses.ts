@@ -188,7 +188,7 @@ export function turnovers(keys: Key[]): Key[] {
     const next = posed[posed.indexOf(k) + 1];
     const [from, to] = [k.pose.body?.sx ?? 1, next?.pose!.body?.sx ?? 1];
     if (!next || from * to > 0) continue;
-    const [first, second] = shortTurns([key(0, k.pose), key(1, next.pose!)]).map((s) => s.pose!) as [
+    const [first, second] = shortTurns([key(0, k.pose), key(1, next.pose)]).map((s) => s.pose!) as [
       Pose,
       Pose,
     ];
