@@ -1,4 +1,5 @@
 import { allFighters, getFighter } from '../fighters/registry';
+import { scopeSvgIds } from '../render/rig/svg';
 import { STAGES } from '../stages/registry';
 
 /** The parts of a fighter's art the menus use; the full type lives with the rig renderer. */
@@ -76,12 +77,21 @@ export function stageIds(): string[] {
   return Object.keys(STAGES);
 }
 
+const ICON_CACHE = new Map<string, { raw: string; scoped: string }>();
+
 /** Use the fighter's default portrait when the costume has no drawing of its own. */
 export function fighterIcon(id: string, costume = 'default'): string | undefined {
   const drawing = art(id);
   const variant = drawing?.costumeIcons?.[costume];
-  if (typeof variant === 'string') return variant;
-  return typeof drawing?.icon === 'string' ? drawing.icon : undefined;
+  const raw =
+    typeof variant === 'string' ? variant : typeof drawing?.icon === 'string' ? drawing.icon : undefined;
+  if (!raw) return undefined;
+  const key = `${id}\0${costume}`;
+  const cached = ICON_CACHE.get(key);
+  if (cached && cached.raw === raw) return cached.scoped;
+  const scoped = scopeSvgIds(raw, `f-${id}-${costume}`);
+  ICON_CACHE.set(key, { raw, scoped });
+  return scoped;
 }
 
 /** Costume (palette) keys, `default` first; fighters without art have just `default`. */
