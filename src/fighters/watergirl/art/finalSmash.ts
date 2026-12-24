@@ -15,7 +15,7 @@ import {
   mix,
 } from '../../fireboy/art/poses';
 import { WAVE } from '../finalSmashData';
-import { WAVE_FOOT } from './parts';
+import { WAVE_FOOT } from './water';
 
 /**
  * Tidal Wave, the Final Smash (src/fighters/watergirl/finalSmash.ts), on Mario Finale's timeline: through the

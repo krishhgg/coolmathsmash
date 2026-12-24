@@ -1,7 +1,10 @@
+import { GpuGraphicsContext, buildContextBatches } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
-import { poseBounds, slotsCovering } from '../../../render/rig/geometry';
+import { poseBounds, shapesBounds, slotsCovering } from '../../../render/rig/geometry';
 import { samplePose } from '../../../render/rig/sample';
+import { gradientFaults, luminance } from '../../../render/rig/shadeChecks';
 import { moveClipFrame } from '../../../render/rig/timing';
+import { symbolContext } from '../../../render/rig/view';
 import {
   AIR_DODGE_NEUTRAL,
   GETUP_ROLL,
@@ -19,6 +22,7 @@ import {
   TECH_IN_PLACE,
   TECH_ROLL,
 } from '../../../sim/constants';
+import type { PathShape } from '../../../render/rig/types';
 import type { MoveDef } from '../../types';
 import { entities } from '../entities';
 import { SHAKER, moves } from '../moves';
@@ -216,6 +220,111 @@ describe('papa louie art', () => {
 
   it('grips the ledge corner where the engine hangs him', () => {
     expect(art.ledgeGrip).toEqual([stats.width / 2 + 0.5, -stats.height * 0.85]);
+  });
+
+  it('is lit from the upper left in every costume, and keeps his swatch colors', () => {
+    for (const [name, p] of Object.entries(art.palettes)) {
+      for (const lo of Object.keys(p).filter((k) => k.endsWith('Lo'))) {
+        const key = lo.slice(0, -2);
+        if (p[key])
+          expect(luminance(p[key]), `${name}: ${key} over its shadow`).toBeGreaterThan(luminance(p[lo]!));
+        if (p[`${key}Hi`] && p[key])
+          expect(luminance(p[`${key}Hi`]!), `${name}: ${key}'s highlight over it`).toBeGreaterThanOrEqual(
+            luminance(p[key]),
+          );
+      }
+      expect(luminance(p.skinHi!), `${name}: skin highlight over its rim`).toBeGreaterThan(luminance(p.rim!));
+      expect(luminance(p.coat!), `${name}: lit coat over its rim`).toBeGreaterThan(luminance(p.coatRim!));
+      // Character select shows the first two colors that aren't black or white.
+      expect(Object.keys(p).slice(0, 2)).toEqual(['line', 'skin']);
+    }
+  });
+
+  it('has soft light on the upper left of his head, coat, apron, hats, peel and portrait', () => {
+    const lit = ['head', 'torso', 'apron', 'hat', 'hatChute', 'cap', 'captainHat', 'paddle', 'iconHead'];
+    /** Hats that only one costume has. */
+    const wearers: Record<string, string> = { cap: 'roy', captainHat: 'cori' };
+    for (const name of lit) {
+      const shapes = art.rig.symbols[name] as PathShape[];
+      expect(
+        shapes.some(({ fill }) => fill && typeof fill === 'object'),
+        name,
+      ).toBe(true);
+      const wearer = wearers[name];
+      const palettes = wearer ? { [wearer]: art.palettes[wearer]! } : art.palettes;
+      // He holds the peel blade up.
+      expect(gradientFaults(shapes, palettes, name === 'paddle'), name).toEqual([]);
+    }
+  });
+
+  // poseBounds leaves out a stroke's width, and his clips set him on the floor by it.
+  it('draws the wider part of his limbs outline as a stroke, so it cannot lift him off the floor', () => {
+    const shapes = (name: string) => art.rig.symbols[name] as PathShape[];
+    for (const name of ['upperArm', 'foreArm', 'foreArmFront', 'thigh', 'shin']) {
+      const [limb, line] = [shapesBounds([shapes(name)[0]!]), shapesBounds(shapes(`${name}Line`))];
+      expect(limb[0] - line[0], name).toBeCloseTo(0.2, 2);
+      expect(line[2] - limb[2], name).toBeCloseTo(0.2, 2);
+      const extra = shapes(`${name}Line`).reduce((most, { stroke }) => Math.max(most, stroke?.width ?? 0), 0);
+      expect(0.2 + extra / 2, name).toBeCloseTo(0.32, 2);
+    }
+  });
+
+  it('runs the line round the end of his sleeves, which shows when he bends a wrist', () => {
+    for (const name of ['foreArm', 'foreArmFront']) {
+      const sleeve = (art.rig.symbols[name] as PathShape[])[0]!;
+      const line = (art.rig.symbols[`${name}Line`] as PathShape[]).find(({ stroke }) => stroke)!;
+      const past = shapesBounds([line])[3] + line.stroke!.width / 2 - shapesBounds([sleeve])[3];
+      expect(past, name).toBeGreaterThan(0.24);
+      // Any longer and it shows past his fist where the arm stretches.
+      expect(past, name).toBeLessThan(0.27);
+      expect(line.d, name).toMatch(/Z$/);
+    }
+  });
+
+  it('keeps the outline of each limb small enough for Pixi to draw it together with its neighbors', () => {
+    for (const name of ['upperArm', 'foreArm', 'foreArmFront', 'thigh', 'shin']) {
+      const built = new GpuGraphicsContext();
+      buildContextBatches(symbolContext(art.rig.symbols, `${name}Line`, art.palettes.default), built);
+      // Pixi gives a symbol its own draw call from 400 numbers, which is 200 corners.
+      expect(built.geometryData.vertices.length, name).toBeLessThan(400);
+    }
+  });
+
+  it('keeps the end of his upper arm under the round end of his forearm, however far the arm stretches', () => {
+    /** The top and bottom of a symbol, strokes and all. */
+    const reach = (name: string) => {
+      const ends = (art.rig.symbols[name] as PathShape[]).map((shape) => {
+        const [, top, , bottom] = shapesBounds([shape]);
+        const ink = (shape.stroke?.width ?? 0) / 2;
+        return [top - ink, bottom + ink] as const;
+      });
+      return [Math.min(...ends.map(([top]) => top)), Math.max(...ends.map(([, bottom]) => bottom))] as const;
+    };
+    const elbow = art.rig.bones.find(({ name }) => name === 'foreF')!.y;
+    let most = 0;
+    for (const [name, clip] of Object.entries(art.clips))
+      for (let f = 0; f <= clip.length; f++) {
+        const { world, symbols } = samplePose(art, name, f, 0);
+        for (const side of ['F', 'B']) {
+          if (!symbols[`arm${side}`]) continue;
+          const [upper, fore] = [world[`arm${side}`]!, world[`fore${side}`]!];
+          const past = (reach('upperArmLine')[1] - elbow) * Math.hypot(upper.c, upper.d);
+          const round = -reach('foreArmLine')[0] * Math.hypot(fore.a, fore.b);
+          most = Math.max(most, past - round);
+        }
+      }
+    expect(most).toBeLessThan(0.06);
+  });
+
+  it('puts his front arm behind his coat while it reaches far overhead, and in front of it the rest of the time', () => {
+    const behind = (name: string, frame: number) => {
+      const { z } = samplePose(art, name, frame, 0);
+      return ['armFLine', 'foreFLine', 'armF', 'foreF'].map((slot) => z[slot]! < z.torso!);
+    };
+    const [all, none] = [Array<boolean>(4).fill(true), Array<boolean>(4).fill(false)];
+    for (let f = 0; f <= art.clips.glide!.length; f++) expect(behind('glide', f), `glide@${f}`).toEqual(all);
+    for (let f = 0; f <= art.clips.upB!.length; f++)
+      expect(behind('upB', f), `upB@${f}`).toEqual(f >= 5 && f < 32 ? all : none);
   });
 
   it('has his chef whites and four alternate costumes with the same colour keys, and an icon', () => {

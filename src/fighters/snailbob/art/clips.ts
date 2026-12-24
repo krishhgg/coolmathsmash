@@ -1,7 +1,9 @@
-import { pointOf, type Pose } from '../../../render/rig/author';
+import type { Pose } from '../../../render/rig/author';
 import { retimeClip } from '../../../render/rig/timing';
 import { LEDGE_ATTACK } from '../../../sim/constants';
-import type { AnimClip, Key } from '../../../render/rig/types';
+import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
+import { lazy } from './draw';
+import { aging, emerging, lit, planted, trailing, type Span } from './motion';
 import {
   AIR,
   BLINK,
@@ -23,8 +25,8 @@ import {
   add,
   armsShortWay,
   at,
+  footed,
   lifted,
-  offFloor,
   hands,
   key,
   look,
@@ -36,7 +38,7 @@ import { attacks } from './attacks';
 import { finalSmashCinematicClip, finalSmashClip } from './finalSmash';
 import { shellPound } from './shellPound';
 import { specials } from './specials';
-import { BODY_Y, SHELL_X, SHELL_Y, rig } from './rig';
+import { BODY_Y, SHELL_X, SHELL_Y } from './rig';
 
 const TAU = Math.PI * 2;
 const sin = (t: number) => Math.sin(t * TAU);
@@ -96,7 +98,12 @@ idle.keys.sort((a, b) => a.frame - b.frame);
 const crawl = (t: number, speed: number): Pose =>
   add(
     {
-      foot: { sx: 1 + 0.11 * speed * sin(t), sy: 1 - 0.08 * speed * sin(t), x: 0.45 * speed * sin(t) },
+      foot: {
+        sx: 1 + 0.13 * speed * sin(t),
+        sy: 1 - 0.1 * speed * sin(t),
+        x: 0.45 * speed * sin(t),
+        rot: 2.4 * speed * sin(t + 0.25),
+      },
       shell: {
         y: -0.85 * speed * Math.max(0, -sin(t - 0.12)),
         rot: 4.5 * speed * sin(t - 0.2),
@@ -117,19 +124,39 @@ const RUN_LEAN: Pose = mix(
   { shell: { rot: 9, x: 0.4 }, neck: { rot: 20 }, head: { rot: 6 } },
   stalks(-24, -12, -20, -10, 1.06),
 );
+/** A puff kicked up behind his tail, `t` strides old: it stays where it was kicked, so it slides back as he runs on. */
+const kicked = (t: number): BonePose => {
+  const age = t - Math.floor(t);
+  return at(-5.9 - 2.6 * age, 0, 0, 0.42 + 0.22 * age);
+};
+/** The stages of the run's two puffs, one a stride. */
+const RUN_DUST: [number, string][] = [0, 12].flatMap((f) => [
+  [f, 'dust3'],
+  [f + 1, 'dust4'],
+  [f + 3, 'dust'],
+  [f + 6, 'dust2'],
+  [f + 10, 'dust3'],
+]);
 const runPose = (t: number): Pose =>
   add(
     RUN_LEAN,
     {
-      foot: { sx: 1.02 + 0.15 * sin(t * 2), sy: 1 - 0.1 * sin(t * 2), x: 0.5 * sin(t * 2) },
-      shell: { y: -0.75 * Math.abs(sin(t - 0.06)), rot: 4 * sin(t * 2 - 0.15) },
-      neck: { rot: 6 * sin(t * 2 - 0.1) },
-      head: { y: -0.2 * sin(t * 2 - 0.2) },
-      fx4: at(-6.6, 0, 0, 0.42 + 0.14 * sin(t * 2)),
+      // He gathers (short and tall, tail tucked under) and throws himself forward (long and low, nose down).
+      foot: {
+        sx: 1.0 + 0.2 * sin(t * 2),
+        sy: 1.04 - 0.2 * sin(t * 2),
+        x: 0.6 * sin(t * 2),
+        rot: 5 * sin(t * 2 + 0.22),
+      },
+      // The shell leaves the floor with the gather and lands a beat after him.
+      shell: { y: -0.35 - 0.65 * sin(t * 2 - 0.42), rot: 6 * sin(t * 2 - 0.3), x: 0.5 * sin(t * 2 - 0.2) },
+      neck: { rot: 8 * sin(t * 2 - 0.1) },
+      head: { y: -0.2 * sin(t * 2 - 0.2), rot: -5 * sin(t * 2 - 0.22) },
+      fx4: kicked(t * 2 - 0.25),
     },
     sway(t * 2, 6),
   );
-const run = wave(24, 8, runPose, {
+const run = wave(24, 24, runPose, {
   swaps: { ...HAPPY, mouth: 'grin', fxBack: 'dust', foot: 'footRush', footLine: 'footRushLine' },
 });
 
@@ -137,12 +164,25 @@ const dash: AnimClip = {
   length: 13,
   swaps: DETERMINED,
   keys: [
-    key(0, mix(CROUCH, { shell: { y: 0.8, rot: -8, x: -0.4 } }), { ease: 'out' }),
-    key(4, mix(runPose(0.25), { foot: { sx: 1.16, x: 0.7 }, neck: { rot: 24 }, fx4: at(-6.8, 0, 0, 0.7) }), {
+    key(0, mix(CROUCH, { shell: { y: 0.8, rot: -8, x: -0.6 }, foot: { sx: 0.94 } }), { ease: 'out' }),
+    key(
+      4,
+      mix(runPose(0.125), {
+        foot: { sx: 1.22, sy: 0.82, x: 0.9 },
+        shell: { x: -0.9, rot: -10, y: 0.2 },
+        neck: { rot: 28 },
+        fx4: at(-6.8, 0, 0, 0.75),
+      }),
+      {
+        ease: 'inOut',
+        swaps: { ...DETERMINED, fxBack: 'dust' },
+      },
+    ),
+    key(9, mix(runPose(0.4), { shell: { x: 1.0, rot: 15, y: -0.5 }, fx4: at(-8.4, 0, 0, 0.85) }), {
       ease: 'inOut',
-      swaps: { ...DETERMINED, fxBack: 'dust' },
     }),
-    key(13, runPose(0)),
+    key(12, undefined, { swaps: DETERMINED }),
+    key(13, mix(runPose(0), { fx4: at(-8.9, 0, 0, 0.9) })),
   ],
 };
 
@@ -154,9 +194,9 @@ const runBrake: AnimClip = {
       0,
       mix(
         {
-          foot: { sx: 0.9, x: -0.3 },
-          shell: { rot: 14, x: 1.0, y: -0.3 },
-          neck: { rot: -12 },
+          foot: { sx: 0.84, sy: 1.12, x: -0.5, rot: 4 },
+          shell: { rot: 19, x: 1.3, y: -0.6 },
+          neck: { rot: -16 },
           fx2: at(5.4, 0, 0, 0.6),
         },
         stalks(24, 18, 28, 20),
@@ -166,7 +206,12 @@ const runBrake: AnimClip = {
     key(
       6,
       mix(
-        { shell: { rot: -5, x: -0.2 }, neck: { rot: 4 }, fx2: at(6.2, 0, 0, 0.3) },
+        {
+          shell: { rot: -9, x: -0.5, y: 0.1 },
+          foot: { sx: 1.04 },
+          neck: { rot: 6 },
+          fx2: at(6.6, 0, 0, 0.7),
+        },
         stalks(-8, -10, -6, -8),
       ),
       {
@@ -174,6 +219,7 @@ const runBrake: AnimClip = {
       },
     ),
     key(8, undefined, { swaps: HAPPY }),
+    key(10, { shell: { rot: 4, x: 0.2 }, neck: { rot: -2 }, fx2: at(7.0, 0, 0, 0.75) }, { ease: 'inOut' }),
     key(14, STAND),
   ],
 };
@@ -283,7 +329,13 @@ const helpless = wave(
 const land: AnimClip = {
   length: 4,
   swaps: HAPPY,
-  keys: [key(0, SQUAT, { ease: 'out' }), key(4, STAND)],
+  keys: [
+    key(0, mix(SQUAT, { shell: { y: 1.9, sx: 1.12, sy: 0.8 }, foot: { sx: 1.18 } }), { ease: 'out' }),
+    key(3, mix({ body: { sx: 0.97, sy: 1.04 }, shell: { y: -0.3 } }, stalks(4, 8, 6, 6, 1.06)), {
+      ease: 'inOut',
+    }),
+    key(4, STAND),
+  ],
 };
 
 /* ---------------------------------------------------------------- defence */
@@ -553,8 +605,9 @@ const ledgeAttack: AnimClip = {
       ease: 'linear',
       swaps: { ...SPINNING, fx1: 'sideSmear' },
     }),
-    key(24, mix(BALL, { body: { rot: 720 }, fx1: at(2, -5.2, 0, 1.0) }), { ease: 'out' }),
-    key(28, undefined, { swaps: SPINNING }),
+    key(24, mix(BALL, { body: { rot: 720 }, fx1: at(2, -5.2, 0, 1.0) }), { ease: 'linear' }),
+    key(27, mix(BALL, { body: { rot: 720 }, fx1: at(2, -5.2, 0, 1.0) }), { ease: 'out' }),
+    key(28, undefined, { swaps: IN_SHELL }),
     key(30, mix(SHRINK, { body: { rot: 720 }, fx1: at(2, -5.2, 0, 1.0) }), {
       ease: 'out',
       swaps: DETERMINED,
@@ -574,8 +627,17 @@ const hitstun: AnimClip = {
   length: 20,
   swaps: HURT,
   keys: [
-    key(0, HIT, { ease: 'out' }),
-    key(8, mix(HIT, stalks(-10, 20, -6, 24)), { ease: 'inOut' }),
+    key(
+      0,
+      mix(
+        HIT,
+        { body: { sx: 0.9, sy: 1.08, rot: -8 }, foot: { rot: -5, sx: 0.88 } },
+        stalks(-26, 26, 6, -30, 0.62),
+      ),
+      { ease: 'out' },
+    ),
+    key(4, mix(HIT, { shell: { rot: -20, x: -0.8 } }, stalks(-34, -12, 2, 14, 1.16)), { ease: 'inOut' }),
+    key(11, mix(HIT, stalks(-12, 22, -8, 26)), { ease: 'inOut' }),
     key(20, mix(HIT, { shell: { rot: -8 } })),
   ],
 };
@@ -649,9 +711,11 @@ const grabbed = wave(20, 4, (t) => add(HIT, { body: { y: -0.5, rot: -6 + 4 * sin
   swaps: HURT,
 });
 
-/** Taunt: stands tall, waves both little hands overhead with the games' big grin, stalks bouncing. */
-const TALL: Pose = mix({ body: { sx: 0.95, sy: 1.07 }, neck: { rot: -6 } }, stalks(-8, 8, 6, 10, 1.05));
-const wave1 = (lift: number): Pose => hands(TALL, [1.0, -10.2 - lift], [6.8, -10.0 + lift]);
+/** Taunt: stands tall, waves both little hands out ahead with the games' big grin, stalks bouncing. */
+const TALL: Pose = footed(
+  mix({ body: { sx: 0.95, sy: 1.07 }, neck: { rot: -6 } }, stalks(-8, 8, 6, 10, 1.05)),
+);
+const wave1 = (lift: number): Pose => hands(TALL, [7.2, -6.2 - lift], [8.6, -6.2 + lift]);
 
 const taunt: AnimClip = {
   length: 60,
@@ -669,14 +733,11 @@ const taunt: AnimClip = {
   ],
 };
 
-void pointOf;
-void rig;
-
 /**
- * Every clip: the engine's action names, then every move's clip (attacks.ts, specials.ts, shellPound.ts and the Final
- * Smash's finalSmash.ts).
+ * Every clip as keyed: the engine's action names, then every move's clip (attacks.ts, specials.ts, shellPound.ts and
+ * the Final Smash's finalSmash.ts).
  */
-export const clips: Record<string, AnimClip> = {
+const keyed: Record<string, AnimClip> = {
   idle,
   walk,
   dash,
@@ -723,11 +784,11 @@ export const clips: Record<string, AnimClip> = {
 };
 
 /** Tech and getup rolls away from the facing: the back roll with its frames moved onto each action's travel. */
-clips.techRollBack = retimeClip(clips.rollBack!, 40, [
+keyed.techRollBack = retimeClip(keyed.rollBack!, 40, [
   [4, 4],
   [20, 30],
 ]);
-clips.getupRollBack = retimeClip(clips.rollBack!, 35, [
+keyed.getupRollBack = retimeClip(keyed.rollBack!, 35, [
   [4, 4],
   [20, 28],
 ]);
@@ -737,34 +798,183 @@ clips.getupRollBack = retimeClip(clips.rollBack!, 35, [
  * only the recovery after them stretches or shrinks. Spot dodge 25 frames, forward roll 29, back roll 34, air dodge
  * 52 (intangible to 29). A directional air dodge plays the same clip over its own length.
  */
-clips.spotDodge = retimeClip(clips.spotDodge!, 25, [[17, 17]]);
-clips.rollForward = retimeClip(clips.rollForward!, 29, [[20, 20]]);
-clips.rollBack = retimeClip(clips.rollBack!, 34, [[20, 20]]);
-clips.airDodge = retimeClip(clips.airDodge!, 52, [[29, 29]]);
+keyed.spotDodge = retimeClip(keyed.spotDodge!, 25, [[17, 17]]);
+keyed.rollForward = retimeClip(keyed.rollForward!, 29, [[20, 20]]);
+keyed.rollBack = retimeClip(keyed.rollBack!, 34, [[20, 20]]);
+keyed.airDodge = retimeClip(keyed.airDodge!, 52, [[29, 29]]);
 
-/**
- * Ground clips where a turning shell, a stretched foot or a tween reaches below the floor: lifted off it on those
- * frames (`offFloor`), the rest unchanged.
- */
-for (const name of [
-  'rollForward',
-  'rollBack',
-  'techInPlace',
-  'techRoll',
-  'getupRoll',
-  'techRollBack',
-  'getupRollBack',
-  'getupStand',
+/** Clips on the floor, and the frames in each on which he has left it. */
+const GROUNDED: Record<string, readonly Span[]> = {
+  walk: [],
+  dash: [],
+  run: [],
+  runBrake: [],
+  turn: [],
+  jumpSquat: [],
+  land: [],
+  taunt: [],
+  shield: [],
+  shieldDrop: [],
+  dizzy: [],
+  spotDodge: [],
+  rollForward: [],
+  rollBack: [],
+  techInPlace: [],
+  techRoll: [],
+  getupRoll: [],
+  techRollBack: [],
+  getupRollBack: [],
+  getupStand: [],
+  downBound: [[0, 18]],
+  jab: [],
+  jab2: [],
+  jab3: [],
+  ftilt: [],
+  utilt: [],
+  dtilt: [],
+  dashAttack: [],
+  fsmash: [],
+  usmash: [[10, 29]],
+  dsmash: [],
+  getupAttack: [],
+  dairLand: [[4, 14]],
+  grab: [],
+  dashGrab: [],
+  pivotGrab: [],
+  fthrow: [],
+  bthrow: [[9, 28]],
+  dthrow: [[7, 30]],
+  downB: [[11, 40]],
+  downBLand: [],
+  finalSmashCinematic: [],
+};
+/** Ledge getups stand on the stage only from the frame the engine sets them there. Before it the floor is the ledge's. */
+const GROUNDED_FROM: Record<string, number> = { ledgeAttack: LEDGE_ATTACK.moveEnd };
+
+/** Clips whose shell trails him too. In the rest it does the hitting, or spins. */
+const SHELL_TRAILS = new Set([
+  'idle',
+  'walk',
+  'runBrake',
+  'jump',
+  'fall',
+  'shieldBreak',
+  'dizzy',
+  'hitstun',
+  'grabbed',
   'taunt',
-  'ftilt',
-  'dashAttack',
-  'fsmash',
-  'dsmash',
-  'getupAttack',
-  'dairLand',
-  'fthrow',
-  'downB',
-  'finalSmashCinematic',
-])
-  clips[name] = offFloor(clips[name]!);
-clips.ledgeAttack = offFloor(clips.ledgeAttack!, LEDGE_ATTACK.moveEnd);
+  'jab',
+  'jab2',
+  'utilt',
+  'dtilt',
+  'grab',
+  'dashGrab',
+  'uair',
+  'fair',
+]);
+/** Clips whose stalks stay as keyed: limp on the floor, or swinging right round with him. */
+const HELD = new Set(['down', 'downBound', 'tumble', 'turn', 'finalSmash', 'finalSmashCinematic']);
+/** The frames where the stalks themselves strike, from their wind-up on. */
+const STALKS_STRIKE: Record<string, readonly Span[]> = { utilt: [[4, 12]], uair: [[4, 11]] };
+
+/** The frames on which each clip's dust opens and thins out, and the slot it is on. */
+const DUST: Record<string, [string, [number, string][]][]> = {
+  run: [['fxBack', RUN_DUST]],
+  dash: [
+    [
+      'fxBack',
+      [
+        [6, 'dust2'],
+        [8, 'dust3'],
+        [10, 'dust4'],
+      ],
+    ],
+  ],
+  runBrake: [
+    [
+      'fx2',
+      [
+        [2, 'dust2'],
+        [4, 'dust3'],
+        [6, 'dust4'],
+      ],
+    ],
+  ],
+  dashAttack: [
+    [
+      'fxBack',
+      [
+        [12, 'dust2'],
+        [20, 'dust3'],
+        [27, 'dust4'],
+      ],
+    ],
+  ],
+  dashGrab: [
+    [
+      'fxBack',
+      [
+        [11, 'dust2'],
+        [13, 'dust3'],
+        [16, 'dust4'],
+      ],
+    ],
+  ],
+  usmash: [
+    [
+      'fx2',
+      [
+        [12, 'dust'],
+        [13, 'dust2'],
+        [15, 'dust3'],
+        [17, 'dust4'],
+      ],
+    ],
+  ],
+  upB: [
+    [
+      'fxBack',
+      [
+        [4, 'dust2'],
+        [7, 'dust3'],
+        [9, 'dust4'],
+      ],
+    ],
+  ],
+  dairLand: ['fx1', 'fx2'].map((slot) => [
+    slot,
+    [
+      [3, 'dust2'],
+      [5, 'dust3'],
+      [7, 'dust4'],
+    ],
+  ]),
+  downBLand: ['fx1', 'fx2'].map((slot) => [
+    slot,
+    [
+      [2, 'dust2'],
+      [4, 'dust3'],
+      [6, 'dust4'],
+    ],
+  ]),
+};
+
+/** Clips that turn him over and over. Their light turns with him, or it would jump at every quarter turn. */
+const ROLLING = new Set(['tumble']);
+/** Clips that hide the gloss as a spin does, but only turn his shell part of the way round. */
+const PART_WAY = new Set(['dashAttack', 'dair']);
+
+/** A keyed clip as it plays: its dust aged, his shell and stalks trailing him, his weight on the floor and his light. */
+function finished(name: string, clip: AnimClip): AnimClip {
+  let out = clip;
+  for (const [slot, stages] of DUST[name] ?? []) out = aging(out, slot, stages);
+  if (!HELD.has(name))
+    out = trailing(out, { shell: SHELL_TRAILS.has(name), exact: STALKS_STRIKE[name] ?? [] });
+  if (GROUNDED[name]) out = planted(emerging(out), GROUNDED[name]);
+  if (GROUNDED_FROM[name] !== undefined) out = planted(emerging(out), [[0, out.length]], GROUNDED_FROM[name]);
+  return ROLLING.has(name) ? out : lit(out, PART_WAY.has(name));
+}
+
+/** Every clip, finished the first time it plays: a match shows few of them. */
+export const clips: Record<string, AnimClip> = {};
+for (const [name, clip] of Object.entries(keyed)) lazy(clips, name, () => finished(name, clip));

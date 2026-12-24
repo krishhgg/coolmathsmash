@@ -289,12 +289,10 @@ export class DamageCard {
       return;
     }
     for (let i = 0; i < Math.max(p.maxStocks, remaining); i++) {
-      const icon = iconView(p.icon, ICON_SIZES.stock);
+      const lost = i >= remaining;
+      const icon = iconView(p.icon, ICON_SIZES.stock, lost ? 0.2 : 1);
       icon.position.set(left + i * (STOCK_SIZE + 2), STOCK_Y);
-      if (i >= remaining) {
-        icon.alpha = 0.2;
-        icon.tint = 0x202020;
-      }
+      if (lost) icon.tint = 0x202020;
       this.stocks.addChild(icon);
     }
   }

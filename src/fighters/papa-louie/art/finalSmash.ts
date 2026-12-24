@@ -1,6 +1,7 @@
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
 import { CONVEYOR } from '../finalSmash';
 import {
+  UNDER_PEEL,
   ANGRY,
   BACK_ARM_FRONT,
   GRIT,
@@ -9,7 +10,6 @@ import {
   arms,
   both,
   grip,
-  lerpPose,
   plant,
   propAt,
   smear,
@@ -18,7 +18,8 @@ import {
   unwrap,
 } from './attacks';
 import { BELT, CHIMNEY, FLOUR_X, TOPPINGS } from './conveyor';
-import { STAND, key, mix, type Pose, type Pt } from './poses';
+import { STAND, key, lerpPose, mix, type Pose, type Pt } from './poses';
+import { lazy, play } from './timeline';
 
 /**
  * Conveyor Oven, the Final Smash (../finalSmash.ts), on House of Boom's timeline. The activation: Papa heaves his peel
@@ -33,8 +34,8 @@ import { STAND, key, mix, type Pose, type Pt } from './poses';
 
 type Swaps = Record<string, string | null>;
 
-/** Where the peel points as he works it like a lever: its blade then rests on the floor at the belt's near end. */
-const LEVER_TIP: Pt = [10.2, -2.0];
+/** Where the peel points as he works it like a lever: its blade then rests on top of the belt, at its near end. */
+const LEVER_TIP: Pt = [10.2, -3.5];
 /** The peel from the wrist at `wrist` towards `tip`, the back hand on the handle at `back`. */
 const lever = (pose: Pose, wrist: Pt, back: Pt): Pose => grip(pose, wrist, toward(wrist, LEVER_TIP), back);
 
@@ -64,6 +65,9 @@ const WORRY2 = mix(arms(grip(stance(0.4, 0.4, 8, -1.1, 1.4), [3.2, -5.4], -160),
 /** Standing by the oven with the peel upright in his front hand. */
 const BY_OVEN = grip(stance(0.1, 0.3, 2, -1.1, 1.3), [3.2, -5.6], -172, [-2.0, -4.0]);
 
+/** Up on straight legs as the oven door slams, both feet still down. */
+const PERKED = grip(stance(0.1, 0, 0, -1.1, 1.3), [3.2, -5.9], -172, [-2.0, -4.3]);
+
 /** The back hand down behind him with a topping, then flung up and forward to lob it. */
 const wind = (scale: number): Pose =>
   propAt(
@@ -84,8 +88,14 @@ const FAN_OUT = grip(stance(0.6, 0.8, 12, -1.2, 1.6), [3.2, -6.8], -134, [-1.8, 
 
 /** Crouched over the peel, both hands low on the handle, then sprung up with it held high: "order up!" */
 const GATHER = grip(stance(0.1, 1.5, 8, -1.5, 1.5, { head: { rot: 6 } }), [2.8, -4.4], -172, [1.7, -4.0]);
+const GATHER_LOW = grip(
+  stance(0.1, 1.7, 10, -1.6, 1.6, { head: { rot: 10 } }),
+  [2.8, -4.2],
+  -172,
+  [1.7, -3.8],
+);
 const TADA = both(
-  stance(0.3, -0.3, -6, -1.1, 1.3, { head: { rot: -10 }, hat: { rot: -10 } }),
+  stance(0.3, 0, -6, -1.1, 1.3, { head: { rot: -10 }, hat: { rot: -10 } }),
   [1.6, -10.6],
   -172,
 );
@@ -137,7 +147,8 @@ function lob(toss: number, lands: number, symbol: string, scale: number, base: S
       }),
     );
   }
-  keys.push(key(lands, BY_OVEN, { ease: 'inOut', swaps: base, z: {} }));
+  // Still at the chimney as it goes, so it isn't drawn on its way back to him on the frame before.
+  keys.push(key(lands, mix(BY_OVEN, { fx2: arc(from, 1, scale) }), { ease: 'inOut', swaps: base, z: {} }));
   return keys;
 }
 
@@ -153,10 +164,7 @@ function activation(): AnimClip {
       key(0, STAND, { ease: 'out' }),
       key(5, RAISE_LOW, { ease: 'out', swaps: GRIT }),
       key(11, RAISE, { ease: 'linear' }),
-      key(13, mix(SLAMMING, { fx1: smear([3.2, -7.4], -107, true, 1.1) }), {
-        ease: 'linear',
-        swaps: { ...SHOUT, fx1: 'swoosh' },
-      }),
+      key(13, SLAMMING, { ease: 'linear', swaps: SHOUT }),
       key(14, mix(SLAM, { fx3: belt(0.12) }), { ease: 'out', swaps: { ...SHOUT, ...ACTIVE_BELT } }),
       key(17, mix(SLAM, { fx3: belt(0.62) }), { ease: 'out' }),
       key(20, mix(SLAM, { fx3: belt(1.04) }), { ease: 'inOut' }),
@@ -216,7 +224,7 @@ function cinematic(): AnimClip {
       key(15, mix(HAUL, b), { ease: 'inOut' }),
       key(20, mix(PULL, b), { ease: 'inOut' }),
       key(24, mix(BY_OVEN, b), { ease: 'inOut', swaps: still }),
-      key(inOven, mix(BY_OVEN, b, { body: { y: -0.4 } }), {
+      key(inOven, mix(PERKED, b), {
         ease: 'out',
         swaps: { ...GRIN, ...ACTIVE_BELT },
       }),
@@ -240,7 +248,7 @@ function cinematic(): AnimClip {
         key(f, mix(i % 2 ? FAN_OUT : FAN_UP, b), { ease: 'inOut', ...(i === 0 && { swaps: still }) }),
       ),
       key(blast - 9, mix(GATHER, b), { ease: 'out' }),
-      key(blast - 3, mix(GATHER, b, { body: { y: 0.3 } }), { ease: 'in' }),
+      key(blast - 3, mix(GATHER_LOW, b), { ease: 'in' }),
       key(blast, mix(TADA, b), { ease: 'out', swaps: { ...SHOUT, ...ACTIVE_BELT } }),
       key(blast + 6, mix(RECOIL, b), { ease: 'inOut', swaps: { ...OUCH, ...ACTIVE_BELT } }),
       key(118, mix(RECOIL, b), { ease: 'linear' }),
@@ -252,9 +260,23 @@ function cinematic(): AnimClip {
   };
 }
 
-export const finalSmashClips: Record<string, AnimClip> = {
-  /** Conveyor Oven's activation: FAF 120, House of Boom's 119 frames. */
-  finalSmash: unwrap(plant(unwrap(activation()))),
-  /** Conveyor Oven's cinematic, keyed on the blast. */
-  finalSmashCinematic: unwrap(plant(unwrap(cinematic()))),
-};
+export const finalSmashClips: Record<string, AnimClip> = {};
+/** Conveyor Oven's activation: FAF 120, House of Boom's 119 frames. The slam smears hot and slaps up its own flour. */
+lazy(finalSmashClips, 'finalSmash', () => {
+  const posed = unwrap(plant(unwrap(activation())));
+  const swing = smear([4.6, -5.3], -66, true);
+  return play(
+    posed,
+    'fx2',
+    UNDER_PEEL,
+    [13, 'swooshHot', smear([3.2, -7.4], -107, true)],
+    [14, 'swooshHotFade', swing],
+    [16, null],
+    [17, 'flourDust0', { x: 9.4, y: 0 }],
+    [18, 'flourDust1'],
+    [20, 'flourDust2'],
+    [22, null],
+  );
+});
+/** Conveyor Oven's cinematic, keyed on the blast. */
+lazy(finalSmashClips, 'finalSmashCinematic', () => unwrap(plant(unwrap(cinematic()))));

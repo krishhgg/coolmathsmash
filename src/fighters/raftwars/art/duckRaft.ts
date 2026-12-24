@@ -1,24 +1,10 @@
 import type { Pose } from '../../../render/rig/author';
 import type { AnimClip, PropArt } from '../../../render/rig/types';
 import { DUCK_RAFT } from '../duckRaftData';
+import { grab, place } from './attacks';
 import { BRO_CHEER, STAND, bro } from './clips';
-import { FORE_ARM, GRIP_FRONT, UPPER_ARM } from './parts';
-import {
-  GRIN,
-  GRIT,
-  HAPPY,
-  OPEN_F,
-  SHOUT,
-  aim,
-  at,
-  feet,
-  fx,
-  hands,
-  key,
-  mix,
-  shortTurns,
-  type Pt,
-} from './poses';
+import { GRIP_FRONT } from './parts';
+import { GRIN, GRIT, HAPPY, OPEN_F, SHOUT, aim, at, feet, key, mix, shortTurns, type Pt } from './poses';
 import { rig } from './rig';
 
 /**
@@ -30,28 +16,10 @@ import { rig } from './rig';
  * right.
  */
 
-const round = (v: number) => Math.round(v * 1000) / 1000;
-const ARM = UPPER_ARM + FORE_ARM;
-
-/** Puts the hands on rig points, stretching an arm rubber-hose style when the point is out of its reach. */
-function reachTo(pose: Pose, back: Pt | null, front: Pt | null): Pose {
-  let p = pose;
-  for (const [arm, fore, to] of [
-    ['armB', 'foreB', back],
-    ['armF', 'foreF', front],
-  ] as const) {
-    if (!to) continue;
-    const [sx, sy] = at(p, arm);
-    const k = Math.hypot(to[0] - sx, to[1] - sy) / (ARM * 0.97);
-    if (k > 1) p = mix(p, { [arm]: { sy: round(k) }, [fore]: { sy: round(k) } });
-  }
-  return hands(p, back, front);
-}
-
 /** Feet planted at `back` and `front`, the launcher swung aside at `gun` degrees in the far hand, the near hand at `hand`. */
 function toss(extra: Pose, hand: Pt, gun: number, back: Pt, front: Pt): Pose {
   const pose = aim(feet(extra, back, front), gun, -0.3, 0.6);
-  return reachTo(pose, at(pose, 'gun', ...GRIP_FRONT), hand);
+  return grab(pose, at(pose, 'gun', ...GRIP_FRONT), hand);
 }
 
 /** The folded raft swung back low behind him for an underhand toss, his brother peering down at it. */
@@ -87,8 +55,6 @@ const SETTLE = toss(
   [-1.0, 0],
 );
 
-/** An effect bone's placement. */
-const place = (bone: string, x: number, y: number, s: number): Pose => ({ [bone]: fx(x, y, s) });
 /** The puffs: one above the rim of the ground raft as it pops open ahead of them, one at their feet. */
 const puffs = (ahead: [number, number, number], feet: [number, number, number]): Pose =>
   mix(place('fx1', ...ahead), place('fx2', ...feet));
@@ -103,13 +69,16 @@ export const duckRaftClips: Record<string, AnimClip> = {
       key(0, STAND, { ease: 'linear' }),
       key(2, PULL, { ease: 'in', swaps: { ...GRIT, held: 'raftBundle' } }),
       key(DUCK_RAFT.place - 1, SLING, { ease: 'linear', swaps: { ...SHOUT, held: 'raftBundle' } }),
-      key(DUCK_RAFT.place, mix(LET_GO, puffs([13.0, -6.0, 1.6], [1.0, -1.0, 0.9])), {
+      key(DUCK_RAFT.place, mix(LET_GO, puffs([13.0, -6.0, 1.6], [1.0, -1.1, 0.9])), {
         ease: 'out',
-        swaps: { ...SHOUT, broFace: 'broCheer', ...OPEN_F, held: null, fx1: 'fxPuff', fx2: 'fxPuff' },
+        swaps: { ...SHOUT, broFace: 'broCheer', ...OPEN_F, fx1: 'fxPuff', fx2: 'fxPuff' },
       }),
-      key(7, mix(LET_GO, puffs([13.8, -7.2, 2.2], [0.6, -1.4, 1.3])), { ease: 'in', swaps: { ...HAPPY } }),
+      key(7, mix(LET_GO, puffs([13.8, -7.2, 2.2], [0.6, -1.65, 1.3])), {
+        ease: 'in',
+        swaps: { ...HAPPY, ...OPEN_F, fx1: 'fxPuff', fx2: 'fxPuff' },
+      }),
       key(10, mix(SETTLE, puffs([14.2, -8.4, 0.6], [0.4, -1.9, 0.4])), { ease: 'inOut' }),
-      key(11, undefined, { swaps: { ...HAPPY, fx1: null, fx2: null } }),
+      key(11, undefined, { swaps: { ...HAPPY } }),
       key(DUCK_RAFT.faf - 1, STAND, { swaps: {} }),
     ]),
   },

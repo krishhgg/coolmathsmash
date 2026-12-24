@@ -5,12 +5,15 @@ a hand-inked outline) placed on a skeleton and tweened between keyframes. The da
 simulation, tests and tools can read it without Pixi; only `src/render/rig/view.ts` turns it into PixiJS 8
 `Graphics`.
 
+For how to shade, outline and color those symbols, read `docs/art-style.md` after this.
+
 | Path                                      | What it holds                                                     |
 | ----------------------------------------- | ----------------------------------------------------------------- |
 | `src/render/rig/types.ts`                 | The data model (`FighterArt`, `Rig`, `AnimClip`, `Key`, ...)      |
 | `src/render/rig/sample.ts`                | Pure sampling: clip + frame -> bone matrices, symbols, draw order |
 | `src/render/rig/view.ts`                  | `createRigView`, `createPropView` (the only Pixi code)            |
 | `src/render/rig/svg.ts`                   | Symbols -> standalone SVG (HUD icons)                             |
+| `src/render/rig/shade.ts`                 | Shadows, highlights, rims and weighted outlines (`art-style.md`)  |
 | `src/render/rig/geometry.ts`, `author.ts` | Path flattening, hit tests and bounds; two-bone IK for authoring  |
 | `src/fighters/<name>/art/`                | One fighter's art: `index.ts` exports `art: FighterArt`           |
 | `src/lab/scenes/fighter.ts`               | Lab scene for clips, contact sheets and hitboxes                  |
@@ -308,7 +311,8 @@ converting one. This order keeps each step checkable in the lab.
 3. **Ink like Flash.** Each part is an outline shape drawn under its fill, not a stroke. Let the outline swell on
    the lower and back edges and taper towards the tips, which gives the hand-inked weight of the era. Use one
    flat base colour per part, one darker shade shape on the side away from the light (top left), and at most one
-   highlight. Gradients are for effects, not bodies.
+   highlight. Gradients are for effects, and for the base colour of a large part that looks flat
+   (docs/art-style.md).
 4. **Split limbs into line and fill symbols.** Give each segment a `Line` symbol and a fill symbol, and list
    the slots so both segments' lines draw before either fill (`limbSlots` in `rig.ts`). Joints then show no
    seam at any angle.

@@ -2,7 +2,7 @@ import { poseBounds } from '../../../render/rig/geometry';
 import { ease, samplePose } from '../../../render/rig/sample';
 import { continuous } from '../../../render/rig/keys';
 import { retimeClip } from '../../../render/rig/timing';
-import type { AnimClip, BonePose, Ease, FighterArt, Key } from '../../../render/rig/types';
+import type { AnimClip, Ease, FighterArt, Key } from '../../../render/rig/types';
 import {
   GETUP_STAND,
   LEDGE_ATTACK,
@@ -32,7 +32,9 @@ import {
   type Pose,
   type Pt,
 } from './poses';
+import { ARM_BEHIND, UNDER_PEEL, swung } from './attacks';
 import { rig } from './rig';
+import { lazy, play } from './timeline';
 
 /**
  * Papa Louie's action clips: standing, moving, jumping, defending, ledge, hurt and grab states, plus his PL1
@@ -186,11 +188,6 @@ function settle(
 /** Moves the whole figure (a pose built on the floor) to stand on a floor at (x, y). */
 function shift(pose: Pose, x: number, y: number): Pose {
   return mix(pose, { root: { x: (pose.root?.x ?? 0) + x, y: (pose.root?.y ?? 0) + y } });
-}
-
-/** The swoosh smear on an effect bone, about (x, y) with radius r; its 90-degree arc trails a tip at aim deg. */
-function smear(x: number, y: number, r: number, deg: number, flip = false): BonePose {
-  return { x, y, rot: flip ? deg - 90 : deg + 90, sx: ((flip ? -1 : 1) * r) / 9, sy: r / 9 };
 }
 
 /** The paddle spun about its long axis (a twirl in his fingers): cos of the turn, never quite edge-on. */
@@ -1166,11 +1163,13 @@ const raw: Record<string, AnimClip> = {
       // The back arm swings back and down from over his head as he digs in, so it reaches the crouch without a snap.
       key(3, mix(aim(aim(skid(1), 'armB', 114), 'foreB', 70), { body: { sx: -1 } }), { ease: 'inOut' }),
       key(5, mix(CROUCH, { body: { sx: -1 } }), { ease: 'step', swaps: BLINK }),
-      key(6, mix(SQUASH, { fx1: smear(0, -5.5, 8.5, -150) }), {
+      // The peel comes round with him, so its smear goes round him too.
+      key(6, mix(SQUASH, { fx1: { x: 0, y: -6.2, sx: 0.78, sy: 0.78 } }), {
         ease: 'out',
-        swaps: { ...DETERMINED, fx1: 'swoosh' },
+        swaps: { ...DETERMINED, fx1: 'spinNear' },
+        z: { fx1: UNDER_PEEL },
       }),
-      key(7, undefined, { swaps: DETERMINED }),
+      key(7, undefined, { swaps: DETERMINED, z: {} }),
       key(9, LEAN, { ease: 'inOut' }),
       key(RUN_TURN_FRAMES, LEAN),
     ],
@@ -1224,7 +1223,8 @@ const raw: Record<string, AnimClip> = {
 
   land: {
     length: 4,
-    keys: [key(0, LAND, { ease: 'out' }), key(4, STAND)],
+    // Set on the floor on every frame, so his shoes don't dip into it as he straightens up.
+    keys: [...settle(LAND, STAND, 0, 4, 'out'), key(4, STAND)],
   },
 
   glide: {
@@ -1232,7 +1232,7 @@ const raw: Record<string, AnimClip> = {
     loop: true,
     swaps: CHUTE,
     keys: [
-      key(0, glide(-1)),
+      key(0, glide(-1), { z: ARM_BEHIND }),
       key(24, glide(1)),
       key(36, undefined, { swaps: { ...CHUTE, ...BLINK } }),
       key(40, undefined, { swaps: {} }),
@@ -1345,7 +1345,10 @@ const raw: Record<string, AnimClip> = {
         out: CROUCH,
       }),
       key(17, mix(CROUCH, { body: { rot: 360 } }), { ease: 'out', swaps: DETERMINED, z: {} }),
-      key(21, mix(CROUCH, { body: { sx: 1, rot: 360 } }), { ease: 'inOut' }),
+      // He turns to face back in one step, at 0.8 of his width either side of it, so he is never seen edge-on.
+      key(21, mix(CROUCH, { body: { sx: 1, rot: 360 } }), { ease: 'linear' }),
+      key(22, mix(CROUCH, { body: { sx: 0.8, rot: 360 } }), { ease: 'step' }),
+      key(23, mix(CROUCH, { body: { sx: -0.8, rot: 360 } }), { ease: 'linear' }),
       key(24, mix(CROUCH, { body: { sx: -1, rot: 360 } }), { ease: 'out' }),
       key(ROLL_FORWARD.faf - 1, mix(STAND, { body: { sx: -1, rot: 360 } }), { swaps: {} }),
     ],
@@ -1538,9 +1541,8 @@ const raw: Record<string, AnimClip> = {
           ],
           paddle: -62,
           planted: 0,
-          then: { fx1: smear(2.4, -5.0, 8.6, -62, true) },
         }),
-        { ease: 'out', swaps: { ...SHOUT, fx1: 'swoosh' }, z: {} },
+        { ease: 'out', swaps: SHOUT, z: {} },
       ),
       key(
         20,
@@ -1561,8 +1563,6 @@ const raw: Record<string, AnimClip> = {
           ],
           paddle: -58,
           planted: 0,
-          // The swoosh holds where it was struck until it's gone, instead of turning back on screen.
-          then: { fx1: smear(2.4, -5.0, 8.6, -62, true) },
         }),
         { ease: 'inOut', swaps: ANGRY },
       ),
@@ -1821,12 +1821,14 @@ function shortWay(clip: AnimClip): AnimClip {
  */
 const ON_SCREEN = new Set(['ledgeClimb', 'ledgeRoll', 'ledgeJump', 'ledgeAttack']);
 
-/** Papa Louie's action clips by canonical name, plus glide. */
-export const movement: Record<string, AnimClip> = Object.fromEntries(
-  Object.entries(raw).map(([name, clip]) => [
-    name,
-    ON_SCREEN.has(name)
-      ? { ...clip, keys: continuous(rig, clip.keys, { onScreen: true, keep: ['root', 'body'] }) }
-      : shortWay(clip),
-  ]),
-);
+/** Papa Louie's action clips by canonical name, plus glide, each finished the first time it is asked for. */
+export const movement: Record<string, AnimClip> = {};
+for (const [name, clip] of Object.entries(raw))
+  lazy(movement, name, () => {
+    if (!ON_SCREEN.has(name)) return shortWay(clip);
+    const climb = { ...clip, keys: continuous(rig, clip.keys, { onScreen: true, keep: ['root', 'body'] }) };
+    // The chop over the edge leaves its smear behind the blade, as his other swings do.
+    return name === 'ledgeAttack'
+      ? play(climb, 'fx1', UNDER_PEEL, ...swung(climb, { from: 16, cw: true, fade: 2 }))
+      : climb;
+  });

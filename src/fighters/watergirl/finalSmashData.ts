@@ -41,7 +41,7 @@ export const WAVE = {
 /**
  * Mario Finale's two boxes round the wave's centre (x forward, y up), each radius 16.0 and stretched from Y -3 to 3:
  * fire1, the wave's curling crest, 3 above the centre line, and fire2, its body along the floor, 3 below. The entity's
- * hitboxes are built from these, and the art draws the wave inside them (art/parts.ts, art/index.test.ts), so the
+ * hitboxes are built from these, and the art draws the wave inside them (art/water.ts, art/index.test.ts), so the
  * drawing and the hits come from one place. They live apart from the moves so the art can read them without loading
  * sim code.
  */

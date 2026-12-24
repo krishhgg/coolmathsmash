@@ -1,3 +1,4 @@
+import { evenOdd } from './geometry';
 import { resolveSymbol } from './sample';
 import type { ArtSymbol, Paint, Palette, PathShape } from './types';
 
@@ -68,12 +69,24 @@ export function symbolsToSvg(
     );
     return `url(#${id})`;
   };
-  const path = (s: PathShape) =>
-    `<path d="${s.d}" fill="${s.fill === undefined ? 'none' : paint(s.fill)}" fill-rule="evenodd"${
-      s.stroke
-        ? ` stroke="${resolveColor(s.stroke.color, palette)}" stroke-width="${r(s.stroke.width)}" stroke-linecap="round" stroke-linejoin="round"`
+  const element = (d: string, fill: string, stroke?: PathShape['stroke']) =>
+    `<path d="${d}" fill="${fill}" fill-rule="evenodd"${
+      stroke
+        ? ` stroke="${resolveColor(stroke.color, palette)}" stroke-width="${r(stroke.width)}" stroke-linecap="round" stroke-linejoin="round"`
         : ''
     }/>`;
+  // Pixi's SVG reader, which draws the match HUD's portraits, cuts every second piece of a path out as a hole. So a fill
+  // in separate pieces gets an element for each, and only real holes share one. It also cuts holes out of an element's
+  // stroke and not its fill, so a fill with a hole gets its stroke in an element of its own.
+  const path = ({ d, fill, stroke }: PathShape) => {
+    if (fill === undefined) return element(d, 'none', stroke);
+    const color = paint(fill);
+    const pieces = evenOdd(d);
+    if (pieces.length < 2 && !(stroke && pieces[0]!.length > 1)) return element(d, color, stroke);
+    return (
+      pieces.map((p) => element(p.join(''), color)).join('') + (stroke ? element(d, 'none', stroke) : '')
+    );
+  };
   const body = layers
     .map((name) => {
       const leaf = resolveSymbol(symbols, name, 0);

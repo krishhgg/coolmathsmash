@@ -1,5 +1,7 @@
-import type { PathShape } from '../../../render/rig/types';
-import { ink, line, smooth } from '../../fireboy/art/head';
+import { flattenPath } from '../../../render/rig/geometry';
+import { RIM_SIDE, SHADE_SIDE, band } from '../../../render/rig/shade';
+import type { PathShape, RadialGradient } from '../../../render/rig/types';
+import { eyeball, ink, line, weight } from '../../fireboy/art/head';
 import { ellipse } from '../../fireboy/art/parts';
 
 /**
@@ -7,8 +9,31 @@ import { ellipse } from '../../fireboy/art/parts';
  * like a wave. Drawn round the head centre with the chin 3.41 below it, facing right. Her ponytail is in hair.ts.
  */
 
-/** The head's long curves take twice Fireboy's samples, so they stay round on the large portraits. */
-const round = (d: string) => smooth(d, 16);
+/** The shadow hanging under the open line `d`, `depth` deep in the middle and gone at both ends. */
+function under(d: string, depth: number): string {
+  const flat = flattenPath(d, 12)[0]!;
+  const top = Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i]!, flat[2 * i + 1]!] as const);
+  const low = top.map(([x, y], i) => [x, y + depth * Math.sin((Math.PI * i) / (top.length - 1)) ** 0.7]);
+  return `M${[...top, ...low.reverse()].map(([x, y]) => `${x.toFixed(3)} ${y.toFixed(3)}`).join('L')}Z`;
+}
+
+/** Light on a round form: `hi` at `cx`, `cy`, the form's own color `mid` at `hold` of the way out, `lo` at `r`. */
+const glow = (
+  [hi, mid, lo]: readonly [string, string, string],
+  [cx, cy]: Pt,
+  r: number,
+  hold: number,
+): RadialGradient => ({
+  type: 'radial',
+  cx,
+  cy,
+  r,
+  stops: [
+    { offset: 0, color: hi },
+    { offset: hold, color: mid },
+    { offset: 1, color: lo },
+  ],
+});
 
 type View = 'front' | 'side' | 'up' | 'down';
 type Pt = readonly [number, number];
@@ -36,14 +61,12 @@ function head(view: View): PathShape[] {
   const nape = side
     ? `C${p(-2.35, -4.65)} ${p(-3.5, -2.85)} ${p(-3.5, -0.45)}`
     : `C${p(-1.55, -4.7)} ${p(-3.45, -3.1)} ${p(-3.5, -0.35)}`;
-  const outline = round(
-    [
-      `M${p(0, 3.41)} C${p(1.95, 3.41)} ${p(3.5, 1.95)} ${p(3.5, -0.2)}`,
-      ...crown,
-      nape,
-      `C${p(-3.5, 1.9)} ${p(-2.05, 3.41)} ${p(0, 3.41)}Z`,
-    ].join(''),
-  );
+  const outline = [
+    `M${p(0, 3.41)} C${p(1.95, 3.41)} ${p(3.5, 1.95)} ${p(3.5, -0.2)}`,
+    ...crown,
+    nape,
+    `C${p(-3.5, 1.9)} ${p(-2.05, 3.41)} ${p(0, 3.41)}Z`,
+  ].join('');
   /** The hair's lower edge, from the forehead back to the temple (or the nape in profile). */
   const edge = side
     ? [
@@ -66,26 +89,30 @@ function head(view: View): PathShape[] {
   const back = side
     ? `C${p(-3.5, -2.85)} ${p(-2.35, -4.65)} ${tip} C${p(-1.1, -5.15)} ${p(-0.4, -5.1)} ${p(0.55, -4.85)} C${p(2.05, -4.45)} ${p(3.05, -3.2)} ${brow}Z`
     : `C${p(-3.45, -3.1)} ${p(-1.55, -4.7)} ${tip} C${p(-0.35, -5.2)} ${p(0.3, -4.95)} ${p(0.95, -4.65)} C${temple} ${brow}Z`;
+  const fringe = `M${brow}` + edge.join('');
+  const hairs = hair.join('') + back;
   return [
-    ink(outline, 'water', 0.24),
+    ink(outline, glow(['waterHi', 'water', 'waterLo'], [-1.2, -1.4], 6, 0.6), 0.24),
+    { d: band(outline, { towards: SHADE_SIDE, width: 0.95, spread: 100, samples: 96 }), fill: 'waterLo' },
     {
-      d: smooth(
-        `M${p(3.26, -0.3)} C${p(3.3, 1.35)} ${p(2, 2.95)} ${p(-0.5, 3.2)} C${p(1.7, 3.5)} ${p(3.42, 1.8)} ${p(3.4, 0.1)}Z`,
-      ),
-      fill: 'waterLo',
+      d: band(outline, { towards: RIM_SIDE, width: 0.22, spread: 42, inset: 0.36, samples: 96 }),
+      fill: 'rim',
     },
-    { d: round(hair.join('') + back), fill: 'hair' },
+    // The fringe's shadow on her brow. In profile it ends where the hair turns down in front of her ear.
+    { d: under(side ? `M${brow}${edge[0]}${edge[1]}` : fringe, 0.55), fill: 'waterLo' },
+    // Its light starts outside the head, so the streak over the crown still shows.
+    { d: hairs, fill: glow(['hairHi', 'hair', 'hairLo'], [-4.6, -4.8], 10, 0.55) },
+    { d: band(hairs, { towards: RIM_SIDE, width: 0.6, spread: 70, samples: 96 }), fill: 'hairLo' },
     // Light running over the crown, and a glint where the drop is wettest.
     {
-      d: smooth(
-        side
-          ? `M${p(-2.85, -1.1)} C${p(-2.75, -2.75)} ${p(-1.85, -4.05)} ${p(-0.55, -4.45)} C${p(-1.3, -3.55)} ${p(-1.95, -2.35)} ${p(-2.05, -1.05)} C${p(-2.2, -0.55)} ${p(-2.75, -0.5)} ${p(-2.85, -1.1)}Z`
-          : `M${p(-2.85, -1.75 + up * 0.6)} C${p(-2.55, -3.05)} ${p(-1.5, -4.05)} ${p(-0.45, -4.55)} C${p(-0.8, -3.75)} ${p(-1.35, -3.05)} ${p(-1.95, -2.55 + up * 0.5)} C${p(-2.35, -2.2 + up * 0.6)} ${p(-2.6, -1.95 + up * 0.6)} ${p(-2.85, -1.75 + up * 0.6)}Z`,
-      ),
+      d: side
+        ? `M${p(-2.85, -1.1)} C${p(-2.75, -2.75)} ${p(-1.85, -4.05)} ${p(-0.55, -4.45)} C${p(-1.3, -3.55)} ${p(-1.95, -2.35)} ${p(-2.05, -1.05)} C${p(-2.2, -0.55)} ${p(-2.75, -0.5)} ${p(-2.85, -1.1)}Z`
+        : `M${p(-2.85, -1.75 + up * 0.6)} C${p(-2.55, -3.05)} ${p(-1.5, -4.05)} ${p(-0.45, -4.55)} C${p(-0.8, -3.75)} ${p(-1.35, -3.05)} ${p(-1.95, -2.55 + up * 0.5)} C${p(-2.35, -2.2 + up * 0.6)} ${p(-2.6, -1.95 + up * 0.6)} ${p(-2.85, -1.75 + up * 0.6)}Z`,
       fill: 'hairHi',
     },
-    line(`M${brow}` + edge.join(''), 0.2),
+    line(fringe, 0.2),
     { d: outline, stroke: { color: 'line', width: 0.24 } },
+    weight(outline),
     // The hair tie: a bead of foam at the tip of the drop.
     ink(ellipse(tx, ty, 0.78, 0.52), 'foam', 0.2),
   ];
@@ -97,12 +124,13 @@ export const up = head('up');
 export const down = head('down');
 
 const pupil = (x: number, y: number, r = 1): PathShape[] => [
-  { d: smooth(ellipse(x, y, 0.4 * r, 0.52 * r)), fill: 'iris' },
-  { d: smooth(ellipse(x + 0.13, y - 0.2 * r, 0.15 * r, 0.18 * r)), fill: 'eye' },
+  { d: ellipse(x, y, 0.4 * r, 0.52 * r), fill: 'iris' },
+  { d: ellipse(x, y + 0.22 * r, 0.27 * r, 0.22 * r), fill: 'irisHi' },
+  { d: ellipse(x - 0.13 * r, y - 0.2 * r, 0.15 * r, 0.18 * r), fill: 'eye' },
 ];
 /** A tall round eye under a heavy lid, with two lashes flicked out at `out` (-1 left, 1 right). */
 const eye = (x: number, y: number, r: number, out: 1 | -1, dx = 0.12, dy = 0.08) => [
-  ink(ellipse(x, y, r * 0.92, r * 1.15), 'eye', 0.16),
+  ...eyeball(ellipse(x, y, r * 0.92, r * 1.15), 0.16, r * 0.42),
   ...pupil(x + dx, y + dy),
   lashes(x, y, r, out),
 ];
@@ -117,14 +145,14 @@ const smile = line('M-0.8 1.75 C-0.4 2.35 0.5 2.4 0.95 1.7', 0.28);
 const sideSmile = line('M1.05 1.7 Q1.7 2.35 2.5 1.65', 0.28);
 /** Lids drawn down to the nose over eyes narrowed to a lens. */
 const glare = [
-  ink('M-2.15 -0.75 L-0.4 -0.05 C-0.45 1 -2.05 0.95 -2.15 -0.75Z', 'eye', 0.16),
-  ink('M0.6 -0.05 L2.25 -0.75 C2.2 0.95 0.7 1 0.6 -0.05Z', 'eye', 0.16),
+  ...eyeball('M-2.15 -0.75 L-0.4 -0.05 C-0.45 1 -2.05 0.95 -2.15 -0.75Z', 0.16, 0.36),
+  ...eyeball('M0.6 -0.05 L2.25 -0.75 C2.2 0.95 0.7 1 0.6 -0.05Z', 0.16, 0.36),
   ...pupil(-1.05, 0.18, 0.8),
   ...pupil(1.2, 0.18, 0.8),
   line('M-2.45 -0.72 L-2.2 -0.8 L-0.25 0 M0.45 0 L2.3 -0.8 L2.85 -0.62', 0.32),
 ];
 const sideGlare = [
-  ink('M0.9 -0.8 L2.65 -0.15 C2.45 0.95 0.95 0.95 0.9 -0.8Z', 'eye', 0.16),
+  ...eyeball('M0.9 -0.8 L2.65 -0.15 C2.45 0.95 0.95 0.95 0.9 -0.8Z', 0.16, 0.38),
   ...pupil(2, 0.14, 0.8),
   line('M0.3 -0.72 L0.85 -0.86 L2.8 -0.12', 0.32),
 ];
@@ -134,7 +162,7 @@ const shout = (x: number): PathShape[] => [
     'mouth',
     0.18,
   ),
-  { d: smooth(`M${x - 0.5} 2.3 Q${x} 1.8 ${x + 0.5} 2.28 Q${x} 2.72 ${x - 0.5} 2.3Z`), fill: 'tongue' },
+  { d: `M${x - 0.5} 2.3 Q${x} 1.8 ${x + 0.5} 2.28 Q${x} 2.72 ${x - 0.5} 2.3Z`, fill: 'tongue' },
 ];
 
 export const faces: Record<string, PathShape[]> = {

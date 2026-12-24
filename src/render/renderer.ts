@@ -15,6 +15,7 @@ import { InputDisplay } from './debug/inputDisplay';
 import { drawMobility } from './debug/mobility';
 import { FighterView, fighterArt, pickCostumes } from './fighterView';
 import { MatchHud, OverheadTags, TAG_LIFT } from './hud';
+import { drawIconsWith } from './hud/icon';
 import { placeholderStage } from './placeholderStage';
 import { ReticleView } from './reticle';
 import { drawStagePieces } from './stagePieces';
@@ -145,6 +146,7 @@ export class Renderer {
       autoStart: false,
     });
     parent.appendChild(app.canvas);
+    drawIconsWith(app.renderer);
     return new Renderer(app, quality);
   }
 

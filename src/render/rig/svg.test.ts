@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import '../../fighters/registry';
+import { allFighters } from '../../fighters/registry';
 import { fighterCostumes, fighterIcon, selectableFighterIds } from '../../session/roster';
+import { evenOdd } from './geometry';
 import { scopeSvgIds, symbolsToSvg } from './svg';
 import type { ArtSymbol, Palette } from './types';
 
@@ -124,5 +125,63 @@ describe('symbolsToSvg gradient ids', () => {
     expect(scopeSvgIds('<svg><circle cx="5" cy="5" r="5"/></svg>', 'p0')).toBe(
       '<svg><circle cx="5" cy="5" r="5"/></svg>',
     );
+  });
+});
+
+describe('symbolsToSvg paths', () => {
+  const paths = (markup: string) =>
+    Array.from(markup.matchAll(/<path d="([^"]+)" fill="([^"]+)"([^>]*)/g), (m) => ({
+      d: m[1]!,
+      fill: m[2]!,
+      line: m[3]!.includes('stroke="#112233" stroke-width="0.1"'),
+    }));
+  const draw = (d: string) =>
+    symbolsToSvg(
+      { part: [{ d, fill: 'ink', stroke: { color: 'ink', width: 0.1 } }] },
+      ['part'],
+      { ink: '#112233' },
+      [0, 0, 9, 9],
+    );
+  const left = 'M0 0L2 0L2 2L0 2Z';
+  const right = 'M5 0L7 0L7 2L5 2Z';
+  const hole = 'M5.5 0.5L6.5 0.5L6.5 1.5L5.5 1.5Z';
+
+  it('gives each separate piece of a fill its own element, with its holes, and strokes them last', () => {
+    expect(paths(draw(left + right + hole))).toEqual([
+      { d: left, fill: '#112233', line: false },
+      { d: right + hole, fill: '#112233', line: false },
+      { d: left + right + hole, fill: 'none', line: true },
+    ]);
+    expect(paths(draw(left))).toEqual([{ d: left, fill: '#112233', line: true }]);
+  });
+
+  it('strokes a fill that has a hole separately, because Pixi would cut the hole out of the stroke only', () => {
+    expect(paths(draw(right + hole))).toEqual([
+      { d: right + hole, fill: '#112233', line: false },
+      { d: right + hole, fill: 'none', line: true },
+    ]);
+  });
+
+  it('draws two pieces of about the same size that overlap, though each holds corners of the other', () => {
+    const [a, b] = ['M0 0L4 0L4 4L0 4Z', 'M0.5 0.5L4.5 0.5L4.5 4.5L0.5 4.5Z'];
+    expect(paths(draw(a + b))).toEqual([
+      { d: a, fill: '#112233', line: false },
+      { d: b, fill: '#112233', line: false },
+      { d: a + b, fill: 'none', line: true },
+    ]);
+  });
+
+  it("leaves no fill in a fighter's portrait that the match HUD would cut a piece out of or fill the hole of", () => {
+    const wrong = Object.keys(allFighters()).flatMap((id) =>
+      fighterCostumes(id).flatMap((costume) =>
+        paths(fighterIcon(id, costume) ?? '')
+          .filter(({ d, fill, line }) => {
+            const pieces = evenOdd(d);
+            return fill !== 'none' && (pieces.length > 1 || (line && pieces[0]!.length > 1));
+          })
+          .map(({ d }) => `${id} ${costume}: ${d.slice(0, 40)}`),
+      ),
+    );
+    expect(wrong).toEqual([]);
   });
 });
