@@ -72,16 +72,16 @@ Lines inside the silhouette, such as the eye's edge, are 0.2.
 
 Papa Louie's, as widths for the shadow, highlight and rim. 0 leaves a strip out.
 
-| Part        | Shadow            | Highlight         | Rim  |
-| ----------- | ----------------- | ----------------- | ---- |
-| Coat        | 1.15              | 0                 | 0.14 |
-| Head        | 0.5               | 0                 | 0.1  |
-| Hat puff    | 0.62              | 0                 | 0.13 |
-| Apron       | 0.45              | 0.16              | 0    |
-| Sleeve      | 0.75 of the wrist | 0                 | 0    |
-| Trouser leg | 0.7 of the ankle  | 0.22 of the ankle | 0    |
-| Neckerchief | 0.3               | 0.1               | 0    |
-| Small props | 0.15 to 0.25      | 0 to 0.1          | 0    |
+| Part        | Shadow            | Highlight | Rim  |
+| ----------- | ----------------- | --------- | ---- |
+| Coat        | 1.15              | 0         | 0.14 |
+| Head        | 0.5               | 0         | 0.1  |
+| Hat puff    | 0.62              | 0         | 0    |
+| Apron       | 0.45              | 0.16      | 0    |
+| Sleeve      | 0.75 of the wrist | 0         | 0    |
+| Trouser leg | 0.7 of the ankle  | 0         | 0    |
+| Neckerchief | 0.3               | 0.1       | 0    |
+| Small props | 0.15 to 0.25      | 0 to 0.1  | 0    |
 
 White cloth gets no highlight, because nothing is lighter than it. Give the rim only to the two or three largest forms.
 On every part it turns into noise at match size.
