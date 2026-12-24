@@ -269,7 +269,7 @@ const HANG_FACE = { head: 'headFront', face: 'faceFrontStrain', ...MITTENS };
 /** Lying on his back, head on the floor behind him, legs drawn up. */
 const DOWN = feet(
   {
-    body: { rot: -90, y: 1.0, x: 0.6 },
+    body: { rot: -90, y: 2.35, x: 0.6 },
     neck: { rot: -10 },
     armF: { rot: -40 },
     foreF: { rot: -20 },

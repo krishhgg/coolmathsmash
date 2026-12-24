@@ -258,7 +258,7 @@ const DASH_BALL = hands(
 );
 
 const LIE = feet(
-  { body: { rot: -90, y: 1.0, x: 0.6 }, neck: { rot: -10 }, armF: { rot: -40 }, armB: { rot: 60 } },
+  { body: { rot: -90, y: 2.35, x: 0.6 }, neck: { rot: -10 }, armF: { rot: -40 }, armB: { rot: 60 } },
   [3.7, 0],
   [4.6, 0],
 );
