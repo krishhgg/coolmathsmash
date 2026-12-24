@@ -1,9 +1,9 @@
-import { LINE, ellipse } from '../../fireboy/art/parts';
+import { ellipse } from '../../fireboy/art/parts';
 import type { PathShape } from '../../../render/rig/types';
 import { WAVE, WAVE_BOXES } from '../finalSmashData';
 
 /**
- * Water effects for Watergirl's placeholder mannequin, drawn by hand in the same frames as Fireboy's fire so
+ * Water effects for Watergirl, drawn by hand in the same frames as Fireboy's fire so
  * the shared clips place them the same way. A jet has its round head on the origin (radius 3 at scale 1) and
  * its tail running up -y to JET_TIP; a splash ball has radius 3.6 and trails towards -x.
  */
@@ -219,92 +219,3 @@ function swellDrawing(t: number): PathShape[] {
 }
 
 export const swells: PathShape[][] = [0, 1, 2].map(swellDrawing);
-
-const stroke = (d: string, width = 0.2): PathShape => ({ d, stroke: { color: 'line', width } });
-
-/** Watergirl's placeholder head and expressions, in the same slots as Fireboy's flames. */
-const HEAD_RX = 3.7;
-/** The head reaches well above its centre, so the drawn fighter fills the 15-unit hurtbox. */
-const HEAD_TOP = 7.5;
-const HEAD_CHIN = 3.41;
-function head(dx: number): PathShape[] {
-  return [
-    { d: ellipse(0, 0, HEAD_RX + LINE, HEAD_CHIN + LINE, HEAD_TOP + LINE), fill: 'line' },
-    { d: ellipse(0, 0, HEAD_RX, HEAD_CHIN, HEAD_TOP), fill: 'skin' },
-    { d: ellipse(2.1 + dx, -0.6, 1.1, 3.2), fill: 'skinLo' },
-    { d: ellipse(-1.7 + dx, -4.2, 0.9, 1.6), fill: 'skinHi' },
-  ];
-}
-export const headFront = head(0);
-export const headSide = head(0.6);
-export const headUp = head(0);
-
-/** Eye line in head space: about two fifths of the way down the head. */
-const EYE_Y = -2.2;
-const MOUTH_Y = -0.3;
-const dot = (x: number, y: number, r = 0.32): PathShape => ({ d: ellipse(x, y, r, r * 1.25), fill: 'line' });
-const line = (pts: [number, number][], width = 0.22): PathShape =>
-  stroke(pts.map(([x, y], i) => `${i ? 'L' : 'M'}${n(x)} ${n(y)}`).join(''), width);
-const EYES_FRONT = [dot(-1.1, EYE_Y), dot(1.1, EYE_Y)];
-const BROWS_FRONT = [
-  line([
-    [-1.8, EYE_Y - 1.0],
-    [-0.6, EYE_Y - 0.6],
-  ]),
-  line([
-    [0.6, EYE_Y - 0.6],
-    [1.8, EYE_Y - 1.0],
-  ]),
-];
-const EYE_SIDE = [dot(2.2, EYE_Y)];
-const BROW_SIDE = line([
-  [1.5, EYE_Y - 0.6],
-  [2.9, EYE_Y - 1.0],
-]);
-const squint = (x: number, dir: 1 | -1): PathShape =>
-  line(
-    [
-      [x + 0.45 * dir, EYE_Y - 0.4],
-      [x - 0.4 * dir, EYE_Y],
-      [x + 0.45 * dir, EYE_Y + 0.4],
-    ],
-    0.26,
-  );
-const SMALL_O: PathShape = { d: ellipse(0, MOUTH_Y, 0.38, 0.32), fill: 'line' };
-
-/** Face drawings in head space (the head centre is the origin, facing right). */
-export const faces: Record<string, PathShape[]> = {
-  faceFront: EYES_FRONT,
-  faceFrontBlink: [
-    line([
-      [-1.5, EYE_Y],
-      [-0.7, EYE_Y],
-    ]),
-    line([
-      [0.7, EYE_Y],
-      [1.5, EYE_Y],
-    ]),
-  ],
-  faceFrontAngry: [...EYES_FRONT, ...BROWS_FRONT],
-  faceFrontShout: [...EYES_FRONT, ...BROWS_FRONT, { d: ellipse(0, MOUTH_Y, 0.75, 0.6), fill: 'line' }],
-  faceFrontHurt: [squint(-1.1, -1), squint(1.1, 1), SMALL_O],
-  faceFrontDazed: [...EYES_FRONT, SMALL_O],
-  faceFrontStrain: [
-    ...EYES_FRONT,
-    line([
-      [-0.65, MOUTH_Y],
-      [0.65, MOUTH_Y],
-    ]),
-  ],
-  faceSide: EYE_SIDE,
-  faceSideBlink: [
-    line([
-      [1.8, EYE_Y],
-      [2.6, EYE_Y],
-    ]),
-  ],
-  faceSideAngry: [...EYE_SIDE, BROW_SIDE],
-  faceSideShout: [...EYE_SIDE, BROW_SIDE, { d: ellipse(2.5, MOUTH_Y, 0.5, 0.45), fill: 'line' }],
-  faceSideHurt: [squint(2.2, 1)],
-  faceUp: [dot(-1.0, EYE_Y - 1.6), dot(1.0, EYE_Y - 1.6)],
-};

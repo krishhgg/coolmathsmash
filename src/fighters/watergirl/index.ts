@@ -6,7 +6,7 @@ import { stats } from './stats';
 
 /**
  * Watergirl, the form Fireboy swaps into with down special. She isn't picked on her own. Her moves (Mario's kit,
- * with more range and less damage than Fireboy's), her stats and her art (the water placeholder mannequin) are her own.
+ * with more range and less damage than Fireboy's), her stats and her drawing are her own; she moves on his clips.
  */
 export const fighter = defineFighter({
   id: 'watergirl',

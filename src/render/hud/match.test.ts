@@ -23,7 +23,7 @@ describe('MatchHud', () => {
     expect(p2!.port).toBe(1);
   });
 
-  it('uses the resolved mirror costume and follows Fireboy through a swap', () => {
+  it('uses the resolved mirror costume and keeps it through a swap to Watergirl and back', () => {
     const m = createMatch({ ...DEFAULT_MATCH, ports: [{ fighter: 'fireboy' }, { fighter: 'fireboy' }] });
     const hud = new MatchHud();
     const icons = () => hud.players(m, ['default', 'light']).map((p) => p.icon);
@@ -31,7 +31,8 @@ describe('MatchHud', () => {
     expect(gold).toBe(fighterIcon('fireboy', 'light'));
     expect(gold).not.toBe(red);
     m.fighters[1]!.fighter = 'watergirl';
-    expect(icons()[1]).toBe(fighterIcon('watergirl'));
+    expect(icons()[1]).toBe(fighterIcon('watergirl', 'light'));
+    expect(icons()[1]).not.toBe(fighterIcon('watergirl'));
     m.fighters[1]!.fighter = 'fireboy';
     expect(icons()).toEqual([red, gold]);
   });
