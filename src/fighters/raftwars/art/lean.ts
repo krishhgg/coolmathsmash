@@ -20,10 +20,14 @@ const num = (v: number) => String(Math.round(v * 1000) / 1000);
 function near(pts: Loop, i: number, j: number, by: number): boolean {
   const [x, y] = [pts[2 * i]!, pts[2 * i + 1]!];
   const [ex, ey] = [pts[2 * j]! - x, pts[2 * j + 1]! - y];
-  const len = Math.hypot(ex, ey);
+  const len = ex * ex + ey * ey;
+  const point = len < 1e-18;
+  const most = by * by * (point ? 1 : len);
   for (let k = i + 1; k < j; k++) {
-    const [px, py] = [pts[2 * k]! - x, pts[2 * k + 1]! - y];
-    if ((len < 1e-9 ? Math.hypot(px, py) : Math.abs(px * ey - py * ex) / len) > by) return false;
+    const px = pts[2 * k]! - x;
+    const py = pts[2 * k + 1]! - y;
+    const off = px * ey - py * ex;
+    if ((point ? px * px + py * py : off * off) > most) return false;
   }
   return true;
 }

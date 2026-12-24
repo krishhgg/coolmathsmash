@@ -1,7 +1,7 @@
 import { pointOf, reach, type Pose } from '../../../render/rig/author';
 import { flattenPath } from '../../../render/rig/geometry';
 import { worldTransforms, type Affine, type BoneTransform } from '../../../render/rig/sample';
-import type { BonePose, Key } from '../../../render/rig/types';
+import type { BonePose, Key, Rig } from '../../../render/rig/types';
 import { shoes } from './big';
 import { GRIP_FRONT, GRIP_REAR, MUZZLE } from './parts';
 import { FOOT, HAND, rig } from './rig';
@@ -15,9 +15,23 @@ import { FOOT, HAND, rig } from './rig';
 export type Pt = readonly [number, number];
 const DEG = 180 / Math.PI;
 
-function worldOf(pose: Pose): Record<string, Affine> {
+const chains = new Map<string, Rig>();
+/** The rig cut down to `bone` and the bones it hangs from: all it takes to say where that bone is. */
+function chain(bone: string): Rig {
+  let cut = chains.get(bone);
+  if (!cut) {
+    const kept = new Set<string>();
+    for (let b = rig.bones.find((x) => x.name === bone); b; b = rig.bones.find((x) => x.name === b!.parent))
+      kept.add(b.name);
+    cut = { ...rig, bones: rig.bones.filter((b) => kept.has(b.name)) };
+    chains.set(bone, cut);
+  }
+  return cut;
+}
+
+function worldOf(pose: Pose, of: Rig = rig): Record<string, Affine> {
   const local: Record<string, BoneTransform> = {};
-  for (const bone of rig.bones) {
+  for (const bone of of.bones) {
     const p = pose[bone.name] ?? {};
     local[bone.name] = {
       x: bone.x + (p.x ?? 0),
@@ -27,18 +41,18 @@ function worldOf(pose: Pose): Record<string, Affine> {
       sy: (bone.sy ?? 1) * (p.sy ?? 1),
     };
   }
-  return worldTransforms(rig, local);
+  return worldTransforms(of, local);
 }
 
 /** World rotation of a bone in `pose`, degrees. */
 export function rotOf(pose: Pose, bone: string): number {
-  const m = worldOf(pose)[bone]!;
+  const m = worldOf(pose, chain(bone))[bone]!;
   return Math.atan2(m.b, m.a) * DEG;
 }
 
 /** Rig point of a bone's origin, or of a point in its space, in `pose`. */
 export function at(pose: Pose, bone: string, x = 0, y = 0): [number, number] {
-  return pointOf(rig, pose, bone, x, y);
+  return pointOf(chain(bone), pose, bone, x, y);
 }
 
 const round = (v: number) => Math.round(v * 1000) / 1000;
@@ -88,14 +102,23 @@ function hull(name: string): number[] {
   return out;
 }
 
-/** Slots left out when a frame is measured against the floor: the effects, which cross it freely. */
-const EFFECTS = new Set(rig.slots.filter((s) => s.decor || /^(hit|rocket)/.test(s.name)).map((s) => s.name));
+/** The limbs drawn as two slots, `name` for the fill and `nameLine` for the ink. */
+const INKED = new Set(
+  rig.slots.map((s) => s.name.replace(/Line$/, '')).filter((name, i, all) => all.indexOf(name) !== i),
+);
+/**
+ * Slots left out when a frame is measured against the floor: the effects, which cross it freely, and each limb's
+ * fill, which its ink goes all the way round.
+ */
+const UNMEASURED = new Set(
+  rig.slots.filter((s) => s.decor || /^(hit|rocket)/.test(s.name) || INKED.has(s.name)).map((s) => s.name),
+);
 
 function lowestIn(world: Record<string, Affine>, symbols: Record<string, string | null>): number {
   let low = -Infinity;
   for (const { name, bone } of rig.slots) {
     const symbol = symbols[name];
-    if (!symbol || EFFECTS.has(name)) continue;
+    if (!symbol || UNMEASURED.has(name)) continue;
     const m = world[bone]!;
     const pts = hull(symbol);
     for (let i = 0; i < pts.length; i += 2) low = Math.max(low, m.b * pts[i]! + m.d * pts[i + 1]! + m.ty);
@@ -136,7 +159,7 @@ export function sole(pose: Pose, side: 'B' | 'F', deg: number): Pose {
 
 /** Puts one ankle on a rig point with its sole at `deg`; `bend` 1 puts the knee forward. */
 export function leg(pose: Pose, side: 'B' | 'F', ankle: Pt, deg = 0, bend: 1 | -1 = 1): Pose {
-  return sole(reach(rig, pose, `thigh${side}`, `shin${side}`, FOOT, ankle, bend), side, deg);
+  return sole(reach(chain(`shin${side}`), pose, `thigh${side}`, `shin${side}`, FOOT, ankle, bend), side, deg);
 }
 
 /** Outline points of the sneaker, ink included, in foot space (ankle at the origin). */
@@ -173,8 +196,8 @@ export function hands(
   bendF: 1 | -1 = -1,
 ): Pose {
   let p = pose;
-  if (back) p = reach(rig, p, 'armB', 'foreB', HAND, back, bendB);
-  if (front) p = reach(rig, p, 'armF', 'foreF', HAND, front, bendF);
+  if (back) p = reach(chain('foreB'), p, 'armB', 'foreB', HAND, back, bendB);
+  if (front) p = reach(chain('foreF'), p, 'armF', 'foreF', HAND, front, bendF);
   return p;
 }
 

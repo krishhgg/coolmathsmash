@@ -5,7 +5,7 @@ import * as bro from './bro';
 import { gun } from './launcher';
 import { arsenalDrawings } from './arsenalParts';
 import { effects } from './effects';
-import { lazy } from './lazy';
+import { lazily, lazy } from './lazy';
 import { lean } from './lean';
 import { BRO_ARM, FORE_ARM, GRIP_FRONT, MUZZLE, SHIN, THIGH, UPPER_ARM } from './parts';
 import { popDrawings, raftDrawings } from './raft';
@@ -30,12 +30,13 @@ function oneSlots(bone: string, sym: string): Slot[] {
   ];
 }
 
-/** Each part of `all` as two drawings, its fill and its ink. */
+/** Each part of `all` as two drawings, its fill and its ink, worked out together once. */
 function partSymbols(all: Record<string, () => big.Part>): Record<string, () => PathShape[]> {
+  const parts = lazily(all);
   return Object.fromEntries(
-    Object.entries(all).flatMap(([name, part]) => [
-      [name, () => part().fill],
-      [`${name}Line`, () => part().line],
+    Object.keys(all).flatMap((name) => [
+      [name, () => parts[name]!.fill],
+      [`${name}Line`, () => parts[name]!.line],
     ]),
   );
 }

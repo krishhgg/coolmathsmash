@@ -1,4 +1,4 @@
-import { pointOf, type Pose } from '../../../render/rig/author';
+import type { Pose } from '../../../render/rig/author';
 import { toLocal, type Affine } from '../../../render/rig/sample';
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
 import {
@@ -127,9 +127,9 @@ const GRAB_BOXES: Record<string, Pt> = { grab: [6.5, -7], dashGrab: [7.5, -7], p
 function parentFrame(pose: Pose, bone: string): Affine {
   const parent = rig.bones.find((b) => b.name === bone)?.parent;
   if (!parent) return { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
-  const [ox, oy] = pointOf(rig, pose, parent);
-  const [ax, ay] = pointOf(rig, pose, parent, 1, 0);
-  const [cx, cy] = pointOf(rig, pose, parent, 0, 1);
+  const [ox, oy] = at(pose, parent);
+  const [ax, ay] = at(pose, parent, 1, 0);
+  const [cx, cy] = at(pose, parent, 0, 1);
   return { a: ax - ox, b: ay - oy, c: cx - ox, d: cy - oy, tx: ox, ty: oy };
 }
 
