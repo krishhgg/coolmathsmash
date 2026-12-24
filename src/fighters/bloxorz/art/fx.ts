@@ -283,24 +283,6 @@ function stoneTile(w: number, thick: number, back: number): PathShape[] {
   ];
 }
 
-/** The split switch's sign, Bloxorz's "( )", 9 wide and 7 tall, burning in the block's own light. */
-const splitGlyph: PathShape[] = ([1, -1] as const).flatMap((dir): PathShape[] => {
-  const side = (grow: number): Pt[] => {
-    const arc = (rx: number, ry: number, from: number, to: number) =>
-      Array.from({ length: 9 }, (_, i) => {
-        const a = ((from + ((to - from) * i) / 8) * Math.PI) / 180;
-        return [dir * (-1.2 - rx * Math.cos(a)), ry * Math.sin(a)] as Pt;
-      });
-    return [...arc(3.3 + grow, 3.5 + grow, -60, 60), ...arc(2 - grow, 3.2 + grow, 58, -58)];
-  };
-  return [
-    area(side(0.34), 'line'),
-    area(side(0), 'glow'),
-    area(side(-0.26), 'ember'),
-    area(side(-0.46), 'core'),
-  ];
-});
-
 export function fxSymbols(): Record<string, ArtSymbol> {
   return {
     ...Object.fromEntries(Array.from({ length: DUST_FRAMES }, (_, i) => [`dust${i}`, cloud(PUFFS[i]!)])),
@@ -334,6 +316,5 @@ export function fxSymbols(): Record<string, ArtSymbol> {
     tile: stoneTile(9, 2, 1.5),
     /** A tile of the Final Smash's level: a cube's footprint, with a hair of gap. */
     levelTile: stoneTile(HALF_W - 0.2, 2.2, 1),
-    splitGlyph,
   };
 }

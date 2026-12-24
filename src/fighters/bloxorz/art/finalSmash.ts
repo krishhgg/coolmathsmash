@@ -26,9 +26,9 @@ import { BURST, HALF_W } from './symbols';
  * Split Switch, the Final Smash (src/fighters/bloxorz/finalSmash.ts), on Jungle Rush's frames, each clip lasting its
  * move's FAF - 1 so it plays frame for frame.
  *
- * The activation: the block stands on a split switch, its "( )" sign flashing over it and rings pulsing out from its
- * base through the freeze, rears back and topples flat on frame 28, its far end landing on the punch's reach from
- * 29 to 34. On a miss it lies there and rocks back up by frame 99. Lying, it first stands up (frames 0-4).
+ * The activation: the block bears down through the freeze, its ember building and rings pulsing out from its base,
+ * then rears back and topples flat on frame 28, its far end landing on the punch's reach from 29 to 34. On a miss it
+ * lies there and rocks back up by frame 99. Lying, it first stands up (frames 0-4).
  *
  * The cinematic, with the catch held about 11 units in front (the engine's hold: half of both widths plus 1): the
  * punch lands on frame 1 and the catch slides in over the toppled block, which draws under every fighter until its
@@ -209,7 +209,6 @@ function activation(f: number): Frame {
     [35, 0],
   ]);
   const shudder = f >= 9 && f <= 21 ? (f % 2 ? 0.22 : -0.22) : 0;
-  const glyph = f >= 3 && f <= 24;
   const pulse = (at: number) => (f >= at && f < at + 7 ? (f - at) / 7 : -1);
   const ring = [4, 11, 18].map(pulse).find((u) => u >= 0);
   /** The punch's flash, 7 above the floor: once it would reach the floor it only grows wider. */
@@ -223,15 +222,6 @@ function activation(f: number): Frame {
         ? light('fierce', f < 4 ? 2 : 3, { size: 0.9 + Math.min(f, 24) * 0.015, halo: 6 + f * 0.12 })
         : flare(f - 28, light(f < 60 ? 'fierce' : 'calm', f < 44 ? 2 : 1), 1.4),
     fx: {
-      starB: glyph
-        ? {
-            sym: 'splitGlyph',
-            x: 0,
-            y: -31 - Math.sin(f * 0.6) * 0.6,
-            sx: 1 + 0.12 * Math.sin(f * 0.9),
-            sy: 1,
-          }
-        : undefined,
       starA:
         ring !== undefined
           ? { sym: 'ring', x: 0, y: 1, sx: 0.7 + ring * 0.9, sy: (0.7 + ring * 0.9) * 0.3 }

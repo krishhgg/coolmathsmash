@@ -274,7 +274,7 @@ const CRACK: Pt[] = [
   [2.2, -2.4],
 ];
 
-/** A curved bracket either side of the socket, Bloxorz's "( )" split sign, `grow` wider all round. */
+/** A curved vent either side of the socket, which lights up as the block heats, `grow` wider all round. */
 export function bracket(side: 1 | -1, grow = 0): Pt[] {
   const [cx, cy] = SOCKET;
   const arc = (r: number, from: number, to: number) =>

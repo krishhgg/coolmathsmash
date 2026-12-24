@@ -4,9 +4,8 @@ import { DEPTH, area, box, circle, dot, poly, smooth, turn, type Pt } from './ge
 
 /**
  * The light inside the block. It has no face: a small ember floats in the socket of the upper cube, and the shape it
- * burns in and how far its light spreads say how the block feels. The shapes come from the signs of Bloxorz's own
- * switches (a square hole, a ring, a cross). The ember stays level while the block tumbles round it, and crosses the
- * seam to whichever cube ends up on top.
+ * burns in and how far its light spreads say how the block feels. The ember stays level while the block tumbles round
+ * it, and crosses the seam to whichever cube ends up on top.
  */
 
 /** The shapes the ember takes. */
@@ -102,7 +101,7 @@ const SHUT: Pt[] = [
   [-1.75, 0.22],
 ];
 
-/** A cross, the heavy switch's sign, broken by `slip` on the hurt flicker's off beats. */
+/** A cross, broken by `slip` on the hurt flicker's off beats. */
 function cross(slip: number): Pt[][] {
   const bar = (deg: number, dx: number, dy: number): Pt[] =>
     box(-2.05, -0.42, 2.05, 0.42).map((p): Pt => {
