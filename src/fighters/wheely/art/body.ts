@@ -562,7 +562,7 @@ export function hull(view: View): PathShape[] {
     ),
     ...number(hullSide, view),
     ...seam(BONNET_SEAM, hullTop, view, 'seam', 0.15),
-    ...(tail ? [] : lamp(LAMPS[0]!, view)),
+    ...(tail || isEndOn(view) ? [] : lamp(LAMPS[0]!, view)),
     ...(tail && !isEndOn(view) ? tailEnd(view) : []),
     ...wells(view),
   ];

@@ -59,6 +59,9 @@ const kind = (name: string) =>
     .replace(/^fxDust$/, 'fxPuffDust')
     .replace(/\d$/, '');
 
+/** How far on a cloud is. One that goes back to an earlier stage is a new cloud, starting where it comes out. */
+const stage = (name: string) => Number(/\d$/.exec(name)?.[0] ?? 0);
+
 /** Everything the channels hold at time `t`. A loop is read up to its last key rather than wrapped. */
 function channelsAt(clip: AnimClip, posed: Key[], t: number): Channels {
   let i = posed.length - 1;
@@ -82,7 +85,7 @@ function channelsAt(clip: AnimClip, posed: Key[], t: number): Channels {
     const [now, then] = [namesFor(clip, a.frame), namesFor(clip, b.frame)];
     for (const [slot, fx] of EFFECTS) {
       const [from, to] = [now[slot], then[slot]];
-      const other = !!from && !!to && kind(from) !== kind(to);
+      const other = !!from && !!to && (kind(from) !== kind(to) || stage(from) > stage(to));
       if (other || !q[fx] || p[`${fx}Pin`]?.x !== q[`${fx}Pin`]?.x) still.add(fx).add(`${fx}Pin`);
     }
   }
@@ -414,11 +417,14 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
     }
 
     // The face, in the turn his head has.
-    const look = swaps.eyes ?? 'idle';
+    // He only blinks with his head at rest. Turned, he keeps the same look without the blink.
+    const rests = headYaw === YAW + HEAD;
+    const named = swaps.eyes ?? 'idle';
+    const look = rests ? named : named.replace('idle', 'calm').replace('ready', 'focus');
     const seen = EYE_YAWS.includes(headYaw);
     out.eyes = seen ? eyesName(look, headYaw) : null;
     // Lashes for the costume that has them: a pair blinking in time with a calm face, or one at the corner of each eye.
-    const blinks = headYaw === YAW + HEAD && (look === 'idle' || look === 'ready');
+    const blinks = look === 'idle' || look === 'ready';
     if (!blinks) out.lashIdle = null;
     const corners = seen && !blinks ? lashCorners(look, headYaw) : null;
     for (const [i, eye] of (['lashFar', 'lashNear'] as const).entries()) {

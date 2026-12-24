@@ -67,7 +67,7 @@ const MOUTH_YAWS = YAWS.filter((yaw) => yaw > 8);
 /** Frames of a waiting face between blinks, at 35 a second. The lashes blink on the same count. */
 const HOLD = 110;
 /** He blinks every few seconds, and glances at the viewer in between when he has nothing on his mind. */
-const blink = (open: string, yaw: number, aside = open): ArtSymbol => ({
+const blink = (open: string, aside = open): ArtSymbol => ({
   loop: [
     ...Array.from({ length: HOLD }, (_, i) => (i >= 56 && i < 88 ? aside : open)),
     'blink1',
@@ -76,7 +76,7 @@ const blink = (open: string, yaw: number, aside = open): ArtSymbol => ({
     'shut',
     'blink2',
     'blink1',
-  ].map((l) => eyesName(l, yaw)),
+  ].map((l) => eyesName(l, YAW + HEAD)),
   fps: 35,
 });
 for (const yaw of EYE_YAWS) {
@@ -87,9 +87,9 @@ for (const yaw of EYE_YAWS) {
       about(eyes({ ...LOOKS.dazed!, turn: -90 * i }, level(yaw)), GAZE, yaw),
     );
   symbols[eyesName('dazed', yaw)] = { loop: [0, 1, 2, 3].map((i) => eyesName(`dazed${i}`, yaw)), fps: 9 };
-  symbols[eyesName('idle', yaw)] = blink('calm', yaw, 'glance');
-  symbols[eyesName('ready', yaw)] = blink('focus', yaw);
 }
+symbols[eyesName('idle', YAW + HEAD)] = blink('calm', 'glance');
+symbols[eyesName('ready', YAW + HEAD)] = blink('focus');
 for (const yaw of MOUTH_YAWS) {
   for (const kind of MOUTH_NAMES)
     lazy(symbols, mouthName(kind, yaw), () => about(mouth(kind, level(yaw)), NOSE, yaw));
