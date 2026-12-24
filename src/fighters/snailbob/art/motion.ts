@@ -1,5 +1,5 @@
 import type { Pose } from '../../../render/rig/author';
-import { poseBounds } from '../../../render/rig/geometry';
+import { flattenPath } from '../../../render/rig/geometry';
 import { samplePose, type RigPose } from '../../../render/rig/sample';
 import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
 import { rig } from './rig';
@@ -10,8 +10,8 @@ import { rig } from './rig';
  * first time it plays.
  */
 
-const asArt = (clip: AnimClip, slots = rig.slots): FighterArt => ({
-  rig: { ...rig, slots },
+const asArt = (clip: AnimClip): FighterArt => ({
+  rig,
   clips: { c: clip },
   palettes: { default: {} },
   height: 0,
@@ -27,6 +27,45 @@ const CARRIED = new Set(
     .map((b) => b.name),
 );
 const HIS_SLOTS = rig.slots.filter((s) => CARRIED.has(s.bone));
+
+const HULLS = new Map<string, readonly number[]>();
+/** The convex hull of a drawing, as x, y pairs: the only points of it that can be its lowest, however it is turned. */
+function hull(name: string): readonly number[] {
+  const known = HULLS.get(name);
+  if (known) return known;
+  const shapes = rig.symbols[name];
+  const pts: [number, number][] = [];
+  for (const { d } of Array.isArray(shapes) ? shapes : [])
+    for (const p of flattenPath(d, 4)) for (let i = 0; i < p.length; i += 2) pts.push([p[i]!, p[i + 1]!]);
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const side = (from: readonly [number, number][]) => {
+    const out: [number, number][] = [];
+    for (const p of from) {
+      while (out.length > 1) {
+        const [a, b] = [out.at(-2)!, out.at(-1)!];
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    return out;
+  };
+  const points = [...side(pts), ...side([...pts].reverse())].flat();
+  HULLS.set(name, points);
+  return points;
+}
+/** How far down the lowest thing he is made of reaches in `pose` (y down, the floor at 0), effects left out. */
+function lowest(pose: RigPose): number {
+  let low = -Infinity;
+  for (const slot of HIS_SLOTS) {
+    const name = pose.symbols[slot.name];
+    if (!name) continue;
+    const { b, d, ty } = pose.world[slot.bone]!;
+    const pts = hull(name);
+    for (let i = 0; i < pts.length; i += 2) low = Math.max(low, b * pts[i]! + d * pts[i + 1]! + ty);
+  }
+  return low;
+}
 
 /** A sampled pose back as the offsets from rest that a key holds. */
 const offsets = (p: RigPose): Pose =>
@@ -71,10 +110,9 @@ const within = (spans: readonly Span[], f: number) => spans.some(([a, b]) => f >
  * middle, which pulled his foot off the floor or pushed it through. Effects stay where they are.
  */
 export function planted(clip: AnimClip, aloft: readonly Span[] = [], from = 0): AnimClip {
-  const his = asArt(clip, HIS_SLOTS);
   return baked(clip, (pose, f, sampled) => {
     if (f < from) return pose;
-    const low = poseBounds(his, sampled)[3];
+    const low = lowest(sampled);
     if (low <= 0 && within(aloft, f)) return pose;
     return { ...pose, body: { ...pose.body, y: pose.body!.y! - low } };
   });
