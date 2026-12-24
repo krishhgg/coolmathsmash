@@ -29,6 +29,8 @@ import { WAVE, WAVE_BOXES } from '../finalSmashData';
 
 /** Drawings in a ripple. The ripple runs one of them along at a time and lands back on the first. */
 const PHASES = [0, 1, 2, 3].map((i) => i / 4);
+/** The same for the projectiles, which are seen for longer. */
+const SIXTHS = [0, 1, 2, 3, 4, 5].map((i) => i / 6);
 const POINTS = 8;
 
 /** A drop flying towards `deg` (y down), its tail drawn out behind it. */
@@ -91,56 +93,57 @@ function beside({ spine, widths }: Ribbon, by: number): Ribbon {
 
 /** The strike jet: a round head with a braid of two strands running back from it, and drops thrown off its sides. */
 export const streams: PathShape[][] = PHASES.map((p) => {
-  const main = strand({ from: [0, -0.4], to: [0, -10.6], width: 2.75, tip: 0.35, sway: 0.75, at: 0 }, p);
-  const back = strand({ from: [0.4, -0.6], to: [0.9, -9.2], width: 2.2, tip: 0.5, sway: 1.9, at: 0.5 }, p);
-  const line = 0.34;
+  const main = strand({ from: [0, -0.4], to: [0, -10.6], width: 2.45, tip: 0.35, sway: 0.75, at: 0 }, p);
+  const back = strand({ from: [0.4, -0.6], to: [0.9, -9.2], width: 1.95, tip: 0.5, sway: 1.6, at: 0.5 }, p);
+  const line = 0.32;
+  const r = 2.7;
   const flung = [
-    drop(3 + p * 0.9, -4.6 - p * 3.4, 0.62 * (1 - 0.35 * p), -72),
-    drop(-2.7 - ((p + 0.5) % 1) * 0.7, -6 - ((p + 0.5) % 1) * 3.4, 0.5 * (1 - 0.35 * ((p + 0.5) % 1)), -100),
+    drop(2.6 + p * 0.7, -4.6 - p * 3.4, 0.62 * (1 - 0.35 * p), -72),
+    drop(-2.4 - ((p + 0.5) % 1) * 0.6, -6 - ((p + 0.5) % 1) * 3.4, 0.5 * (1 - 0.35 * ((p + 0.5) % 1)), -100),
   ];
   return [
-    ...fill('fxLine', ribbonPath(back, line), ribbonPath(main, line), circle(0, 0, 3 + line)),
+    ...fill('fxLine', ribbonPath(back, line), ribbonPath(main, line), circle(0, 0, r + line)),
     ...fill('waterDeep', ribbonPath(back)),
-    ...fill('fx', ribbonPath(main), circle(0, 0, 3)),
+    ...fill('fx', ribbonPath(main), circle(0, 0, r)),
     // The side away from the light, then the light coming through the water.
     ...fill(
       'waterDeep',
-      crescent(0, 0, 3, -35, 130, 1.15),
+      crescent(0, 0, r, -35, 130, 1.05),
       ribbonPath(inner(beside(main, -0.62), 0.9, 0.36, 0.02)),
     ),
-    ...fill('fxHot', ribbonPath(inner(beside(main, 0.22), 0.8, 0.46)), circle(-0.5, -0.2, 1.9)),
-    ...fill('waterRim', crescent(0, 0, 2.6, 5, 105, 0.42)),
+    ...fill('fxHot', ribbonPath(inner(beside(main, 0.22), 0.8, 0.46)), circle(-0.45, -0.2, 1.7)),
+    ...fill('waterRim', crescent(0, 0, 2.35, 5, 105, 0.4)),
     ...fill(
       'fxCore',
       ribbonPath(inner(beside(main, 0.5), 0.6, 0.14, 0.08)),
-      crescent(0, 0, 2.45, 145, 245, 0.75),
+      crescent(0, 0, 2.2, 145, 245, 0.7),
     ),
-    ...fill('fxCore', circle(0.9, 1.2, 0.34)),
+    ...fill('fxCore', circle(0.85, 1.05, 0.32)),
     ...dropShapes(flung, 0.26),
   ];
 });
 
 /** The splash ball: a drop of radius 3.6 with a wake that curls off it in two strands. */
-export const splashes: PathShape[][] = PHASES.map((p) => {
-  const r = 3.6;
+export const splashes: PathShape[][] = SIXTHS.map((p) => {
+  const r = 3.35;
   const wake = [
-    strand({ from: [-0.2, 0.1], to: [-8.8, 0.2], width: 3.1, tip: 0.3, sway: 0.8, at: 0 }, p),
-    strand({ from: [-0.6, -1.2], to: [-6.6, -3], width: 2, tip: 0.45, sway: 0.8, at: 0.4 }, p),
-    strand({ from: [-0.6, 1.4], to: [-6, 3.1], width: 1.8, tip: 0.4, sway: 0.7, at: 0.75 }, p),
+    strand({ from: [-0.2, 0.1], to: [-8.8, 0.2], width: 2.85, tip: 0.3, sway: 0.8, at: 0 }, p),
+    strand({ from: [-0.6, -1.2], to: [-6.6, -2.8], width: 1.8, tip: 0.45, sway: 0.8, at: 0.4 }, p),
+    strand({ from: [-0.6, 1.4], to: [-6, 2.8], width: 1.6, tip: 0.4, sway: 0.7, at: 0.75 }, p),
   ];
   const [main] = wake;
   const line = 0.36;
   const wobble = 0.12 * Math.sin(TAU * p);
   const flung = [
     drop(-7.2 - p * 1.6, -3.5 - p * 0.3, 0.55 * (1 - 0.4 * p), 185),
-    drop(-6.6 - ((p + 0.5) % 1) * 1.6, 3.7, 0.48 * (1 - 0.4 * ((p + 0.5) % 1)), 175),
+    drop(-6.6 - ((p + 0.5) % 1) * 1.6, 3.4, 0.48 * (1 - 0.4 * ((p + 0.5) % 1)), 175),
   ];
   return [
     ...fill('fxLine', ...wake.map((w) => ribbonPath(w, line)), circle(0, 0, r + line, r + line - wobble)),
     ...fill('waterDeep', ...wake.slice(1).map((w) => ribbonPath(w))),
     ...fill('fx', ribbonPath(main!), circle(0, 0, r, r - wobble)),
     ...fill('waterDeep', crescent(0, 0, r, -20, 150, 1.35, r - wobble)),
-    ...fill('fxHot', ribbonPath(inner(beside(main!, -0.3), 0.72, 0.4)), circle(-0.3, -0.7, 2.25)),
+    ...fill('fxHot', ribbonPath(inner(beside(main!, -0.3), 0.72, 0.4)), circle(-0.3, -0.65, 2.1)),
     ...fill('waterRim', crescent(0, 0, r - 0.45, 10, 115, 0.5)),
     ...fill('fxCore', crescent(0, 0, r - 0.55, 185, 285, 0.95), circle(1.95, -1.55, 0.42)),
     ...fill('fxHot', circle(0.9, 1.3 - p * 0.5, 0.4), circle(-0.4, 1.9 - p * 0.3, 0.26)),
@@ -172,9 +175,6 @@ const BODY_LINE = 0.7;
 /** The body's base, half an outline above the floor so the ink rests on it. */
 const SOLE = WAVE_FOOT.base - BODY_LINE / 2;
 
-/** Drawings in the wave's roll. */
-const ROLL = [0, 1, 2, 3, 4, 5].map((i) => i / 6);
-
 /** The middle of the barrel, which the water curls round. */
 const BARREL: Pt = [6.6, 0.6];
 
@@ -195,7 +195,7 @@ function curl(r: number, a0: number, a1: number, width: number): Ribbon {
  * the boxes' edges, so a fighter the drawing reaches is one the wave can hit (art/index.test.ts). `p` (0-1) runs the
  * water up its back, over the crest and off the lip.
  */
-export const waves: PathShape[][] = ROLL.map((p) => {
+export const waves: PathShape[][] = SIXTHS.map((p) => {
   const lip = 0.3 * Math.sin(TAU * p);
   const k = (at: number) => 0.3 * Math.sin(TAU * (p + at));
   const body = closed([
@@ -382,7 +382,7 @@ export const swells: PathShape[][] = PHASES.map((p) => {
 /** The water in her symbol table, under the names of Fireboy's fire so the clips they share draw it. */
 export const waterSymbols: Record<string, ArtSymbol> = {
   ...drawings('fxJet', streams, 24),
-  ...drawings('fxBall', splashes, 24),
+  ...drawings('fxBall', splashes, 30),
   fxFlame: { loop: PHASES.map((_, i) => `fxJet${i}`), fps: 20 },
   /** Tidal Wave, the Final Smash's wave at world scale. */
   ...drawings('fxWave', waves, 15),

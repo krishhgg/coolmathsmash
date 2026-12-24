@@ -39,10 +39,11 @@ type Swaps = Record<string, string | null>;
 
 /**
  * Fire streaking from a limb's end in `pose` (the hand, or the foot of a leg) to `to`: the jet's round hot
- * head sits on `to`, at the hitbox, and its tongues trail back until they touch the limb.
+ * head sits on `to`, at the hitbox, and its tongues trail back until they touch the limb, `rise` over its end.
  */
-function streak(pose: Pose, limb: 'foreF' | 'foreB' | 'shinF', to: Pt, r: number): BonePose {
-  const [x, y] = pointOf(rig, pose, limb, 0, limb === 'shinF' ? FOOT : HAND);
+function streak(pose: Pose, limb: 'foreF' | 'foreB' | 'shinF', to: Pt, r: number, rise = 0): BonePose {
+  const [x, end] = pointOf(rig, pose, limb, 0, limb === 'shinF' ? FOOT : HAND);
+  const y = end - rise;
   const s = r / BALL;
   const back = (Math.atan2(y - to[1], x - to[0]) * 180) / Math.PI;
   return { x: to[0], y: to[1], rot: back + 90, sx: s, sy: Math.hypot(x - to[0], y - to[1]) / JET_TIP };
@@ -135,8 +136,8 @@ const DTILT = mix(
   ),
   { thighF: { rot: -92 }, shinF: { rot: -2 } },
 );
-/** The flame skimming the floor from the low kick, its head resting on the floor line. */
-const DTILT_FX = streak(DTILT, 'shinF', [7.4, -2.6], 1.4);
+/** The flame skimming the floor from the low kick. Its tail sways, so it leaves from just over the foot. */
+const DTILT_FX = streak(DTILT, 'shinF', [7.4, -2.6], 1.4, 0.45);
 
 /** Smash wind-up: coiled back over the loaded back leg, both fists drawn back by the hip. */
 const WIND = hands(

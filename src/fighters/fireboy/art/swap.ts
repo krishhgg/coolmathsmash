@@ -126,7 +126,7 @@ function gathered(k: number, i: number): Tear[] {
   return [0, 1, 2, 3, 4, 5].map((j) => {
     const a = rad(-200 + j * 44 + i * 23);
     const far = lerp(11, 5.5, (k * 1.4 + j * 0.31) % 1);
-    const [x, y] = [Math.cos(a) * far, Math.min(-1.2, MIDDLE + Math.sin(a) * far * 0.85)];
+    const [x, y] = [Math.cos(a) * far, Math.min(-2.6, MIDDLE + Math.sin(a) * far * 0.85)];
     return {
       x,
       y,
@@ -319,7 +319,7 @@ export function swapSymbols(own: Element): Record<string, ArtSymbol> {
 export function onShell(deg: number, k: number, size: number): Pt {
   const a = rad(deg);
   const y = MIDDLE + Math.sin(a) * 8.1 * k * size;
-  return [Math.cos(a) * 6.7 * k * size, Math.min(y, 0.08 - (1.1 - k) * 3)];
+  return [Math.cos(a) * 6.7 * k * size, Math.min(y, 0.04 - (1.1 - k) * 3)];
 }
 
 /** The shell's glow still turning inside it, as two pairs of curls. */

@@ -23,6 +23,8 @@ import {
 
 /** Drawings in a flicker. The ripple moves one of them along at a time and lands back on the first. */
 const PHASES = [0, 1, 2, 3].map((i) => i / 4);
+/** The same for the projectiles, which are seen for longer. */
+const SIXTHS = [0, 1, 2, 3, 4, 5].map((i) => i / 6);
 
 interface Tongue {
   /** Where it leaves the head and where its tip is, in the drawing's units. */
@@ -110,38 +112,35 @@ export const JET_TIP = 10.6;
  */
 export const jets: PathShape[][] = PHASES.map((p) =>
   burning({
-    head: { x: 0, y: 0, r: 3 },
+    head: { x: 0, y: 0, r: 2.7 },
     stream: [0, -1],
-    line: 0.34,
+    line: 0.32,
     tongues: [
-      tongue({ from: [0.1, -0.2], to: [0, -JET_TIP], width: 2.5, sway: 1.1, at: 0 }, p),
-      tongue({ from: [-1.45, 0.7], to: [-3.6, -7.2], width: 1.65, sway: 0.8, at: 0.3, flick: 0.1 }, p),
-      tongue({ from: [1.5, 0.8], to: [3.9, -5.9], width: 1.55, sway: 0.7, at: 0.65, flick: 0.12 }, p),
+      tongue({ from: [0.1, -0.2], to: [0, -JET_TIP], width: 2.4, sway: 1.1, at: 0 }, p),
+      tongue({ from: [-1.25, 0.6], to: [-3.1, -7.2], width: 1.5, sway: 0.65, at: 0.3, flick: 0.1 }, p),
+      tongue({ from: [1.3, 0.7], to: [3.2, -5.9], width: 1.4, sway: 0.5, at: 0.65, flick: 0.12 }, p),
     ],
     licks: [
-      lick([2.1, -6.6], [2.9, -10.4], 1.15, p, 1),
-      lick([-2.6, -7.9], [-2.7, -11], 0.85, (p + 0.5) % 1, -1),
+      lick([1.9, -5.6], [1.7, -8.4], 1.05, p, 1),
+      lick([-2.4, -7.6], [-2.3, -11], 0.95, (p + 0.5) % 1, -1),
     ],
   }),
 );
 
 /** The fireball (radius 3.6 at scale 1, trailing towards -x). */
-export const balls: PathShape[][] = PHASES.map((p) =>
+export const balls: PathShape[][] = SIXTHS.map((p) =>
   burning({
-    head: { x: 0, y: 0, r: 3.6 },
+    head: { x: 0, y: 0, r: 3.35 },
     stream: [-1, 0],
-    line: 0.36,
+    line: 0.34,
     tongues: [
       tongue({ from: [-0.4, 0], to: [-8.9, 0.1], width: 2.7, sway: 1, at: 0 }, p),
-      tongue({ from: [0.8, -1.75], to: [-6.6, -3.4], width: 1.8, sway: 0.7, at: 0.35, flick: 0.12 }, p),
-      tongue({ from: [0.8, 1.85], to: [-6.1, 3.5], width: 1.7, sway: 0.7, at: 0.7, flick: 0.12 }, p),
+      tongue({ from: [0.7, -1.6], to: [-6.6, -3], width: 1.65, sway: 0.55, at: 0.35, flick: 0.12 }, p),
+      tongue({ from: [0.7, 1.65], to: [-6.1, 3], width: 1.55, sway: 0.5, at: 0.7, flick: 0.12 }, p),
     ],
     licks: [lick([-6.2, -1.7], [-9.4, -2.3], 1.05, p, 1), lick([-6, 1.9], [-9, 2.4], 0.9, (p + 0.5) % 1, -1)],
   }),
 );
-
-/** Drawings in Fire Blast's roll. Its two fireballs are half a turn apart, so half a turn brings them back round. */
-const ROLL = [0, 1, 2, 3, 4, 5].map((i) => i / 6);
 
 /** One of Fire Blast's fireballs at `turn` degrees round the blast's middle, dragging a tail of fire behind it. */
 function roller(turn: number): PathShape[] {
@@ -168,7 +167,8 @@ function roller(turn: number): PathShape[] {
  * hitboxes, leading with its round front towards +x, with the two fireballs (fire1 and fire2, as in Mario Finale) rolling
  * round each other inside it.
  */
-export const blasts: PathShape[][] = ROLL.map((p) => {
+export const blasts: PathShape[][] = SIXTHS.map((p) => {
+  // The two fireballs are half a turn apart, so half a turn brings them back round.
   const turn = 30 + p * 180;
   const back = Math.sin((turn * Math.PI) / 180) > 0 ? turn + 180 : turn;
   return [
@@ -198,7 +198,7 @@ export const blasts: PathShape[][] = ROLL.map((p) => {
 
 /** The fire in Fireboy's symbol table. Watergirl's water has the same names, so the clips they share draw either. */
 export const fireSymbols: Record<string, ArtSymbol> = {
-  ...drawings('fxBall', balls, 24),
+  ...drawings('fxBall', balls, 30),
   ...drawings('fxJet', jets, 24),
   /** The strike flame at a slower flicker, for flames that stand still. */
   fxFlame: { loop: PHASES.map((_, i) => `fxJet${i}`), fps: 20 },
