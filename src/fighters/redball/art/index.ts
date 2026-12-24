@@ -1,9 +1,9 @@
-import { symbolsToSvg } from '../../../render/rig/svg';
 import type { FighterArt } from '../../../render/rig/types';
 import { RAIN, RAIN_FRAMES, ballVelocity } from '../finalSmash';
 import { attacks } from './attacks';
 import { LEDGE_GRIP, clips } from './clips';
 import { finalSmashClip } from './finalSmash';
+import { costumeIcons } from './icon';
 import { R } from './parts';
 import { palettes } from './palettes';
 import { rig } from './rig';
@@ -18,16 +18,23 @@ export const art: FighterArt = {
   /** Tongue Lash in the air (sideBAir) has the ground one's timing and tongue; only its knockback differs. */
   clips: { ...clips, ...attacks, sideBAir: attacks.sideB, finalSmash: finalSmashClip },
   palettes,
-  /** The Evil Box wears the box body and its mottled shade, in any clip that does not swap the body itself. */
+  /** The Evil Box wears his stone box, its cracks and his grin over the ball's own body and mouth, in every clip. */
   costumeSwaps: {
-    evil: { ballLine: 'cubeLine', ballFill: 'cubeFill', ballShade: 'evilShade', costumeMouth: 'evilGrin' },
+    evil: {
+      ballLine: null,
+      ballFill: 'cubeFill',
+      ballShade: null,
+      seam: null,
+      costumeLine: 'cubeLine',
+      costumeFill: 'cubeFill',
+      costumeMarks: 'evilMarks',
+      costumeShade: 'cubeShade',
+      shine: 'evilShine',
+      costumeMouth: 'evilGrin',
+    },
   },
-  icon: symbolsToSvg(
-    rig.symbols,
-    ['ballLine', 'ballFill', 'ballShade', 'eyesDetermined', 'browAngry', 'mouthSmirk', 'ballShine'],
-    palettes.default,
-    [-R - 0.3, -R - 0.3, 2 * R + 0.6, 2 * R + 0.6],
-  ),
+  icon: costumeIcons.default!,
+  costumeIcons,
   ledgeGrip: LEDGE_GRIP,
   projectiles: {
     /**
