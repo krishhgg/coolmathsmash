@@ -4,13 +4,13 @@ import { LEDGE_ATTACK, LEDGE_CLIMB, LEDGE_ROLL } from '../../../sim/constants';
 import { stats } from '../stats';
 import { AIR_GUARD, HIT, star, trail } from './attacks';
 import {
-  AIR,
   BACK_LEG_IN_FRONT,
   CROUCH,
   FISTS,
   GRIT,
   GUARD,
   HEAD_IN_FRONT,
+  LOOSE,
   PALM_B,
   PALM_F,
   SHOUT,
@@ -26,7 +26,7 @@ import {
   mix,
   onFloor,
   shortTurns,
-  sole,
+  soles,
   tuck,
   type Pt,
 } from './poses';
@@ -62,13 +62,9 @@ function hang(extra: Pose = {}): Pose {
 
 /** Boots dangling: the near one hangs lower and back, the far knee a little forward. */
 function dangling(extra: Pose = {}): Pose {
-  return sole(
-    sole(
-      hang(mix({ thighF: { rot: 12 }, shinF: { rot: 26 }, thighB: { rot: -16 }, shinB: { rot: 34 } }, extra)),
-      'B',
-      22,
-    ),
-    'F',
+  return soles(
+    hang(mix({ thighF: { rot: 12 }, shinF: { rot: 26 }, thighB: { rot: -16 }, shinB: { rot: 34 } }, extra)),
+    22,
     44,
   );
 }
@@ -85,12 +81,12 @@ const HANG_SAG = dangling({
 
 /** The fists let go and the arms sweep up as he leaves the ledge, legs tucking under. */
 const RELEASE: Pose = hands(
-  mix(AIR, {
+  mix(LOOSE, {
     body: { y: -2 },
-    thighF: { rot: -52 },
-    shinF: { rot: 40 },
-    thighB: { rot: -16 },
-    shinB: { rot: 48 },
+    thighF: { rot: -4 },
+    shinF: { rot: 56 },
+    thighB: { rot: -58 },
+    shinB: { rot: 74 },
   }),
   [6.4, -18.2],
   [-5.6, -17.4],
@@ -122,8 +118,8 @@ function corner({ moveEnd, distance }: Getup, f: number): Pt {
 const atFloor = (pose: Pose, y: number): Pose => mix(pose, { body: { y: (pose.body?.y ?? 0) + y } });
 
 /**
- * Pulling himself up the wall with both fists on corner `c`: `lift` 0 is the hang, 1 has his chest up at the lip
- * and the near knee drawn up under him. The far shoulder tucks in off the wall as he rises.
+ * Pulling himself up the wall with both fists on corner `c`: `lift` 0 is the hang (`dangling`), 1 has his chest up at
+ * the lip and the near knee drawn up under him. The far shoulder tucks in off the wall as he rises.
  */
 function pullUp([cx, cy]: Pt, lift: number): Pose {
   const base = mix({
@@ -131,16 +127,12 @@ function pullUp([cx, cy]: Pt, lift: number): Pose {
     neck: { rot: 5 - 12 * lift },
     armF: { x: 6.4 * (1 - 0.6 * lift), y: -1.0, sy: 1.05 },
     armB: { x: 1.1 * (1 - lift), y: 0.4, sy: 1.2 - 0.2 * lift },
-    thighF: { rot: -12 - 70 * lift },
-    shinF: { rot: 24 + 76 * lift },
-    thighB: { rot: 14 - 30 * lift },
-    shinB: { rot: 18 + 30 * lift },
+    thighF: { rot: 12 - 94 * lift },
+    shinF: { rot: 26 + 74 * lift },
+    thighB: { rot: -16 },
+    shinB: { rot: 34 + 14 * lift },
   });
-  return sole(
-    sole(hands(base, [cx - 0.45, cy - 0.4], [cx - 0.6, cy - 0.4], 1, 1), 'B', 42 - 20 * lift),
-    'F',
-    24 + 20 * lift,
-  );
+  return soles(hands(base, [cx - 0.45, cy - 0.4], [cx - 0.6, cy - 0.4], 1, 1), 22, 44);
 }
 
 /**
@@ -231,10 +223,10 @@ export const ledge: Record<string, AnimClip> = {
       key(
         0,
         dangling({
-          thighF: { rot: -40 },
-          shinF: { rot: 44 },
-          thighB: { rot: 36 },
-          shinB: { rot: 34 },
+          thighF: { rot: 36 },
+          shinF: { rot: 34 },
+          thighB: { rot: -40 },
+          shinB: { rot: 44 },
           body: { y: 0.4 },
         }),
         {
@@ -335,10 +327,10 @@ export const ledge: Record<string, AnimClip> = {
         dangling({
           body: { y: -0.2 },
           neck: { rot: -4 },
-          thighF: { rot: -48 },
-          shinF: { rot: 52 },
-          thighB: { rot: 40 },
-          shinB: { rot: 30 },
+          thighF: { rot: 40 },
+          shinF: { rot: 30 },
+          thighB: { rot: -48 },
+          shinB: { rot: 52 },
         }),
         {
           ease: 'out',

@@ -3,11 +3,11 @@ import { retimeClip } from '../../../render/rig/timing';
 import type { AnimClip, Key } from '../../../render/rig/types';
 import { ROLL_FORWARD, SPOT_DODGE } from '../../../sim/constants';
 import {
-  AIR,
   BACK_ARM_OVER_HEAD,
   FISTS,
   GRIT,
   GUARD,
+  LOOSE,
   PALM_B,
   PALM_F,
   PIVOT,
@@ -27,6 +27,7 @@ import {
   mix,
   onFloor,
   shortTurns,
+  soles,
   somersault,
 } from './poses';
 
@@ -97,7 +98,7 @@ const UNROLL = hands(
  */
 const PENCIL = fist(
   fist(
-    mix(AIR, {
+    mix(LOOSE, {
       neck: { y: 0.6, rot: 10 },
       armF: { x: 0.4, y: -0.4 },
       armB: { x: -0.4, y: -0.4 },
@@ -133,13 +134,13 @@ function corkscrew(start: number, end: number): Key[] {
 /** Opening out of the twist, arms flung wide, legs dropping for the fall. */
 const OPEN = aloft(
   hands(
-    mix(AIR, {
+    mix(LOOSE, {
       body: { rot: 6 },
       neck: { rot: -6 },
-      thighF: { rot: -30 },
-      shinF: { rot: 50 },
-      thighB: { rot: 10 },
-      shinB: { rot: 40 },
+      thighF: { rot: 10 },
+      shinF: { rot: 40 },
+      thighB: { rot: -30 },
+      shinB: { rot: 50 },
     }),
     [8.2, -12.6],
     [-6.6, -12.0],
@@ -151,14 +152,18 @@ const OPEN = aloft(
 /** Close to fall's first drawing (`flap` in clips.ts), so the air dodge runs into it: arms up and spread, palms open. */
 const FALL_START = aloft(
   hands(
-    mix(AIR, {
-      torso: { rot: -2 },
-      neck: { rot: 2 },
-      thighF: { rot: 16 },
-      shinF: { rot: 34 },
-      thighB: { rot: -26 },
-      shinB: { rot: 30 },
-    }),
+    soles(
+      mix(LOOSE, {
+        torso: { rot: -2 },
+        neck: { rot: 2 },
+        thighF: { rot: 16 },
+        shinF: { rot: 34 },
+        thighB: { rot: -26 },
+        shinB: { rot: 30 },
+      }),
+      24,
+      34,
+    ),
     [7.6, -12.4],
     [-6.4, -12.4],
     -1,

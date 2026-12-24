@@ -7,7 +7,6 @@ import { laser } from './laser';
 import { ledge } from './ledge';
 import { magnet } from './magnet';
 import {
-  AIR,
   BACK_ARM_OVER_HEAD,
   CROUCH,
   FISTS,
@@ -15,6 +14,7 @@ import {
   GUARD,
   HEAD_IN_FRONT,
   HURT,
+  LOOSE,
   PALM_B,
   PALM_F,
   PIVOT,
@@ -377,7 +377,7 @@ const LAND_RISE = hands(
 const RISE = aloft(
   fist(
     fist(
-      mix(AIR, {
+      mix(LOOSE, {
         body: { rot: -6, sx: 0.96, sy: 1.04 },
         armB: { x: 0.7 },
         thighF: { rot: 24 },
@@ -401,7 +401,7 @@ const RISE = aloft(
 /** Jump apex, after the game's jump drawing: knees tucked, fists up in front of him. */
 const APEX = aloft(
   hands(
-    mix(AIR, {
+    mix(LOOSE, {
       hip: { y: -0.3 },
       thighF: { rot: 8 },
       shinF: { rot: 58 },
@@ -446,7 +446,7 @@ function flail(turn: number): Pose {
   const [c, s] = [Math.cos(2 * Math.PI * turn), Math.sin(2 * Math.PI * turn)];
   return aloft(
     hands(
-      mix(AIR, {
+      mix(LOOSE, {
         body: { rot: -15 + 3 * c, x: -0.4 },
         torso: { rot: 3 * s },
         neck: { y: 0.2, rot: 12 - 3 * c },
@@ -526,13 +526,13 @@ const SPREAD = hands(
 function recoil(k: number, neck: number, back: Pt, front: Pt): Pose {
   return aloft(
     hands(
-      mix(AIR, {
+      mix(LOOSE, {
         body: { rot: -20 * k, x: -0.4 * k },
         neck: { rot: neck },
-        thighF: { rot: -30 * k },
-        shinF: { rot: 30 + 12 * k },
-        thighB: { rot: 12 * k },
-        shinB: { rot: 24 + 10 * k },
+        thighF: { rot: 16 * k },
+        shinF: { rot: 34 + 10 * k },
+        thighB: { rot: -42 * k },
+        shinB: { rot: 38 + 12 * k },
       }),
       back,
       front,
@@ -544,14 +544,14 @@ function recoil(k: number, neck: number, back: Pt, front: Pt): Pose {
 
 /** Launched: spread-eagle like the game's knocked-back frame, then balled up on the spin, then flung open again. */
 const TUMBLE_OPEN = hands(
-  mix(AIR, { thighF: { rot: -70 }, shinF: { rot: 80 }, thighB: { rot: 40 }, shinB: { rot: 10 } }),
+  mix(LOOSE, { thighF: { rot: -70 }, shinF: { rot: 80 }, thighB: { rot: 40 }, shinB: { rot: 10 } }),
   [6.4, -13.2],
   [-6.0, -10.4],
   -1,
   1,
 );
 const TUMBLE_CURL = hands(
-  mix(AIR, {
+  mix(LOOSE, {
     torso: { rot: 12 },
     neck: { y: 0.4, rot: 12 },
     thighF: { rot: -104, x: 0.8 },

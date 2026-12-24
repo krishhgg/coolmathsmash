@@ -9,6 +9,7 @@ import {
   FRONT_LEG_IN_FRONT,
   GRIT,
   HEAD_IN_FRONT,
+  LOOSE,
   PALM_B,
   PALM_F,
   SHOUT,
@@ -25,8 +26,9 @@ import {
   passes,
   shortTurns,
   stanceWith,
-  stepping,
+  sole,
   soles,
+  stepping,
   tuck,
   type Pt,
 } from './poses';
@@ -326,12 +328,12 @@ const BAIR_HIT = mix(BACKHAND, { fx1: star([-10, -9], 1.2), fx3: trail([-4.2, -1
 /** Uair: Flip Kick, a quick backflip that swings both boots overhead. */
 const FLIP = fist(
   fist(
-    mix(AIR, {
-      body: { rot: -150, x: -0.8, y: -1.6 },
-      thighF: { rot: -10 },
-      shinF: { rot: 10 },
-      thighB: { rot: 20 },
-      shinB: { rot: 40 },
+    mix(LOOSE, {
+      body: { rot: -150, x: -0.8, y: -1.2 },
+      thighF: { rot: 20 },
+      shinF: { rot: 40 },
+      thighB: { rot: -10 },
+      shinB: { rot: 10 },
     }),
     'B',
     [6.0, -10.4],
@@ -351,7 +353,7 @@ const UAIR_LATE = mix(FLIP, {
 /** Dair: Stomp, knees up, then both boots driven straight down. */
 const STOMP_WIND = fist(
   fist(
-    mix(AIR, {
+    mix(LOOSE, {
       body: { y: -1.2 },
       thighF: { rot: -80 },
       shinF: { rot: 110 },
@@ -766,14 +768,18 @@ const clips: Record<string, AnimClip> = {
       done(9),
       key(
         11,
-        // The near leg drops back as the far knee comes up to chamber the second kick.
-        mix(NAIR_1, {
-          thighF: AIR_GUARD.thighF!,
-          shinF: AIR_GUARD.shinF!,
-          footF: AIR_GUARD.footF!,
-          thighB: { rot: -70 },
-          shinB: { rot: 20 },
-        }),
+        // The near leg folds down and back, most of the way to trailing, as the far knee comes up to chamber the second
+        // kick. Any further back and it would turn the short way there: up through his thigh.
+        sole(
+          mix(NAIR_1, {
+            thighF: { rot: -20, sy: 1 },
+            shinF: { rot: 64, sy: 1 },
+            thighB: { rot: -70 },
+            shinB: { rot: 20 },
+          }),
+          'F',
+          40,
+        ),
         { ease: 'in', z: {} },
       ),
       ...strike(12, 15, NAIR_2_HIT, { ...HIT, ...SHOUT }, BACK_LEG),

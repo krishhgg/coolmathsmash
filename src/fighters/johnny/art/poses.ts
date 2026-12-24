@@ -246,6 +246,7 @@ export function passes(clip: AnimClip, at: [number, 'B' | 'F', number?][]): Anim
 export function onFloor(clip: AnimClip, settle = true): AnimClip {
   if (!settle && !clip.loop) clip = autoPasses(clip);
   const reel = new Reel(clip);
+  let step = false;
   const keys = Array.from({ length: clip.length + 1 }, (_, frame) => {
     const local = reel.local(frame);
     const low = lowestOf(worldFrom(local, SCRATCH), BODY, reel.worn(frame));
@@ -254,7 +255,9 @@ export function onFloor(clip: AnimClip, settle = true): AnimClip {
     const authored = clip.keys.filter((k) => k.frame === frame).reverse();
     const swaps = authored.find((k) => k.swaps)?.swaps;
     const z = authored.find((k) => k.z)?.z;
-    const step = authored.find((k) => k.pose)?.ease === 'step';
+    // A step holds until the next posed key, however many frames off that is.
+    const posed = authored.find((k) => k.pose);
+    if (posed) step = posed.ease === 'step';
     return key(frame, pose, {
       ease: step ? 'step' : 'linear',
       ...(swaps && { swaps }),
@@ -467,21 +470,20 @@ export const CROUCH = hands(
   -1,
 );
 
-/** Airborne, limbs loose: the far knee up ahead, the near leg trailing, so the legs never cross. */
-export const AIR: Pose = soles(
-  {
-    thighF: { rot: 22 },
-    shinF: { rot: 48 },
-    thighB: { rot: -50 },
-    shinB: { rot: 66 },
-    armF: { rot: -50 },
-    foreF: { rot: -70 },
-    armB: { rot: 45 },
-    foreB: { rot: 40 },
-  },
-  14,
-  48,
-);
+/** Airborne, limbs loose, for poses that set their own legs: the boots are square to the shins. */
+export const LOOSE: Pose = {
+  thighF: { rot: 22 },
+  shinF: { rot: 48 },
+  thighB: { rot: -50 },
+  shinB: { rot: 66 },
+  armF: { rot: -50 },
+  foreF: { rot: -70 },
+  armB: { rot: 45 },
+  foreB: { rot: 40 },
+};
+
+/** Airborne: the far knee up ahead, the near leg trailing, so the legs never cross. */
+export const AIR: Pose = soles(LOOSE, 14, 48);
 
 /**
  * Rolled up for a somersault: chin on his chest, knees hugged in, fists wrapped round his shins. `somersault` turns

@@ -3,13 +3,13 @@ import type { AnimClip, Key } from '../../../render/rig/types';
 import { GRAB } from '../../../sim/constants';
 import { HOLD } from './attacks';
 import {
-  AIR,
   DAZED,
   FISTS,
   FIST_B,
   GRIT,
   GUARD,
   HURT,
+  LOOSE,
   PALM_B,
   PALM_F,
   SHOUT,
@@ -35,13 +35,13 @@ const IDLE_FEET = { footF: { sx: -1 } };
 /** Shield break: snapped up and back, arms flung wide, head thrown back. */
 const BREAK_SNAP = aloft(
   hands(
-    mix(AIR, {
+    mix(LOOSE, {
       body: { rot: -22, x: -0.6 },
       neck: { rot: -20 },
-      thighF: { rot: -20 },
-      shinF: { rot: 40 },
-      thighB: { rot: 24 },
-      shinB: { rot: 30 },
+      thighF: { rot: 24 },
+      shinF: { rot: 36 },
+      thighB: { rot: -36 },
+      shinB: { rot: 52 },
     }),
     [6.0, -16.4],
     [-6.6, -15.0],
@@ -52,13 +52,13 @@ const BREAK_SNAP = aloft(
 /** Going limp in the air: arms dropping, knees loose, head lolling forward. */
 const BREAK_LIMP = aloft(
   hands(
-    mix(AIR, {
+    mix(LOOSE, {
       body: { rot: 6 },
       neck: { y: 0.4, rot: 14 },
-      thighF: { rot: -10 },
-      shinF: { rot: 30 },
-      thighB: { rot: 10 },
-      shinB: { rot: 26 },
+      thighF: { rot: 10 },
+      shinF: { rot: 28 },
+      thighB: { rot: -24 },
+      shinB: { rot: 32 },
     }),
     [5.2, -6.4],
     [-4.0, -6.0],
