@@ -7,7 +7,7 @@
 export type Pt = readonly [number, number];
 
 const num = (v: number) => String(Math.round(v * 1000) / 1000);
-const pt = ([x, y]: Pt) => `${num(x)} ${num(y)}`;
+const pt = (p: Pt) => `${num(p[0])} ${num(p[1])}`;
 const RAD = Math.PI / 180;
 
 /** A point on an ellipse at parametric angle `t` (degrees, clockwise from +x because y is down), rotated by `rot`. */
@@ -63,14 +63,15 @@ export function crescent(a: Ellipse, b: Ellipse, a0: number, a1: number): string
 /** Catmull-Rom spline through `points` as cubic segments (closed loops wrap around). */
 function spline(points: readonly Pt[], closed: boolean): string {
   const n = points.length;
-  const at = (i: number): Pt =>
-    closed ? points[((i % n) + n) % n]! : points[Math.min(Math.max(i, 0), n - 1)]!;
+  const last = n - 1;
   let d = `M ${pt(points[0]!)}`;
-  for (let i = 0; i < (closed ? n : n - 1); i++) {
-    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    const c1: Pt = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2: Pt = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C ${pt(c1)} ${pt(c2)} ${pt(p2)}`;
+  for (let i = 0; i < (closed ? n : last); i++) {
+    const p0 = points[i > 0 ? i - 1 : closed ? last : 0]!;
+    const p1 = points[i]!;
+    const p2 = points[i < last ? i + 1 : 0]!;
+    const p3 = points[closed ? (i + 2) % n : Math.min(i + 2, last)]!;
+    d += ` C ${num(p1[0] + (p2[0] - p0[0]) / 6)} ${num(p1[1] + (p2[1] - p0[1]) / 6)}`;
+    d += ` ${num(p2[0] - (p3[0] - p1[0]) / 6)} ${num(p2[1] - (p3[1] - p1[1]) / 6)} ${num(p2[0])} ${num(p2[1])}`;
   }
   return closed ? `${d} Z` : d;
 }
@@ -81,22 +82,30 @@ export const blob = (points: readonly Pt[]) => spline(points, true);
 /** A smooth open curve through hand-placed points, for stroked lines. */
 export const curve = (points: readonly Pt[]) => spline(points, false);
 
-/** Samples the Catmull-Rom spline through `points` densely. */
-function sample(points: readonly Pt[], perSegment = 14): Pt[] {
-  const n = points.length;
-  const at = (i: number): Pt => points[Math.min(Math.max(i, 0), n - 1)]!;
+/** Samples the Catmull-Rom spline through `points`. */
+function sample(points: readonly Pt[], perSegment = 7): Pt[] {
+  const last = points.length - 1;
   const out: Pt[] = [];
-  for (let i = 0; i < n - 1; i++) {
-    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+  for (let i = 0; i < last; i++) {
+    const [p0, p1, p2, p3] = [
+      points[Math.max(i - 1, 0)]!,
+      points[i]!,
+      points[i + 1]!,
+      points[Math.min(i + 2, last)]!,
+    ];
     for (let s = 0; s < perSegment; s++) {
       const t = s / perSegment;
-      const f = (a: number, b: number, c: number, d: number) =>
+      const [t2, t3] = [t * t, t * t * t];
+      const at = (k: 0 | 1) =>
         0.5 *
-        (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+        (2 * p1[k] +
+          (p2[k] - p0[k]) * t +
+          (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 +
+          (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t3);
+      out.push([at(0), at(1)]);
     }
   }
-  out.push(points[n - 1]!);
+  out.push(points[last]!);
   return out;
 }
 
@@ -191,38 +200,42 @@ export function meet(a: Span, b: Partial<Span>): Span {
 /** Path data of a span: `n` points along each edge, closer together at the ends, where round shapes turn fastest. */
 export function spanPath({ x0, x1, top, bot }: Span, n = 11): string {
   if (x1 - x0 < 1e-3) return '';
-  const xs = Array.from(
-    { length: n },
-    (_, i) => (x0 + x1) / 2 - ((x1 - x0) / 2) * Math.cos((Math.PI * i) / (n - 1)),
-  );
-  const edge = (f: (x: number) => number, order: number[]): Pt[] => order.map((x) => [x, f(x)]);
-  const mid = (x: number) => (top(x) + bot(x)) / 2;
-  const up = edge((x) => Math.min(top(x), mid(x)), xs);
-  const down = edge((x) => Math.max(bot(x), mid(x)), [...xs].reverse());
+  const up: Pt[] = [];
+  const down: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    const x = (x0 + x1) / 2 - ((x1 - x0) / 2) * Math.cos((Math.PI * i) / (n - 1));
+    const t = top(x);
+    const b = bot(x);
+    // Past the end of a cut the edges have crossed: close them on their middle.
+    up.push([x, t > b ? (t + b) / 2 : t]);
+    down.unshift([x, t > b ? (t + b) / 2 : b]);
+  }
   return `${spline(up, false)} L${spline(down, false).slice(1)} Z`;
 }
 
 /** A smooth height function through `points` (left to right), level with the end points past them. */
 export function height(points: readonly Pt[]): (x: number) => number {
-  const n = points.length;
-  const slope = (i: number) => {
-    const [a, b] = [points[Math.max(0, i - 1)]!, points[Math.min(n - 1, i + 1)]!];
+  const last = points.length - 1;
+  const slopes = points.map((_, i) => {
+    const [a, b] = [points[Math.max(0, i - 1)]!, points[Math.min(last, i + 1)]!];
     return (b[1] - a[1]) / (b[0] - a[0]);
-  };
+  });
   return (x) => {
     if (x <= points[0]![0]) return points[0]![1];
-    if (x >= points[n - 1]![0]) return points[n - 1]![1];
+    if (x >= points[last]![0]) return points[last]![1];
     let i = 0;
     while (x > points[i + 1]![0]) i++;
-    const [a, b] = [points[i]!, points[i + 1]!];
+    const a = points[i]!;
+    const b = points[i + 1]!;
     const w = b[0] - a[0];
     const t = (x - a[0]) / w;
-    const [t2, t3] = [t * t, t * t * t];
+    const t2 = t * t;
+    const t3 = t2 * t;
     return (
       (2 * t3 - 3 * t2 + 1) * a[1] +
-      (t3 - 2 * t2 + t) * w * slope(i) +
+      (t3 - 2 * t2 + t) * w * slopes[i]! +
       (3 * t2 - 2 * t3) * b[1] +
-      (t3 - t2) * w * slope(i + 1)
+      (t3 - t2) * w * slopes[i + 1]!
     );
   };
 }
@@ -234,22 +247,22 @@ export function height(points: readonly Pt[]): (x: number) => number {
  */
 export function lune(points: readonly Pt[], by: Pt, scale = 1, inset = 1): string {
   const m = points.length;
-  const inner: Pt[] = points.map(([x, y]) => [x * scale + by[0], y * scale + by[1]]);
-  /** How far out the moved copy reaches from the origin along the direction of `p`. */
-  const reach = ([x, y]: Pt): number => {
-    const len = Math.hypot(x, y);
-    const [dx, dy] = [x / len, y / len];
-    let best = 0;
-    for (let i = 0; i < m; i++) {
-      const [a, b] = [inner[i]!, inner[(i + 1) % m]!];
-      const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
-      const cross = dx * ey - dy * ex;
+  const inner = shifted(points, scale, scale, by[0], by[1]);
+  let edge = 0;
+  /** How far out the moved copy reaches along the direction of `p`, as a share of `p`. Both go round together. */
+  const reach = (p: Pt): number => {
+    for (let tried = 0; tried < m; tried++, edge = (edge + 1) % m) {
+      const a = inner[edge]!;
+      const b = inner[(edge + 1) % m]!;
+      const ex = b[0] - a[0];
+      const ey = b[1] - a[1];
+      const cross = p[0] * ey - p[1] * ex;
       if (Math.abs(cross) < 1e-9) continue;
+      const on = (a[0] * p[1] - a[1] * p[0]) / cross;
       const along = (a[0] * ey - a[1] * ex) / cross;
-      const on = (a[0] * dy - a[1] * dx) / cross;
-      if (along > best && on >= -1e-6 && on <= 1 + 1e-6) best = along;
+      if (along > 0 && on >= -1e-6 && on <= 1 + 1e-6) return along;
     }
-    return best / len;
+    return 0;
   };
   const cut = points.map(reach);
   const start = cut.findIndex((k, i) => k >= inset && cut[(i + 1) % m]! < inset);

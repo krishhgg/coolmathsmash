@@ -71,9 +71,10 @@ function icon(palette: Palette, layers: readonly string[]): string {
   return symbolsToSvg({ icon: shapes }, ['icon'], palette, BOX);
 }
 
-export const costumeIcons: Record<string, string> = Object.fromEntries(
-  Object.entries(palettes).map(([name, palette]) => [
-    name,
-    icon(palette, name === 'evil' ? EVIL_LAYERS : LAYERS),
-  ]),
-);
+/** Drawn when first asked for: a match shows a few of the seven, and building them all slows the fighter's import. */
+export const costumeIcons: Record<string, string> = {};
+for (const [name, palette] of Object.entries(palettes)) {
+  let made: string | undefined;
+  const get = () => (made ??= icon(palette, name === 'evil' ? EVIL_LAYERS : LAYERS));
+  Object.defineProperty(costumeIcons, name, { enumerable: true, get });
+}
