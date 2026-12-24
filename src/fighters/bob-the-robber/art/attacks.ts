@@ -890,7 +890,7 @@ export const attacks: Record<string, AnimClip> = {
           key(18, turned(BONK_UP(-132)), { ease: 'in' }),
           strikeKey(22, turned(trail(JAB3_BONK)), { ...SHOUT, ...BATON, smear: 'smear90' }),
           key(24, turned(trail(JAB3_BONK)), { ease: 'out' }),
-          key(30, turned(swing(lungeWith({}, -2.6), [3.4, -6.6], 50)), {
+          key(30, turned(swing(lungeWith({ body: { rot: 16 } }, -2.6), [5.0, -5.2], 34)), {
             ease: 'inOut',
             swaps: { ...GRIN, ...BATON },
           }),
@@ -924,7 +924,7 @@ export const attacks: Record<string, AnimClip> = {
             { z: ARMS_OVER_HEAD },
           ),
           key(20, reachBoth(UTHROW_REACH, [3.4, -12.2], [-2.6, -12.2]), { ease: 'inOut' }),
-          key(28, hands(STANCE, [-0.4, -9.0], [2.0, -9.6]), { ease: 'inOut', swaps: GRIN, z: {} }),
+          key(28, hands(STANCE, [-3.8, -7.2], [4.2, -7.8]), { ease: 'inOut', swaps: GRIN, z: {} }),
           key(37, READY, { swaps: SIDE }),
         ],
         { onScreen: true },
@@ -940,7 +940,7 @@ export const attacks: Record<string, AnimClip> = {
       keys: continuous(
         [
           key(0, HOLD, { ease: 'out' }),
-          key(10, reachBoth(stanceWith({ body: { rot: -4 } }), [4.2, -10.6], [-2.4, -10.8]), {
+          key(10, reachBoth(stanceWith({ body: { rot: -4 } }), [4.4, -10.4], [-3.6, -10.2]), {
             ease: 'in',
             z: ARMS_OVER_HEAD,
           }),

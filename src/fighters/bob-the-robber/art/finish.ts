@@ -301,6 +301,8 @@ function bake(name: string, clip: Grounded): Key[] {
   let stroke: { from: number; at: BonePose; name: string; gone: number } | undefined;
   const spill = SPILLS[name];
   const mouth = spill && poses[spill.frame]!.world.sackH!;
+  /** The smear the clip asked for on the last frame: each one is drawn once. */
+  let lastSmear: string | null | undefined;
   let shown = '';
   let order = '';
   const authored = [...clip.keys];
@@ -343,7 +345,7 @@ function bake(name: string, clip: Grounded): Key[] {
       });
     // A smear stays whole for up to four frames of its strike, where the swing left it, then breaks up over two.
     const swing = dressed.smear;
-    if (swing && (!stroke || stroke.gone > 2)) stroke = { from: f, at: pose.fxS!, name: swing, gone: 0 };
+    if (swing && swing !== lastSmear) stroke = { from: f, at: pose.fxS!, name: swing, gone: 0 };
     if (stroke) {
       const now = pose.fxS;
       const whole = !!now && Math.abs(now.sx ?? 1) >= Math.abs(stroke.at.sx ?? 1) * 0.95;
@@ -357,6 +359,7 @@ function bake(name: string, clip: Grounded): Key[] {
       if (stroke.gone <= 2) pose.fxS = stroke.at;
       if (stroke.gone > 2 && !swing) stroke = undefined;
     }
+    lastSmear = swing;
     const [nowShown, nowOrder] = [JSON.stringify(dressed), JSON.stringify(over ?? {})];
     const key: Key = {
       frame: f,
