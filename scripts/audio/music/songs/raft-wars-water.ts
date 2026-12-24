@@ -170,11 +170,11 @@ const [trumpetBody, trumpetFalls] = falls(humanize(hornRaw, { seed: 53, time: 0.
 const [trombBody, trombFalls] = falls(
   humanize(
     [
-      ...chordHarm(openNotes, 0.88, -12),
-      ...chordHarm(themeA2, 0.92, -12),
-      ...chordHarm(themeB, 0.92, -12),
-      ...chordHarm(climaxMain, 0.96, -12),
-      ...chordHarm(climaxTurn, 0.96, -12),
+      ...chordHarm(openNotes, 0.88, -24),
+      ...chordHarm(themeA2, 0.92, -24),
+      ...chordHarm(themeB, 0.92, -24),
+      ...chordHarm(climaxMain, 0.96, -24),
+      ...chordHarm(climaxTurn, 0.96, -24),
     ],
     { seed: 54, time: 0.007, vel: 0.06 },
   ),
