@@ -37,7 +37,8 @@ const under = { under: true };
  * Bloxorz block's skeleton. `pivot` is the edge the block turns about (a tip's leading bottom edge, or its
  * centre for spins) and carries the rotation; `block` sits on it, offset to the block's centre, turned 0 when
  * standing and 90 when lying. When the two cubes part, the one nearer the floor stays on `block` and the other rides on
- * `mate`, with the rods and the light between them on `core`. `cubeA` and `cubeB` are the head and the foot when the
+ * `mate`, with the rods and the light between them on `core`. `bevel` draws the sides of the whole block, or of the
+ * head while that is the cube on `block`; `bevelA` and `bevelB` draw them for a head or a foot anywhere else. `cubeA` and `cubeB` are the head and the foot when the
  * block splits up in its taunt and Final Smash.
  *
  * `sockA` sits on the head and `sockB` on the foot, half a lap round from it, so both cubes share the drawings of their

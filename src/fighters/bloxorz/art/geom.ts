@@ -12,7 +12,7 @@ export const HALF_H = 12;
  * screen space, so the sides are redrawn for every ANGLE_STEP degrees of rotation and the lit top face stays on
  * top while the block tumbles.
  */
-export const DEPTH: Pt = [2.8, -3];
+export const DEPTH: Pt = [2.38, -2.55];
 export const ANGLE_STEP = 3;
 export const ANGLES = 360 / ANGLE_STEP;
 
@@ -71,6 +71,20 @@ export function smooth(pts: Pt[]): string {
   return `${d}Z`;
 }
 
+/** The polygon grown by `by` all round, its corners left sharp. It runs clockwise on screen, as `box` does. */
+export function grow(pts: Pt[], by: number): Pt[] {
+  const normals = pts.map(([x, y], i): Pt => {
+    const [u, v] = pts[(i + 1) % pts.length]!;
+    const len = Math.hypot(u - x, v - y);
+    return [(v - y) / len, (x - u) / len];
+  });
+  return pts.map(([x, y], i) => {
+    const [m, n] = [normals.at(i - 1)!, normals[i]!];
+    const k = by / Math.max(0.4, 1 + dot(m, n));
+    return [x + (m[0] + n[0]) * k, y + (m[1] + n[1]) * k];
+  });
+}
+
 /** The part of the polygon on the side of a line that `n` points to: every point with dot(p, n) >= t. */
 export function clip(pts: Pt[], n: Pt, t: number): Pt[] {
   const out: Pt[] = [];
@@ -115,6 +129,18 @@ export function angleName(prefix: string, deg: number): string {
 const WIDE_STEP = 15;
 export const FAST_TURN = 7.5;
 export const wide = (deg: number) => Math.round(deg / WIDE_STEP) * WIDE_STEP;
+
+/** The last ANGLE_STEP of each quarter turn before one side of the block goes out of view and the next comes round. */
+const LAST_SEEN = Math.floor((Math.atan2(DEPTH[0], -DEPTH[1]) * 180) / Math.PI / ANGLE_STEP) * ANGLE_STEP;
+/**
+ * The wider step for the light on the front of a block whose sides are drawn at `seen`. It never steps past the turn
+ * where a side goes out of view before the sides do, or both would draw the rim light that runs along that edge.
+ */
+export function wideFront(deg: number, seen: number): number {
+  const quarter = Math.floor(seen / 90) * 90;
+  const [step, last] = [wide(deg), quarter + LAST_SEEN];
+  return seen <= last && step > last ? last : step;
+}
 
 /** `shapes` drawn on a bone at (x, y) turned `rot`, as shapes in that bone's parent. */
 export function placed(shapes: PathShape[], x: number, y: number, rot: number, sx = 1, sy = 1): PathShape[] {

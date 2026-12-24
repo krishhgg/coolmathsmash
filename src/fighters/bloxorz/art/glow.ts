@@ -1,5 +1,5 @@
 import type { ArtSymbol, ColorRef, PathShape } from '../../../render/rig/types';
-import { COLLAR, RECESS, SOCKET, SOCKET_R, bracket, channel } from './body';
+import { COLLAR, COLLAR_W, RECESS, SOCKET, SOCKET_R, bracket, channel } from './body';
 import { DEPTH, area, box, circle, dot, poly, smooth, turn, type Pt } from './geom';
 
 /**
@@ -190,7 +190,7 @@ function seam(power: Power): PathShape[] {
     [w * 0.7, h],
     [-w * 0.7, h],
   ];
-  const w = 5.4;
+  const w = COLLAR_W;
   if (power === 0) return [area(box(-w, -0.1, w, 0.1), 'glowDim')];
   const { spill, edge, body } = SEAM[power];
   return [
@@ -227,6 +227,8 @@ export function seamRun(deg: number): { rot: number; sx: number; sy: number } {
   };
 }
 
+/** How far out from the middle the steel rods stand. */
+export const RODS = 4.1;
 /**
  * What holds the two cubes together when a blow parts them: a column of light between two steel rods, one unit tall
  * and centred, stretched to the gap.
@@ -253,9 +255,9 @@ const CORE: PathShape[] = [
     },
   },
   ...([-1, 1] as const).flatMap((s): PathShape[] => [
-    area(box(s * 4.15 - 0.62, -0.5, s * 4.15 + 0.62, 0.5), 'line'),
-    area(box(s * 4.15 - 0.38, -0.5, s * 4.15 + 0.38, 0.5), 'metal'),
-    area(box(s * 4.15 - 0.38, -0.5, s * 4.15 - 0.12, 0.5), 'metalHi'),
+    area(box(s * RODS - 0.62, -0.5, s * RODS + 0.62, 0.5), 'line'),
+    area(box(s * RODS - 0.38, -0.5, s * RODS + 0.38, 0.5), 'metal'),
+    area(box(s * RODS - 0.38, -0.5, s * RODS - 0.12, 0.5), 'metalHi'),
   ]),
 ];
 

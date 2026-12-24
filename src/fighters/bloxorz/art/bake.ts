@@ -1,9 +1,23 @@
 import { ease } from '../../../render/rig/sample';
 import type { AnimClip, BonePose, Ease, Key, PathShape } from '../../../render/rig/types';
 import { tipSpeed } from '../tipping';
-import { RECESS, SOCKET } from './body';
-import { DEPTH, FAST_TURN, HALF_H, HALF_W, angleName, area, dot, placed, turn, wide, type Pt } from './geom';
-import { RAY, emberName, seamRun, type Ember, type Power } from './glow';
+import { COLLAR_W, SOCKET } from './body';
+import {
+  ANGLE_STEP,
+  DEPTH,
+  FAST_TURN,
+  HALF_H,
+  HALF_W,
+  angleName,
+  area,
+  dot,
+  placed,
+  turn,
+  wide,
+  wideFront,
+  type Pt,
+} from './geom';
+import { RAY, RODS, emberName, seamRun, type Ember, type Power } from './glow';
 import { lazy } from './lazy';
 import { SLOT_Z, rig } from './rig';
 import { symbols } from './symbols';
@@ -440,6 +454,9 @@ function smear(now: Place, past: (back: number) => Place, eye: 0 | 1 | null): ((
     Math.hypot(a.x - b.x, a.y - b.y) + (Math.abs(a.deg - b.deg) * Math.PI * Math.hypot(HALF_W, HALF_H)) / 180;
   const [ends, starts] = [seats(now), seats(past(REACH))];
   if (Math.max(swung(ends[0], starts[0]), swung(ends[1], starts[1])) < FAST * REACH * 0.5) return null;
+  // A block that has come to rest leaves no trail, however fast it got there.
+  const before = seats(past(1));
+  if (Math.max(swung(ends[0], before[0]), swung(ends[1], before[1])) < 0.1) return null;
   const path = Array.from({ length: steps + 1 }, (_, i) => (i ? past((REACH * i) / steps) : now));
   const cubes = path.map(seats);
   /**
@@ -626,26 +643,31 @@ function bakeKeys(
     pose.pivot = { x: p.px, y: p.py, rot: on('pivot', p.rot) };
     pose.block = { x: p.ox, y: p.oy, rot: p.base };
     // The sides of a block that turns fast are drawn at wider steps, and so is the light on the front at any speed.
-    const step = rate(f) >= FAST_TURN ? wide : (v: number) => v;
-    /** Puts each cube's own drawings in their slots, the one further back last, with its face in `faces`. */
-    const part = (faces: [string, string], headLast: boolean) => {
+    const step = rate(f) >= FAST_TURN ? wide : (v: number) => Math.round(v / ANGLE_STEP) * ANGLE_STEP;
+    /** Puts each cube's own drawings in their slots, the one further back last: its sides, its face and its relief. */
+    const part = (slots: [string, string][], headLast: boolean) => {
       const layers = [head, foot].map((seat, i) => {
-        const id = 'AB'[i]!;
-        const facing = seat.deg + 180 * i;
-        swaps[`bevel${id}`] = angleName('cubeBevel', step(facing));
-        swaps[faces[i]!] = i ? 'footFace' : 'headFace';
-        return [`bevel${id}`, faces[i]!, `relief${id}`];
+        const [bevel, face] = slots[i]!;
+        swaps[bevel] = angleName('cubeBevel', step(seat.deg + 180 * i));
+        swaps[face] = i ? 'footFace' : 'headFace';
+        return [bevel, face, i ? 'reliefB' : 'reliefA'];
       });
       if (!headLast) layers.reverse();
       [...layers[1]!, 'core', ...layers[0]!].forEach((slot, n) => (z[slot] = SLOT_Z.bevel! + 0.1 * n));
     };
-    swaps.reliefA = angleName('cubeRelief', wide(head.deg));
-    swaps.reliefB = angleName('cubeRelief', wide(foot.deg + 180));
+    swaps.reliefA = angleName('cubeRelief', wideFront(head.deg, step(head.deg)));
+    swaps.reliefB = angleName('cubeRelief', wideFront(foot.deg + 180, step(foot.deg + 180)));
     if (cubes) {
       pose.cubeA = { x: head.x, y: head.y, rot: on('cubeA', head.deg) };
       pose.cubeB = { x: foot.x, y: foot.y, rot: on('cubeB', foot.deg) };
       // Whichever sits further back along the 3/4 view's depth draws last: it covers the other's back faces.
-      part(['cubeA', 'cubeB'], dot([cubes[0].x - cubes[1].x, cubes[0].y - cubes[1].y], DEPTH) > 0);
+      part(
+        [
+          ['bevelA', 'cubeA'],
+          ['bevelB', 'cubeB'],
+        ],
+        dot([cubes[0].x - cubes[1].x, cubes[0].y - cubes[1].y], DEPTH) > 0,
+      );
     } else if (joined) {
       swaps.bevel = angleName('bevel', step(deg));
       swaps.face = 'face';
@@ -657,16 +679,24 @@ function bakeKeys(
       const [x, y] = turn([near.x - p.px, near.y - p.py], -p.rot);
       pose.block = { x, y, rot: near.deg - p.rot };
       pose.mate = { x: far.x, y: far.y, rot: on('mate', far.deg) };
-      part(low ? ['mateFace', 'face'] : ['face', 'mateFace'], dot(turn([0, -1], head.deg), DEPTH) > 0);
-      // The core runs along the block between one collar's end and the other's, square to the two cubes' mean turn.
-      const lie = (head.deg + foot.deg) / 2;
-      const span = dot([foot.x - head.x, foot.y - head.y], turn([0, 1], lie));
+      const headLast = dot(turn([0, -1], head.deg), DEPTH) > 0;
+      part(
+        [low ? ['bevelA', 'mateFace'] : ['bevel', 'face'], ['bevelB', low ? 'face' : 'mateFace']],
+        headLast,
+      );
+      // The core stands square on the collar of the cube that draws first, whose end shows. It runs on under the other
+      // one as far as its rods need to when the two are tilted.
+      const from = headLast ? foot : head;
+      const up = turn([0, headLast ? -1 : 1], from.deg);
+      const span = dot([head.x - foot.x, head.y - foot.y], up) * (headLast ? 1 : -1);
       if (span > 0.05 && p.gap > 0) {
+        const tilt = ((foot.deg - head.deg) * Math.PI) / 180;
+        const more = RODS * Math.abs(Math.tan(tilt));
         pose.core = {
-          x: (head.x + foot.x) / 2,
-          y: (head.y + foot.y) / 2,
-          rot: on('core', lie),
-          sy: span + 0.3,
+          x: (head.x + foot.x + up[0] * more) / 2,
+          y: (head.y + foot.y + up[1] * more) / 2,
+          rot: on('core', from.deg),
+          sy: span + more + 0.3,
         };
         swaps.core = 'core';
       }
@@ -705,7 +735,7 @@ function bakeKeys(
         pose[bone] = { ...spot, ...uniform(halo) };
         swaps[bone] = 'halo';
       }
-      if (l.rays) {
+      if (l.rays && amount > 0.5) {
         pose.rays = { ...spot, rot: lean, ...uniform(Math.min(l.rays, room / RAY)) };
         swaps.rays = 'rays';
       }
@@ -730,7 +760,7 @@ function bakeKeys(
         const reach = shut * (1 - shear);
         if (reach > 0.05) {
           const side = dot(turn([1, 0], deg), DEPTH) > 0 ? 1 : -1;
-          const [ex, ey] = turn([side * (HALF_W - RECESS), 0], deg);
+          const [ex, ey] = turn([side * COLLAR_W, 0], deg);
           const run = seamRun(step(deg));
           pose.seamSide = {
             x: at[0] + ex,

@@ -926,7 +926,8 @@ export function moveClips(form: Form): Record<string, MoveClip> {
     }),
     /** Air Tip: the top cube is thrown over the front like the head of a hammer. */
     fair: bake(45, false, (f) => {
-      const glow = strike(f, 11, 24);
+      // It winds up past level, but never far enough for the light to change cubes.
+      const glow: Light = { ...strike(f, 11, 24), at: 0 };
       if (S) {
         const deg = tl(f, [
           [0, 0],
@@ -1183,7 +1184,7 @@ export function moveClips(form: Form): Record<string, MoveClip> {
       ]);
       return {
         block: rock(F, deg, { gap }),
-        light: strike(f, 16, 26),
+        light: { ...strike(f, 16, 26), at: 0 },
         fx: {
           dustA: puff(S ? 24 : 13, 0, f - 16, 1, 1),
           starA: glance(S ? 27 : 14, S ? -8 : -7, f - 16, 0.8),

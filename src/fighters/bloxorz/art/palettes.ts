@@ -26,13 +26,10 @@ interface Look {
   skin: [string, string, string];
   /** The metal of the plates, collar and rods, the same way. */
   metal: [string, string, string];
-  /** Patches worn through to the metal, their lip, flakes of brighter skin, and pits. */
+  /** A patch worn through to the metal, its lip (and the fragile tile's cracks), and a flake of brighter skin. */
   worn: string;
   lip: string;
   flake: string;
-  pit: string;
-  /** Hairline cracks. */
-  crack: string;
   rim: string;
   /** The dark inside the sockets and the seam. */
   hole: string;
@@ -57,8 +54,6 @@ function palette(look: Look): Palette {
     worn: look.worn,
     lip: look.lip,
     flake: look.flake,
-    pit: look.pit,
-    crack: look.crack,
     rim: look.rim,
     hole: look.hole,
     /** The crisp shadow and light that lie across the front face. */
@@ -109,13 +104,11 @@ function palette(look: Look): Palette {
 export const palettes = {
   default: palette({
     line: '#2a1218',
-    skin: ['#541c2a', '#a04628', '#ec9552'],
-    metal: ['#2b2c40', '#5d6579', '#c3d2e0'],
-    worn: '#5a5a6b',
-    lip: '#6d2a28',
-    flake: '#c86c36',
-    pit: '#6d2a28',
-    crack: '#6d2a28',
+    skin: ['#6b2430', '#bb562f', '#f6a55e'],
+    metal: ['#363950', '#707a92', '#d0dde9'],
+    worn: '#6f7288',
+    lip: '#7c302c',
+    flake: '#dc7f41',
     rim: '#a5dcff',
     hole: '#1f0d18',
     ember: ['#ff7a1c', '#ffc23a', '#fff6cf'],
@@ -126,11 +119,9 @@ export const palettes = {
     line: '#3f1410',
     skin: ['#a83a1e', '#ee8434', '#ffd693'],
     metal: ['#6b2a26', '#c0592c', '#ffc27c'],
-    worn: '#e07426',
-    lip: '#b9501f',
+    worn: '#dd7026',
+    lip: '#a4431d',
     flake: '#ffa557',
-    pit: '#c65a20',
-    crack: '#9a3a1c',
     rim: '#fff0c8',
     hole: '#331018',
     ember: ['#12b8b0', '#6ff5df', '#f0fffb'],
@@ -144,8 +135,6 @@ export const palettes = {
     worn: '#9aa1b3',
     lip: '#7e859b',
     flake: '#d0d5dc',
-    pit: '#8a90a4',
-    crack: '#6d728c',
     rim: '#e4f6ff',
     hole: '#171b2e',
     ember: ['#1f86f0', '#6fd3ff', '#f2fcff'],
@@ -154,13 +143,11 @@ export const palettes = {
   }),
   monolith: palette({
     line: '#05060c',
-    skin: ['#0f111c', '#2a2e3d', '#6c7894'],
-    metal: ['#151827', '#3d4459', '#a3b4d0'],
-    worn: '#363b4e',
-    lip: '#171a27',
-    flake: '#363c50',
-    pit: '#171a27',
-    crack: '#171a27',
+    skin: ['#161927', '#383e53', '#8090b0'],
+    metal: ['#1d2134', '#4d566f', '#b2c2dc'],
+    worn: '#2a2f42',
+    lip: '#1c2030',
+    flake: '#474e67',
     rim: '#8fc4ff',
     hole: '#07070d',
     ember: ['#d3182c', '#ff5442', '#ffe3cc'],

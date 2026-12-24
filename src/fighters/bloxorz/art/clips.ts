@@ -390,8 +390,8 @@ export function actionClips(form: Form): Record<string, AnimClip> {
         block: spin(F, 0, -F.hh - 1.5 - (S ? gap / 2 : 0), pitch, { gap }),
         light:
           f < 9
-            ? light('fierce', 3, { look: [0.2, -0.5] })
-            : light('calm', 2, { look: [0.4, f < 24 ? -0.3 : 0.3] }),
+            ? light('fierce', 3, { look: [0.2, -0.5], at: 0 })
+            : light('calm', 2, { look: [0.4, f < 24 ? -0.3 : 0.3], at: 0 }),
         fx: {
           back: f < 9 ? { sym: 'lines', x: 0, y: 0, sx: F.hw / 6, sy: 1.1 - f / 9 } : undefined,
           ...(f < 12 ? landing(0, F.hw * 0.8, f, 1) : {}),
@@ -428,7 +428,7 @@ export function actionClips(form: Form): Record<string, AnimClip> {
         gap: 0.7 + 0.35 * wave(f, 20),
         ...sway(1.6 * wave(f, 40, 8)),
       }),
-      light: light('calm', 1, { look: [0.35, 0.6] }),
+      light: light('calm', 1, { look: [0.35, 0.6], at: 0 }),
     })),
     helpless: bake(48, true, (f) => ({
       // Spent: the cubes hang slack on their rods, and the light gutters.
@@ -436,11 +436,11 @@ export function actionClips(form: Form): Record<string, AnimClip> {
         gap: 2.6 + 0.5 * wave(f, 24),
         ...sway(-9 * wave(f, 48, -8), 0.5 * wave(f, 48)),
       }),
-      light: light('shut', f % 16 < 3 ? 0 : 1, { look: [0, 0.6], size: 0.85, halo: 3.2 }),
+      light: light('shut', f % 16 < 3 ? 0 : 1, { look: [0, 0.6], size: 0.85, halo: 3.2, at: 0 }),
       fx: stars(f, top - 5, 48, 4),
     })),
     land: bake(7, false, (f) => {
-      const glow = light('shut', 2, { look: [0.3, 0.4] });
+      const glow = light('shut', 2, { look: [0.3, 0.4], at: 0 });
       if (f < 3) {
         return {
           block: edge(
@@ -912,9 +912,11 @@ export function actionClips(form: Form): Record<string, AnimClip> {
    * over, pleased with themselves, and it hops back on.
    */
   function taunt(f: number): Frame {
+    /** How far the cubes shake apart in a frame before they split. */
+    const SHAKE = 0.16;
     if (f < 9 || f >= 50) {
       const shake = f < 9 ? 2 * Math.sin(f * 2.4) * (f / 9) : 0;
-      const p = f < 9 ? rock(F, shake, { gap: f * 0.16 }) : settle(F, f - 50, {}, 1.2);
+      const p = f < 9 ? rock(F, shake, { gap: f * SHAKE }) : settle(F, f - 50, {}, 1.2);
       // The rejoin's flash on the block's middle: once it would reach the floor it only grows wider.
       const s = 0.5 + (f - 50) * 0.22;
       return {
@@ -933,8 +935,13 @@ export function actionClips(form: Form): Record<string, AnimClip> {
             : {},
       };
     }
-    const home: [number, number] = S ? [0, -18] : [6, -6];
-    const base: [number, number] = S ? [0, -6] : [-6, -6];
+    // The gap they have shaken open by the split closes while the first is in the air.
+    const gap = tl(f, [
+      [8, 8 * SHAKE],
+      [20, 0],
+    ]);
+    const home: [number, number] = S ? [0, -18 - gap] : [6 + gap / 2, -6];
+    const base: [number, number] = S ? [0, -6] : [-6 - gap / 2, -6];
     const spot: [number, number] = S ? [-15.5, -6] : [20, -6];
     const turn0 = S ? 0 : 90;
     const turned = S ? -90 : 90;
@@ -951,7 +958,7 @@ export function actionClips(form: Form): Record<string, AnimClip> {
           ])
         : tl(f, [
             [34, 1, 'linear'],
-            [48, 0],
+            [50, 0],
           ]);
     // Between the hops it rocks on its corners, chuckling.
     const chuckle = hopping

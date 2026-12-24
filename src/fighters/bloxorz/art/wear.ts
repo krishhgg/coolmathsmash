@@ -1,4 +1,5 @@
 import type { ColorRef, PathShape } from '../../../render/rig/types';
+import { FRONT_H, FRONT_W } from './body';
 import { area, box, circle, disc, num, poly, smooth, type Pt } from './geom';
 
 /**
@@ -27,13 +28,13 @@ const CRACKS: Pt[][] = [
     [-2.6, -9.3],
     [-3, -10.2],
     [-2.5, -10.9],
-    [-3.2, -12],
+    [-3.2, -FRONT_H],
   ],
   [
     [-3, -10.2],
     [-4.2, -9.5],
     [-4.8, -8.4],
-    [-6, -8.1],
+    [-FRONT_W, -8.1],
   ],
   [
     [2.65, -4.1],
@@ -45,17 +46,17 @@ const CRACKS: Pt[][] = [
     [3.2, -3.1],
     [4.3, -3.9],
     [4.9, -5],
-    [6, -5.2],
+    [FRONT_W, -5.2],
   ],
   [
     [2.7, -8.8],
     [3.5, -9.2],
     [3.3, -10.4],
-    [4.1, -12],
+    [4.1, -FRONT_H],
   ],
 ];
 const cracks: PathShape[] = [
-  ...CRACKS.map((c) => split(c, 0.78, 'crack')),
+  ...CRACKS.map((c) => split(c, 0.78, 'lip')),
   ...CRACKS.map((c) => split(c, 0.42, 'glow')),
   ...CRACKS.map((c) => split(c.slice(0, 3), 0.2, 'core')),
 ];
@@ -81,30 +82,30 @@ const moss: PathShape[] = (() => {
   const mat = (drop: number) =>
     clumps(
       [
-        [-6, -12],
-        [0.8, -12],
+        [-FRONT_W, -FRONT_H],
+        [0.8, -FRONT_H],
       ],
       [
-        [-0.9, -11.6],
-        [-2.3, -11.2],
+        [-0.9, -11.3],
+        [-2.3, -11],
         [-3.6, -10.5],
         [-4.6, -9.6],
         [-5.4, -8.6],
-        [-6, -7.7],
+        [-FRONT_W, -7.7],
       ],
       drop,
     );
   const tuft = (drop: number) =>
     clumps(
       [
-        [3.4, -12],
-        [6, -12],
-        [6, -10.2],
+        [3.4, -FRONT_H],
+        [FRONT_W, -FRONT_H],
+        [FRONT_W, -10.2],
       ],
       [
         [5.2, -10.8],
-        [4.4, -11.4],
-        [3.4, -12],
+        [4.4, -11.15],
+        [3.4, -FRONT_H],
       ],
       drop,
     );
@@ -119,10 +120,10 @@ const moss: PathShape[] = (() => {
     { d: tuft(0.65), fill: 'moss' },
     ...(
       [
-        [-1.5, -11.55, 0.7],
-        [-3, -11.35, 0.55],
+        [-1.5, -11.25, 0.7],
+        [-3, -11.1, 0.55],
         [-5.35, -10.2, 0.4],
-        [4.9, -11.4, 0.5],
+        [4.7, -11.1, 0.5],
       ] as const
     ).map(([x, y, r]) => ({
       d: smooth([
@@ -147,8 +148,8 @@ const runes: PathShape[] = (() => {
   ];
   const spheres = [
     [-10.15, 0.42],
-    [-11, 0.29],
-    [-11.55, 0.17],
+    [-10.9, 0.27],
+    [-11.4, 0.13],
   ] as const;
   return [
     ...([1, -1] as const).flatMap((s) => track(s, 0.24, 'glowDim')),

@@ -1,7 +1,7 @@
 import type { ArtSymbol, PathShape } from '../../../render/rig/types';
-import { RECESS, SOCKET, SOCKET_R, bodySymbols } from './body';
+import { COLLAR_W, SOCKET, SOCKET_R, bodySymbols } from './body';
 import { fxSymbols } from './fx';
-import { ANGLES, HALF_H, HALF_W, box, placed, poly } from './geom';
+import { ANGLES, HALF_H, box, placed, poly } from './geom';
 import { glowSymbols, seamRun } from './glow';
 import { wear } from './wear';
 
@@ -48,7 +48,7 @@ export const iconSymbols: Record<string, ArtSymbol> = {
       },
     },
     ...inIcon('seam3'),
-    ...inIcon('seamSide3', HALF_W - RECESS, -HALF_H, SIDE.rot, SIDE.sx, SIDE.sy),
+    ...inIcon('seamSide3', COLLAR_W, -HALF_H, SIDE.rot, SIDE.sx, SIDE.sy),
     ...inIcon('emberFierce', 0.25, HEAD_Y),
   ],
   // What a costume wears, on both cubes (wear.ts).
