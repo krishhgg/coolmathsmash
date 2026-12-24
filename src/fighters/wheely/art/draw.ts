@@ -109,8 +109,8 @@ export function curve(nodes: readonly Node[], closed = true, stray = STRAY): str
     if (dot(d1, d2) < 0) return unit(d1);
     const k = l1 / (l1 + l2 || 1);
     return unit([
-      d1[0] / (l1 || 1) - ((d2[0] / (l2 || 1) - d1[0] / (l1 || 1)) * k) / 1,
-      d1[1] / (l1 || 1) - ((d2[1] / (l2 || 1) - d1[1] / (l1 || 1)) * k) / 1,
+      d1[0] / (l1 || 1) - (d2[0] / (l2 || 1) - d1[0] / (l1 || 1)) * k,
+      d1[1] / (l1 || 1) - (d2[1] / (l2 || 1) - d1[1] / (l1 || 1)) * k,
     ]);
   };
   const seamDir = smooth ? unit(sub(p[1]!, p[last - 1]!)) : null;

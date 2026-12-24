@@ -219,7 +219,7 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
       return [u * cos - v * sin, u * sin + v * cos];
     };
     const rest = mountRest(yaw);
-    const mounts = WHEELS.map((w, i) => swung(flat([w.x, TYRE.r, w.z], view), rest[i]!));
+    const mounts = WHEELS.map((w, i) => swung(flat([w.x, TYRE.r, w.z], view), rest[i]));
 
     const headYaw = nearest(HEADS, yaw >= 90 ? 90 : yaw + HEAD + get(c, 'view', 'x'));
     const cabinView: View = { yaw: headYaw, pitch: headYaw === YAW + HEAD ? pitch : 0, bend: 0 };

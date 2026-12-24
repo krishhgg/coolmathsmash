@@ -15,7 +15,6 @@ import {
   SHOUT,
   SHUT,
   SLY,
-  SQUAT,
   UP,
   at,
   bend,

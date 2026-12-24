@@ -48,7 +48,6 @@ import {
   roll,
   rolling,
   sag,
-  smoke,
   spin,
   squash,
   steer,

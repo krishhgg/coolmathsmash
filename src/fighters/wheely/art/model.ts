@@ -409,8 +409,8 @@ function finer(nodes: readonly Node[], closed = true, steps = 4): Node[] {
       const u = 1 - t;
       const [w0, w1, w2, w3] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
       out.push([
-        w0 * a[0] + w1 * c1[0]! + w2 * c2[0]! + w3 * b[0],
-        w0 * a[1] + w1 * c1[1]! + w2 * c2[1]! + w3 * b[1],
+        w0 * a[0] + w1 * c1[0] + w2 * c2[0] + w3 * b[0],
+        w0 * a[1] + w1 * c1[1] + w2 * c2[1] + w3 * b[1],
       ]);
     }
   }
