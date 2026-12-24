@@ -4,7 +4,7 @@ Coolmath Smash is a browser platform fighter with Super Smash Bros. Ultimate phy
 
 Play online at [https://krishhgg.github.io/coolmathsmash/](https://krishhgg.github.io/coolmathsmash/).
 
-![Fireboy and Watergirl fighting on Coolmath Battlefield](docs/screenshot.png)
+![Fluffy, Johnny Upgrade, Wheely and Bob the Robber fighting on Coolmath Battlefield](docs/screenshot.png)
 
 ## Play offline
 
