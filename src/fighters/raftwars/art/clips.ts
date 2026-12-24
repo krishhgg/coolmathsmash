@@ -286,13 +286,14 @@ function stride(
 }
 const RUN: Pose[] = [
   // A heel lands, takes their weight as the foot passes under them, and the toe pushes off again. Then both feet fly.
+  // The other knee leads its foot through, folded tight, or its toe would touch first and lift them off the one they stand on.
   stride(0.85, 1, 0.1, bro(6, 0, -130, 0, 6), [-2.3, 1.7, 62], [2.35, 0, -14], 2),
-  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), { thigh: -15, shin: 120, sole: 70 }, [0.3, 0, 0], 8),
-  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), { thigh: -96, shin: 112, sole: 24 }, [-1.9, 0, 40], 0),
+  stride(1.2, 0.95, 0.3, bro(9, 6, -110, 0, 20), { thigh: -50, shin: 165, sole: 30 }, [0.3, 0, 0], 8),
+  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), { thigh: -104, shin: 128, sole: 10 }, [-1.9, 0, 40], 0),
   stride(-0.15, 1.03, -0.3, bro(-5, -9, -152, 0, -14, 0.25), [2.6, 1.2, -6], [-2.5, 1.2, 62], -4),
   stride(0.85, 1, 0.1, bro(6, 0, -130, 0, 6), [2.8, 0, -14], [-2.2, 1.7, 62], 2),
-  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [0.8, 0, 0], { thigh: -20, shin: 122, sole: 70 }, 8),
-  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [-1.6, 0, 40], { thigh: -90, shin: 108, sole: 24 }, 0),
+  stride(1.2, 0.95, 0.3, bro(9, 6, -110, 0, 20), [0.8, 0, 0], { thigh: -50, shin: 165, sole: 30 }, 8),
+  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [-1.6, 0, 40], { thigh: -104, shin: 128, sole: 10 }, 0),
   stride(-0.15, 1.03, -0.3, bro(-5, -9, -152, 0, -14, 0.25), [-2.4, 1.2, 62], [2.2, 1.2, -6], -4),
 ];
 
