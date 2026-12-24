@@ -75,20 +75,48 @@ test('an icon whose gradients fade to nothing stays see-through where they do', 
   expect(empty).toBe(0);
 });
 
+test('a faded icon is more solid where its shapes overlap', async ({ page }) => {
+  await page.goto('/lab.html?scene=hud&players=2');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  const [one, two, none] = (await page.evaluate(() =>
+    window.__lab!.call(
+      'iconAlpha',
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M0 0L64 0L64 32L0 32Z" fill="#ff0000"/><path d="M32 0L64 0L64 32L32 32Z" fill="#ffffff"/></svg>`,
+      64,
+      [
+        [16, 16],
+        [48, 16],
+        [16, 48],
+      ],
+      0.2,
+    ),
+  )) as [number, number, number];
+  // 0.2 of the whole, then 0.2 of what the first shape let through as well.
+  expect(Math.abs(one - 0.2 * 255)).toBeLessThan(3);
+  expect(Math.abs(two - 0.36 * 255)).toBeLessThan(3);
+  expect(none).toBe(0);
+});
+
 test('icons come back after the browser loses the WebGL context', async ({ page }) => {
   await page.goto('/lab.html?scene=hud&players=2');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-  const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M0 0L32 0L32 64L0 64Z" fill="#ff0000"/></svg>`;
+  // A plain half and a half that is see-through all over, whose gradient has a texture of its own to lose.
+  const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="a" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="0"><stop offset="0" stop-color="#00ff00" stop-opacity="0.5"/><stop offset="1" stop-color="#0000ff" stop-opacity="0.5"/></linearGradient></defs>
+<path d="M0 0L32 0L32 32L0 32Z" fill="#ff0000"/><path d="M32 0L64 0L64 32L32 32Z" fill="url(#a)"/></svg>`;
   const alpha = () =>
     page.evaluate(
       (svg) =>
         window.__lab!.call('iconAlpha', svg, 64, [
-          [16, 32],
-          [48, 32],
+          [16, 16],
+          [48, 16],
+          [16, 48],
         ]),
       icon,
-    );
-  expect(await alpha()).toEqual([255, 0]);
+    ) as Promise<[number, number, number]>;
+  const before = await alpha();
+  expect(before[0]).toBe(255);
+  expect(Math.abs(before[1] - 128)).toBeLessThan(3);
+  expect(before[2]).toBe(0);
   await page.evaluate(async () => {
     const canvas = document.querySelector('canvas')!;
     const lose = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
@@ -101,7 +129,8 @@ test('icons come back after the browser loses the WebGL context', async ({ page 
     lose.restoreContext();
     await back;
   });
-  expect(await alpha()).toEqual([255, 0]);
+  // The same view as before, as on a card that stayed on screen.
+  expect(await alpha()).toEqual(before);
 });
 
 test("every fighter's card icon is centred in and fits the portrait and stock boxes", async ({ page }) => {
