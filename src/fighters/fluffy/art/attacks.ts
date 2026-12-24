@@ -240,6 +240,7 @@ const HOLD_BACK: Charge = {
     look: [0.55, 0.1],
     footB: [-3.4, 0],
     footF: [2.2, 0],
+    hair: 4,
   },
   line: { from: P(-2, 5.5), to: P(-10.5, 5.5), near: -180 },
   swaps: { ...EFFORT, ...GRAB, ...FLAT_FUR, ...FEET },

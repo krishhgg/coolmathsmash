@@ -279,7 +279,7 @@ function crown(k: Key): [number, number] {
   return [x + 4.4 * sy * Math.sin(rot / DEG), y - 4.4 * sy * Math.cos(rot / DEG)];
 }
 
-/** How far his hair can lean from its rest, in degrees, and how far it can swing in a frame. */
+/** How far his hair can lean from its rest, in degrees, and how far it can swing in a frame, averaged between two keys. */
 const LEAN = 24;
 const SWING = 15;
 
@@ -305,7 +305,8 @@ export function trail(clip: AnimClip): AnimClip {
       const from = lean.get(prev)?.[0] ?? 0;
       const reach = SWING * Math.max(1, frames);
       const deg = clamp(clamp(now - last * 0.5, -LEAN, LEAN), from - reach, from + reach);
-      lean.set(k, [deg, clamp(1 + vy * 0.12, 0.84, 1.22)]);
+      // Hair a key sets itself is where the next key's hair swings from.
+      lean.set(k, [k.pose!.lockA?.rot ?? deg, clamp(1 + vy * 0.12, 0.84, 1.22)]);
       last = now;
     });
   if (end) lean.set(end, lean.get(posed[0]!)!);
@@ -324,22 +325,22 @@ const cordFor = (length: number) => (length > 26 ? 'line' : length > 8 ? 'lineMi
 export function fitCord(clip: AnimClip): AnimClip {
   const posed = clip.keys.filter((k) => k.pose);
   const length = (k: Key | undefined) => k?.pose?.grab?.sx ?? 0;
+  const fitted = (from: Key | undefined, to: Key | undefined) =>
+    cordFor(from?.ease === 'step' ? length(from) : Math.max(length(from), length(to)));
   let swaps: Key['swaps'];
   return {
     ...clip,
+    // The clip's own swaps show before its first key.
+    ...(clip.swaps?.grabLine === 'line' && {
+      swaps: { ...clip.swaps, grabLine: fitted(posed[0], posed[1]) },
+    }),
     keys: clip.keys.map((k) => {
       if (k.swaps) swaps = k.swaps;
       const line = swaps?.grabLine !== undefined ? swaps.grabLine : clip.swaps?.grabLine;
       if (line !== 'line') return k;
       const from = posed.filter((p) => p.frame <= k.frame).at(-1);
       const to = posed.find((p) => p.frame > k.frame);
-      return {
-        ...k,
-        swaps: {
-          ...swaps,
-          grabLine: cordFor(from?.ease === 'step' ? length(from) : Math.max(length(from), length(to))),
-        },
-      };
+      return { ...k, swaps: { ...swaps, grabLine: fitted(from, to) } };
     }),
   };
 }
@@ -359,22 +360,26 @@ export function turnFace(clip: AnimClip): AnimClip {
   const face = (k: Key) => ({ x: 0, y: 0, sx: 1, ...k.pose!.face });
   const side = (k: Key) => Math.sign(face(k).sx);
   const baked: Key[] = [];
-  const straight = new Set<Key>();
+  const eased = new Map<Key, Key['ease']>();
   posed.forEach((a, i) => {
     const b = posed[i + 1];
-    if (!b || a.ease === 'step' || side(a) === side(b) || b.frame - a.frame < 2) return;
-    straight.add(a);
+    if (!b || a.ease === 'step' || side(a) === side(b)) return;
+    const between: Key[] = [];
     for (let frame = a.frame + 1; frame < b.frame; frame++) {
       const t = ease(a.ease ?? 'inOut', (frame - a.frame) / (b.frame - a.frame));
       const [near, u] = t < 0.5 ? [a, t * 2] : [b, 2 - t * 2];
       const [{ x, sx }, edge] = [face(near), side(near) * EDGE];
       const pose = tween(a, b, frame);
       const turned = { ...pose.face, x: round(x + (-FACE[0] - x) * u), sx: round(sx + (edge - sx) * u) };
-      baked.push({ frame, pose: { ...pose, face: turned }, ease: 'linear' });
+      between.push({ frame, pose: { ...pose, face: turned } });
     }
+    // The frame it turns on is a step, so a clip played at another speed never tweens through the slit.
+    const into = (k: Key, next: Key) => (side(k) === side(next) ? 'linear' : 'step');
+    eased.set(a, into(a, between[0] ?? b));
+    baked.push(...between.map((k, j) => ({ ...k, ease: into(k, between[j + 1] ?? b) })));
   });
-  if (!baked.length) return clip;
-  const keys = clip.keys.map((k): Key => (straight.has(k) ? { ...k, ease: 'linear' } : k));
+  if (!eased.size) return clip;
+  const keys = clip.keys.map((k): Key => (eased.has(k) ? { ...k, ease: eased.get(k) } : k));
   return { ...clip, keys: [...keys, ...baked].sort((p, q) => p.frame - q.frame) };
 }
 

@@ -61,7 +61,7 @@ const lineFrom = (b: Ball, to: Pt, near = 0, lift = 0.6): Aim => {
  */
 const halo = (b: Ball, s: number): BonePose => {
   const [cx, cy] = centreOf(b);
-  return { x: cx, y: cy - 2.4 * s, sx: s, sy: 0.8 * s };
+  return { x: cx, y: cy - 2.7 * s, sx: s, sy: 0.8 * s };
 };
 
 /** A pose with extras: the grabber, the halo, the coil (fx1) and a flash (fx2). */
