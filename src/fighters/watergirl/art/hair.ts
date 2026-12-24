@@ -67,7 +67,7 @@ const drop = (x: number, y: number, size: number): PathShape => ({
   stroke: { color: 'line', width: 0.17 },
 });
 
-/** The long lock and the short one behind it, in head space. Both start under the hair tie, which hides their cut ends. */
+/** The long lock and the short one behind it, in head space. Both start where the hair tie or her head hides their cut ends. */
 interface Tail {
   long: readonly Knot[];
   short: readonly Knot[];
@@ -140,7 +140,7 @@ const TAILS: Record<string, Tail> = {
   /** Straighter, to lie along the floor once LIFT turns it past the top of her head. */
   hairDown: {
     long: [
-      [-1.8, -5.55, 0.25],
+      [-1.75, -5.6, 0.2],
       [-2.04, -4.18, 0.85],
       [-2.91, -3.07, 1],
       [-3.63, -1.92, 0.85],
@@ -148,7 +148,7 @@ const TAILS: Record<string, Tail> = {
       [-4.68, 0.08, 0],
     ],
     short: [
-      [-1.8, -5.55, 0.25],
+      [-1.75, -5.6, 0.2],
       [-3.2, -4.7, 0.8],
       [-4.23, -3.94, 0.8],
       [-4.83, -2.86, 0.5],

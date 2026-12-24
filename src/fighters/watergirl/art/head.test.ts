@@ -23,7 +23,7 @@ describe("watergirl's head", () => {
   it("keeps the hair, the fringe and every face she wears inside her head's outline in every view", () => {
     const pairs = new Set<string>();
     for (const [name, clip] of Object.entries(art.clips))
-      for (let f = 0; f <= clip.length; f += 0.5) {
+      for (let f = 0; f <= clip.length; f += 0.25) {
         const { head, face } = samplePose(art, name, f, 0).symbols;
         if (head && face) pairs.add(`${head} ${face}`);
       }
@@ -47,7 +47,7 @@ describe("watergirl's head", () => {
   it('hides the cut ends of both locks under the hair tie or her head on every frame of every clip', () => {
     const shown: string[] = [];
     for (const [name, clip] of Object.entries(art.clips))
-      for (let f = 0; f <= clip.length; f += 0.5) {
+      for (let f = 0; f <= clip.length; f += 0.25) {
         const { local, symbols } = samplePose(art, name, f, 0);
         if (!symbols.hair) continue;
         const head = art.rig.symbols[symbols.head!] as PathShape[];
