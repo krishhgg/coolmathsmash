@@ -870,8 +870,8 @@ async function runMatchLoop(page, baseUrl, outDir, quality) {
     );
     const items = await page.locator('.pause-item').allTextContents();
     assert(
-      items.join(',') === 'Resume,Restart,Quit',
-      `Expected pause items Resume,Restart,Quit, got "${items.join(',')}"`,
+      items.join(',') === 'Resume,Controls,Settings,Restart,Quit',
+      `Expected pause items Resume,Controls,Settings,Restart,Quit, got "${items.join(',')}"`,
     );
     const pausedFrame = await page.evaluate(() => window.__smash.frame());
     await sleep(300);
@@ -1509,6 +1509,10 @@ async function runPauseOptionsControls(page, baseUrl, outDir, quality) {
   // Open Options, adjust Master volume and Tap jump, verify localStorage, then test Reset confirm dialog.
   await page.locator('.tile-options').click();
   await page.locator('.options-screen').waitFor({ state: 'visible', timeout: 10_000 });
+  assert(
+    (await page.locator('.options-screen .header-plate').textContent())?.trim() === 'Options',
+    'Main menu Options header should read Options',
+  );
   await pressMenuKey(page, 'ArrowLeft');
   await pressMenuKey(page, 'ArrowLeft');
   const masterText = (await page.locator('.opt-row[data-option="master"]').textContent()) ?? '';
@@ -1571,7 +1575,7 @@ async function runPauseOptionsControls(page, baseUrl, outDir, quality) {
   await page.locator('.main-menu').waitFor({ state: 'visible', timeout: 10_000 });
   steps.push({ step: 'controls-rebind-and-reset', ok: true, shot: s2 });
 
-  // Start a quick match and confirm Pause -> Restart keeps the same seed, and Pause -> Quit returns to CSS.
+  // Start a quick match and verify Pause -> Settings & Controls overlays, unchanged state on resume, live apply, Restart and Quit.
   await page.locator('.tile-smash').click();
   await page.locator('.css-screen').waitFor({ state: 'visible', timeout: 10_000 });
   await page.locator('[data-key="tile:fireboy"]').click();
@@ -1580,6 +1584,7 @@ async function runPauseOptionsControls(page, baseUrl, outDir, quality) {
   await page.locator('.ss-tile[data-stage="battlefield"]').click();
   await page.locator('.match-screen').waitFor({ state: 'visible', timeout: 20_000 });
   await holdCountdownAndAdvanceToGo(page, outDir);
+  await waitSimFrames(page, 4);
   const seed1 = await page.evaluate(() => window.__smash.getState().config.seed);
 
   await holdKeysUntil(
@@ -1589,7 +1594,117 @@ async function runPauseOptionsControls(page, baseUrl, outDir, quality) {
     15_000,
     'pause layer opening',
   );
+  const pauseItems = await page.locator('.pause-item').allTextContents();
+  assert(
+    pauseItems.join(',') === 'Resume,Controls,Settings,Restart,Quit',
+    `Expected pause items Resume,Controls,Settings,Restart,Quit, got "${pauseItems.join(',')}"`,
+  );
+  const hashAtPause = await page.evaluate(() => window.__smash.hash());
+  const frameAtPause = await page.evaluate(() => window.__smash.frame());
+  const clockAtPause = (await page.locator('.match-clock').textContent())?.trim() ?? '';
   const s3 = await shot(page, outDir, 'poc-03-pause.png');
+
+  // Open Settings from pause, lower Music volume, capture proof, and return to pause with focus on Settings.
+  await page.locator('.pause-item[data-act="settings"]').click();
+  await page.locator('.options-screen.is-overlay').waitFor({ state: 'visible', timeout: 10_000 });
+  assert(
+    (await page.locator('.options-screen .header-plate').textContent())?.trim() === 'Settings',
+    'In-match Settings header should read Settings',
+  );
+  assert(
+    await page.locator('.pause-layer').isHidden(),
+    'Pause layer should hide while Settings overlay is open',
+  );
+  await page.locator('.opt-row[data-option="music"]').hover();
+  await pressMenuKey(page, 'ArrowLeft');
+  await pressMenuKey(page, 'ArrowLeft');
+  assert(
+    ((await page.locator('.opt-row[data-option="music"]').textContent()) ?? '').includes('50%'),
+    'In-match Settings did not lower Music volume to 50%',
+  );
+  const s4 = await shot(page, outDir, 'poc-04-pause-settings.png');
+  await pressMenuKey(page, 'Escape');
+  await page.locator('.pause-layer').waitFor({ state: 'visible', timeout: 10_000 });
+  assert(
+    (await page.locator('.pause-item.is-focus').textContent())?.trim() === 'Settings',
+    'Returning from in-match Settings did not keep focus on Settings',
+  );
+
+  // Open Controls from pause, verify Escape cancels capture only, rebind Attack F -> Q, capture proof, and return.
+  await page.locator('.pause-item[data-act="controls"]').click();
+  await page.locator('.controls-screen.is-overlay').waitFor({ state: 'visible', timeout: 10_000 });
+  await page.locator('.ctl-row[data-key="attack"]').click();
+  await page.locator('.ctl-row[data-key="attack"].is-capturing').waitFor({ timeout: 5_000 });
+  await pressMenuKey(page, 'Escape');
+  assert(
+    await page.locator('.controls-screen').isVisible(),
+    'Escape during key capture closed Controls instead of only cancelling capture',
+  );
+  await page.locator('.ctl-row[data-key="attack"]').click();
+  await page.locator('.ctl-row[data-key="attack"].is-capturing').waitFor({ timeout: 5_000 });
+  await pressMenuKey(page, 'KeyQ');
+  assert(
+    (await page.locator('.ctl-row[data-key="attack"] .chip').textContent())?.trim() === 'Q',
+    'In-match Controls did not rebind Attack to Q',
+  );
+  const s5 = await shot(page, outDir, 'poc-05-pause-controls.png');
+  await pressMenuKey(page, 'Escape');
+  await page.locator('.pause-layer').waitFor({ state: 'visible', timeout: 10_000 });
+  assert(
+    (await page.locator('.pause-item.is-focus').textContent())?.trim() === 'Controls',
+    'Returning from in-match Controls did not keep focus on Controls',
+  );
+
+  // Resume with manual hold so we verify the match state hash, frame and clock match the pause moment exactly.
+  await page.evaluate(() => window.__smash.setManual(true));
+  await pressMenuKey(page, 'Escape');
+  await page.locator('.pause-layer').waitFor({ state: 'hidden', timeout: 10_000 });
+  const hashAtResume = await page.evaluate(() => window.__smash.hash());
+  const frameAtResume = await page.evaluate(() => window.__smash.frame());
+  const clockAtResume = (await page.locator('.match-clock').textContent())?.trim() ?? '';
+  assert(
+    hashAtResume === hashAtPause && frameAtResume === frameAtPause && clockAtResume === clockAtPause,
+    `State moved across pause overlays (hash ${hashAtPause}->${hashAtResume}, frame ${frameAtPause}->${frameAtResume}, clock ${clockAtPause}->${clockAtResume})`,
+  );
+  await page.evaluate(() => window.__smash.setManual(false));
+
+  // Verify the rebound Attack key (Q) takes effect immediately in live play.
+  await holdKeysUntil(
+    page,
+    ['KeyQ'],
+    () => page.evaluate(() => (window.__smash.getState().players[0].control.cur.buttons & 1) !== 0),
+    15_000,
+    'rebound Attack key (KeyQ) registering after resume',
+  );
+
+  // Pause, toggle Tap jump Off in Settings, resume, and verify it applies to every player.
+  await holdKeysUntil(
+    page,
+    ['Escape'],
+    () => page.locator('.pause-layer').isVisible(),
+    15_000,
+    'pause layer opening for tap jump check',
+  );
+  await page.locator('.pause-item[data-act="settings"]').click();
+  await page.locator('.options-screen.is-overlay').waitFor({ state: 'visible', timeout: 10_000 });
+  await page.locator('.opt-row[data-option="tapJump"]').click();
+  await pressMenuKey(page, 'Escape');
+  await page.locator('.pause-layer').waitFor({ state: 'visible', timeout: 10_000 });
+  await pressMenuKey(page, 'Escape');
+  await page.locator('.pause-layer').waitFor({ state: 'hidden', timeout: 10_000 });
+  const liveTapJump = await page.evaluate(() => window.__smash.getState().players.map((p) => p.tapJump));
+  assert(
+    liveTapJump.every((v) => v === false),
+    `Expected live tapJump=false for every player after resume, got ${JSON.stringify(liveTapJump)}`,
+  );
+
+  await holdKeysUntil(
+    page,
+    ['Escape'],
+    () => page.locator('.pause-layer').isVisible(),
+    15_000,
+    'pause layer opening for Restart',
+  );
   await page.getByRole('button', { name: 'Restart' }).click();
   await waitForCondition(
     () => page.evaluate(() => window.__smash.frame() < 180),
@@ -1608,7 +1723,7 @@ async function runPauseOptionsControls(page, baseUrl, outDir, quality) {
   );
   await page.getByRole('button', { name: 'Quit' }).click();
   await page.locator('.css-screen').waitFor({ state: 'visible', timeout: 15_000 });
-  steps.push({ step: 'pause-restart-quit', ok: true, shot: s3 });
+  steps.push({ step: 'pause-overlays-restart-quit', ok: true, shots: [s3, s4, s5] });
   console.log('  PASS  pause-options-controls');
   return steps;
 }

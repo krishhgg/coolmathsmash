@@ -2,99 +2,99 @@
   "battlefield": {
     "file": "music/battlefield.mp3",
     "title": "Battlefield",
-    "evokes": "a Smash-style Battlefield stage theme",
+    "evokes": "an original high-energy orchestral-rock arena battle anthem",
     "loopStart": 0,
-    "loopEnd": 45.714286
+    "loopEnd": 62.727279
   },
   "bloxorz-platform": {
     "file": "music/bloxorz-platform.mp3",
     "title": "Bloxorz Board",
-    "evokes": "an original theme in the spirit of Bloxorz's calm, cerebral puzzle music",
+    "evokes": "an original kinetic prog-rock and quartal-orchestral puzzle theme in the spirit of Bloxorz",
     "loopStart": 0,
-    "loopEnd": 37.5
+    "loopEnd": 63
   },
   "bob-the-robber-level-1": {
     "file": "music/bob-the-robber-level-1.mp3",
     "title": "Bob's First Heist",
-    "evokes": "Bob the Robber (Flazm): an original sneaky heist-jazz theme in the spirit of the game",
+    "evokes": "Bob the Robber (Flazm): an original blazing big-band spy-rock heist theme",
     "loopStart": 0,
-    "loopEnd": 40
+    "loopEnd": 63.614467
   },
   "coolmath-planet": {
     "file": "music/coolmath-planet.mp3",
     "title": "Coolmath Planet",
-    "evokes": "an original Final Destination theme with a nod to the main menu's motif",
+    "evokes": "an original cosmic Final Destination orchestral-metal anthem",
     "loopStart": 0,
-    "loopEnd": 38.4
+    "loopEnd": 62.727279
   },
   "duck-life-world": {
     "file": "music/duck-life-world.mp3",
     "title": "Duck Life",
-    "evokes": "Duck Life (Wix Games): an original sunny countryside training two-step",
+    "evokes": "Duck Life (Wix Games): an original hyper-kinetic country-rock championship sprint",
     "loopStart": 0,
-    "loopEnd": 43.636372
+    "loopEnd": 62.117642
   },
   "forest-temple": {
     "file": "music/forest-temple.mp3",
     "title": "Forest Temple",
-    "evokes": "an original theme in the spirit of Fireboy and Watergirl in the Forest Temple",
+    "evokes": "an original intense temple-battle theme in the spirit of Fireboy and Watergirl in the Forest Temple",
     "loopStart": 0,
-    "loopEnd": 41.142857
+    "loopEnd": 61.463424
   },
   "johnny-upgrade-boss": {
     "file": "music/johnny-upgrade-boss.mp3",
     "title": "Johnny's Level: Boss",
     "evokes": "Johnny Upgrade (Gameshot): an original driving action-rock boss theme in the spirit of the game",
     "loopStart": 0,
-    "loopEnd": 38.181814
+    "loopEnd": 61.333333
   },
   "menu": {
     "file": "music/menu.mp3",
     "title": "Main Menu",
-    "evokes": "a Smash Ultimate-style menu theme",
+    "evokes": "an original grand orchestral-rock fighting game main theme",
     "loopStart": 0,
-    "loopEnd": 51.2
+    "loopEnd": 61.621633
   },
   "papas-pizzeria": {
     "file": "music/papas-pizzeria.mp3",
     "title": "Papa's Pizzeria",
-    "evokes": "Papa's Pizzeria (Flipline Studios): an original café swing and tarantella",
+    "evokes": "Papa's Pizzeria (Flipline Studios): an original blazing Italian tarantella-orchestral showdown",
     "loopStart": 0,
-    "loopEnd": 43.636372
+    "loopEnd": 62.857143
   },
   "raft-wars-water": {
     "file": "music/raft-wars-water.mp3",
     "title": "Raft War Lagoon",
-    "evokes": "Raft Wars (Martijn Kunst): an original sunny calypso-ska water fight in the spirit of the game's music",
+    "evokes": "Raft Wars (Martijn Kunst): an original ferocious pirate-calypso ska-punk horn battle theme",
     "loopStart": 0,
-    "loopEnd": 36.455692
+    "loopEnd": 62.857143
   },
   "run-tunnel": {
     "file": "music/run-tunnel.mp3",
     "title": "Run Tunnel",
-    "evokes": "an original theme in the spirit of Run and Run 3's spacey electronica",
+    "evokes": "an original hyper-speed cosmic space-synth DnB theme in the spirit of Run and Run 3",
     "loopStart": 0,
-    "loopEnd": 37.5
+    "loopEnd": 64.186054
   },
   "snail-bob-construction": {
     "file": "music/snail-bob-construction.mp3",
     "title": "Snail Bob",
-    "evokes": "Snail Bob's construction site (Hunter Hamster): an original tiptoeing cartoon caper",
+    "evokes": "Snail Bob's construction site (Hunter Hamster): an original frenetic cartoon-orchestral chase",
     "loopStart": 0,
-    "loopEnd": 45
+    "loopEnd": 61.463424
   },
   "wheely-trucks": {
     "file": "music/wheely-trucks.mp3",
     "title": "Wheely",
-    "evokes": "Wheely (Pegas Games): an original feel-good funk-pop drive",
+    "evokes": "Wheely (Pegas Games): an original high-octane highway funk-rock convoy anthem",
     "loopStart": 0,
-    "loopEnd": 42.857143
+    "loopEnd": 63.614467
   },
   "worlds-hardest-game": {
     "file": "music/worlds-hardest-game.mp3",
     "title": "World's Hardest Stage",
-    "evokes": "The World's Hardest Game (Snubby Land): an original tense electro-house loop in the spirit of its Flash soundtrack",
+    "evokes": "The World's Hardest Game (Snubby Land): an original razor-sharp electro-chip gauntlet battle theme",
     "loopStart": 0,
-    "loopEnd": 40.563379
+    "loopEnd": 63.448277
   }
 }
