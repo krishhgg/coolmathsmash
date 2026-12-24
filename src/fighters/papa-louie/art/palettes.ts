@@ -39,7 +39,6 @@ const papa: Palette = {
   grain: '#9c6428',
   glass: '#e9f3f5',
   glassHi: '#ffffff',
-  metal: '#a3a9b0',
   flakes: '#d8432c',
   flakesLo: '#8f2414',
   cheese: '#fff4c4',

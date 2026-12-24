@@ -2,9 +2,9 @@ import { KEY_LIGHT, RIM_SIDE, SHADE_SIDE, band, inked } from '../../../render/ri
 import type { PathShape } from '../../../render/rig/types';
 
 /**
- * The Duck's parts, drawn by hand in Duck Life's Flash style: flat colours, one thick round black ink line, a
- * body built from two overlapping circles (head and belly), one big eye with a crescent iris, a small beak and
- * stick legs with flat feet. Every part sits around its bone's origin, facing right, y down, in rig units (the
+ * The Duck's parts, drawn by hand: a body built from two overlapping circles (head and belly), one big eye with a
+ * crescent iris, a small beak and stick legs with flat feet. The shared light (docs/art-style.md) shades them, inside a
+ * dark brown outline that is heavier on the shaded side. Every part sits around its bone's origin, facing right, y down, in rig units (the
  * duck stands 11 tall).
  */
 
