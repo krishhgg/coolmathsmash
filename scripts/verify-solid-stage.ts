@@ -52,6 +52,9 @@ if (!Number.isFinite(scale) || scale <= 0) throw new Error(`invalid --scale "${v
 if (!Number.isSafeInteger(maxFailures) || maxFailures < 1) {
   throw new Error(`invalid --max-failures "${values['max-failures']}"`);
 }
+if (values.case !== undefined && values.case.trim() === '') {
+  throw new Error(`invalid --case "${values.case}"`);
+}
 
 const started = performance.now();
 const { mod, close } = await bundleSource<typeof CheckModule>('/scripts/lib/solidStageCheck.ts');
@@ -64,13 +67,13 @@ try {
     maxFailures,
   });
   const elapsed = ((performance.now() - started) / 1000).toFixed(1);
-  console.log(mod.formatReport(result));
-  console.log(`elapsed: ${elapsed} s`);
-  if (values.case && result.totalCases === 0) {
+  if (values.case !== undefined && result.totalCases === 0) {
     console.error(`case "${values.case}" was not generated at seed ${seed} (scale ${scale})`);
     exitCode = 1;
-  } else if (!result.pass) {
-    exitCode = 1;
+  } else {
+    console.log(mod.formatReport(result));
+    console.log(`elapsed: ${elapsed} s`);
+    if (!result.pass) exitCode = 1;
   }
 } finally {
   await close();

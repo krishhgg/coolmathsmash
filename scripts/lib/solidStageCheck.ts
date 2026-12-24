@@ -401,7 +401,7 @@ export function runSolidStageCheck(opts: CheckOptions): CheckResult {
   const slopeCount = Math.max(1, Math.round(420 * scale));
   for (let idx = 0; idx < slopeCount && floorJoins.length > 0; idx++) {
     const caseId = `slope-join#${idx + 1}`;
-    if (onlyCase && onlyCase !== caseId) continue;
+    if (onlyCase !== undefined && onlyCase !== caseId) continue;
     const caseRng = deriveRng(seed, 1, idx);
     const join = floorJoins[idx % floorJoins.length]!;
     const fighter = pick(caseRng, allFighterIds);
@@ -469,7 +469,7 @@ export function runSolidStageCheck(opts: CheckOptions): CheckResult {
   const cornerCount = Math.max(1, Math.round(1200 * scale));
   for (let idx = 0; idx < cornerCount && corners.length > 0; idx++) {
     const caseId = `corner-sweep#${idx + 1}`;
-    if (onlyCase && onlyCase !== caseId) continue;
+    if (onlyCase !== undefined && onlyCase !== caseId) continue;
     const caseRng = deriveRng(seed, 2, idx);
     const corner = corners[idx % corners.length]!;
     const fighter = pick(caseRng, allFighterIds);
@@ -564,7 +564,7 @@ export function runSolidStageCheck(opts: CheckOptions): CheckResult {
   const movingCount = Math.max(1, Math.round(140 * scale));
   for (let idx = 0; idx < movingCount && movingStages.length > 0; idx++) {
     const caseId = `moving-solid#${idx + 1}`;
-    if (onlyCase && onlyCase !== caseId) continue;
+    if (onlyCase !== undefined && onlyCase !== caseId) continue;
     const caseRng = deriveRng(seed, 3, idx);
     const stageId = movingStages[idx % movingStages.length]!;
     const fighter = pick(caseRng, playableFighters);
@@ -675,7 +675,7 @@ export function runSolidStageCheck(opts: CheckOptions): CheckResult {
     for (let t = 0; t < perStageMatches; t++) {
       matchIndex++;
       const caseId = `match-fuzz#${matchIndex}`;
-      if (onlyCase && onlyCase !== caseId) continue;
+      if (onlyCase !== undefined && onlyCase !== caseId) continue;
       const caseRng = deriveRng(seed, 4, matchIndex - 1);
       const f0 = pick(caseRng, playableFighters);
       const f1 = pick(caseRng, playableFighters);
@@ -786,7 +786,7 @@ export function runSolidStageCheck(opts: CheckOptions): CheckResult {
     worstDepth,
     failures,
     totalFailureCount,
-    pass: totalFailureCount === 0,
+    pass: totalFailureCount === 0 && totalCases > 0,
   };
 }
 
@@ -804,7 +804,10 @@ export function formatReport(res: CheckResult): string {
   }
   lines.push(`  worst interior depth seen: ${res.worstDepth.toFixed(4)} u`);
 
-  if (!res.pass) {
+  if (!res.pass && res.totalFailureCount === 0) {
+    lines.push('');
+    lines.push('No matching cases were generated.');
+  } else if (!res.pass) {
     lines.push('');
     lines.push(
       `Showing ${res.failures.length} of ${res.totalFailureCount} failing case${res.totalFailureCount === 1 ? '' : 's'}:`,
