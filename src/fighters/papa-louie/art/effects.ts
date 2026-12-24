@@ -1,5 +1,5 @@
 import type { Paint, PathShape } from '../../../render/rig/types';
-import { ellipse } from './parts';
+import { ellipse, n } from './parts';
 
 /**
  * The kitchen's effects, each with a shape and a color of its own so they can be told apart at match size: flour is
@@ -10,7 +10,6 @@ import { ellipse } from './parts';
 
 type P = readonly [number, number];
 
-const n = (v: number) => String(Math.round(v * 1000) / 1000);
 const DEG = Math.PI / 180;
 /** The point `r` from the origin at `deg` (0 = +x, 90 = +y, down on screen). */
 const polar = (r: number, deg: number): P => [Math.cos(deg * DEG) * r, Math.sin(deg * DEG) * r];
@@ -41,7 +40,8 @@ export function blob(pts: readonly P[]): string {
 }
 
 const polygon = (pts: readonly P[]) => `M${pts.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}Z`;
-const flat = (fill: string, ds: string[]): PathShape[] => ds.map((d) => ({ d, fill }));
+/** One shape of `fill` for each path. */
+export const flat = (fill: Paint, ds: string[]): PathShape[] => ds.map((d) => ({ d, fill }));
 
 // --- Smears ---------------------------------------------------------------------------------------------
 
@@ -65,7 +65,7 @@ function crescent(r: number, a0: number, a1: number, wide: (t: number) => number
 const sliver =
   (w: number, late = 0.7) =>
   (t: number) =>
-    w * Math.sin(Math.PI * t ** (1 / (2 * (1 - late)) || 1)) ** 0.9;
+    w * Math.sin(Math.PI * t ** (1 / (2 * (1 - late)))) ** 0.9;
 
 /** `color` from clear at the tail of a smear, on +x, to `alpha` where it meets the blade, on +y. */
 const trailing = (color: string, alpha: number): Paint => ({
@@ -151,11 +151,13 @@ export const swooshHot = bladeSmear(OVEN_HOT);
 export const swooshHotFade = fadingSmear(OVEN_HOT);
 
 /** A smear with nothing at its front to cover a wide end, such as an empty hand's: a point at both ends. */
-export const swish: PathShape[] = [
-  { d: crescent(9.1, -8, 96, sliver(1.7, 0.6)), fill: trailing('swoosh', 0.9) },
-  ...flat('flourHi', [crescent(9.25, -14, 98, sliver(0.26, 0.6))]),
-  ...flat('smear', [crescent(7.9, 24, 88, sliver(0.18, 0.6))]),
+const pointed = (c: Smear): PathShape[] => [
+  { d: crescent(9.1, -8, 96, sliver(1.7, 0.6)), fill: trailing(c.light, 0.9) },
+  ...flat(c.edge, [crescent(9.25, -14, 98, sliver(0.26, 0.6))]),
+  ...flat(c.body, [crescent(7.9, 24, 88, sliver(0.18, 0.6))]),
 ];
+export const swish = pointed(FLOURY);
+export const swishHot = pointed(OVEN_HOT);
 
 /** The peel itself left behind for a frame by a chop too fast to follow: its handle runs down +y from the origin. */
 export const peelWake: PathShape[] = [
@@ -441,7 +443,7 @@ export function drip(x: number, y: number, w: number, h: number): PathShape[] {
 
 // --- Pepper ---------------------------------------------------------------------------------------------
 
-/** Sharp chips of red pepper as [x, y, size, turn], each with a lit facet, and pale seeds between them. */
+/** Sharp chips of red pepper as [x, y, size, turn], each with a dark edge and a lit facet. */
 function chips(at: readonly (readonly [number, number, number, number])[]): PathShape[] {
   const cut = (k: number, [x, y, s, r]: readonly [number, number, number, number], pts: readonly P[]) =>
     polygon(

@@ -8,7 +8,8 @@ import type { Paint, PathShape } from '../../../render/rig/types';
  */
 
 const K = 0.5523;
-const n = (v: number) => String(Math.round(v * 1000) / 1000);
+/** A number as a path writes it, to three decimals. */
+export const n = (v: number) => String(Math.round(v * 1000) / 1000);
 
 /** Ink width: the outline shows this far outside every part. */
 export const LINE = 0.2;

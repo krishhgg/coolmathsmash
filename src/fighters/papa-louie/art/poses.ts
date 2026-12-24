@@ -30,7 +30,7 @@ export function mix(...poses: Pose[]): Pose {
   return out;
 }
 
-const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
 /** Every bone of two poses mixed by `k` (0 = a, 1 = b), the way the sampler tweens them. */
 export function lerpPose(a: Pose, b: Pose, k: number): Pose {

@@ -1,6 +1,7 @@
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
 import { CONVEYOR } from '../finalSmash';
 import {
+  UNDER_PEEL,
   ANGRY,
   BACK_ARM_FRONT,
   GRIT,
@@ -266,7 +267,7 @@ lazy(finalSmashClips, 'finalSmash', () => {
   return play(
     posed,
     'fx2',
-    31.5,
+    UNDER_PEEL,
     [13, 'swooshHot', smear([3.2, -7.4], -107, true)],
     [14, 'swooshHotFade', swing],
     [16, null],

@@ -310,11 +310,9 @@ const UT_TOSS = peel(
   box('utilt', 3, 1),
   5.2,
 );
-/** The dough spinning at `pos`: tilted `tilt` degrees, stretched to `s` as it spins out, with a spin smear. */
-const dough = (pose: Pose, pos: Pt, tilt: number, s: number, ring: number): Pose =>
-  mix(propAt(pose, pos, tilt, [s, 1 + (s - 1) * 0.4]), {
-    fx2: { x: pos[0], y: pos[1], rot: ring, sx: 0.36 * s, sy: 0.12 * s },
-  });
+/** The dough spinning at `pos`: tilted `tilt` degrees, stretched to `s` as it spins out. */
+const dough = (pose: Pose, pos: Pt, tilt: number, s: number): Pose =>
+  propAt(pose, pos, tilt, [s, 1 + (s - 1) * 0.4]);
 
 const DT_LOW = grip(stance(-0.2, 1.1, 8, -1.3, 1.2), [1.5, -3.3], -90, [-2.4, -3.0]);
 const DT_PUSH = lay(
@@ -839,11 +837,9 @@ const SH_PULL = shakerOut(grip(stance(0.2, 0.7, 6, -1.3, 1.4, SLANT), [0.9, -5.2
 // --- Effects ----------------------------------------------------------------------------------------------
 
 /** The draw order of a smear: over his body and under the front hand's peel, whose blade then leads it. */
-const UNDER_PEEL = 22.9;
-/** A level swing's goes round in front of him, under his face. */
-const UNDER_HAND = 24.6;
-/** Over everything, for what flies off a hit. */
-const OVER_ALL = 31.5;
+export const UNDER_PEEL = 22.9;
+/** A sweep's goes round in front of him, peel and hand included, and under his face. */
+const UNDER_FACE = 24.6;
 
 /** A clip's pose on `frame`, as it is drawn. */
 const onFrame = (clip: AnimClip, frame: number) =>
@@ -863,7 +859,7 @@ interface Swing {
 }
 
 /** The smear of a swing in `clip`: on each frame it ends on the peel as that frame draws it, pivoting at the wrist. */
-function swung(clip: AnimClip, { from, to = from + 1, cw, fade = 3, hot = false }: Swing): Cue[] {
+export function swung(clip: AnimClip, { from, to = from + 1, cw, fade = 3, hot = false }: Swing): Cue[] {
   const symbol = hot ? 'swooshHot' : 'swoosh';
   const cues = Array.from({ length: to - from + 1 }, (_, i): Cue => {
     const { paddle: m, handF } = onFrame(clip, from + i);
@@ -889,13 +885,19 @@ function swept(clip: AnimClip, from: number, { hot = false, floor = false, fade 
 }
 
 /** A second smear inside a swing's, on each frame in `on`, its widest part on `target`: where the move also hits. */
-const inside = (clip: AnimClip, on: readonly [number, number], target: Pt, cw: boolean): Cue[] => [
+const inside = (
+  clip: AnimClip,
+  on: readonly [number, number],
+  target: Pt,
+  cw: boolean,
+  symbol = 'swish',
+): Cue[] => [
   ...Array.from({ length: on[1] - on[0] + 1 }, (_, i): Cue => {
     const { handF } = onFrame(clip, on[0] + i);
     const wrist: Pt = [handF!.tx, handF!.ty];
     const d = Math.hypot(target[0] - wrist[0], target[1] - wrist[1]);
     // `swish` is widest 52 degrees round from its +x, where its middle is 8.3 out.
-    return [on[0] + i, 'swish', smear(wrist, toward(wrist, target) + (cw ? 38 : -38), cw, d / 8.3)];
+    return [on[0] + i, symbol, smear(wrist, toward(wrist, target) + (cw ? 38 : -38), cw, d / 8.3)];
   }),
   [on[1] + 1, null],
 ];
@@ -920,13 +922,33 @@ const squirted = (from: number, at: BonePose, step = 2): Cue[] => [
 const effects: Record<string, (clip: AnimClip) => AnimClip> = {
   jab3: (c) => play(c, 'fx1', UNDER_PEEL, ...swung(c, { from: 4, cw: true })),
   ftilt: (c) => play(c, 'fx1', UNDER_PEEL, ...swept(c, 6)),
+  utilt: (c) => {
+    // The smear rings the dough and turns over with it every other frame.
+    const ring = ([x, y]: Pt, s: number): BonePose => ({
+      x,
+      y,
+      sx: (3.4 * s) / RING,
+      sy: 0.45 * Math.abs(s),
+    });
+    const [low, high] = [box('utilt', 0, 0), box('utilt', 3, 0)];
+    return play(
+      c,
+      'fx2',
+      null,
+      [5, 'spinNear', ring(low, 1)],
+      ...[-1.1, 1.2, -1.25, 1.3].map((s, i): Cue => [7 + 2 * i, 'spinNear', ring(low, s)]),
+      [14, 'spinNear', ring(high, -1.55)],
+      [16, 'spinNear', ring(high, 1.55)],
+      [18, null],
+    );
+  },
   dtilt: (c) => play(c, 'fx1', UNDER_PEEL, ...puffed(6, 9.4, 0.8)),
   dashAttack: (c) => play(c, 'fx1', UNDER_PEEL, ...puffed(8, 5.5, 0.85), ...puffed(15, 7.5, 0.7)),
   fsmash: (c) =>
     play(
       play(c, 'fx1', UNDER_PEEL, ...swung(c, { from: 12, to: 15, cw: true, hot: true })),
       'fx2',
-      OVER_ALL,
+      null,
       ...puffed(19, 9.4, 0.75),
     ),
   usmash: (c) =>
@@ -934,24 +956,24 @@ const effects: Record<string, (clip: AnimClip) => AnimClip> = {
       play(c, 'fx1', UNDER_PEEL, ...swung(c, { from: 10, to: 11, cw: false, hot: true, fade: 4 })),
       'fx2',
       UNDER_PEEL,
-      ...inside(c, [10, 14], box('usmash', 0, 1), false),
+      ...inside(c, [10, 14], box('usmash', 0, 1), false, 'swishHot'),
     ),
   dsmash: (c) =>
     play(
       play(
         c,
         'fx1',
-        UNDER_HAND,
+        UNDER_FACE,
         ...swept(c, 7, { hot: true, floor: true, fade: 2 }),
         ...swept(c, 13, { hot: true, floor: true }),
       ),
       'fx2',
-      OVER_ALL,
+      null,
       ...puffed(8, 10.2, 0.8, 1),
       ...puffed(14, -10.2, -0.8),
     ),
   getupAttack: (c) =>
-    play(c, 'fx1', UNDER_HAND, ...swept(c, 16, { floor: true }), ...swept(c, 24, { floor: true })),
+    play(c, 'fx1', UNDER_FACE, ...swept(c, 16, { floor: true }), ...swept(c, 24, { floor: true })),
   nair: (c) => {
     // The ring turns over with him, so its bright end is always where the blade is.
     const round = (symbol: string): Cue[] => [
@@ -987,7 +1009,7 @@ const effects: Record<string, (clip: AnimClip) => AnimClip> = {
     return play(
       c,
       'fx2',
-      OVER_ALL,
+      null,
       ...[8, 11, 14, 17].flatMap((f): Cue[] => [
         [f, 'sauceSquirt0', out(0.72)],
         [f + 1, 'sauceSquirt2'],
@@ -1177,24 +1199,23 @@ const clips: Record<string, AnimClip> = {
       key(0, STAND, { ease: 'out', swaps: { prop: null } }),
       // The dough goes up overhead, and later comes down, at an even pace: half a turn of the arm in two frames.
       key(3, UT_DIP, { ease: 'linear', swaps: { ...GRIT, prop: 'dough' } }),
-      key(5, dough(UT_UP, box('utilt', 0, 0), -10, 1, 0), {
+      key(5, dough(UT_UP, box('utilt', 0, 0), -10, 1), {
         ease: 'linear',
-        swaps: { ...GRIT, face: 'faceUp', fx2: 'swish' },
+        swaps: { ...GRIT, face: 'faceUp' },
         z: { prop: 29.5 },
       }),
-      key(7, dough(UT_UP, box('utilt', 0, 0), 10, 1.1, 180), { ease: 'linear' }),
-      key(9, dough(UT_UP, box('utilt', 0, 0), -8, 1.2, 0), { ease: 'linear' }),
-      key(11, dough(UT_UP, box('utilt', 0, 0), 10, 1.25, 180), { ease: 'linear' }),
-      key(13, dough(UT_UP, box('utilt', 0, 0), -6, 1.3, 0), { ease: 'linear' }),
-      ...strike(14, 17, dough(UT_TOSS, box('utilt', 3, 0), 0, 1.55, 180), {
+      key(7, dough(UT_UP, box('utilt', 0, 0), 10, 1.1), { ease: 'linear' }),
+      key(9, dough(UT_UP, box('utilt', 0, 0), -8, 1.2), { ease: 'linear' }),
+      key(11, dough(UT_UP, box('utilt', 0, 0), 10, 1.25), { ease: 'linear' }),
+      key(13, dough(UT_UP, box('utilt', 0, 0), -6, 1.3), { ease: 'linear' }),
+      ...strike(14, 17, dough(UT_TOSS, box('utilt', 3, 0), 0, 1.55), {
         ...SHOUT,
         face: 'faceUp',
-        fx2: 'swish',
       }),
       key(18, undefined, { swaps: { face: 'faceUp' } }),
       // It comes down in front of him at arm's length, clear of his face.
-      key(21, dough(UT_UP, [2.4, -13.4], 8, 1.35, 0), { ease: 'linear' }),
-      key(24, dough(lerpPose(UT_UP, UT_DIP, 0.5), [5.2, -10.4], 14, 1.15, 0), { ease: 'linear' }),
+      key(21, dough(UT_UP, [2.4, -13.4], 8, 1.35), { ease: 'linear' }),
+      key(24, dough(lerpPose(UT_UP, UT_DIP, 0.5), [5.2, -10.4], 14, 1.15), { ease: 'linear' }),
       // The dough stays drawn over him until it's put away, so it doesn't jump behind his coat.
       key(27, UT_DIP, { ease: 'inOut', swaps: {} }),
       key(30, undefined, { swaps: { prop: null }, z: {} }),

@@ -67,6 +67,7 @@ const papa: Palette = {
   beltHi: '#7a746b',
   beltFrame: '#cf2a2f',
   beltFrameLo: '#931b20',
+  beltFrameHi: '#ff6a5c',
   trim: '#fff1d6',
   steel: '#a9b2bb',
   steelLo: '#5f6770',

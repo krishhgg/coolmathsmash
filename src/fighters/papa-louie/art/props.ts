@@ -1,15 +1,12 @@
 import { KEY_LIGHT } from '../../../render/rig/shade';
 import type { Paint, PathShape } from '../../../render/rig/types';
-import { billows, embers, flames } from './effects';
-import { ellipse, inked, lit, rrect, shadow } from './parts';
+import { billows, embers, flames, flat } from './effects';
+import { ellipse, inked, lit, n, rrect, shadow } from './parts';
 
 /**
  * What he throws, shakes and bakes with: each has the figures' dark ink line and the shared light, so it sits in his
  * hand, and a material of its own (glass, chrome, card, dough, brick). They keep the sizes the moves were keyed on.
  */
-
-const n = (v: number) => String(Math.round(v * 1000) / 1000);
-const flat = (fill: Paint, ds: string[]): PathShape[] => ds.map((d) => ({ d, fill }));
 
 /** A four-sided piece from its corners. */
 const quad = (...p: number[]) =>
@@ -51,21 +48,19 @@ export const pepperBomb = inked(
   ],
   [
     { d: FLAKES, fill: 'flakes' },
-    ...lit(FLAKES, 'flakes', shadow(0.3)),
+    ...lit(FLAKES, 'flakes', shadow(0.18)),
+    // A few chips against the glass. The rest is plain red, so it still reads as pepper at match size.
     ...flat('flakesLo', [
-      quad(-0.5, 0.2, -0.3, 0.1, -0.2, 0.26, -0.42, 0.34),
-      quad(0.08, 0.24, 0.3, 0.16, 0.36, 0.34, 0.14, 0.38),
-      quad(-0.26, 0.58, -0.04, 0.5, 0, 0.66, -0.2, 0.72),
-      quad(0.26, 0.62, 0.44, 0.52, 0.5, 0.66, 0.32, 0.74),
+      quad(0.3, 0.12, 0.46, 0.06, 0.5, 0.2, 0.36, 0.24),
+      quad(-0.24, 0.66, -0.04, 0.6, 0, 0.72, -0.18, 0.78),
     ]),
     ...flat('flakesHi', [
-      quad(-0.24, 0, -0.06, -0.08, 0, 0.04, -0.16, 0.1),
-      quad(-0.52, 0.48, -0.36, 0.4, -0.3, 0.52, -0.46, 0.58),
-      quad(0.02, 0.46, 0.16, 0.42, 0.2, 0.52, 0.06, 0.56),
+      quad(-0.3, -0.04, -0.14, -0.12, -0.08, -0.02, -0.22, 0.04),
+      quad(0.3, 0.44, 0.44, 0.4, 0.48, 0.5, 0.34, 0.54),
     ]),
     // The glass: a long glint down its lit side and a thin one low on the other.
     {
-      d: 'M-0.6 -0.3C-0.62 0 -0.62 0.34 -0.56 0.6C-0.44 0.62 -0.42 0.5 -0.44 0.3C-0.48 0.04 -0.48 -0.14 -0.44 -0.34C-0.5 -0.44 -0.58 -0.42 -0.6 -0.3Z',
+      d: 'M-0.6 -0.3C-0.62 0 -0.62 0.34 -0.56 0.6C-0.48 0.62 -0.47 0.5 -0.49 0.3C-0.52 0.04 -0.52 -0.14 -0.48 -0.34C-0.5 -0.44 -0.58 -0.42 -0.6 -0.3Z',
       fill: 'glassHi',
     },
     { d: 'M0.62 0.3C0.63 0.5 0.6 0.66 0.48 0.78C0.62 0.76 0.72 0.6 0.7 0.32Z', fill: 'flakesHi' },

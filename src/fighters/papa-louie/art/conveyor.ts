@@ -2,7 +2,7 @@ import type { ArtSymbol, Paint, PathShape } from '../../../render/rig/types';
 import { CONVEYOR } from '../finalSmash';
 import { KEY_LIGHT } from '../../../render/rig/shade';
 import { SMOKE, billows, blob, drip, embers, flames } from './effects';
-import { ellipse, inked, lit, moved, resize, rrect, shadow } from './parts';
+import { ellipse, inked, lit, moved, n, resize, rrect, shadow } from './parts';
 import { bricks, voussoirs } from './props';
 
 /**
@@ -11,7 +11,6 @@ import { bricks, voussoirs } from './props';
  * bones; the brick oven is the `papa-louie/oven` entity's flipbook, drawn over the fighters so it hides its catch.
  */
 
-const n = (v: number) => String(Math.round(v * 1000) / 1000);
 const line = (d: string, color: string, width: number): PathShape => ({ d, stroke: { color, width } });
 
 /** A fill fading by `alpha` stops from the top (`y0`) to the bottom (`y1`). */
@@ -82,7 +81,7 @@ function beltDrawing(shift: number): PathShape[] {
       { d: rrect(x0, y0, x1, y1, 0.35), fill: 'beltFrame' },
       { d: rrect(x0, y1 - 0.62, x1, y1, 0.3), fill: 'beltFrameLo' },
       ...checks,
-      { d: rrect(x0 + 0.3, y0 + 0.66, x1 - 0.3, y0 + 0.8, 0.07), fill: 'scarfHi' },
+      { d: rrect(x0 + 0.3, y0 + 0.66, x1 - 0.3, y0 + 0.8, 0.07), fill: 'beltFrameHi' },
       ...bolts,
       ...treads,
       ...rollers,
