@@ -39,7 +39,7 @@ function headBox(m: MatchState, f: FighterState): Box {
   const xs: number[] = [];
   const ys: number[] = [];
   for (const slot of art.rig.slots) {
-    if (slot.name !== 'head' && slot.name !== 'face') continue;
+    if (!['hair', 'head', 'face'].includes(slot.name)) continue;
     const m = pose.world[slot.bone]!;
     for (const shape of art.rig.symbols[pose.symbols[slot.name]!] as PathShape[])
       for (const p of flattenPath(shape.d))

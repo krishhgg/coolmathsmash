@@ -27,7 +27,7 @@ function limbSlots(upper: string, lower: string, upperSym: string, lowerSym: str
   ];
 }
 
-function limbSymbols(
+export function limbSymbols(
   parts: Record<string, { line: PathShape[]; fill: PathShape[] }>,
 ): Record<string, PathShape[]> {
   return Object.fromEntries(
