@@ -162,14 +162,26 @@ describe('symbolsToSvg paths', () => {
     ]);
   });
 
-  it("leaves no fighter's portrait with separate pieces in one fill, which the match HUD would cut out", () => {
-    const joined = Object.keys(allFighters()).flatMap((id) =>
+  it('draws two pieces of about the same size that overlap, though each holds corners of the other', () => {
+    const [a, b] = ['M0 0L4 0L4 4L0 4Z', 'M0.5 0.5L4.5 0.5L4.5 4.5L0.5 4.5Z'];
+    expect(paths(draw(a + b))).toEqual([
+      { d: a, fill: '#112233', line: false },
+      { d: b, fill: '#112233', line: false },
+      { d: a + b, fill: 'none', line: true },
+    ]);
+  });
+
+  it("leaves no fill in a fighter's portrait that the match HUD would cut a piece out of or fill the hole of", () => {
+    const wrong = Object.keys(allFighters()).flatMap((id) =>
       fighterCostumes(id).flatMap((costume) =>
         paths(fighterIcon(id, costume) ?? '')
-          .filter(({ d, fill }) => fill !== 'none' && evenOdd(d).length > 1)
+          .filter(({ d, fill, line }) => {
+            const pieces = evenOdd(d);
+            return fill !== 'none' && (pieces.length > 1 || (line && pieces[0]!.length > 1));
+          })
           .map(({ d }) => `${id} ${costume}: ${d.slice(0, 40)}`),
       ),
     );
-    expect(joined).toEqual([]);
+    expect(wrong).toEqual([]);
   });
 });

@@ -277,7 +277,16 @@ export function evenOdd(d: string): string[][] {
     );
     return votes.length >= 2;
   };
-  const containers = polys.map((p, i) => polys.flatMap((q, j) => (j !== i && within(p, q) ? [j] : [])));
+  // Two pieces that overlap can each hold most of the other's corners, but only the larger one can be round the other.
+  const areas = polys.map((p) => {
+    let twice = 0;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2)
+      twice += p[j]! * p[i + 1]! - p[i]! * p[j + 1]!;
+    return Math.abs(twice);
+  });
+  const containers = polys.map((p, i) =>
+    polys.flatMap((q, j) => (areas[j]! > areas[i]! && within(p, q) ? [j] : [])),
+  );
   const depth = containers.map((c) => c.length);
   const parent = containers.map((c) =>
     c.reduce((best, j) => (best < 0 || depth[j]! > depth[best]! ? j : best), -1),

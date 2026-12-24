@@ -1,4 +1,4 @@
-import { FillGradient, Graphics, Rectangle, type Renderer } from 'pixi.js';
+import { type Container, FillGradient, Graphics, Rectangle, type Renderer } from 'pixi.js';
 import { VIEW_HEIGHT, VIEW_WIDTH } from '../../config';
 import { allFighters } from '../../fighters/registry';
 import { Hud, fighterIcon, loadHudFont, type HudPlayer } from '../../render/hud';
@@ -54,6 +54,7 @@ export function samplePlayers(count: number, frame: number, hitAgo = 3): HudPlay
 
 let setPlayers: (players: HudPlayer[], frame: number) => void = () => {};
 let renderer: Renderer;
+let probe: { key: string; view: Container } | undefined;
 
 /**
  * The bottom HUD over a sky backdrop: ?scene=hud&players=2|4&frame=120, &hitAgo=3 frames since P2's hit, &ko=<port>
@@ -95,12 +96,19 @@ export const scene: LabScene = {
   },
   api: {
     set: (players: HudPlayer[], frame: number) => setPlayers(players, frame),
-    /** How solid `svg`, drawn as a `size` icon, is at `points` from its box's top left corner: 0 clear, 255 solid. */
-    iconAlpha: (svg: string, size: number, points: [number, number][]) => {
-      const view = iconView(svg, size);
+    /**
+     * How solid `svg`, drawn as a `size` icon, is at `points` from its box's top left corner: 0 clear, 255 solid. Asked
+     * again for the same icon it reads the same view, as a card on screen would keep it.
+     */
+    iconAlpha: (svg: string, size: number, points: [number, number][], fade = 1) => {
+      const key = `${size} ${fade} ${svg}`;
+      if (probe?.key !== key) {
+        probe?.view.destroy({ children: true });
+        probe = { key, view: iconView(svg, size, fade) };
+      }
+      const { view } = probe;
       const frame = new Rectangle(-size / 2, -size / 2, size, size);
       const { pixels, width } = renderer.extract.pixels({ target: view, frame, resolution: 1 });
-      view.destroy({ children: true });
       return points.map(([x, y]) => pixels[(y * width + x) * 4 + 3]);
     },
     /** Every registered fighter's card icon, drawn at each of ICON_SIZES: its local bounds around the box centre. */
