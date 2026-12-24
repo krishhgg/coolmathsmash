@@ -252,3 +252,46 @@ export function poseBounds(art: FighterArt, pose: RigPose): [number, number, num
   }
   return b;
 }
+
+/**
+ * Splits path data into fill groups with even-odd semantics, which Pixi does not apply on its own: each
+ * subpath nested an even number of times is an outline, followed by the subpaths directly inside it (holes).
+ */
+export function evenOdd(d: string): string[][] {
+  const subs = d.split(/(?=M)/).filter((s) => (flattenPath(s, 1)[0]?.length ?? 0) >= 6);
+  if (subs.length < 2 || /m/.test(d)) return [[d]];
+  const polys = subs.map((s) => flattenPath(s, 8)[0] ?? []);
+  const inside = (p: number[], x: number, y: number) => {
+    let hit = false;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+      const yi = p[i + 1]!;
+      const yj = p[j + 1]!;
+      if (yi > y !== yj > y && x < ((p[j]! - p[i]!) * (y - yi)) / (yj - yi) + p[i]!) hit = !hit;
+    }
+    return hit;
+  };
+  const within = (p: number[], q: number[]) => {
+    const n = p.length / 2;
+    const votes = [0, Math.floor(n / 3), Math.floor((2 * n) / 3)].filter((v) =>
+      inside(q, p[2 * v]!, p[2 * v + 1]!),
+    );
+    return votes.length >= 2;
+  };
+  // Two pieces that overlap can each hold most of the other's corners, but only the larger one can be round the other.
+  const areas = polys.map((p) => {
+    let twice = 0;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2)
+      twice += p[j]! * p[i + 1]! - p[i]! * p[j + 1]!;
+    return Math.abs(twice);
+  });
+  const containers = polys.map((p, i) =>
+    polys.flatMap((q, j) => (areas[j]! > areas[i]! && within(p, q) ? [j] : [])),
+  );
+  const depth = containers.map((c) => c.length);
+  const parent = containers.map((c) =>
+    c.reduce((best, j) => (best < 0 || depth[j]! > depth[best]! ? j : best), -1),
+  );
+  return subs.flatMap((s, i) =>
+    depth[i]! % 2 ? [] : [[s, ...subs.filter((_, k) => parent[k] === i && depth[k]! % 2)]],
+  );
+}
