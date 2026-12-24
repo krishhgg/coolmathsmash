@@ -251,8 +251,8 @@ describe('snail bob art', () => {
   });
 
   it('lights him from the upper left in every costume, with more than one tone on each part', () => {
-    const middle = (shapes: PathShape[]) => {
-      const [x0, y0, x1, y1] = shapesBounds(shapes);
+    const middle = (shapes: readonly PathShape[]) => {
+      const [x0, y0, x1, y1] = shapesBounds([...shapes]);
       return [(x0 + x1) / 2, (y0 + y1) / 2] as const;
     };
     const of = (name: string) => art.rig.symbols[name] as PathShape[];
