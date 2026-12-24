@@ -1,12 +1,11 @@
 import type { Polygon } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { MAX_ZOOM } from '../camera';
-import { rigPath } from './view';
+import { rigPath, symbolContext } from './view';
 
 const K = 0.5523;
-/** A head-sized circle as four curves, the fewest an artist would draw it with. */
-const R = 3;
-const circle =
+/** A circle as four curves, the fewest an artist would draw it with. */
+const round = (R: number) =>
   `M${R} 0C${R} ${K * R} ${K * R} ${R} 0 ${R}C${-K * R} ${R} ${-R} ${K * R} ${-R} 0` +
   `C${-R} ${-K * R} ${-K * R} ${-R} 0 ${-R}C${K * R} ${-R} ${R} ${-K * R} ${R} 0Z`;
 
@@ -22,15 +21,19 @@ function deepestCut(d: string, r: number, scale: number): number {
 
 describe('rigPath', () => {
   it('keeps a round head within a third of a pixel of round, in a match and enlarged', () => {
-    for (const scale of [MAX_ZOOM, 12, 40])
-      expect(deepestCut(circle, R, scale) * scale, `${scale} px per unit`).toBeLessThan(1 / 3);
+    // Pixi's default already passes for a head (3) at match size, and misses by half a pixel for a hand (1.4).
+    for (const r of [3, 1.4])
+      for (const scale of [MAX_ZOOM, 12, 40])
+        expect(deepestCut(round(r), r, scale) * scale, `radius ${r}, ${scale} px per unit`).toBeLessThan(
+          1 / 3,
+        );
   });
 
   it('spends more points on a bigger drawing, and none extra in a match', () => {
     const points = (scale: number) =>
-      (rigPath(circle, scale).shapePath.shapePrimitives[0]!.shape as Polygon).points.length;
+      (rigPath(round(3), scale).shapePath.shapePrimitives[0]!.shape as Polygon).points.length;
     expect(points(40)).toBeGreaterThan(points(MAX_ZOOM));
-    expect(rigPath(circle).instructions).toEqual(rigPath(circle, MAX_ZOOM).instructions);
+    expect(rigPath(round(3)).instructions).toEqual(rigPath(round(3), MAX_ZOOM).instructions);
   });
 
   it('does the same for quadratic curves', () => {
@@ -44,5 +47,14 @@ describe('rigPath', () => {
     }
     expect(p.length).toBeGreaterThan(12);
     expect(gap).toBeLessThan(0.03);
+  });
+
+  it('shares one drawing per costume and size', () => {
+    const symbols = { dot: [{ d: round(1), fill: 'a' }] };
+    const [red, blue] = [{ a: '#ff0000' }, { a: '#0000ff' }];
+    const match = symbolContext(symbols, 'dot', red);
+    expect(symbolContext(symbols, 'dot', red, MAX_ZOOM)).toBe(match);
+    expect(symbolContext(symbols, 'dot', red, 40)).not.toBe(match);
+    expect(symbolContext(symbols, 'dot', blue)).not.toBe(match);
   });
 });

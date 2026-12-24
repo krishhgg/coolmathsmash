@@ -45,7 +45,8 @@ const CURVE_ERROR = 1 / 3;
 /**
  * Path data as a Pixi path whose curves stay within CURVE_ERROR pixels when drawn at `scale` pixels per unit. Pixi's
  * default lets a curve stray half a unit, which suits drawings measured in pixels. A fighter is 11 to 15 units tall, so
- * there it shows as corners.
+ * there it shows as corners. The camera's short hit and Final Smash zooms go twice as close as MAX_ZOOM, where a curve may
+ * stray two thirds of a pixel.
  */
 export function rigPath(d: string, scale = MAX_ZOOM): GraphicsPath {
   const smoothness = 1 - Math.min(0.5, CURVE_ERROR / scale);
@@ -57,13 +58,12 @@ export function rigPath(d: string, scale = MAX_ZOOM): GraphicsPath {
   return path;
 }
 
-/** The shared GraphicsContext drawing `name` (a path symbol) in `palette`, smooth at `scale` pixels per unit. */
-export function symbolContext(
+/** The contexts built so far for one symbols table in `palette`, smooth at `scale` pixels per unit. */
+function builtContexts(
   symbols: Record<string, ArtSymbol>,
-  name: string,
   palette: Palette,
-  scale = MAX_ZOOM,
-): GraphicsContext {
+  scale: number,
+): Map<string, GraphicsContext> {
   let byPalette = cache.get(symbols);
   if (!byPalette)
     cache.set(symbols, (byPalette = new WeakMap<Palette, Map<number, Map<string, GraphicsContext>>>()));
@@ -71,6 +71,20 @@ export function symbolContext(
   if (!byScale) byPalette.set(palette, (byScale = new Map<number, Map<string, GraphicsContext>>()));
   let contexts = byScale.get(scale);
   if (!contexts) byScale.set(scale, (contexts = new Map<string, GraphicsContext>()));
+  return contexts;
+}
+
+/**
+ * The shared GraphicsContext drawing `name` (a path symbol) in `palette`, smooth at `scale` pixels per unit. A view that
+ * asks every frame passes the `contexts` it got from builtContexts, so it looks them up once per costume.
+ */
+export function symbolContext(
+  symbols: Record<string, ArtSymbol>,
+  name: string,
+  palette: Palette,
+  scale = MAX_ZOOM,
+  contexts = builtContexts(symbols, palette, scale),
+): GraphicsContext {
   let ctx = contexts.get(name);
   if (ctx) return ctx;
   ctx = new GraphicsContext();
@@ -160,6 +174,7 @@ export function createRigView(art: FighterArt, palette = 'default', scale = MAX_
   const matrix = new Matrix();
   let costume = art.palettes[palette] ? palette : 'default';
   let colors = art.palettes[costume] ?? art.palettes.default;
+  let contexts = builtContexts(art.rig.symbols, colors, scale);
   let last: [string, number, number] = ['idle', 0, 0];
   const pose = (clip: string, frame: number, globalFrame: number) => {
     last = [clip, frame, globalFrame];
@@ -169,7 +184,7 @@ export function createRigView(art: FighterArt, palette = 'default', scale = MAX_
       const name = p.symbols[slot.name];
       g.visible = name !== null && name !== undefined;
       if (!g.visible) return;
-      g.context = symbolContext(art.rig.symbols, name!, colors, scale);
+      g.context = symbolContext(art.rig.symbols, name!, colors, scale, contexts);
       const w = p.world[slot.bone]!;
       g.setFromMatrix(matrix.set(w.a, w.b, w.c, w.d, w.tx, w.ty));
       g.zIndex = p.z[slot.name]!;
@@ -183,6 +198,7 @@ export function createRigView(art: FighterArt, palette = 'default', scale = MAX_
     setPalette(name) {
       costume = art.palettes[name] ? name : 'default';
       colors = art.palettes[costume] ?? art.palettes.default;
+      contexts = builtContexts(art.rig.symbols, colors, scale);
       pose(...last);
     },
   };
