@@ -80,10 +80,10 @@ function head(view: View): PathShape[] {
       d: band(outline, { towards: RIM_SIDE, width: 0.22, spread: 42, inset: 0.36, samples: 96 }),
       fill: 'rim',
     },
-    // The fringe's shadow on her brow.
-    { d: under(fringe, 0.55), fill: 'waterLo' },
+    // The fringe's shadow on her brow. In profile it ends where the hair turns down in front of her ear.
+    { d: under(side ? `M${brow}${edge[0]}${edge[1]}` : fringe, 0.55), fill: 'waterLo' },
     { d: hairs, fill: 'hair' },
-    { d: band(hairs, { towards: SHADE_SIDE, width: 0.6, spread: 95, samples: 96 }), fill: 'hairLo' },
+    { d: band(hairs, { towards: RIM_SIDE, width: 0.6, spread: 70, samples: 96 }), fill: 'hairLo' },
     // Light running over the crown, and a glint where the drop is wettest.
     {
       d: side
@@ -107,7 +107,7 @@ export const down = head('down');
 const pupil = (x: number, y: number, r = 1): PathShape[] => [
   { d: ellipse(x, y, 0.4 * r, 0.52 * r), fill: 'iris' },
   { d: ellipse(x, y + 0.22 * r, 0.27 * r, 0.22 * r), fill: 'irisHi' },
-  { d: ellipse(x + 0.13, y - 0.2 * r, 0.15 * r, 0.18 * r), fill: 'eye' },
+  { d: ellipse(x - 0.13 * r, y - 0.2 * r, 0.15 * r, 0.18 * r), fill: 'eye' },
 ];
 /** A tall round eye under a heavy lid, with two lashes flicked out at `out` (-1 left, 1 right). */
 const eye = (x: number, y: number, r: number, out: 1 | -1, dx = 0.12, dy = 0.08) => [

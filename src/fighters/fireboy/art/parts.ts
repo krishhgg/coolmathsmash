@@ -17,6 +17,13 @@ export function tube(x: number, y0: number, y1: number, r0: number, r1: number):
   ].join('');
 }
 
+/** `d` moved `dx` to the right. Every number in it must be part of an absolute x and y pair. */
+export const shifted = (d: string, dx: number): string =>
+  d.replace(
+    /(-?[\d.]+)([ ,]+)(-?[\d.]+)/g,
+    (_, x: string, gap: string, y: string) => `${n(+x + dx)}${gap}${y}`,
+  );
+
 /** Ellipse centred at (x, y), with an optional taller top half for Watergirl. */
 export function ellipse(x: number, y: number, rx: number, ry: number, top = ry): string {
   return [
@@ -32,7 +39,7 @@ export function ellipse(x: number, y: number, rx: number, ry: number, top = ry):
 export const LINE = 0.16;
 /**
  * How far the body's outlines are moved to the right: that much thinner on the side towards the light and that much
- * thicker on the shaded one. They stay as long as they were, so the feet still meet the floor.
+ * thicker on the shaded one. They stay as long as they were, so a straight leg still meets the floor.
  */
 export const HEAVY = 0.05;
 
@@ -42,7 +49,7 @@ export const HEAVY = 0.05;
  * the edge (src/render/rig/shade.ts) comes out lumpy on parts this thin.
  */
 export const litTube = (y0: number, y1: number, r0: number, r1: number): string =>
-  tube(-0.17 * Math.min(r0, r1), y0 - 0.2 * r0, y1, 0.8 * r0, 0.8 * r1);
+  tube(-0.12 * Math.min(r0, r1), y0 - 0.14 * r0, y1, 0.8 * r0, 0.8 * r1);
 
 /**
  * A limb segment from the origin to (0, len), as two symbols: the outline, drawn in a slot behind both segments
@@ -60,9 +67,13 @@ function limb(len: number, r0: number, r1: number, glow = 0.55): { line: PathSha
   };
 }
 
-/** Where the head's shadow falls on a torso `r` wide at the neck: deepest in the middle, under the chin. */
-export const chinShadow = (r: number): string =>
-  `M${n(-r)} -1.4L${n(r)} -1.4L${n(r)} -1.16C${n(0.6 * r)} -0.94 ${n(-0.6 * r)} -0.94 ${n(-r)} -1.16Z`;
+/**
+ * Where the head's shadow falls on a torso `r` wide at the neck: deepest in the middle, under the chin. `neck` is the
+ * torso's own top edge from its left side to its right. The shadow goes all the way up to it, so no light shows
+ * between them when the head squashes and the chin lifts.
+ */
+export const chinShadow = (r: number, neck: string): string =>
+  `M${n(-r)} -1.16${neck}L${n(r)} -1.16C${n(0.6 * r)} -0.94 ${n(-0.6 * r)} -0.94 ${n(-r)} -1.16Z`;
 
 export const THIGH = 0.95;
 export const SHIN = 1.05;
@@ -97,121 +108,19 @@ export const fist = {
  * the tops of both legs so body and legs read as one piece. The head never leaves it in any clip, so the shadow
  * under the chin is part of the drawing.
  */
+const NECK = 0.65;
+const neck =
+  `L${-NECK} -1.3C${-NECK} ${n(-1.3 - K * NECK)} ${n(-K * NECK)} ${-1.3 - NECK} 0 ${-1.3 - NECK}` +
+  `C${n(K * NECK)} ${-1.3 - NECK} ${NECK} ${n(-1.3 - K * NECK)} ${NECK} -1.3`;
 export const torso = {
   line: [{ d: tube(HEAVY, -1.3, -0.25, 0.66 + LINE, 0.7 + LINE), fill: 'line' }],
   fill: [
     { d: tube(0, -1.3, -0.25, 0.66, 0.7), fill: 'skinLo' },
     { d: tube(-0.11, -1.3, -0.23, 0.55, 0.59), fill: 'skin' },
-    { d: tube(-0.24, -1, -0.3, 0.34, 0.16), fill: 'skinHi' },
-    { d: chinShadow(0.65), fill: 'skinLo' },
+    { d: tube(-0.3, -0.72, -0.25, 0.17, 0.12), fill: 'skinHi' },
+    { d: chinShadow(NECK, neck), fill: 'skinLo' },
   ],
 };
 
-/**
- * A strike flame pointing up from its base at the origin, sized like the fireball (radius 3.6) so `flame()`
- * in poses.ts places it the same way: a pale core in an orange teardrop with three swept tongues and a thin
- * dark outline. `tips` nudges the left, middle and right tongues for the flicker drawings.
- */
-/** How far the jet's middle tongue reaches from its base centre, in ball units. */
-export const JET_TIP = 10.6;
-
-export function jet(s: number, dy: number, [l, m, r]: [number, number, number]): string {
-  const p = (x: number, y: number) => `${n(x * s)} ${n(y * s + dy)}`;
-  return [
-    `M${p(0, 3)}`,
-    `C${p(2.2, 3)} ${p(3.2, 1.4)} ${p(3, -0.6)}`,
-    `C${p(2.9, -2.4)} ${p(3.4, -3.8)} ${p(4 + r * 0.3, -5.6 - r)}`,
-    `C${p(2.6, -4.6)} ${p(2, -4.4)} ${p(1.5, -4.2)}`,
-    `C${p(1.6, -6.4)} ${p(1, -8.6)} ${p(m * 0.3, -10.6 - m)}`,
-    `C${p(-0.9, -8.4)} ${p(-1.3, -6.2)} ${p(-1.6, -4.4)}`,
-    `C${p(-2.2, -4.8)} ${p(-2.8, -5.2)} ${p(-3.6 - l * 0.3, -6.6 - l)}`,
-    `C${p(-3.2, -4)} ${p(-3.2, -2.2)} ${p(-3, -0.6)}`,
-    `C${p(-3.2, 1.4)} ${p(-2.2, 3)} ${p(0, 3)}Z`,
-  ].join('');
-}
-
-const FLICKER: [number, number, number][] = [
-  [0, 0, 0],
-  [0.5, -0.7, 0.4],
-  [-0.5, 0.6, -0.4],
-];
-
-export const jets: PathShape[][] = FLICKER.map((tips) => [
-  { d: jet(1, 0, tips), fill: 'fx', stroke: { color: 'fxLine', width: 0.35 } },
-  { d: jet(0.64, 1.0, tips), fill: 'fxHot' },
-  { d: jet(0.34, 1.75, tips), fill: 'fxCore' },
-]);
-
-/** A ball of radius `r` centred on the origin with a tail swept back towards -x, `t` nudging the tail tip. */
-function comet(r: number, t: number): string {
-  return [
-    `M${n(0)} ${n(-r)}`,
-    `C${n(K * r)} ${n(-r)} ${n(r)} ${n(-K * r)} ${n(r)} 0`,
-    `C${n(r)} ${n(K * r)} ${n(K * r)} ${n(r)} 0 ${n(r)}`,
-    `C${n(-0.8 * r)} ${n(r)} ${n(-1.5 * r)} ${n(0.5 * r)} ${n(-(2.2 + t * 0.2) * r)} ${n(t * 0.15 * r)}`,
-    `C${n(-1.5 * r)} ${n(-0.4 * r)} ${n(-0.8 * r)} ${n(-r)} 0 ${n(-r)}Z`,
-  ].join('');
-}
-
-/** Fireball drawings (radius 3.6 at scale 1, trailing towards -x). */
-export const balls: PathShape[][] = FLICKER.map(([l, m]) => [
-  { d: comet(3.6, l + m), fill: 'fx', stroke: { color: 'fxLine', width: 0.35 } },
-  { d: comet(2.5, m), fill: 'fxHot' },
-  { d: ellipse(0.5, 0, 1.3, 1.3), fill: 'fxCore' },
-]);
-
-/**
- * Fire Blast's fire (src/fighters/fireboy/finalSmash.ts), at world scale: one flame as big as the blast's two
- * radius-16 hitboxes, its round front leading towards +x and three swept tongues trailing back, with the two
- * fireballs (fire1 and fire2, as in Mario Finale) rolling round each other inside it. `tips` nudges the top, middle
- * and bottom tongues for the flicker drawings.
- */
-function blastFlame(s: number, dx: number, [t, m, b]: [number, number, number]): string {
-  const p = (x: number, y: number) => `${n(x * s + dx)} ${n(y * s)}`;
-  return [
-    `M${p(0, -18)}`,
-    `C${p(10, -18)} ${p(18, -10)} ${p(18, 0)}`,
-    `C${p(18, 10)} ${p(10, 18)} ${p(0, 18)}`,
-    `C${p(-8, 18)} ${p(-15, 16)} ${p(-24 - b * 1.5, 13 + b)}`,
-    `C${p(-18, 11)} ${p(-15, 9)} ${p(-12, 6.5)}`,
-    `C${p(-18, 5.5)} ${p(-24, 3)} ${p(-30 - m * 1.5, m)}`,
-    `C${p(-24, -3)} ${p(-18, -5.5)} ${p(-12, -6.5)}`,
-    `C${p(-15, -9)} ${p(-18, -11)} ${p(-24 - t * 1.5, -13 - t)}`,
-    `C${p(-15, -16)} ${p(-8, -18)} ${p(0, -18)}Z`,
-  ].join('');
-}
-
-/** A swirl line curling round the front of the blast, from angle a0 to a1 (degrees) at radius r. */
-function swirl(r: number, a0: number, a1: number): string {
-  const at = (a: number) => {
-    const t = (a * Math.PI) / 180;
-    return `${n(Math.cos(t) * r + 2)} ${n(Math.sin(t) * r)}`;
-  };
-  const mid = (a0 + a1) / 2;
-  return `M${at(a0)} Q${at(mid)} ${at(a1)}`;
-}
-
-/** The whole blast with its fireballs rolled `turn` degrees round the centre line (y down). */
-function blastDrawing(turn: number, tips: [number, number, number]): PathShape[] {
-  const ball = (a: number): PathShape[] => {
-    const t = ((turn + a) * Math.PI) / 180;
-    const x = Math.cos(t) * 4 + 3;
-    const y = Math.sin(t) * 7.5;
-    return [
-      { d: ellipse(x, y, 7.2, 7.2), fill: 'fxHot', stroke: { color: 'fxLine', width: 0.45 } },
-      { d: ellipse(x + 1.4, y, 4.2, 4.2), fill: 'fxCore' },
-    ];
-  };
-  const back = Math.sin((turn * Math.PI) / 180) > 0 ? 0 : 180;
-  return [
-    { d: blastFlame(1, 0, tips), fill: 'fx', stroke: { color: 'fxLine', width: 0.7 } },
-    { d: blastFlame(0.7, 3.5, tips), fill: 'fxHot' },
-    ...ball(back),
-    { d: swirl(12.5, turn - 70, turn + 40), stroke: { color: 'fxLine', width: 0.5 } },
-    { d: swirl(12.5, turn + 110, turn + 220), stroke: { color: 'fxLine', width: 0.5 } },
-    ...ball(back + 180),
-  ];
-}
-
-/** Fire Blast drawings: the pair rolls a third of a turn between drawings. */
-export const blasts: PathShape[][] = FLICKER.map((tips, i) => blastDrawing(30 + i * 120, tips));
+/** The torso while the head is behind it (HEAD_BEHIND in poses.ts), where no chin shades it. */
+export const torsoBare = { line: torso.line, fill: torso.fill.slice(0, -1) };

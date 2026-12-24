@@ -13,8 +13,8 @@ shared light in its place.
 Use the helpers in this order. The first two cover most of a fighter.
 
 1. `form` on each large closed shape that has its own outline, such as a head, a body or a paw.
-2. `band` towards `SHADE_SIDE` on a shape that must keep its own outline. Papa Louie's `lit` wraps `form` for this: it
-   leaves out the outline and the base, and returns the strips to lay over the shape.
+2. `band` towards `SHADE_SIDE` on a shape that must keep its own outline. Papa Louie's `lit` does this: it
+   returns the shadow and the highlight to lay over the shape.
 3. `inked` in place of an even outline, once the shading is right.
 
 Start with the body, then the head, then the limbs, and look at the fighter at match size after each. Do the props and
@@ -72,16 +72,16 @@ Lines inside the silhouette, such as the eye's edge, are 0.2.
 
 Papa Louie's, as widths for the shadow, highlight and rim. 0 leaves a strip out.
 
-| Part        | Shadow            | Highlight         | Rim  |
-| ----------- | ----------------- | ----------------- | ---- |
-| Coat        | 1.15              | 0                 | 0.14 |
-| Head        | 0.5               | 0                 | 0.1  |
-| Hat puff    | 0.62              | 0                 | 0.13 |
-| Apron       | 0.45              | 0.16              | 0    |
-| Sleeve      | 0.75 of the wrist | 0                 | 0    |
-| Trouser leg | 0.7 of the ankle  | 0.22 of the ankle | 0    |
-| Neckerchief | 0.3               | 0.1               | 0    |
-| Small props | 0.15 to 0.25      | 0 to 0.1          | 0    |
+| Part        | Shadow            | Highlight | Rim  |
+| ----------- | ----------------- | --------- | ---- |
+| Coat        | 1.15              | 0         | 0.14 |
+| Head        | 0.5               | 0         | 0.1  |
+| Hat puff    | 0.62              | 0         | 0    |
+| Apron       | 0.45              | 0.16      | 0    |
+| Sleeve      | 0.75 of the wrist | 0         | 0    |
+| Trouser leg | 0.7 of the ankle  | 0         | 0    |
+| Neckerchief | 0.3               | 0.1       | 0    |
+| Small props | 0.15 to 0.25      | 0 to 0.1  | 0    |
 
 White cloth gets no highlight, because nothing is lighter than it. Give the rim only to the two or three largest forms.
 On every part it turns into noise at match size.
@@ -96,7 +96,9 @@ or white are the costume's swatch on the character select screen, so add new key
   costume goes to crimson and his blue one to a deeper blue.
 - **Highlight.** A pale tint of the base, `#fffbd0` on yellow. Leave room for it: on the Duck's old pure yellow, `#ffff00`,
   the highlight barely showed at match size, so the base is now a little deeper.
-- **Rim.** Pale and cool, `#d8f4ff` on yellow. On a dark costume use a mid blue, because near-white looks like a scratch.
+- **Rim.** Cooler than the base, `#d8f4ff` on yellow, and always dimmer than the highlight. On a form with no highlight, such as
+  Watergirl's face, keep it between the shadow and the base. On a dark costume use a mid blue, because near-white looks
+  like a scratch.
 - **Outline.** A very dark version of the base, `#4a2c00` on yellow. Set it for every costume.
 - **Thin parts.** A part made only of line, like the Duck's legs, needs a lighter color than the outline. In the
   outline's brown his legs vanished against a dark background.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flattenPath, poseBounds, slotsCovering } from '../../../render/rig/geometry';
+import { flattenPath, poseBounds, shapesContain, slotsCovering } from '../../../render/rig/geometry';
 import { resolveSymbol, samplePose, toLocal } from '../../../render/rig/sample';
 import type { PathShape } from '../../../render/rig/types';
 import { SINK } from '../../../render/rig/swingChecks';
@@ -116,14 +116,22 @@ describe('watergirl art', () => {
   });
 
   it('keeps the chin on the neck in every clip, over the shadow drawn on the torso', () => {
+    // The shadow covers the dress up to its top, so no light shows over it when the chin lifts.
+    const chin = (art.rig.symbols.torso as PathShape[]).filter((s) => s.d.includes('-1.45L0.48 -1.45'));
+    expect(chin).toHaveLength(1);
+    for (let x = -0.45; x <= 0.45; x += 0.1)
+      for (let y = -1.44; y < -1.2; y += 0.05)
+        expect(shapesContain(chin, x, y), `shadow at ${x}, ${y}`).toBe(true);
     for (const [name, clip] of Object.entries(art.clips))
       for (let f = 0; f <= clip.length; f += 0.5) {
-        const { world, symbols } = samplePose(art, name, f, 0);
+        const { world, symbols, z } = samplePose(art, name, f, 0);
         if (!symbols.head || !symbols.torso) continue;
+        // With the head behind it nothing shades the dress.
+        expect(symbols.torso, `${name}@${f}`).toBe(z.head! < z.torso! ? 'torsoBare' : 'torso');
         const { c, d, tx, ty } = world.head!;
         const [x, y] = toLocal(world.torso!, c * HEAD_R + tx, d * HEAD_R + ty);
         expect(Math.abs(x), `${name}@${f}`).toBeLessThan(0.25);
-        // The torso's round top is at -1.96. In rolls the head sinks into the body.
+        // The dress ends at -1.45, and its outline at -1.61. In rolls the head sinks into the body.
         expect(y, `${name}@${f}`).toBeGreaterThan(-1.7);
       }
   });
@@ -188,6 +196,35 @@ describe('watergirl art', () => {
       for (const colour of ['water', 'hair', 'foam', 'iris']) expect(icon, name).toContain(palette[colour]);
       expect(icon, name).not.toContain('#ff00ff');
     }
+  });
+
+  it('lights both twins from the upper left in every costume: the rim light is dimmer than the lit side', () => {
+    const light = (c: string) =>
+      [0.2126, 0.7152, 0.0722].reduce(
+        (sum, k, i) => sum + k * (parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16) / 255) ** 2.2,
+        0,
+      );
+    /** Each list goes from the darkest color to the lightest. */
+    const ramps = {
+      fireboy: [
+        ['fireLo', 'rim', 'fire', 'skinHi'],
+        ['skinLo', 'skin', 'skinHi'],
+        ['eyeLo', 'eye'],
+      ],
+      watergirl: [
+        ['waterLo', 'rim', 'water'],
+        ['hairLo', 'hair', 'hairHi'],
+        ['iris', 'irisHi'],
+        ['eyeLo', 'eye'],
+      ],
+    };
+    for (const [twin, palettes] of Object.entries({ fireboy: fireboy.palettes, watergirl: art.palettes }))
+      for (const [name, p] of Object.entries(palettes))
+        for (const ramp of ramps[twin as keyof typeof ramps])
+          for (const [i, key] of ramp.slice(1).entries())
+            expect(light(p[key]!), `${twin} ${name}: ${key} over ${ramp[i]}`).toBeGreaterThan(
+              light(p[ramp[i]!]!),
+            );
   });
 
   it("draws Tidal Wave's wave on its boxes: on every frame it is out, facing both ways, its front and top within 1.5 units of theirs", () => {

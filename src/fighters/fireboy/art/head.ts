@@ -12,13 +12,17 @@ export const line = (d: string, width = 0.28): PathShape => ({
   stroke: { color: 'line', width },
 });
 
+/** The longest piece of a strip: the one round the ball of the head, without the scraps on the flame's tips. */
+const longest = (strip: string): string =>
+  strip.split(/(?=M)/).reduce((best, piece) => (piece.length > best.length ? piece : best), '');
+
 /**
  * Makes the outline of a head heavier on its shaded side. It goes inwards, over the head's edge, so the head's own
  * outline still holds everything drawn on it. `spread` is how far round it goes: at a sharp tip it would start with a
  * step, so a head with tips needs one that stops short of them.
  */
 export const weight = (d: string, spread = 110): PathShape => ({
-  d: band(d, { towards: SHADE_SIDE, width: 0.24, spread, inset: 0.06, samples: 96 }),
+  d: longest(band(d, { towards: SHADE_SIDE, width: 0.24, spread, inset: 0.06, samples: 96 })),
   fill: 'line',
 });
 
@@ -80,7 +84,8 @@ function flame(view: View, sway: number, lift: number): PathShape[] {
       ].join(''),
       fill: 'fireHot',
     },
-    strip(RIM_SIDE + 14, 0.24, 36, 0.36, 'rim'),
+    // It stops short of the neck.
+    { d: longest(strip(RIM_SIDE - 4, 0.24, 34, 0.36, 'rim').d), fill: 'rim' },
     weight(outline.d, 72),
   ];
 }
