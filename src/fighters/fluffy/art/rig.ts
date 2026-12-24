@@ -1,136 +1,158 @@
 import { shapesBounds } from '../../../render/rig/geometry';
-import type { ArtSymbol, PathShape, Rig, SymbolLoop } from '../../../render/rig/types';
-import {
-  FACE,
-  aura,
-  burst,
-  candy,
-  dizzyPupils,
-  dust,
-  eyes,
-  fur,
-  lids,
-  line,
-  mouthEffort,
-  mouthO,
-  mouthSmile,
-  pupils,
-  reticle,
-  santaHat,
-  shut,
-  sweat,
-  thrustSmear,
-  tip,
-  wave,
-  witchHat,
-  wrap,
-  type FurStyle,
-} from './parts';
+import type { ArtSymbol, PathShape, Rig } from '../../../render/rig/types';
+import { costumes } from './costumes';
+import { effects } from './effects';
+import { BACK, FACE, FRONT, iris, lids, mouths, shut, spiral, squeezed, white, type Lid } from './face';
+import { bib, coat, fur, lock, whirl, type FurStyle } from './fur';
+import { claw, cord, spinning } from './grabber';
+import { paws } from './paws';
 
-const range = (count: number) => Array.from({ length: count }, (_, i) => i);
+/** How the fur lies: at rest, rolling, blown back or up, puffed, on end, and limp. */
+const STYLES = {
+  '': {},
+  Roll: { round: true, sweep: 0.9 },
+  Run: { wind: [-0.6, 0.1], lee: 0, length: 1.12 },
+  Fall: { wind: [-0.12, -0.75], lee: 90, length: 1.05 },
+  Rise: { wind: [-0.1, 0.55], lee: -90, length: 0.95 },
+  Puff: { length: 1.45, sweep: 0.6 },
+  Bristle: { length: 1.95, sharp: 0.85, sweep: 0.12 },
+  Flat: { length: 0.72, wind: [-0.05, 0.5], sweep: 1 },
+} satisfies Record<string, FurStyle>;
 
-/** `count` hand-drawn variants of the fur in one style, plus a movie clip that boils through them. */
-function boil(name: string, count: number, fps: number, style: FurStyle): Record<string, ArtSymbol> {
-  const loop: SymbolLoop = { loop: range(count).map((i) => `${name}${i}`), fps };
-  return {
-    ...Object.fromEntries(range(count).map((i) => [`${name}${i}`, fur({ ...style, variant: i })])),
-    [name]: loop,
-  };
+/** Styles that flutter through two drawings, and how fast. */
+const FLUTTER: Partial<Record<keyof typeof STYLES, number>> = { Run: 12, Fall: 10, Bristle: 20 };
+
+const furs: Record<string, ArtSymbol> = {};
+for (const [name, style] of Object.entries(STYLES)) {
+  const fps = FLUTTER[name as keyof typeof STYLES];
+  furs[`coat${name}`] = coat(style);
+  furs[`fur${name}`] = fps ? { loop: [`fur${name}0`, `fur${name}1`], fps } : fur(style);
+  if (fps) for (const variant of [0, 1]) furs[`fur${name}${variant}`] = fur({ ...style, variant });
 }
 
-/** The fur boils like a hand-redrawn Flash loop: three drawings at 8 fps. */
-const furs = {
-  ...boil('fur', 3, 8, {}),
-  /** Even all round, for rolling. */
-  ...boil('furRoll', 2, 8, { round: true, wind: [0, 0] }),
-  /** Blown back by speed. */
-  ...boil('furRun', 2, 12, { wind: [-0.8, 0.12] }),
-  /** Blown up while falling. */
-  ...boil('furFall', 2, 10, { wind: [-0.12, -0.62] }),
-  /** Puffed up: a ready, angry ball. */
-  ...boil('furPuff', 2, 12, { length: 1.35, sharp: 0.5, wind: [-0.05, 0] }),
-  /** Every hair on end (his neutral air), vibrating. */
-  ...boil('furBristle', 2, 20, { length: 1.95, sharp: 1, wind: [0, 0] }),
-  /** Flattened and limp: crouching, dizzy, lying down. */
-  ...boil('furFlat', 2, 6, { length: 0.62, wind: [-0.1, 0.35] }),
+/** The lids, by mood. `outer` and `inner` are how far down each corner is. */
+const LIDS: Record<string, Lid> = {
+  open: { outer: 0.12, inner: 0.07, bow: -0.28 },
+  wide: { outer: 0, inner: 0, bow: -0.55 },
+  half: { outer: 0.42, inner: 0.4, bow: 0.2 },
+  /** Eyes fixed on something. */
+  keen: { outer: 0.13, inner: 0.27, bow: 0 },
+  fierce: { outer: 0.1, inner: 0.44, bow: 0.12, lower: 0.12 },
+  sad: { outer: 0.42, inner: 0.1, bow: 0.05 },
+  /** Teeth-gritting effort: both lids closing in. */
+  strain: { outer: 0.24, inner: 0.46, bow: 0.1, lower: 0.28 },
 };
 
-/**
- * Height of the ball's centre: the lowest tuft of the first resting drawing touches the floor (the boil's other
- * drawings land within a tenth of a unit of it).
- */
-export const CENTRE = Math.round(shapesBounds(furs.fur0 as PathShape[])[3] * 1000) / 1000;
+const eyes: Record<string, ArtSymbol> = {
+  whiteB: white(BACK),
+  whiteF: white(FRONT),
+  iris: iris(),
+  irisKeen: iris(0.94, 0.86),
+  irisSmall: iris(0.6, 0.72),
+  irisWide: iris(1.08, 1.22),
+  irisDizzy: spiral,
+};
+for (const [side, eye] of [
+  ['B', BACK],
+  ['F', FRONT],
+] as const) {
+  for (const [mood, lid] of Object.entries(LIDS)) eyes[`${mood}${side}`] = lids(eye, lid);
+  eyes[`blink${side}`] = shut(eye, false);
+  eyes[`joy${side}`] = shut(eye, true);
+  eyes[`squeeze${side}`] = squeezed(eye);
+}
+
+/** Height of the ball's middle: his lowest tuft touches the floor. */
+export const CENTRE = Math.round(shapesBounds(furs.fur as PathShape[])[3] * 1000) / 1000;
+
+/** Where the irises rest in the eyes, looking a little ahead. */
+export const GAZE: readonly [number, number] = [0.32, 0.12];
 
 /**
- * Fluffy's skeleton (rest pose: sitting on the floor, facing right). `body` is the ball (squash and stretch,
- * tilt), `fur` spins and puffs the fur alone, `face` and `pupils` move the eyes over the ball, and the
- * grabber is `grab`, a line whose x scale is its length in units, with `tip` carried out to its end. `fx1`-`fx3`
- * place props and effects in rig space.
+ * Fluffy's skeleton (rest pose: sitting on the floor, facing right). `body` is the ball: squash, stretch and lean.
+ * `fur` turns and puffs the under-fur alone. `light` carries the coat and turns back against the body, so the light
+ * stays put while he rolls. `lockA`, `lockB` and `hatTip` are loose hair and hat ends that lag behind him. The face
+ * slides over the ball, with a bone for each iris. The grabber is `grab`, a cord whose x scale is its length, and `tip`
+ * at its end. Paws, feet and `fx1` to `fx3` are placed in rig space.
  */
 export const rig: Rig = {
   bones: [
     { name: 'root', x: 0, y: 0 },
     { name: 'body', parent: 'root', x: 0, y: -CENTRE },
     { name: 'fur', parent: 'body', x: 0, y: 0 },
+    { name: 'light', parent: 'body', x: 0, y: 0 },
+    { name: 'lockA', parent: 'body', x: 0.1, y: -3.95 },
+    { name: 'lockB', parent: 'body', x: -0.9, y: -3.95 },
+    { name: 'hatTip', parent: 'body', x: -0.15, y: -6.95 },
     { name: 'face', parent: 'body', x: FACE[0], y: FACE[1] },
-    { name: 'pupils', parent: 'face', x: 0, y: 0 },
+    { name: 'irisB', parent: 'face', x: BACK.at[0] + GAZE[0], y: BACK.at[1] + GAZE[1] },
+    { name: 'irisF', parent: 'face', x: FRONT.at[0] + GAZE[0], y: FRONT.at[1] + GAZE[1] },
     { name: 'grab', parent: 'root', x: 0, y: -CENTRE, localScale: true },
     { name: 'tip', parent: 'grab', x: 1, y: 0 },
+    { name: 'pawB', parent: 'root', x: 0, y: -CENTRE },
+    { name: 'pawF', parent: 'root', x: 0, y: -CENTRE },
+    { name: 'footB', parent: 'root', x: 0, y: 0 },
+    { name: 'footF', parent: 'root', x: 0, y: 0 },
     { name: 'fx1', parent: 'root', x: 0, y: 0 },
     { name: 'fx2', parent: 'root', x: 0, y: 0 },
     { name: 'fx3', parent: 'root', x: 0, y: 0 },
   ],
   slots: [
     { name: 'fxBack', bone: 'fx3', symbol: null, decor: true },
+    { name: 'footB', bone: 'footB', symbol: null },
+    { name: 'footF', bone: 'footF', symbol: null },
     { name: 'grabLine', bone: 'grab', symbol: null },
     { name: 'tip', bone: 'tip', symbol: null },
+    { name: 'pawB', bone: 'pawB', symbol: null },
+    { name: 'lockB', bone: 'lockB', symbol: 'lockSmall' },
     { name: 'fur', bone: 'fur', symbol: 'fur' },
+    { name: 'lockA', bone: 'lockA', symbol: 'lockBig' },
+    { name: 'coat', bone: 'light', symbol: 'coat' },
+    { name: 'whirl', bone: 'fur', symbol: null, decor: true },
+    { name: 'bib', bone: 'face', symbol: 'bib' },
+    { name: 'wear', bone: 'body', symbol: null, decor: true },
+    { name: 'hatTip', bone: 'hatTip', symbol: null, decor: true },
     { name: 'hat', bone: 'body', symbol: null, decor: true },
-    { name: 'eyes', bone: 'face', symbol: 'eyes' },
-    { name: 'pupils', bone: 'pupils', symbol: 'pupils' },
-    { name: 'lids', bone: 'face', symbol: null },
-    { name: 'mouth', bone: 'face', symbol: null },
+    { name: 'eyeB', bone: 'face', symbol: 'whiteB' },
+    { name: 'irisB', bone: 'irisB', symbol: 'iris' },
+    { name: 'lidB', bone: 'face', symbol: 'openB' },
+    { name: 'eyeF', bone: 'face', symbol: 'whiteF' },
+    { name: 'irisF', bone: 'irisF', symbol: 'iris' },
+    { name: 'lidF', bone: 'face', symbol: 'openF' },
+    { name: 'mouth', bone: 'face', symbol: 'mouthSmile' },
+    { name: 'pawF', bone: 'pawF', symbol: null },
     { name: 'prop', bone: 'fx1', symbol: null },
     { name: 'fx', bone: 'fx3', symbol: null, decor: true },
     { name: 'sweat', bone: 'face', symbol: null, decor: true },
-    /** Impact flashes, over everything (Fuzz Frenzy). */
+    /** Impact flashes, over everything. */
     { name: 'burst', bone: 'fx2', symbol: null, decor: true },
   ],
   symbols: {
     ...furs,
-    eyes: eyes(),
-    pupils: pupils(),
-    pupilsSmall: pupils([0, 0], 0.62),
-    pupilsFocus: pupils([0.15, 0], 0.78),
-    pupilsDizzy: dizzyPupils,
-    lidsHalf: lids(0.45, 0.45),
-    lidsAngry: lids(0.12, 0.55),
-    lidsSad: lids(0.5, 0.15),
-    blink: shut(false),
-    squeeze: shut(true),
-    mouthO,
-    mouthEffort,
-    mouthSmile,
-    line,
-    lineWave: wave(0.9),
-    lineWaveBig: wave(1.6, 1.5),
-    tip: tip(),
-    tip0: tip(0),
-    tip1: tip(0.5),
-    tipSpin: { loop: ['tip0', 'tip1'], fps: 30 },
-    ...Object.fromEntries(range(4).map((i) => [`candy${i}`, candy((i * Math.PI) / 2)])),
-    candy: { loop: range(4).map((i) => `candy${i}`), fps: 24 },
-    reticle,
-    dust,
-    santaHat,
-    witchHat,
-    sweat,
-    thrustSmear,
-    /** Fuzz Frenzy (art/finalSmash.ts): the power-up halo, impact flashes and the grabber coiled round a catch. */
-    aura0: aura(0),
-    aura1: aura(1),
-    aura: { loop: ['aura0', 'aura1'], fps: 12 },
-    ...Object.fromEntries(range(3).map((i) => [`burst${i}`, burst(i * 11)])),
-    wrap,
+    bib,
+    whirl,
+    lockBig: lock([-0.75, -2.55], -0.75, 1.9),
+    lockSmall: lock([-2.1, -1.8], -0.7, 1.65),
+    ...eyes,
+    ...mouths,
+    ...paws,
+    /** The cord, by how far it is pulled out: a short length has fewer coils, so they never crowd together. */
+    line: cord(30),
+    lineMid: cord(12),
+    lineShort: cord(4),
+    lineWave: cord(12, 0.9),
+    lineWaveBig: cord(26, 1.7, 1.5),
+    /** The claw clenched to strike, half open, and wide open to grab. */
+    tip: claw(0),
+    tipHalf: claw(0.5),
+    tipOpen: claw(1),
+    tipSpin0: spinning(0),
+    tipSpin1: spinning(45),
+    tipSpin: { loop: ['tipSpin0', 'tipSpin1'], fps: 30 },
+    ...effects,
+    ...costumes,
   },
 };
+
+/** The slot index drawn in front of his face and behind his front paw. */
+export const OVER_FACE = rig.slots.findIndex((s) => s.name === 'mouth') + 0.5;
