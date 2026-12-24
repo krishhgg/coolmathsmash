@@ -242,14 +242,18 @@ describe('papa louie art', () => {
 
   it('has soft light on the upper left of his head, coat, apron, hats, peel and portrait', () => {
     const lit = ['head', 'torso', 'apron', 'hat', 'hatChute', 'cap', 'captainHat', 'paddle', 'iconHead'];
+    /** Hats that only one costume has. */
+    const wearers: Record<string, string> = { cap: 'roy', captainHat: 'cori' };
     for (const name of lit) {
       const shapes = art.rig.symbols[name] as PathShape[];
       expect(
         shapes.some(({ fill }) => fill && typeof fill === 'object'),
         name,
       ).toBe(true);
+      const wearer = wearers[name];
+      const palettes = wearer ? { [wearer]: art.palettes[wearer]! } : art.palettes;
       // He holds the peel blade up.
-      expect(gradientFaults(shapes, art.palettes, name === 'paddle'), name).toEqual([]);
+      expect(gradientFaults(shapes, palettes, name === 'paddle'), name).toEqual([]);
     }
   });
 
@@ -270,7 +274,9 @@ describe('papa louie art', () => {
       const sleeve = (art.rig.symbols[name] as PathShape[])[0]!;
       const line = (art.rig.symbols[`${name}Line`] as PathShape[]).find(({ stroke }) => stroke)!;
       const past = shapesBounds([line])[3] + line.stroke!.width / 2 - shapesBounds([sleeve])[3];
-      expect(past, name).toBeCloseTo(0.32, 2);
+      expect(past, name).toBeGreaterThan(0.24);
+      // Any longer and it shows past his fist where the arm stretches.
+      expect(past, name).toBeLessThan(0.27);
       expect(line.d, name).toMatch(/Z$/);
     }
   });

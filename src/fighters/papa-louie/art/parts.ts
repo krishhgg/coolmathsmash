@@ -15,7 +15,7 @@ export const n = (v: number) => String(Math.round(v * 1000) / 1000);
 export const LINE = 0.32;
 /**
  * How much of a limb's outline is a filled shape. The rest is a stroke (`limbLine`). His clips set him on the floor by
- * the shapes and leave strokes out (`poseBounds`), so a wider line has to be a stroke or it moves his feet.
+ * the shapes and leave a stroke's width out (`poseBounds`), so a wider line has to be a stroke or it moves his feet.
  */
 const SOLID = 0.2;
 
@@ -170,11 +170,12 @@ const soft = (
  * The outline of a limb segment, behind its fill. The stroke runs down both sides and round the near end. The next part
  * covers the far end at the elbow, knee and ankle, so it stops there. A `wrist` shows whenever the hand bends, so there
  * the stroke goes all the way round. Its far end is one curve and not two, because with fewer corners Pixi still draws
- * the limb in one call with the parts next to it.
+ * the limb in one call with the parts next to it. That end is a little flat, or it would show past his fist where the
+ * arm stretches.
  */
 const limbLine = (len: number, r0: number, r1: number, end = 1, wrist = false): PathShape[] => {
   const [a, b, k] = [n(r0 + SOLID), n(r1 + SOLID), n(K * (r0 + SOLID))];
-  const far = n(len + (4 / 3) * (r1 + SOLID));
+  const far = n(len + 0.9 * (4 / 3) * (r1 + SOLID));
   return [
     { d: tube(0, 0, len, r0 + SOLID, r1 + SOLID, end), fill: 'line' },
     {

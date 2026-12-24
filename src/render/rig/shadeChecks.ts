@@ -78,6 +78,20 @@ function along(paint: Gradient, x: number, y: number): number {
   return ((x - paint.x0) * dx + (y - paint.y0) * dy) / Math.max(dx * dx + dy * dy, 1e-6);
 }
 
+/** Points spread evenly over a form, and the ones that draw its edge. */
+function pointsIn(shape: PathShape): [number, number][] {
+  const [x0, y0, x1, y1] = shapesBounds([shape]);
+  const points = flattenPath(shape.d).flatMap((p) =>
+    p.flatMap((x, i): [number, number][] => (i % 2 ? [] : [[x, p[i + 1]!]])),
+  );
+  for (let i = 0.5; i < 20; i++)
+    for (let j = 0.5; j < 20; j++) {
+      const [x, y] = [x0 + ((x1 - x0) * i) / 20, y0 + ((y1 - y0) * j) / 20];
+      if (shapesContain([shape], x, y)) points.push([x, y]);
+    }
+  return points;
+}
+
 /** How bright a gradient is `t` of the way along, from its stops' own brightness. */
 function toneAt(stops: Gradient['stops'], tones: readonly number[], t: number): number {
   const next = stops.findIndex(({ offset }) => offset > t);
@@ -117,17 +131,23 @@ export function gradientFaults(
       faults.push('its stops are out of order');
     // In a match, a gradient whose last stop is short of the end comes out too solid.
     if (stops.at(-1)!.offset !== 1) faults.push('its last stop is short of the end');
-    // Unless the light is inside the form, the points nearest to it and furthest from it are on the edge.
-    const reach = flattenPath(shape.d).flatMap((p) =>
-      p.flatMap((x, i) => (i % 2 ? [] : [along(paint, x, p[i + 1]!)])),
-    );
-    if (paint.type === 'radial' && shapesContain([shape], paint.cx, paint.cy)) reach.push(0);
+    const reach = pointsIn(shape)
+      .map(([x, y]) => along(paint, x, y))
+      .sort((a, b) => a - b);
+    // The nearest and furthest hundredth don't count, or a speck of light would pass.
+    const skip = Math.floor(reach.length / 100);
     for (const [costume, palette] of Object.entries(palettes)) {
-      const tones = stops.map(({ color }) => luminance(palette[color] ?? color));
-      const [near, far] = [Math.min(...reach), Math.max(...reach)].map((t) => toneAt(stops, tones, t));
+      const colors = stops.map(({ color }) => palette[color] ?? color);
+      const unknown = colors.find((color) => !/^#[0-9a-f]{6}$/i.test(color));
+      if (unknown) {
+        faults.push(`${unknown} is not a color in ${costume}`);
+        continue;
+      }
+      const tones = colors.map(luminance);
+      const [near, far] = [reach[skip], reach.at(-1 - skip)].map((t) => toneAt(stops, tones, t!));
       if (tones.some((tone, i) => i > 0 && tone > tones[i - 1]!))
         faults.push(`it gets lighter away from the light in ${costume}`);
-      else if (near! - far! < VISIBLE * near!) faults.push(`it leaves the form one color in ${costume}`);
+      else if (near! - far! <= VISIBLE * near!) faults.push(`it leaves the form one color in ${costume}`);
     }
     // A highlight in the color the light starts from only shows where the gradient is most of the way to the next one.
     const lit = stops[0]!.color;
