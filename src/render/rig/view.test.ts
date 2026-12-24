@@ -1,7 +1,8 @@
-import type { Polygon } from 'pixi.js';
+import type { Container, FillInstruction, Graphics, GraphicsContext, Polygon } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { MAX_ZOOM } from '../camera';
-import { rigPath, symbolContext } from './view';
+import type { FighterArt } from './types';
+import { createRigView, propView, rigPath, symbolContext } from './view';
 
 const K = 0.5523;
 /** A circle as four curves, the fewest an artist would draw it with. */
@@ -48,13 +49,45 @@ describe('rigPath', () => {
     expect(p.length).toBeGreaterThan(12);
     expect(gap).toBeLessThan(0.03);
   });
+});
 
-  it('shares one drawing per costume and size', () => {
-    const symbols = { dot: [{ d: round(1), fill: 'a' }] };
-    const [red, blue] = [{ a: '#ff0000' }, { a: '#0000ff' }];
+/** How many numbers the first filled outline of `context` takes. */
+const outlinePoints = (context: GraphicsContext) =>
+  ((context.instructions[0] as FillInstruction).data.path.shapePath.shapePrimitives[0]!.shape as Polygon)
+    .points.length;
+const drawnBy = (view: { container: Container }) => (view.container.children[0] as Graphics).context;
+
+describe('shared drawings', () => {
+  const symbols = { dot: [{ d: round(1), fill: 'a' }] };
+  const [red, blue] = [{ a: '#ff0000' }, { a: '#0000ff' }];
+  const art: FighterArt = {
+    height: 2,
+    icon: '',
+    rig: {
+      bones: [{ name: 'root', x: 0, y: 0 }],
+      slots: [{ name: 'dot', bone: 'root', symbol: 'dot' }],
+      symbols,
+    },
+    clips: { idle: { length: 1, keys: [{ frame: 0, pose: {} }] } },
+    palettes: { default: red, blue },
+  };
+
+  it('are one per costume and size, with more points on a bigger one', () => {
     const match = symbolContext(symbols, 'dot', red);
     expect(symbolContext(symbols, 'dot', red, MAX_ZOOM)).toBe(match);
-    expect(symbolContext(symbols, 'dot', red, 40)).not.toBe(match);
     expect(symbolContext(symbols, 'dot', blue)).not.toBe(match);
+    expect(outlinePoints(symbolContext(symbols, 'dot', red, 40))).toBeGreaterThan(outlinePoints(match));
+  });
+
+  it('follow a fighter through a costume change', () => {
+    const view = createRigView(art);
+    expect(drawnBy(view)).toBe(symbolContext(symbols, 'dot', red));
+    view.setPalette('blue');
+    expect(drawnBy(view)).toBe(symbolContext(symbols, 'dot', blue));
+  });
+
+  it('count the size a prop is scaled to', () => {
+    const view = propView(art, { symbols, symbol: 'dot', scale: 3 }, 'default', undefined, 10);
+    expect(drawnBy(view)).toBe(symbolContext(symbols, 'dot', red, 30));
   });
 });

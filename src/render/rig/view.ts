@@ -44,8 +44,8 @@ const CURVE_ERROR = 1 / 3;
 
 /**
  * Path data as a Pixi path whose curves stay within CURVE_ERROR pixels when drawn at `scale` pixels per unit. Pixi's
- * default lets a curve stray half a unit, which suits drawings measured in pixels. A fighter is 11 to 15 units tall, so
- * there it shows as corners. The camera's short hit and Final Smash zooms go twice as close as MAX_ZOOM, where a curve may
+ * default lets a curve stray half a unit, which suits drawings measured in pixels. Most fighters are under 20 units tall,
+ * so there it shows as corners. The camera's short hit and Final Smash zooms go twice as close as MAX_ZOOM, where a curve may
  * stray two thirds of a pixel.
  */
 export function rigPath(d: string, scale = MAX_ZOOM): GraphicsPath {
@@ -74,16 +74,26 @@ function builtContexts(
   return contexts;
 }
 
-/**
- * The shared GraphicsContext drawing `name` (a path symbol) in `palette`, smooth at `scale` pixels per unit. A view that
- * asks every frame passes the `contexts` it got from builtContexts, so it looks them up once per costume.
- */
+/** The shared GraphicsContext drawing `name` (a path symbol) in `palette`, smooth at `scale` pixels per unit. */
 export function symbolContext(
   symbols: Record<string, ArtSymbol>,
   name: string,
   palette: Palette,
   scale = MAX_ZOOM,
-  contexts = builtContexts(symbols, palette, scale),
+): GraphicsContext {
+  return contextIn(builtContexts(symbols, palette, scale), symbols, name, palette, scale);
+}
+
+/**
+ * symbolContext for a view that asks every frame: it keeps `contexts`, which must be builtContexts of the same
+ * `symbols`, `palette` and `scale`, instead of looking them up each time.
+ */
+function contextIn(
+  contexts: Map<string, GraphicsContext>,
+  symbols: Record<string, ArtSymbol>,
+  name: string,
+  palette: Palette,
+  scale: number,
 ): GraphicsContext {
   let ctx = contexts.get(name);
   if (ctx) return ctx;
@@ -184,7 +194,7 @@ export function createRigView(art: FighterArt, palette = 'default', scale = MAX_
       const name = p.symbols[slot.name];
       g.visible = name !== null && name !== undefined;
       if (!g.visible) return;
-      g.context = symbolContext(art.rig.symbols, name!, colors, scale, contexts);
+      g.context = contextIn(contexts, art.rig.symbols, name!, colors, scale);
       const w = p.world[slot.bone]!;
       g.setFromMatrix(matrix.set(w.a, w.b, w.c, w.d, w.tx, w.ty));
       g.zIndex = p.z[slot.name]!;
@@ -238,6 +248,8 @@ export function propView(
 ): PropView {
   const shown = symbol ?? prop.symbol;
   const colors = art.palettes[palette] ?? art.palettes.default;
+  const drawn = scale * prop.scale;
+  const contexts = builtContexts(prop.symbols, colors, drawn);
   const g = new Graphics(EMPTY);
   g.scale.set(prop.scale);
   const container = new Container();
@@ -245,7 +257,7 @@ export function propView(
   const update = (globalFrame: number) => {
     const leaf = resolveSymbol(prop.symbols, shown, globalFrame);
     g.visible = leaf !== null;
-    if (leaf) g.context = symbolContext(prop.symbols, leaf, colors, scale * prop.scale);
+    if (leaf) g.context = contextIn(contexts, prop.symbols, leaf, colors, drawn);
   };
   update(0);
   return { container, update };
