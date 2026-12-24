@@ -231,11 +231,29 @@ export function stageSelectScreen(flow: Flow): Screen {
   focus.set(tiles[Math.max(0, ids.indexOf(setup.stage))]!);
   renderRules();
 
+  let enteredAt = -1;
+  let warmupStarted = false;
+
   return {
     el,
     enter() {
+      enteredAt = -1;
+      warmupStarted = false;
       placeHand();
       requestAnimationFrame(() => hand.classList.add('is-live'));
+    },
+    update(now) {
+      if (!flow.game) return;
+      if (enteredAt < 0) enteredAt = now;
+      if (now - enteredAt < 300) return;
+      if (!warmupStarted) {
+        warmupStarted = true;
+        const ports = setup.slots.flatMap((s) =>
+          s.fighter && s.fighter !== RANDOM ? [{ fighter: s.fighter, costume: s.costume }] : [],
+        );
+        flow.game.renderer.prepareWarmup(ports);
+      }
+      flow.game.renderer.stepWarmup(8);
     },
     input(e) {
       const rule = focus.current?.dataset.rule as RuleKey | undefined;

@@ -101,6 +101,7 @@ export class App implements Flow {
     if (this.route)
       audio.ui(route === 'match' ? 'start' : DEPTH[route] < DEPTH[this.route] ? 'back' : 'select');
     if (route !== 'match') audio.music('menu');
+    if (route !== 'stages' && route !== 'match') this.game?.renderer.stopWarmup();
     this.screen?.leave?.();
     this.screen?.el.remove();
     this.input.clear();
