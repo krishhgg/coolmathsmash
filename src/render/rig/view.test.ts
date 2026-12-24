@@ -1,3 +1,4 @@
+import type { Polygon } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { MAX_ZOOM } from '../camera';
 import { rigPath } from './view';
@@ -11,7 +12,7 @@ const circle =
 
 /** The furthest any straight edge Pixi draws for `d` cuts inside radius `r`. */
 function deepestCut(d: string, r: number, scale: number): number {
-  const shape = rigPath(d, scale).shapePath.shapePrimitives[0]!.shape as { points: number[] };
+  const shape = rigPath(d, scale).shapePath.shapePrimitives[0]!.shape as Polygon;
   const p = shape.points;
   let cut = 0;
   for (let i = 0; i + 3 < p.length; i += 2)
@@ -27,14 +28,14 @@ describe('rigPath', () => {
 
   it('spends more points on a bigger drawing, and none extra in a match', () => {
     const points = (scale: number) =>
-      (rigPath(circle, scale).shapePath.shapePrimitives[0]!.shape as { points: number[] }).points.length;
+      (rigPath(circle, scale).shapePath.shapePrimitives[0]!.shape as Polygon).points.length;
     expect(points(40)).toBeGreaterThan(points(MAX_ZOOM));
     expect(rigPath(circle).instructions).toEqual(rigPath(circle, MAX_ZOOM).instructions);
   });
 
   it('does the same for quadratic curves', () => {
     // A quadratic arch 2 units high: its flattened edges stay close to y = 2 - x * x / 2.
-    const shape = rigPath('M-2 0Q0 4 2 0Z', 12).shapePath.shapePrimitives[0]!.shape as { points: number[] };
+    const shape = rigPath('M-2 0Q0 4 2 0Z', 12).shapePath.shapePrimitives[0]!.shape as Polygon;
     const p = shape.points;
     let gap = 0;
     for (let i = 0; i + 3 < p.length; i += 2) {
