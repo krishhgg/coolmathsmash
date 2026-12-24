@@ -95,6 +95,8 @@ const PROUD: Pose = mix(STAND, { body: { rot: -8, sy: 1.015 }, head: { rot: 4 } 
 const back = (x: number, y: number, s: number, rot = 0, sy = s): Pose => ({ fx3: fx(x, -y, s, rot, sy) });
 const SMEAR = { fxBack: 'fxSwoosh' };
 const LUNGED = { fxBack: 'fxLunge' };
+/** Big Headbutt's wake of water. */
+const WAKE = { fxBack: 'fxWake' };
 /** The front effect slots, with y up. */
 const front = (x: number, y: number, s: number, rot = 0): Pose => ({ fx1: fx(x, -y, s, rot) });
 const front2 = (x: number, y: number, s: number, rot = 0): Pose => ({ fx2: fx(x, -y, s, rot) });
@@ -859,32 +861,45 @@ export const attacks: Record<string, Take> = {
         key(11, wind(1), { ease: 'in' }),
         key(12, mix(LUNGE, back(4.6, 7.0, 1.3, 0, 1.3)), {
           ease: 'linear',
-          swaps: { ...SHOUT, ...WINGS, ...LUNGED },
+          swaps: { ...SHOUT, ...WINGS, ...WAKE },
         }),
-        key(13, mix(slam(0), back(8.6, 6.4, 1.75, 0, 1.45)), { ease: 'linear' }),
-        key(16, mix(slam(1), back(9.4, 6.4, 1.6, 0, 1.2)), { ease: 'out' }),
-        key(17, undefined, { swaps: { ...ANGRY, ...WINGS } }),
+        // The star bursts off the tip of his beak, inside the front hitbox.
+        key(13, mix(slam(0), back(8.6, 6.4, 1.7, 0, 1.4), front(13.7, 6.1, 1.0, -20)), {
+          ease: 'linear',
+          swaps: { ...SHOUT, ...WINGS, ...WAKE, fx1: 'fxStar' },
+        }),
+        key(14, mix(slam(0.3), back(8.9, 6.4, 1.65, 0, 1.34), front(13.8, 6.1, 1.5)), { ease: 'linear' }),
+        key(16, mix(slam(1), back(9.4, 6.4, 1.55, 0, 1.2), front(14.0, 6.1, 1.15, 16)), { ease: 'out' }),
+        // The wake breaks into drops and a feather settles after him.
+        key(17, mix(slam(0.9), back(0.6, 7.2, 1.7), front(0.4, 9.6, 1.05, 30)), {
+          ease: 'out',
+          swaps: { ...ANGRY, ...WINGS, fxBack: 'fxSplashEnd', fx1: 'fxFeather' },
+        }),
         key(
           21,
-          wings(
-            strike({ lean: 26, shift: 2.6, head: [7.0, -6.6], aim: 6, feet: [-2.8, 2.7], toes: [46, 0] }),
-            [186, 1.05],
-            [198, 1],
+          mix(
+            wings(
+              strike({ lean: 26, shift: 2.6, head: [7.0, -6.6], aim: 6, feet: [-2.8, 2.7], toes: [46, 0] }),
+              [186, 1.05],
+              [198, 1],
+            ),
+            back(-1.2, 5.4, 1.5),
+            front(-2.6, 9.2, 1.05, -8),
           ),
-          {
-            ease: 'inOut',
-          },
+          { ease: 'inOut' },
         ),
+        key(23, undefined, { swaps: { ...ANGRY, ...WINGS, fx1: 'fxFeather' } }),
         key(
           30,
-          wings(
-            strike({ lean: 10, shift: 1.0, drop: 0.15, head: [2.9, -7.4], aim: 6, feet: [-1.6, 1.5] }),
-            [180, 0.95],
-            [188, 0.9],
+          mix(
+            wings(
+              strike({ lean: 10, shift: 1.0, drop: 0.15, head: [2.9, -7.4], aim: 6, feet: [-1.6, 1.5] }),
+              [180, 0.95],
+              [188, 0.9],
+            ),
+            front(-4.6, 1.1, 1.0, 24),
           ),
-          {
-            ease: 'inOut',
-          },
+          { ease: 'inOut', swaps: { ...ANGRY, ...WINGS } },
         ),
         key(35, undefined, { swaps: ANGRY }),
         key(40, PROUD, { swaps: {} }),

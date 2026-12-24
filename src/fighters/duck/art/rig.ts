@@ -16,6 +16,7 @@ import {
   star,
   sweat,
   swoosh,
+  wake,
 } from './effects';
 import {
   burstSymbols,
@@ -88,6 +89,7 @@ const drawings: Record<string, ArtSymbol> = lazily<ArtSymbol>({
   fxStar: star,
   fxSwoosh: swoosh,
   fxLunge: lunge,
+  fxWake: wake,
   fxSpeed: speed,
   fxSpin: spin,
   fxFeather: feather,

@@ -1,4 +1,4 @@
-import type { Paint, PathShape } from '../../../render/rig/types';
+import type { ColorRef, Paint, PathShape } from '../../../render/rig/types';
 import { plumeOf } from './costumes';
 import {
   ellipse,
@@ -125,55 +125,117 @@ const crescent = (r: number, w: number, a0: number, a1: number): Node[] => {
   }
   return [...outer, ...inner];
 };
-/** A white that thins to nothing at the crescent's tail. */
-const fading = (alpha: number): Paint => ({
+/** Water that thins to nothing at the crescent's tail. */
+const fading = (color: ColorRef, alpha: number): Paint => ({
   type: 'linear',
   x0: 0.1,
   y0: -1,
   x1: 0.35,
   y1: 0.75,
   stops: [
-    { offset: 0, color: 'swoosh', alpha: 0 },
-    { offset: 0.35, color: 'swoosh', alpha: alpha * 0.45 },
-    { offset: 1, color: 'swoosh', alpha },
+    { offset: 0, color, alpha: 0 },
+    { offset: 0.35, color, alpha: alpha * 0.55 },
+    { offset: 0.8, color, alpha },
+    { offset: 1, color, alpha },
   ],
 });
 export const swoosh = (): PathShape[] => [
-  fill(path(crescent(1, 0.42, -86, 80)), fading(0.62)),
-  fill(path(crescent(0.95, 0.2, -60, 76)), fading(1)),
-  fill(path(crescent(1.14, 0.05, -52, 36)), fading(0.8)),
+  fill(path(crescent(1.03, 0.46, -84, 82)), fading('waterLine', 0.9)),
+  fill(path(crescent(1, 0.4, -86, 80)), fading('water', 1)),
+  fill(path(crescent(0.97, 0.2, -62, 76)), fading('waterHi', 1)),
+  fill(path(crescent(1.15, 0.05, -52, 36)), fading('waterHi', 0.9)),
 ];
 
-/** The smear a lunge leaves behind his head: a comet with its round front at the origin, pointing along +x. */
+/** Water streaming back along -x, gone at `x0` and solid from halfway to the front. */
+const streaming = (x0: number, color: ColorRef, alpha = 1): Paint => ({
+  type: 'linear',
+  x0,
+  y0: 0,
+  x1: 1.5,
+  y1: 0,
+  stops: [
+    { offset: 0, color, alpha: 0 },
+    { offset: 0.3, color, alpha: alpha * 0.75 },
+    { offset: 0.6, color, alpha },
+    { offset: 1, color, alpha },
+  ],
+});
+/** The bright edge of water a lunge pushes in front of him. */
+const BOW: Node[] = [
+  [0.7, -2.42, 1],
+  [2.0, -1.35],
+  [2.42, 0.1],
+  [2.0, 1.45],
+  [0.7, 2.42, 1],
+  [1.5, 1.2],
+  [1.72, 0.1],
+  [1.5, -1.05],
+];
+/** The wake of a lunge: a comet of water with its round front at the origin, pointing along +x. */
+const LUNGE_WAKE: Node[] = [
+  [2.25, 0],
+  [1.5, -1.7],
+  [0, -2.3],
+  [-2.6, -1.7],
+  [-6.2, -1.5, 1],
+  [-3.9, -0.6],
+  [-3.4, -0.1, 1],
+  [-7.2, 0.7, 1],
+  [-3.2, 1.55],
+  [0, 2.3],
+  [1.5, 1.7],
+];
 export const lunge = (): PathShape[] => [
+  fill(ink(LUNGE_WAKE, 0.14, 0.2), streaming(-7.2, 'waterLine')),
+  fill(path(LUNGE_WAKE), streaming(-7.4, 'water')),
+  fill(
+    line([-5.2, -1.3], [-2.4, -1.45], [0.9, -1.75], 0.5, 0.05) +
+      line([-5.6, 0.62], [-2.8, 0.95], [0.6, 1.5], 0.44, 0.05),
+    'waterHi',
+  ),
+  fill(path(BOW), 'waterHi'),
+];
+/** Big Headbutt's wake, his strongest hit: three tongues of water with feathers torn loose in them. */
+const WAKE: Node[] = [
+  [2.25, 0],
+  [1.5, -1.75],
+  [0.1, -2.42],
+  [-2.8, -2.1],
+  [-6.4, -2.35, 1],
+  [-4.4, -1.35],
+  [-3.7, -0.85, 1],
+  [-8.2, -0.15, 1],
+  [-4.4, 0.55],
+  [-3.5, 0.95, 1],
+  [-6.0, 1.95, 1],
+  [-2.6, 2.05],
+  [0.1, 2.42],
+  [1.5, 1.75],
+];
+export const wake = (): PathShape[] => [
+  fill(ink(WAKE, 0.16, 0.22), streaming(-8.2, 'waterLine')),
+  fill(path(WAKE), streaming(-8.6, 'water')),
   fill(
     path([
-      [-7.6, 0.1, 1],
-      [-3.2, -1.7],
-      [0.2, -2.5],
-      [2.1, -1.1],
-      [2.1, 1.1],
-      [0.2, 2.5],
-      [-3.2, 1.7],
+      [-6.6, 0.02, 1],
+      [-3.6, -0.5],
+      [0, -0.9],
+      [0, 0.9],
+      [-3.6, 0.36],
     ]),
-    {
-      type: 'linear',
-      x0: -7.6,
-      y0: 0,
-      x1: 1.5,
-      y1: 0,
-      stops: [
-        { offset: 0, color: 'swoosh', alpha: 0 },
-        { offset: 0.45, color: 'swoosh', alpha: 0.85 },
-        { offset: 1, color: 'swoosh', alpha: 0.95 },
-      ],
-    },
+    streaming(-7, 'waterLo'),
   ),
   fill(
-    line([-6.2, -1.0], [-3, -1.5], [0.8, -1.45], 0.5, 0.05) +
-      line([-5.2, 0.9], [-2.6, 1.4], [0.8, 1.4], 0.42, 0.05),
-    'starCore',
+    line([-5.6, -2.12], [-2.6, -1.85], [0.9, -1.85], 0.56, 0.05) +
+      line([-6.4, -0.18], [-4, -0.3], [-1.4, -0.75], 0.34, 0.05) +
+      line([-5.2, 1.74], [-2.4, 1.66], [0.7, 1.7], 0.46, 0.05),
+    'waterHi',
   ),
+  fill(path(BOW), 'waterHi'),
+  ...drop(-7.3, -1.45, 0.24, 176, 0.1),
+  ...drop(-7.0, 1.15, 0.28, 184, 0.1),
+  ...plumeOf(196, -4.6, -2.7, 0.78),
+  ...plumeOf(158, -3.9, 2.35, 0.92),
 ];
 
 /** Speed lines trailing a charge, back along -x from the origin. */
@@ -203,8 +265,9 @@ export const spin = (): PathShape[] => {
   const turned = (deg: number) => place(crescent(1, 0.24, -70, 62), deg, 0, 0);
   const core = (deg: number) => place(crescent(0.96, 0.13, -44, 56), deg, 0, 0);
   return [
-    fill(path(turned(20)) + path(turned(200)), 'swoosh'),
-    fill(path(core(20)) + path(core(200)), 'starCore'),
+    fill(ink(turned(20), 0.03, 0.045) + ink(turned(200), 0.03, 0.045), 'waterLine'),
+    fill(path(turned(20)) + path(turned(200)), 'water'),
+    fill(path(core(20)) + path(core(200)), 'waterHi'),
   ];
 };
 
