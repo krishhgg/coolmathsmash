@@ -20,6 +20,7 @@ import {
   SIDE_SHOUT,
   STAND,
   TUCK,
+  UNSHADED,
   UP,
   continuous,
   feet,
@@ -411,14 +412,14 @@ export const clips: Record<string, AnimClip> = {
   },
   jump: {
     length: 40,
-    swaps: UP,
+    swaps: { ...UP, ...UNSHADED },
     keys: [
       key(0, mix(RISE, { head: { sx: 0.88, sy: 1.14 } }), { ease: 'out', z: HEAD_BEHIND }),
       key(4, mix(RISE, { head: { sx: 0.97, sy: 1.04 } }), { ease: 'inOut' }),
       key(14, mix(RISE, { body: { sx: 1, sy: 1 }, armF: { rot: -120 }, armB: { rot: 120 } }), {
         ease: 'inOut',
       }),
-      key(24, mix(AIR, { body: { sy: 1.02 } }), { swaps: FRONT, z: {} }),
+      key(24, mix(AIR, { body: { sy: 1.02 } }), { swaps: { ...FRONT, torso: 'torso' }, z: {} }),
       key(40, APEX),
     ],
   },
@@ -602,7 +603,7 @@ export const clips: Record<string, AnimClip> = {
         ease: 'out',
         z: {},
       }),
-      key(6, RISE, { ease: 'out', swaps: UP, z: HEAD_BEHIND }),
+      key(6, RISE, { ease: 'out', swaps: { ...UP, ...UNSHADED }, z: HEAD_BEHIND }),
       key(20, mix(AIR, { body: { sy: 1.02 } }), { swaps: FRONT, z: {} }),
     ],
   },
