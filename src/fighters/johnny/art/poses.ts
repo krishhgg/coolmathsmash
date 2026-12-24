@@ -1,7 +1,7 @@
 import { pointOf, reach, type Pose } from '../../../render/rig/author';
-import { flattenPath, poseBounds } from '../../../render/rig/geometry';
+import { flattenPath } from '../../../render/rig/geometry';
 import { samplePose, worldTransforms, type Affine, type BoneTransform } from '../../../render/rig/sample';
-import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
+import type { AnimClip, FighterArt, Key, Slot } from '../../../render/rig/types';
 import { ANKLE, UPPER_ARM } from './parts';
 import { FOOT, HAND, rig } from './rig';
 
@@ -35,20 +35,56 @@ function worldRot(pose: Pose): Record<string, number> {
   );
 }
 
-/** The lowest drawn point of `pose` in rig y (down), with each slot wearing its rest symbol. */
-function lowest(pose: Pose): number {
-  const world = worldOf(pose);
+/** The corners of the convex hull round a symbol's paths, as x, y pairs: whatever way it is turned, one is its lowest point. */
+const HULLS = new Map<string, readonly number[]>();
+function hullOf(name: string): readonly number[] {
+  const known = HULLS.get(name);
+  if (known) return known;
+  const symbol = rig.symbols[name];
+  const pts: [number, number][] = [];
+  for (const { d } of Array.isArray(symbol) ? symbol : [])
+    for (const path of flattenPath(d)) for (let i = 0; i < path.length; i += 2) pts.push([path[i]!, path[i + 1]!]);
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const half = (points: [number, number][]) => {
+    const out: [number, number][] = [];
+    for (const c of points) {
+      while (out.length > 1) {
+        const [p, q] = [out[out.length - 2]!, out[out.length - 1]!];
+        if ((q[0] - p[0]) * (c[1] - p[1]) - (q[1] - p[1]) * (c[0] - p[0]) > 0) break;
+        out.pop();
+      }
+      out.push(c);
+    }
+    return out;
+  };
+  const hull = [...half(pts), ...half(pts.reverse())].flat();
+  HULLS.set(name, hull);
+  return hull;
+}
+
+/** The lowest point `slots` reach in rig y (down), as `poseBounds` measures it, from each symbol's hull. */
+export function lowestOf(
+  world: Record<string, Affine>,
+  symbols: Record<string, string | null>,
+  slots: readonly Slot[],
+): number {
   let low = -Infinity;
-  for (const slot of rig.slots) {
-    const sym = slot.symbol ? rig.symbols[slot.symbol] : undefined;
-    if (slot.decor || !Array.isArray(sym)) continue;
+  for (const slot of slots) {
+    const name = symbols[slot.name];
+    if (!name) continue;
     const m = world[slot.bone]!;
-    for (const shape of sym)
-      for (const pts of flattenPath(shape.d, 4))
-        for (let i = 0; i < pts.length; i += 2) low = Math.max(low, m.b * pts[i]! + m.d * pts[i + 1]! + m.ty);
+    const hull = hullOf(name);
+    for (let i = 0; i < hull.length; i += 2) low = Math.max(low, m.b * hull[i]! + m.d * hull[i + 1]! + m.ty);
   }
   return low;
 }
+
+/** The slots that draw him, effects left out, and what each wears at rest. */
+export const BODY_SLOTS = rig.slots.filter((s) => !/^(fx|jet)/.test(s.name));
+const AT_REST = Object.fromEntries(rig.slots.map((s) => [s.name, s.symbol]));
+
+/** The lowest drawn point of `pose` in rig y (down), with each slot wearing its rest symbol. */
+const lowest = (pose: Pose): number => lowestOf(worldOf(pose), AT_REST, BODY_SLOTS);
 
 /**
  * Lifts an airborne drawing (through `body`) until nothing hangs below the rig root, the floor he lands on, so he
@@ -170,8 +206,7 @@ export function autoPasses(clip: AnimClip, depth = 0.45, rounds = 3): AnimClip {
     const keyed = new Set(out.keys.filter((k) => k.pose).map((k) => k.frame));
     const dips = Array.from({ length: out.length + 1 }, (_, f) => {
       const pose = samplePose(art, 'c', f, f);
-      const under = (side: 'B' | 'F') =>
-        poseBounds({ ...art, rig: { ...rig, slots: LEG_SLOTS[side] } }, pose)[3];
+      const under = (side: 'B' | 'F') => lowestOf(pose.world, pose.symbols, LEG_SLOTS[side]);
       const [b, front] = [under('B'), under('F')];
       const side: 'B' | 'F' = b >= front ? 'B' : 'F';
       return { f, side, depth: Math.max(b, front) };
@@ -199,12 +234,6 @@ export function autoPasses(clip: AnimClip, depth = 0.45, rounds = 3): AnimClip {
   return out;
 }
 
-/**
- * Effect slots, left out when a pose is measured against the floor: smears, stars, swooshes, the Max Upgrade aura
- * and the boot jets cross it freely.
- */
-const FX_SLOTS = new Set(['fxAura', 'jetB', 'jetF', 'fxBack', 'fx1', 'fx2']);
-
 /** `clip`'s drawing on `frame`, as a pose (offsets from the rig's rest). */
 function poseAt(clip: AnimClip, frame: number): Pose {
   const art: FighterArt = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
@@ -218,16 +247,7 @@ function poseAt(clip: AnimClip, frame: number): Pose {
 }
 
 /** How far one leg's drawings (thigh, shin, boot) reach under the floor in `pose`. */
-function legUnder(pose: Pose, side: 'B' | 'F'): number {
-  const art: FighterArt = {
-    rig: { ...rig, slots: LEG_SLOTS[side] },
-    clips: { c: { length: 0, keys: [key(0, pose)] } },
-    palettes: { default: {} },
-    height: 0,
-    icon: '',
-  };
-  return poseBounds(art, samplePose(art, 'c', 0, 0))[3];
-}
+const legUnder = (pose: Pose, side: 'B' | 'F'): number => lowestOf(worldOf(pose), AT_REST, LEG_SLOTS[side]);
 
 /**
  * `pose` with one leg lifted to clear the floor by `clear`: its ankle raised (only) as far as the leg's lowest point
@@ -298,12 +318,10 @@ export function passes(clip: AnimClip, at: [number, 'B' | 'F', number?][]): Anim
  */
 export function onFloor(clip: AnimClip, settle = true): AnimClip {
   if (!settle && !clip.loop) clip = autoPasses(clip);
-  const body = rig.slots.filter((s) => !FX_SLOTS.has(s.name));
   const art: FighterArt = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
-  const measure: FighterArt = { ...art, rig: { ...rig, slots: body } };
   const keys = Array.from({ length: clip.length + 1 }, (_, frame) => {
     const sampled = samplePose(art, 'clip', frame, frame);
-    const low = poseBounds(measure, sampled)[3];
+    const low = lowestOf(sampled.world, sampled.symbols, BODY_SLOTS);
     const bottom = settle ? low : Math.max(0, low);
     const pose: Pose = Object.fromEntries(
       rig.bones.map(({ name, x, y, rot = 0, sx = 1, sy = 1 }) => {
@@ -471,9 +489,9 @@ function above(over: string, slots: string[]): Record<string, number> {
 
 export const BACK_ARM_IN_FRONT = above('foreF', ['armBLine', 'foreBLine', 'armB', 'foreB']);
 export const FRONT_ARM_BEHIND = above('fxBack', ['armFLine', 'foreFLine', 'armF', 'foreF']);
-export const HEAD_IN_FRONT = above('foreF', ['', '', '', '', 'head', 'face']);
+export const HEAD_IN_FRONT = above('foreF', ['', '', '', '', 'head', 'face', 'hairLine', 'curlLine', 'hair', 'curl', 'brow']);
 /** The far arm drawn over his head and torso but under the near arm, for guards held across the face. */
-export const BACK_ARM_OVER_HEAD = above('face', ['armBLine', 'foreBLine', 'armB', 'foreB']);
+export const BACK_ARM_OVER_HEAD = above('brow', ['armBLine', 'foreBLine', 'armB', 'foreB']);
 /** The far leg drawn over the torso but under the head and near arm (the knee). */
 export const BACK_LEG_IN_FRONT = above('torso', ['thighBLine', 'shinBLine', 'thighB', 'shinB', 'footB']);
 /** The near leg drawn over the torso, for kicks and knees raised across it. */
