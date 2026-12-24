@@ -35,6 +35,22 @@ function toFill(paint: Paint, palette: Palette): string | FillGradient {
       });
 }
 
+/**
+ * How closely Pixi follows a curve in rig art: it may stray 1 - CURVE_SMOOTHNESS units from it. Pixi's own default
+ * (0.5) is meant for drawings measured in pixels. A fighter is 11 to 15 units tall, so half a unit shows as corners.
+ */
+const CURVE_SMOOTHNESS = 0.98;
+
+/** Path data as a Pixi path whose curves are flattened finely enough for rig units. */
+export function rigPath(d: string): GraphicsPath {
+  const path = new GraphicsPath(d);
+  for (const { action, data } of path.instructions) {
+    if (action === 'bezierCurveTo') data[6] = CURVE_SMOOTHNESS;
+    else if (action === 'quadraticCurveTo') data[4] = CURVE_SMOOTHNESS;
+  }
+  return path;
+}
+
 /** The shared GraphicsContext drawing `name` (a path symbol) in `palette`. */
 export function symbolContext(
   symbols: Record<string, ArtSymbol>,
@@ -54,16 +70,16 @@ export function symbolContext(
     if (shape.fill !== undefined) {
       const fill = toFill(shape.fill, palette);
       for (const [outer = '', ...holes] of evenOdd(shape.d)) {
-        ctx.beginPath().path(new GraphicsPath(outer)).fill(fill);
+        ctx.beginPath().path(rigPath(outer)).fill(fill);
         if (holes.length)
           ctx
             .beginPath()
-            .path(new GraphicsPath(holes.join('')))
+            .path(rigPath(holes.join('')))
             .cut();
       }
     }
     if (shape.stroke)
-      ctx.path(new GraphicsPath(shape.d)).stroke({
+      ctx.path(rigPath(shape.d)).stroke({
         width: shape.stroke.width,
         color: resolveColor(shape.stroke.color, palette),
         cap: 'round',
