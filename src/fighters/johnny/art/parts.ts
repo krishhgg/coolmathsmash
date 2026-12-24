@@ -40,18 +40,22 @@ export const litName = (symbol: string, turn: Turn): string => (turn ? `${symbol
 /** Symbols that have a drawing for every quarter turn (`litName`). */
 export const LIT = new Set([...Object.keys(LIMBS), 'boot', 'bootFar']);
 
+type Drawing = [symbol: string, shapes: PathShape[]];
+
 export const limbs: Record<string, PathShape[]> = Object.fromEntries([
-  ...Object.entries(LIMBS).flatMap(([name, part]) => [
+  ...Object.entries(LIMBS).flatMap(([name, part]): Drawing[] => [
     [`${name}Line`, part.line],
-    ...TURNS.map((turn) => [litName(name, turn), part.fill(turn)]),
+    ...TURNS.map((turn): Drawing => [litName(name, turn), part.fill(turn)]),
   ]),
-  ...TURNS.flatMap((turn) => [
+  ...TURNS.flatMap((turn): Drawing[] => [
     [litName('boot', turn), boot(NEAR, turn)],
     [litName('bootFar', turn), boot(FAR, turn)],
   ]),
   // The gun and the magnet are held out ahead, so their arm is only drawn lit for that.
-  ...Object.entries({ gun: held(gunShapes()), magnet: held(magnetShapes()) }).flatMap(([name, part]) => [
-    [`${name}Line`, part.line],
-    [name, part.fill(270)],
-  ]),
+  ...Object.entries({ gun: held(gunShapes()), magnet: held(magnetShapes()) }).flatMap(
+    ([name, part]): Drawing[] => [
+      [`${name}Line`, part.line],
+      [name, part.fill(270)],
+    ],
+  ),
 ]);
