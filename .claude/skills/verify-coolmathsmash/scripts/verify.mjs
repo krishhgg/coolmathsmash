@@ -1333,6 +1333,14 @@ async function runPauseOptionsControls(page, baseUrl, outDir, quality) {
     ((await page.locator('.opt-row[data-option="master"]').textContent()) ?? '').includes('80%'),
     'Reset all settings did not restore Master volume to 80%',
   );
+  assert(
+    ((await page.locator('.opt-row[data-option="tapJump"]').textContent()) ?? '').includes('On'),
+    'Reset all settings did not restore Tap jump to On',
+  );
+  const resetTap = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('coolmathsmash.settings.v1') ?? '{}').tapJump,
+  );
+  assert(resetTap === true, `Expected tapJump=true in localStorage after Reset, got ${resetTap}`);
   await pressMenuKey(page, 'Escape');
   await page.locator('.main-menu').waitFor({ state: 'visible', timeout: 10_000 });
   steps.push({ step: 'options-and-reset', ok: true, shot: s1 });
