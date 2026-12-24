@@ -7,6 +7,9 @@ import { ellipse } from '../../fireboy/art/parts';
  * like a wave. Drawn round the head centre with the chin 3.41 below it, facing right. Her ponytail is in hair.ts.
  */
 
+/** The head's long curves take twice Fireboy's samples, so they stay round on the large portraits. */
+const round = (d: string) => smooth(d, 16);
+
 type View = 'front' | 'side' | 'up' | 'down';
 type Pt = readonly [number, number];
 
@@ -33,12 +36,14 @@ function head(view: View): PathShape[] {
   const nape = side
     ? `C${p(-2.35, -4.65)} ${p(-3.5, -2.85)} ${p(-3.5, -0.45)}`
     : `C${p(-1.55, -4.7)} ${p(-3.45, -3.1)} ${p(-3.5, -0.35)}`;
-  const outline = [
-    `M${p(0, 3.41)} C${p(1.95, 3.41)} ${p(3.5, 1.95)} ${p(3.5, -0.2)}`,
-    ...crown,
-    nape,
-    `C${p(-3.5, 1.9)} ${p(-2.05, 3.41)} ${p(0, 3.41)}Z`,
-  ].join('');
+  const outline = round(
+    [
+      `M${p(0, 3.41)} C${p(1.95, 3.41)} ${p(3.5, 1.95)} ${p(3.5, -0.2)}`,
+      ...crown,
+      nape,
+      `C${p(-3.5, 1.9)} ${p(-2.05, 3.41)} ${p(0, 3.41)}Z`,
+    ].join(''),
+  );
   /** The hair's lower edge, from the forehead back to the temple (or the nape in profile). */
   const edge = side
     ? [
@@ -67,7 +72,7 @@ function head(view: View): PathShape[] {
       ),
       fill: 'waterLo',
     },
-    { d: smooth(hair.join('') + back), fill: 'hair' },
+    { d: round(hair.join('') + back), fill: 'hair' },
     // Light running over the crown, and a glint where the drop is wettest.
     {
       d: smooth(
@@ -78,7 +83,7 @@ function head(view: View): PathShape[] {
       fill: 'hairHi',
     },
     line(`M${brow}` + edge.join(''), 0.2),
-    { d: smooth(outline), stroke: { color: 'line', width: 0.24 } },
+    { d: outline, stroke: { color: 'line', width: 0.24 } },
     // The hair tie: a bead of foam at the tip of the drop.
     ink(ellipse(tx, ty, 0.78, 0.52), 'foam', 0.2),
   ];

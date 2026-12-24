@@ -3,8 +3,8 @@ import type { PathShape } from '../../../render/rig/types';
 import { ellipse } from './parts';
 
 // Pixi flattens curves before zooming the rig. Sample them here so small eyes and smiles stay round.
-export function smooth(d: string): string {
-  const paths = flattenPath(d).map(
+export function smooth(d: string, steps = 8): string {
+  const paths = flattenPath(d, steps).map(
     (points) => 'M' + points.map((v) => Math.round(v * 1000) / 1000).join(' '),
   );
   return paths.join('') + (d.endsWith('Z') ? 'Z' : '');

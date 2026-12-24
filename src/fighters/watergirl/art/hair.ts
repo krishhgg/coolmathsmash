@@ -11,7 +11,7 @@ type Sample = { x: number; y: number; nx: number; ny: number; w: number; u: numb
 
 /** Drawings in one wave down the ponytail. */
 export const WAVES = 8;
-const SAMPLES = 22;
+const SAMPLES = 36;
 
 const r = (v: number) => String(Math.round(v * 100) / 100);
 const mixed = (a: number, b: number, c: number, d: number, t: number) =>
@@ -61,6 +61,8 @@ interface Tail {
   long: readonly Knot[];
   short: readonly Knot[];
   sway: number;
+  /** Which way drops fly off the tip. */
+  drip: readonly [number, number];
 }
 
 const TAILS: Record<string, Tail> = {
@@ -75,13 +77,14 @@ const TAILS: Record<string, Tail> = {
       [-4.35, -0.35, 0],
     ],
     short: [
-      [-0.8, -5.2, 0.5],
-      [-2, -5.75, 0.9],
-      [-2.9, -4.7, 0.95],
-      [-3.35, -3.2, 0.7],
-      [-4.5, -2.3, 0],
+      [-0.5, -4.8, 0.4],
+      [-1.9, -5.2, 0.7],
+      [-2.7, -4.3, 0.8],
+      [-3.1, -3.1, 0.6],
+      [-3.4, -1.7, 0],
     ],
-    sway: 0.3,
+    sway: 0.4,
+    drip: [0.1, 1],
   },
   hairSide: {
     long: [
@@ -94,13 +97,14 @@ const TAILS: Record<string, Tail> = {
       [-8.1, -1.9, 0],
     ],
     short: [
-      [-1.5, -5, 0.5],
-      [-3, -5.2, 0.9],
+      [-1.2, -4.7, 0.4],
+      [-3, -5, 0.85],
       [-4.2, -4.1, 0.95],
       [-4.8, -2.8, 0.65],
       [-5.9, -1.7, 0],
     ],
     sway: 0.45,
+    drip: [-0.6, 0.8],
   },
   /** Blown up and back as she falls. */
   hairFloat: {
@@ -120,6 +124,7 @@ const TAILS: Record<string, Tail> = {
       [-6, -6.3, 0],
     ],
     sway: 0.42,
+    drip: [-0.8, -0.5],
   },
   hairDown: {
     long: [
@@ -138,20 +143,21 @@ const TAILS: Record<string, Tail> = {
       [2.5, -9.2, 0],
     ],
     sway: 0.16,
+    drip: [0.4, -0.9],
   },
 };
 
 /** The ponytail's bone, in head space: the hair tie. */
 export const TIE = { x: -1.2, y: -5.2 };
 
-function tail({ long, short, sway }: Tail, phase: number): PathShape[] {
+function tail({ long, short, sway, drip }: Tail, phase: number): PathShape[] {
   const front = spine(long, phase, sway);
   const back = spine(short, phase + 0.35, sway * 0.8);
   const end = front[front.length - 1]!;
-  const fall = phase * 0.9;
+  const out = 0.55 + phase;
   return [
     { d: band(back, -1, 1), fill: 'hairLo', stroke: { color: 'line', width: 0.24 } },
-    drop(end.x + 0.25, end.y + 0.55 + fall, 0.34 * (1 - 0.35 * phase)),
+    drop(end.x + drip[0] * out, end.y + drip[1] * out, 0.34 * (1 - 0.35 * phase)),
     { d: band(front, -1, 1), fill: 'hair', stroke: { color: 'line', width: 0.24 } },
     { d: band(front, -0.92, -0.35, 0.12, 0.86), fill: 'hairLo' },
     { d: band(front, 0.18, 0.66, 0.14, 0.9), fill: 'hairHi' },
