@@ -3,6 +3,7 @@ import { symbolsToSvg } from '../../../render/rig/svg';
 import type { FighterArt, Palette, PathShape } from '../../../render/rig/types';
 import { LASER, MUZZLE } from '../entities';
 import { clips } from './clips';
+import { costumeSwaps } from './emblems';
 import { finish } from './finish';
 import { CURL_AT, HAIR_AT, faces, head } from './head';
 import { LEDGE_GRIP } from './ledge';
@@ -39,6 +40,7 @@ export const art: FighterArt = {
   rig,
   clips: finish(clips),
   palettes,
+  costumeSwaps,
   ledgeGrip: LEDGE_GRIP,
   icon: icon(palettes.default),
   costumeIcons: Object.fromEntries(Object.entries(palettes).map(([name, palette]) => [name, icon(palette)])),
