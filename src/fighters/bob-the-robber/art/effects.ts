@@ -270,9 +270,9 @@ const shadowVeil = (k: number): PathShape[] => {
     [-5.5 + j(0, 0.25, -0.2), -2.2],
     [-6.3, -4.4 + j(0, -0.3, 0.2)],
     [-5.5 + j(0.2, 0, -0.2), -6.6],
-    [-6.7, -9.0 + j(0, 0.3, -0.3)],
-    [-5.7, -11.6],
-    [-4.4 + j(0, 0.3, -0.2), -12.4],
+    [-7.3, -9.0 + j(0, 0.3, -0.3)],
+    [-7.0, -11.6],
+    [-5.6 + j(0, 0.3, -0.2), -13.2],
     [-3.0, -14.1 + j(0, 0.3, -0.3)],
     [-1.4, -13.4],
     [0.6 + j(0, -0.3, 0.2), -14.0],
@@ -301,8 +301,8 @@ const shadowVeil = (k: number): PathShape[] => {
         ],
       ),
     ),
-    fill(band(d, { towards: -140, width: 0.55, spread: 120, samples: 72 }), sheer('shadowHi', 0.9)),
-    fill(band(d, { towards: 32, width: 0.26, spread: 70, samples: 72 }), sheer('smearEdge', 0.5)),
+    fill(band(d, { towards: -140, width: 0.55, spread: 120, samples: 48 }), sheer('shadowHi', 0.9)),
+    fill(band(d, { towards: 32, width: 0.26, spread: 70, samples: 48 }), sheer('smearEdge', 0.5)),
     curl([
       [-3.7, -2.2 + j(0, 0.4, -0.4)],
       [-2.2, -3.3],
@@ -329,33 +329,32 @@ const shadowVeil = (k: number): PathShape[] => {
   ];
 };
 
-/** A billow of smoke about (x, y), `r` across: rounds piled on each other, each with its lit edge. */
+/** A billow of smoke about (x, y), `r` across: rounds piled into one lump, lit as a lump from the upper left. */
 const puff = (x: number, y: number, r: number, turn: number): PathShape[] => {
   const rounds = [0, 1, 2, 3, 4].map((i): [number, number, number] => {
-    const [px, py] = polar(turn + i * 72, r * 0.52);
-    return [x + px, y + py, r * [0.62, 0.5, 0.58, 0.46, 0.54][i]!];
+    const [px, py] = polar(turn + i * 72, r * 0.5);
+    return [x + px, y + py, r * [0.64, 0.52, 0.6, 0.5, 0.56][i]!];
   });
-  rounds.push([x, y, r * 0.66]);
+  const lump = (grow: number, shift: number, color: string) =>
+    rounds.map(([cx, cy, k]) => fill(ellipse(cx - shift, cy - shift, k + grow, k + grow), color));
+  // The two rounds nearest the light catch it on their edge.
+  const lit = [...rounds].sort((a, b) => a[0] + a[1] - (b[0] + b[1])).slice(0, 2);
   return [
-    ...rounds.map(([cx, cy, k]) => fill(ellipse(cx, cy, k + 0.2, k + 0.2), 'shadowLo')),
-    ...rounds.map(([cx, cy, k]) => fill(ellipse(cx, cy, k, k), 'shadowMid')),
-    ...rounds.map(([cx, cy, k]) =>
-      fill(band(ellipse(cx, cy, k, k), { towards: 52, width: k * 0.8, spread: 100, samples: 24 }), 'shadow'),
-    ),
-    ...rounds
-      .slice(0, 5)
-      .map(([cx, cy, k]) =>
-        fill(
-          band(ellipse(cx, cy, k, k), {
-            towards: -128,
-            width: k * 0.34,
-            spread: 80,
-            inset: k * 0.1,
-            samples: 24,
-          }),
-          'shadowHi',
-        ),
+    ...lump(0.2, 0, 'shadowLo'),
+    ...lump(0, 0, 'shadow'),
+    ...lump(-r * 0.12, r * 0.13, 'shadowMid'),
+    ...lit.map(([cx, cy, k]) =>
+      fill(
+        band(ellipse(cx, cy, k, k), {
+          towards: -128,
+          width: k * 0.36,
+          spread: 75,
+          inset: k * 0.12,
+          samples: 16,
+        }),
+        'shadowHi',
       ),
+    ),
   ];
 };
 

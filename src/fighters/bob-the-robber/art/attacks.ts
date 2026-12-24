@@ -95,7 +95,7 @@ const LOW = feet(
   false,
   [35, 0],
 );
-export const BATON_READY = swing(STANCE, [2.6, -5.8], -60);
+export const BATON_READY = swing(STANCE, [3.3, -5.1], -58);
 
 /**
  * STANCE turned or shifted by `lean`, with the feet planted again. Mixing a body turn into a stance after its feet
@@ -163,7 +163,7 @@ export const strikeKey = (
 
 // Jab: poke, second poke, overhead bonk ----------------------------------------------------------------------
 
-const JAB_BACK = swing(STANCE, [1.8, -5.4], -16);
+const JAB_BACK = swing(STANCE, [2.3, -5.0], -16);
 const JAB_POKE = swing(stanceWith({ body: { rot: 4, x: 0.6 } }), [4.9, -6.3], -10);
 /** A short pull back under the first poke, elbow dropped, for the second poke to come up from. */
 const JAB2_WIND = swing(STANCE, [3.2, -5.2], 20, -1);
@@ -212,14 +212,29 @@ const SLIDE = feet(
 const slideWith = (lean: Pose) =>
   feet(mix(SLIDE, lean), floor(-2.8, -0.95), floor(2.8, -0.11), false, [40, -15]);
 const DASH_WIND = aim(hands(SLIDE, [-2.6, -7.4], [2.4, -5.4]), 'sackH', 130);
-const DASH_HIT = aim(reachB(hands(SLIDE, [5.9, -5.6], [2.6, -4.4]), [5.9, -5.6]), 'sackH', -84);
-const DASH_LATE = aim(reachB(hands(SLIDE, [5.7, -5.2], [2.6, -4.4]), [5.7, -5.2]), 'sackH', -66);
+/** SLIDE with his back shoulder thrown forward, the whole body behind the sack. */
+const HEAVE = mix(SLIDE, { armB: { x: 2.3, y: 0.3 } });
+const DASH_HIT = aim(
+  hands(hands(reachB(HEAVE, [5.9, -5.6]), [5.9, -5.6], null, -1), null, [2.6, -4.4]),
+  'sackH',
+  -84,
+);
+const DASH_LATE = aim(
+  hands(hands(reachB(HEAVE, [5.7, -5.2]), [5.7, -5.2], null, -1), null, [2.6, -4.4]),
+  'sackH',
+  -66,
+);
 /** Standing out of the slide, back foot still back, for the swing over his head. */
 const RISEN = feet(STANCE, floor(-2.4), floor(1.8));
 /** The arm flung forward and up, sack and all, clear of his face on its way over. */
-const DASH_UP = aim(reachB(hands(RISEN, [6.4, -9.0], null), [6.4, -9.0]), 'sackH', -100);
+const RAISED = mix(RISEN, { armB: { x: 2.0 } });
+const DASH_UP = aim(hands(reachB(RAISED, [6.4, -9.0]), [6.4, -9.0], null, -1), 'sackH', -100);
 /** The sack held up over his hat. */
-const DASH_OVER = aim(reachB(hands(RISEN, [0.4, -13.6], null), [0.4, -13.6]), 'sackH', -140);
+const DASH_OVER = aim(
+  reachB(hands(mix(RISEN, { armB: { x: 0 } }), [0.4, -13.6], null), [0.4, -13.6]),
+  'sackH',
+  -140,
+);
 /**
  * The sack come down over his head and hanging behind it from his raised back hand, clear of his head and body, so
  * it can go behind his back without jumping.
@@ -246,7 +261,10 @@ const FSMASH_WIND = hands(
 const FSMASH_TOP = aim(swing(stanceWith({ body: { rot: 2 } }), [1.6, -10.6], -90), 'armB', -80);
 const FSMASH_HIT = reachF(swing(lungeWith({ body: { rot: 8, x: 1.6 } }, -1.6), [6.2, -6.9], -8), [6.2, -6.9]);
 /** The stroke carries on down until the tip nearly touches the floor in front of him. */
-const FSMASH_FOLLOW = swing(lungeWith({ body: { rot: 20, x: 1.4 } }, -2.2), [4.2, -5.8], 45);
+const FSMASH_FOLLOW = reachF(
+  swing(lungeWith({ body: { rot: 16, x: 1.4 } }, -2.2), [6.0, -5.0], 34),
+  [6.0, -5.0],
+);
 
 /** Crouched for the spin, the baton forward and low with its tip clear of the floor. */
 const USMASH_LOW = swing(crouchWith({ body: { rot: 4 } }), [2.6, -3.6], 20);
@@ -467,7 +485,7 @@ export const attacks: Record<string, AnimClip> = {
     keys: spun(
       continuous(
         [
-          key(0, BATON_READY, { ease: 'out', z: FRONT_ARM_OVER_HEAD }),
+          key(0, BATON_READY, { ease: 'linear', z: FRONT_ARM_OVER_HEAD }),
           key(4, mix(UTILT_UP(-120), TWIRL(5.6)), {
             ease: 'linear',
             swaps: { ...SHOUT, ...BATON, fxBack: 'twirl' },
@@ -966,7 +984,7 @@ export const attacks: Record<string, AnimClip> = {
             key(24, RUSH_UP, { ease: 'in' }),
             strikeKey(25, trail(JAB3_BONK), { ...SHOUT, ...BATON, smear: 'smear90' }),
             key(27, trail(JAB3_BONK), { ease: 'out' }),
-            key(34, swing(lungeWith({ body: { rot: 20, x: 0.9 } }, -2.6), [3.6, -7.0], 45), {
+            key(34, swing(lungeWith({ body: { rot: 20, x: 0.9 } }, -2.6), [5.2, -5.2], 34), {
               ease: 'inOut',
               swaps: { ...GRIN, ...BATON },
             }),

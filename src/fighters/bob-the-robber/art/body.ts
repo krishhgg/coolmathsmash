@@ -590,7 +590,11 @@ function sleeve(
   };
 }
 
-export const upperArm = () => sleeve(UPPER_ARM, 0.66, 0.6, [[0.2, 0.68]]);
+export const upperArm = () =>
+  sleeve(UPPER_ARM, 0.66, 0.6, [
+    [-0.34, 0.02],
+    [0.38, 0.7],
+  ]);
 /** The elbow is one round of dark stripe, so the pattern runs on over the bend at any angle. */
 export const foreArm = () =>
   sleeve(
