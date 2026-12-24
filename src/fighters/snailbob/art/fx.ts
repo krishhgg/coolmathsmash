@@ -61,6 +61,13 @@ const PUFFS: readonly Lobe[][] = [
   ],
 ];
 
+/** Stage `i` of a puff, raised so its outline ends on the floor even at the size a slam throws it. */
+const puff = (i: number, rim: number): PathShape[] =>
+  billow(
+    PUFFS[i]!.map(([x, y, r]) => [x, y - 0.16, r] as const),
+    rim,
+  );
+
 /* ---------------------------------------------------------------- slime */
 
 const SLIME: Material = {
@@ -116,16 +123,16 @@ function goo(d: string, gloss: string[], shade: number, extra: PathShape[] = [])
 
 /** The slime surging out ahead, its back edge at the origin: heaving up, at its height, and breaking down. */
 const WAVE_RISE = blob([
-  [-0.2, -0.12, true],
+  [-0.2, -0.26, true],
   [1.6, -1.0],
   [3.4, -1.9],
   [4.7, -2.2],
   [5.6, -1.7],
   [5.5, -0.9],
-  [6.0, -0.12, true],
+  [6.0, -0.26, true],
 ]);
 const WAVE = blob([
-  [-0.3, -0.12, true],
+  [-0.3, -0.26, true],
   [1.4, -0.75],
   [3.3, -1.5],
   [4.9, -2.65],
@@ -136,16 +143,16 @@ const WAVE = blob([
   [6.75, -1.75],
   [6.45, -1.35],
   [6.75, -0.7],
-  [7.5, -0.12, true],
+  [7.5, -0.26, true],
 ]);
 const WAVE_FALL = blob([
-  [-0.4, -0.12, true],
+  [-0.4, -0.26, true],
   [1.6, -0.6],
   [3.8, -1.05],
   [5.8, -1.55],
   [7.4, -1.65],
   [8.4, -1.05],
-  [8.9, -0.12, true],
+  [8.9, -0.26, true],
 ]);
 const slimeRise = (): PathShape[] => [
   ...goo(WAVE_RISE, [needle([1.4, -0.75], [4.4, -1.95], 0.26)], 0.7, bubble(3.1, -0.7, 0.26)),
@@ -186,12 +193,12 @@ const slimeFall = (): PathShape[] => [
 /** The puddle it leaves, lying in perspective, and what is left as it soaks in. */
 const puddle = (w: number, h: number, extra: PathShape[]): PathShape[] => {
   const d = blob([
-    [-w, -0.16, true],
+    [-w, -0.26, true],
     [-w * 0.72, -h * 0.72],
     [-w * 0.2, -h],
     [w * 0.36, -h * 0.86],
     [w * 0.82, -h * 0.6],
-    [w * 1.05, -0.16, true],
+    [w * 1.05, -0.26, true],
   ]);
   return [...goo(d, [ellipse(-w * 0.22, -h * 0.74, w * 0.36, 0.07, -3)], h * 0.55), ...extra];
 };
@@ -267,9 +274,9 @@ function swoosh(r0: number, r1: number, tail: number, lead: number, hairs = true
 }
 
 /** The shell striking to one side, ahead of the origin, on its way down. */
-const sideSmear = () => swoosh(3.0, 6.0, -78, 55, false);
+const sideSmear = () => swoosh(2.3, 6.0, -57, 55, false);
 /** The shell's front edge scooping up. */
-const scoopSmear = () => swoosh(3.0, 6.0, 72, -58, false);
+const scoopSmear = () => swoosh(2.3, 6.0, 64, -60, false);
 /** Two blades chasing each other round the spinning shell. */
 const spinRing = () => [...swoosh(4.45, 6.2, 168, 335, false), ...swoosh(4.45, 6.2, -12, 155, false)];
 /** The stalks whipping over from back to front. */
@@ -308,7 +315,7 @@ function dart(len: number, w: number): PathShape[] {
   ];
 }
 /** Behind a fist. */
-const punchSmear = () => dart(6.6, 0.95);
+const punchSmear = () => dart(8.2, 1.15);
 
 /** Wind: white needles over a cool edge, so they show against a bright sky and a dark one. */
 const wind = (needles: readonly [Pt, Pt, number][]): PathShape[] => [
@@ -327,7 +334,7 @@ const speedLines = () =>
   ]);
 /** The shell shoved forward along the floor: a low broad dart and the wind over it. */
 const shoveSmear = (): PathShape[] => [
-  ...dart(9.5, 2.3).map((s) => ({ ...s })),
+  ...dart(9.5, 2.3),
   ...wind([
     [[-8.6, -3.3], [-0.6, -3.2], 0.3],
     [[-6.4, 2.75], [-0.4, 2.6], 0.24],
@@ -394,10 +401,10 @@ const signal = (count: number): PathShape[] =>
   });
 
 export const fxSymbols: Record<string, () => ArtSymbol> = {
-  dust: () => billow(PUFFS[0]!),
-  dust2: () => billow(PUFFS[1]!),
-  dust3: () => billow(PUFFS[2]!, 0.22),
-  dust4: () => billow(PUFFS[3]!, 0.16),
+  dust: () => puff(0, 0.26),
+  dust2: () => puff(1, 0.26),
+  dust3: () => puff(2, 0.22),
+  dust4: () => puff(3, 0.16),
   slimeRise,
   slimeWave,
   slimeFall,

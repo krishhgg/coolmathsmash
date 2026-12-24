@@ -78,16 +78,14 @@ export const star = (radii: readonly number[], points: number, inner: number, tu
 
 /**
  * A blade of a crescent swept from `tail` to `lead` (degrees, y down) round the origin. It keeps to the radius `r1`,
- * starts as a point, swells to reach in to `r0` near the lead and closes there in a short point.
+ * starts as a point, swells until it reaches in to `r0` at `widest` of the way round, and closes in a point at the lead.
  */
-export function blade(r0: number, r1: number, tail: number, lead: number, swell = 0.7): string {
+export function blade(r0: number, r1: number, tail: number, lead: number, widest = 0.7): string {
   const steps = 10;
+  const peak = Math.log(0.5) / Math.log(widest);
   const at = (i: number, inner: boolean): BlobPt => {
     const t = i / steps;
-    const full =
-      t < swell
-        ? Math.sin(((t / swell) * Math.PI) / 2) ** 1.4
-        : Math.cos((((t - swell) / (1 - swell)) * Math.PI) / 2) ** 1.15;
+    const full = Math.sin(Math.PI * t ** peak);
     const [x, y] = polar(inner ? r1 - (r1 - r0) * full : r1, tail + (lead - tail) * t);
     return i === 0 || i === steps ? [x, y, true] : [x, y];
   };

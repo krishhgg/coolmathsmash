@@ -92,6 +92,11 @@ const COME_ROUND: Pose = mix(
 const JAB = hands(mix(LEAN, { foot: { sx: 1.06, x: 0.3 } }), [4.4, -3.4], [8.3, -5.9]);
 const JAB2 = hands(mix(LEAN, { neck: { rot: 30 }, foot: { sx: 1.08, x: 0.4 } }), [8.6, -5.6], [5.3, -2.6]);
 const POW = (x: number, y: number, s = 1): Pose => ({ fx1: at(x, y, 12, s) });
+/** A punch's smear, streaming back from the fist at (x, y) along the arm's line of travel. */
+const WAKE = (x: number, y: number, deg: number, s = 1): Pose => ({ fx3: at(x, y, deg, s) });
+/** Clears the punch's smear the frame after it lands, his fists still out. */
+const wakeGone = (frame: number, pow = true) =>
+  key(frame, undefined, { swaps: { ...FIERCE, ...FIST_F, ...FIST_B, ...(pow ? { fx1: 'pow' } : {}) } });
 
 const jab: AnimClip = {
   length: 19,
@@ -103,7 +108,14 @@ const jab: AnimClip = {
       ease: 'in',
       swaps: { ...DETERMINED, ...FIST_F, ...FIST_B },
     }),
-    ...strike(3, 5, mix(JAB, POW(9.1, -6.0, 1.05)), { ...FIERCE, ...FIST_F, ...FIST_B, fx1: 'pow' }, 'out'),
+    ...strike(
+      3,
+      5,
+      mix(JAB, POW(9.1, -6.0, 1.05), WAKE(8.6, -5.9, -20)),
+      { ...FIERCE, ...FIST_F, ...FIST_B, fx1: 'pow', smearBack: 'punchSmear' },
+      'out',
+    ),
+    wakeGone(6),
     key(8, mix(JAB, POW(9.3, -6.1, 0.3)), { ease: 'inOut' }),
     key(9, undefined, { swaps: { ...DETERMINED, ...FIST_F, ...FIST_B } }),
     key(13, hands(READY, [3.8, -3.2], [4.8, -3.2]), { ease: 'inOut' }),
@@ -121,16 +133,23 @@ const jab2: AnimClip = {
       ease: 'in',
       swaps: { ...DETERMINED, ...FIST_F, ...FIST_B },
     }),
-    ...strike(2, 4, mix(JAB2, POW(9.3, -5.9, 1.05)), { ...FIERCE, ...FIST_F, ...FIST_B, fx1: 'pow' }, 'out'),
+    ...strike(
+      2,
+      4,
+      mix(JAB2, POW(9.3, -5.9, 1.05), WAKE(8.8, -5.7, -14)),
+      { ...FIERCE, ...FIST_F, ...FIST_B, fx1: 'pow', smearBack: 'punchSmear' },
+      'out',
+    ),
+    wakeGone(5),
     key(8, mix(JAB2, POW(9.5, -6.0, 0.3)), { ease: 'inOut', swaps: { ...DETERMINED, ...FIST_F, ...FIST_B } }),
     done(15),
     key(20, STAND),
   ],
 };
 
+/** The wake behind the whirl (jab 3, ftilt, fthrow), low along the floor and behind him. */
+const TRAIL: Pose = { fx3: at(2.6, -3.6) };
 /** Third hit: the shell shove (he spins to put his shell forward). */
-/** Speed lines along the floor behind the whirl (jab 3, ftilt, fthrow), their lowest line just above it. */
-const TRAIL: Pose = { fx2: at(0, -1.0) };
 const SHOVE = mix(
   TRAIL,
   { body: { sx: -1, x: 4.6 }, shell: { sx: 1.12, sy: 0.96, rot: -6 } },
@@ -144,7 +163,7 @@ const jab3: AnimClip = {
   keys: [
     key(0, READY, { ease: 'out' }),
     key(3, WIND_UP, { ease: 'step' }),
-    ...strike(4, 7, SHOVE, { ...FIERCE, fx2: 'speedLines' }, 'out'),
+    ...strike(4, 7, SHOVE, { ...FIERCE, smearBack: 'shoveSmear' }, 'out'),
     key(14, mix(SHOVE, { body: { sx: -1, x: 3.2 } }), { ease: 'inOut', swaps: DETERMINED }),
     key(19, mix(SHOVE, { body: { sx: -0.96, x: 2.6, sy: 0.95 } }), { ease: 'step' }),
     key(20, COME_ROUND, { ease: 'out' }),
@@ -170,9 +189,9 @@ const ftilt: AnimClip = {
     key(5, WIND_UP, { ease: 'step' }),
     key(6, mix(BUMP, { body: { sx: -1.04, x: 3.2, sy: 0.96 } }), {
       ease: 'out',
-      swaps: { ...FIERCE, fx2: 'speedLines' },
+      swaps: { ...FIERCE, smearBack: 'shoveSmear' },
     }),
-    ...strike(7, 10, BUMP, { ...FIERCE, fx2: 'speedLines' }, 'out'),
+    ...strike(7, 10, BUMP, { ...FIERCE, smearBack: 'shoveSmear' }, 'out'),
     key(16, mix(BUMP, { body: { sx: -1, x: 3.6 } }), { ease: 'inOut', swaps: DETERMINED }),
     key(22, mix(BUMP, { body: { sx: -0.96, x: 2.4, sy: 0.95 } }), { ease: 'step' }),
     key(23, COME_ROUND, { ease: 'out' }),
@@ -221,15 +240,18 @@ const dtilt: AnimClip = {
     key(4, mix(CROUCH, { foot: { sx: 0.95, x: -0.3 } }), { ease: 'in' }),
     key(5, mix(SLITHER, { fx3: at(4.6, 0, 0, [0.5, 0.6]) }), {
       ease: 'out',
-      swaps: { ...FIERCE, fx3: 'slimeWave' },
+      swaps: { ...FIERCE, fx3: 'slimeRise' },
     }),
-    ...strike(6, 9, mix(SLITHER, { fx3: at(4.4, 0, 0, [1.05, 1.0]) })),
-    key(13, mix(SLITHER, { fx3: at(6.5, 0, 0, [0.9, 0.5]) }), {
+    ...strike(6, 9, mix(SLITHER, { fx3: at(4.4, 0, 0, [1.05, 1.0]) }), { ...FIERCE, fx3: 'slimeWave' }),
+    key(10, undefined, { swaps: { ...FIERCE, fx3: 'slimeFall' } }),
+    key(13, mix(SLITHER, { fx3: at(5.4, 0, 0, [0.95, 0.7]) }), { ease: 'inOut', swaps: DETERMINED }),
+    // The wave is drawn from its back edge and the puddle from its middle, so the puddle starts under the wave's.
+    key(13, mix(SLITHER, { fx3: at(9.2, 0, 0, 1.0) }), {
       ease: 'inOut',
       swaps: { ...DETERMINED, fx3: 'slimePuddle' },
     }),
-    key(16, undefined, { swaps: { ...DETERMINED, fx3: 'slimePuddle' } }),
-    key(20, mix(CROUCH, { fx3: at(7.5, 0, 0, [0.6, 0.6]) }), { ease: 'inOut' }),
+    key(17, undefined, { swaps: { ...DETERMINED, fx3: 'slimeDry' } }),
+    key(20, mix(CROUCH, { fx3: at(9.4, 0, 0, [0.85, 0.7]) }), { ease: 'inOut' }),
     done(22),
     key(24, STAND),
   ],
@@ -238,7 +260,11 @@ const dtilt: AnimClip = {
 /* ---------------------------------------------------------------- dash attack and smashes */
 
 const slide = (x: number, deg: number, dust = 0.7): Pose =>
-  mix(SHELL_DOWN, { shell: { x: 1.0 + x, rot: deg }, fx4: at(x - 5.4, 0, 0, dust) });
+  mix(SHELL_DOWN, {
+    shell: { x: 1.0 + x, rot: deg },
+    fx4: at(x - 5.4, 0, 0, dust),
+    fx3: at(x - 2.2, -4.6, 0, [1.1, 1]),
+  });
 const dashAttack: AnimClip = {
   length: 43,
   active: [
@@ -253,7 +279,10 @@ const dashAttack: AnimClip = {
       mix(CROUCH, { foot: { sx: 1.1, x: 0.8 }, neck: { rot: 30, sy: 0.6 } }, stalks(-30, 20, -20, 20, 0.5)),
       { ease: 'linear' },
     ),
-    key(7, slide(4.2, 10, 0.5), { ease: 'linear', swaps: { ...SPINNING, fxBack: 'dust' } }),
+    key(7, slide(4.2, 10, 0.5), {
+      ease: 'linear',
+      swaps: { ...SPINNING, fxBack: 'dust', smearBack: 'speedLines' },
+    }),
     key(12, slide(5.2, 30, 0.8), { ease: 'linear' }),
     key(24, slide(5.4, 70, 0.6), { ease: 'out' }),
     key(30, slide(5.0, 80, 0.3), { ease: 'inOut', swaps: { ...IN_SHELL, fxBack: 'dust' } }),
@@ -365,6 +394,7 @@ const usmash: AnimClip = {
     }),
     key(10, mix(SHELL_DOWN, { shell: { x: 1.3, y: 2.9, sx: 1.18, sy: 0.84 } }), { ease: 'linear' }),
     ...strike(11, 15, POP, { ...IN_SHELL, fx1: 'fallLines', fx2: 'dust' }, 'out'),
+    key(16, undefined, { swaps: { ...IN_SHELL, fx2: 'dust' } }),
     key(21, mix(SHELL_DOWN, { shell: { x: 1.3, y: -2.0, rot: 8 } }), { ease: 'in', swaps: IN_SHELL }),
     key(28, mix(SHELL_DOWN, { shell: { x: 1.3, y: 0.4, sx: 1.12, sy: 0.88 } }), { ease: 'out' }),
     key(34, CROUCH, { ease: 'inOut', swaps: HAPPY }),
@@ -464,7 +494,14 @@ const fair: AnimClip = {
       ease: 'in',
       swaps: { ...DETERMINED, ...FIST_F, ...FIST_B },
     }),
-    ...strike(9, 12, mix(FAIR, POW(10.2, -6.1, 1.1)), { ...FIERCE, ...FIST_F, ...FIST_B, fx1: 'pow' }, 'out'),
+    ...strike(
+      9,
+      12,
+      mix(FAIR, POW(10.2, -6.1, 1.1), WAKE(9.6, -6.0, 8, 1.15)),
+      { ...FIERCE, ...FIST_F, ...FIST_B, fx1: 'pow', smearBack: 'punchSmear' },
+      'out',
+    ),
+    wakeGone(13),
     key(16, mix(FAIR, POW(10.4, -6.2, 0.3)), {
       ease: 'inOut',
       swaps: { ...DETERMINED, ...FIST_F, ...FIST_B },
@@ -491,7 +528,7 @@ const bair: AnimClip = {
   keys: [
     key(0, AIR, { ease: 'out' }),
     key(6, mix(AIR, { body: { rot: 8 }, shell: { x: 0.8, rot: 14 } }, look(-0.3, 0)), { ease: 'in' }),
-    ...strike(8, 11, mix(BASH, { fx1: at(-5.2, -5.6, 180, 0.9) }), { ...FIERCE, fx1: 'sideSmear' }),
+    ...strike(8, 11, mix(BASH, { fx3: at(-5.6, -6.0, 180, 1.12) }), { ...FIERCE, smearBack: 'sideSmear' }),
     key(12, BASH, { ease: 'linear', swaps: FIERCE }),
     key(16, mix(BASH, { shell: { x: -2.6, rot: -12 } }), { ease: 'out' }),
     done(18),
@@ -523,7 +560,10 @@ const uair: AnimClip = {
 };
 
 /** Shell Plunge: curls up and flips dome-down, hangs, then plunges with speed lines. */
-const POUND: Pose = mix(SHELL_DOWN, { shell: { x: 1.3, y: 1.4, rot: 180 }, fx1: at(0, -5.4) });
+const POUND: Pose = mix(SHELL_DOWN, {
+  shell: { x: 1.3, y: 1.4, rot: 180 },
+  fx1: at(0, -8.3, 0, [1.15, 1.1]),
+});
 const dair: AnimClip = {
   length: 49,
   active: [
@@ -680,7 +720,7 @@ const fthrow: AnimClip = {
     key(6, mix(HOLD, { shell: { rot: 8 } }), { ease: 'in' }),
     key(10, WIND_UP, { ease: 'step', swaps: DETERMINED }),
     key(11, mix(BUMP, { body: { sx: -1.04, x: 2.6, sy: 0.96 } }), { ease: 'out' }),
-    ...strike(13, 15, mix(BUMP, { body: { sx: -1, x: 3.4 } }), { ...FIERCE, fx2: 'speedLines' }, 'out'),
+    ...strike(13, 15, mix(BUMP, { body: { sx: -1, x: 3.4 } }), { ...FIERCE, smearBack: 'shoveSmear' }, 'out'),
     key(20, mix(BUMP, { body: { sx: -1, x: 2.6 } }), { ease: 'inOut', swaps: DETERMINED }),
     key(24, mix(BUMP, { body: { sx: -0.96, x: 1.8, sy: 0.95 } }), { ease: 'step' }),
     key(25, COME_ROUND, { ease: 'out' }),
@@ -739,9 +779,10 @@ const dthrow: AnimClip = {
     key(0, HOLD, { ease: 'out', swaps: { ...DETERMINED, ...HANDS } }),
     key(6, mix(CROUCH, stalks(-30, 20, -20, 20, 0.5), arms(HOLD)), { ease: 'in', swaps: DETERMINED }),
     key(8, ball(0, 0.5, -1.5), { ease: 'out', swaps: IN_SHELL }),
-    key(14, ball(20, 5.0, -9.5), { ease: 'in' }),
-    key(19, ball(0, 6.6, -5.0, [1.12, 0.9]), { ease: 'linear' }),
-    key(21, ball(0, 6.6, -4.6, [1.2, 0.84]), { ease: 'out' }),
+    key(14, mix(ball(20, 5.0, -9.5), { fx1: at(6.6, -12.6) }), { ease: 'in' }),
+    key(16, undefined, { swaps: { ...IN_SHELL, fx1: 'fallLines' } }),
+    key(19, mix(ball(0, 6.6, -5.0, [1.12, 0.9]), { fx1: at(6.6, -12.6) }), { ease: 'linear' }),
+    key(21, mix(ball(0, 6.6, -4.6, [1.2, 0.84]), { fx1: at(6.6, -12.6) }), { ease: 'out', swaps: IN_SHELL }),
     key(27, ball(-10, 3.0, -6.0), { ease: 'in' }),
     key(31, mix(CROUCH), { ease: 'inOut', swaps: HAPPY }),
     key(39, STAND),

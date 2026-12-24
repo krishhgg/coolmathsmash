@@ -670,7 +670,7 @@ const crate = (): PathShape[] => {
     ...stripes(-c, -c, c, -i, 2.0, 1.0),
     area(box(-c, -c, c, -c + 0.2), 'hazardHi'),
     area(box(-c, -i - 0.24, c, -i), fade([0, -i - 0.24], [0, -i], [0, 'woodLine', 0], [1, 'woodLine', 0.55])),
-    ...chip(-1.9, -c + 0.02, 1.0, 0.3),
+    ...chip(-1.9, -c + 0.1, 1.0, 0.3),
     ...chip(1.5, -i - 0.36, 0.8, 0.28),
     ...corner(-1, -1),
     ...corner(1, -1),
