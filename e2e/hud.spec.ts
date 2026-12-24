@@ -75,6 +75,24 @@ test('an icon whose gradients fade to nothing stays see-through where they do', 
   expect(empty).toBe(0);
 });
 
+test('an icon keeps every piece of a line', async ({ page }) => {
+  await page.goto('/lab.html?scene=hud&players=2');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  const alpha = await page.evaluate(() =>
+    window.__lab!.call(
+      'iconAlpha',
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M8 16L56 16M16 48L48 48" fill="none" fill-rule="evenodd" stroke="#000000" stroke-width="8"/></svg>`,
+      64,
+      [
+        [32, 16],
+        [32, 32],
+        [32, 48],
+      ],
+    ),
+  );
+  expect(alpha).toEqual([255, 0, 255]);
+});
+
 test('a faded icon is more solid where its shapes overlap', async ({ page }) => {
   await page.goto('/lab.html?scene=hud&players=2');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
