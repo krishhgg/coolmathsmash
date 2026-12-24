@@ -130,7 +130,6 @@ const SWING = {
   burst: 'burst2',
 };
 const FOLLOW = { ...DELIGHT, grabLine: 'lineWave', tip: 'tip', pawB: 'pawFist' };
-const CHEER = { ...HAPPY, grabLine: 'line', tip: 'tip', pawB: 'pawFist' };
 
 /** The activation: the hold, the lash on 29-34, and a whiff's recovery to frame 99 (FAF 100). */
 function lash(): AnimClip {
@@ -360,7 +359,7 @@ function frenzy(): AnimClip {
     ),
   );
 
-  // Lands and bounces happily while the line comes home.
+  // The claw drops home into his fur, and he bounces happily.
   const bounce: [number, Ball][] = [
     [150, { sx: 1.16, sy: 0.85, spin: last }],
     [158, { y: -1.6, sx: 0.94, sy: 1.08, spin: last }],
@@ -370,14 +369,14 @@ function frenzy(): AnimClip {
   ];
   bounce.forEach(([f, b], i) =>
     keys.push(
-      key(f, pose(b, { grab: coil(b, -100 + i * 16, 5 - i * 0.6) }), {
+      key(f, pose(b, i ? {} : { grab: coil(b, -100, 5) }), {
         ease: b.y ? 'in' : 'out',
-        swaps: i ? undefined : CHEER,
+        swaps: i ? undefined : HAPPY,
       }),
     ),
   );
   keys.push(
-    key(194, pose({ spin: last }, { grab: coil(STAND, -20, 1.5) }), { ease: 'out', swaps: { ...HAPPY } }),
+    key(194, pose({ spin: last }), { ease: 'out' }),
     key(196, undefined, { swaps: { ...HALF, mouth: 'mouthSmile' } }),
     key(204, undefined, { swaps: CALM }),
     key(FUZZ_FRENZY.cinematicFaf - 1, ball({ spin: last })),
