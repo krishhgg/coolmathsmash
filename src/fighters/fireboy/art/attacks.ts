@@ -876,8 +876,8 @@ export const attacks: Record<string, AnimClip> = {
     length: 49,
     swaps: ANGRY,
     keys: [
-      key(0, LIE, { ease: 'inOut' }),
-      key(12, mix(LIE, { body: { rot: -60, y: 1.6 } }), { ease: 'in' }),
+      key(0, LIE, { ease: 'inOut', swaps: { head: 'headDown' } }),
+      key(12, mix(LIE, { body: { rot: -60, y: 1.6 } }), { ease: 'in', swaps: {} }),
       ...strike(
         17,
         20,
