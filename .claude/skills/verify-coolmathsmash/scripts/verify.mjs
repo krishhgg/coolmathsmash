@@ -369,8 +369,8 @@ async function runDoctorChecks(port, explicitState) {
   } catch (err) {
     return { ok: false, state: null, failures: [`Unreadable state file ${sFile}: ${err.message}`] };
   }
-  if (resolve(state.cwd ?? '') !== ROOT) {
-    failures.push(`State file belongs to ${state.cwd}, not this checkout (${ROOT}).`);
+  if (!state.cwd || resolve(state.cwd) !== ROOT) {
+    failures.push(`State file belongs to ${state.cwd || '(missing cwd)'}, not this checkout (${ROOT}).`);
   }
   const owned = inspectOwnedServer(state.pid, port);
   if (!owned.ok) failures.push(`Server process check failed: ${owned.reason}.`);
@@ -903,6 +903,17 @@ async function runLocalMultiplayer(page, baseUrl, outDir, quality) {
     platesAfterJ.join(',') === 'P1,P2,CPU',
     `Direct J join should produce P1,P2,CPU, got ${platesAfterJ.join(',')}`,
   );
+  const p2PanelText = (await page.locator('.css-panel').nth(1).textContent()) ?? '';
+  assert(
+    p2PanelText.includes('Keyboard 2'),
+    `Direct J join should assign Keyboard 2 to panel 2, got "${p2PanelText}"`,
+  );
+  const handLabels = await page.locator('.css-hand > span').allTextContents();
+  assert(
+    handLabels.join(',') === 'P1,P2',
+    `Direct J join should show P1 and P2 hand cursors, got ${handLabels.join(',')}`,
+  );
+  assert(await page.locator('.css-ready').isHidden(), 'Ready banner should stay hidden after P2 joins');
   const s1 = await shot(page, outDir, 'mp-01-join-j.png');
   steps.push({ step: 'direct-j-join', ok: true, plates: platesAfterJ, shot: s1 });
 
@@ -917,6 +928,10 @@ async function runLocalMultiplayer(page, baseUrl, outDir, quality) {
 
   // Pick both fighters and launch a live 2P match to confirm independent keyboard control.
   await page.locator('[data-key="tile:fireboy"]').click();
+  assert(
+    await page.locator('.css-ready').isHidden(),
+    'Ready banner should stay hidden after P1 picks until P2 picks',
+  );
   await pressMenuKey(page, 'KeyJ');
   await page.locator('.css-ready').waitFor({ state: 'visible', timeout: 10_000 });
   const s3 = await shot(page, outDir, 'mp-03-ready-2p.png');
