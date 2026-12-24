@@ -1,8 +1,7 @@
 import { pointOf, reach, type Pose } from '../../../render/rig/author';
-import { poseBounds } from '../../../render/rig/geometry';
-import { samplePose, worldTransforms, type BoneTransform } from '../../../render/rig/sample';
-import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
-import { ANKLE, FOOT, HAND, rig } from './rig';
+import { worldTransforms, type BoneTransform } from '../../../render/rig/sample';
+import type { Key } from '../../../render/rig/types';
+import { ANKLE, BODY_Y, FOOT, HAND, rig } from './rig';
 
 /**
  * Authoring vocabulary for the Runner's clips: IK for her stubby legs and arms, pose mixing, antenna lag and the
@@ -10,6 +9,9 @@ import { ANKLE, FOOT, HAND, rig } from './rig';
  */
 
 export type Pt = readonly [number, number];
+
+/** `deg` taken by whole turns to the nearest of `near`. */
+const nearest = (deg: number, near: number) => deg - 360 * Math.round((deg - near) / 360);
 
 /** World rotation (degrees) of every bone in `pose`. */
 function worldRot(pose: Pose): Record<string, number> {
@@ -30,7 +32,7 @@ function worldRot(pose: Pose): Record<string, number> {
 }
 
 /** Turns the feet so their soles meet the world at `back` and `front` degrees (0: flat, toes forward). */
-export function soles(pose: Pose, back = 0, front = 0): Pose {
+function soles(pose: Pose, back = 0, front = 0): Pose {
   const w = worldRot(pose);
   return {
     ...pose,
@@ -40,12 +42,12 @@ export function soles(pose: Pose, back = 0, front = 0): Pose {
 }
 
 /** Plants the soles flat on rig points (the far leg on `back`, the near leg on `front`); knees bend forward. */
-export function feet(pose: Pose, back: Pt, front: Pt, bendB: 1 | -1 = 1, bendF: 1 | -1 = 1): Pose {
+function feet(pose: Pose, back: Pt, front: Pt, bendB: 1 | -1 = 1, bendF: 1 | -1 = 1): Pose {
   const p = reach(rig, pose, 'thighB', 'shinB', FOOT, [back[0], back[1] - ANKLE], bendB);
   return soles(reach(rig, p, 'thighF', 'shinF', FOOT, [front[0], front[1] - ANKLE], bendF));
 }
 
-/** Puts the hand nubs on rig points; null leaves that arm alone. Elbows bend down by default. */
+/** Puts the hands on rig points; null leaves that arm alone. Elbows bend down by default. */
 export function hands(
   pose: Pose,
   back: Pt | null,
@@ -96,6 +98,8 @@ export interface Spec {
   /** Far hand, near hand (rig points); null leaves an arm at rest. */
   arms?: [Pt | null, Pt | null];
   elbows?: [1 | -1, 1 | -1];
+  /** Where the face sits on the body: its shift and its turn, for looking up out of a lean. */
+  look?: [number, number, number];
   /** Antenna swing (back, front), degrees; positive trails them behind her. */
   ant?: [number, number];
   /** Extra bone offsets, applied before the IK (raw limb angles for airborne poses, stretches). */
@@ -109,14 +113,12 @@ export function P(s: Spec): Pose {
   );
   if (s.legs) p = feet(p, s.legs[0], s.legs[1], ...(s.knees ?? [1, 1]));
   if (s.arms) p = hands(p, s.arms[0], s.arms[1], ...(s.elbows ?? [-1, 1]));
+  if (s.look) p = mix(p, { face: { x: s.look[0], y: s.look[1], rot: s.look[2] } });
   if (s.ant) p = ants(p, s.ant[0], s.ant[1]);
   return p;
 }
 
 const PARENT = Object.fromEntries(rig.bones.map((b) => [b.name, b.parent]));
-
-/** `deg` taken by whole turns to the nearest of `near`. */
-const nearest = (deg: number, near: number) => deg - 360 * Math.round((deg - near) / 360);
 
 /**
  * Turns every part the short way from one posed key to the next (a bone a key leaves out tweens from rest). Each
@@ -169,6 +171,90 @@ export function between(a: Pose, b: Pose, t: number): Pose {
   return out;
 }
 
+/** The narrowest her body gets while she turns round: less than this and she would blink out for a frame. */
+const EDGE_ON = 0.58;
+
+const EFFECTS = new Set(['fxBack', 'smear1', 'smear2', 'fx1', 'fx2', 'fxUnder']);
+/** The effects among `swaps`, or everything but them. */
+const only = (swaps: Record<string, string | null>, effects: boolean) =>
+  Object.fromEntries(Object.entries(swaps).filter(([slot]) => EFFECTS.has(slot) === effects));
+
+/**
+ * Turning round on her feet: wherever the body's width changes sign between two posed keys, its tween would pass through
+ * nothing. These keys take it a frame at a time instead, narrowing to EDGE_ON and coming out the other side, with the
+ * next key's face from the moment she has turned. Its effects wait for the key itself.
+ */
+export function turnovers(keys: Key[]): Key[] {
+  const out: Key[] = [];
+  const posed = keys.filter((k) => k.pose);
+  for (const k of keys) {
+    out.push(k);
+    if (!k.pose) continue;
+    const next = posed[posed.indexOf(k) + 1];
+    const [from, to] = [k.pose.body?.sx ?? 1, next?.pose!.body?.sx ?? 1];
+    if (!next || from * to > 0) continue;
+    const [first, second] = shortTurns([key(0, k.pose), key(1, next.pose)]).map((s) => s.pose!) as [
+      Pose,
+      Pose,
+    ];
+    const span = next.frame - k.frame;
+    out[out.length - 1] = { ...k, ease: 'step' };
+    let turned = false;
+    for (let f = 1; f < span; f++) {
+      const t = f / span;
+      const pose = between(first, second, t);
+      const near = t < 0.5 ? from : to;
+      const width = EDGE_ON + (Math.abs(near) - EDGE_ON) * Math.abs(2 * t - 1);
+      pose.body = { ...pose.body, sx: Math.sign(near) * width };
+      const flips: boolean = !turned && t >= 0.5;
+      turned ||= flips;
+      const worn = keys.filter((q) => q.swaps && q.frame <= k.frame + f).at(-1)?.swaps ?? {};
+      out.push(
+        key(k.frame + f, pose, {
+          ease: 'step',
+          ...(flips && next.swaps && { swaps: { ...only(worn, true), ...only(next.swaps, false) } }),
+          ...(flips && next.z && { z: next.z }),
+        }),
+      );
+    }
+  }
+  return out.sort((a, b) => a.frame - b.frame);
+}
+
+/** The parts a somersault takes straight from one pose to the other, whatever the tuck does. */
+const CARRIED = ['armB', 'foreB', 'handB', 'armF', 'foreF', 'handF', 'footB', 'footF'];
+
+/** Where her middle is in `pose`, up the screen (rig y). */
+const middle = (pose: Pose) => (pose.root?.y ?? 0) + (pose.root?.sy ?? 1) * (BODY_Y + (pose.body?.y ?? 0));
+
+/**
+ * Tumbling from her feet to a handstand or back, between key frames `from` and `to` (neither is returned). One of the
+ * two poses is drawn upside down (root sy -1), and tweening that would press her flat, so she tucks and goes over
+ * head first instead: a quarter turn the right way up, then a quarter turn drawn upside down, her back to the camera
+ * where the two meet.
+ */
+export function somersault(from: number, a: Pose, to: number, b: Pose, tuck: Pose): Key[] {
+  const span = to - from;
+  const [up, over] = [a.root?.sy ?? 1, b.root?.sy ?? 1];
+  return Array.from({ length: span - 1 }, (_, i) => {
+    const t = (i + 1) / span;
+    const first = t < 0.5;
+    const own = first ? a : b;
+    const near = nearest(own.body?.rot ?? 0, 0);
+    // How far into the tuck and the quarter turn: all the way at the middle.
+    const k = 1 - Math.abs(2 * t - 1);
+    const flat = { root: {}, body: {} };
+    const swung = between({ ...a, ...flat }, { ...b, ...flat }, t);
+    const carried = Object.fromEntries(CARRIED.map((bone) => [bone, swung[bone] ?? {}]));
+    const limbs = { ...between({ ...own, ...flat }, { ...tuck, ...flat }, k), ...carried };
+    const sy = first ? up : over;
+    const body = { x: (own.body?.x ?? 0) * (1 - k), rot: near + (76 - near) * k, sx: 1, sy: 1 };
+    const height = middle(a) + (middle(b) - middle(a)) * t;
+    const pose: Pose = { ...limbs, body, root: { y: height - sy * BODY_Y, sy } };
+    return key(from + i + 1, pose, { ease: 'step', swaps: k > 0.45 ? AWAY : {}, z: {} });
+  });
+}
+
 /**
  * `pose` with one leg lifted to clear the floor by `clear`: its ankle raised (only) as far as that takes, the knee on
  * the side that turns the leg least, the foot at the angle it had.
@@ -191,60 +277,33 @@ export function clearLeg(pose: Pose, side: 'B' | 'F', clear = 0.4): Pose {
 export const passing = (a: Pose, b: Pose, t: number, side: 'B' | 'F', clear = 0.4): Pose =>
   clearLeg(between(a, b, t), side, clear);
 
-/** Slots left out when a frame is measured against the floor: the effects, which cross it freely. */
-const EFFECTS = new Set(['fxBack', 'fx1', 'fx2', 'fxUnder', 'cane']);
-
-/**
- * `clip` keyed on every frame, each one lifted (through `body`) wherever its lowest drawn part (effects left out)
- * would sit under the floor, so a tween between two planted poses can't dip a foot into it. Swaps, draw orders
- * and step keys stay on their frames.
- */
-export function floorContact(clip: AnimClip): AnimClip {
-  const art: FighterArt = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
-  const measure: FighterArt = {
-    ...art,
-    rig: { ...rig, slots: rig.slots.filter((s) => !EFFECTS.has(s.name)) },
-  };
-  const keys = Array.from({ length: clip.length + 1 }, (_, frame) => {
-    const sampled = samplePose(art, 'clip', frame, frame);
-    const lift = Math.max(0, poseBounds(measure, sampled)[3]);
-    const pose: Pose = Object.fromEntries(
-      rig.bones.map(({ name, x, y, rot = 0, sx = 1, sy = 1 }) => {
-        const p = sampled.local[name]!;
-        const dy = name === 'body' ? lift : 0;
-        return [name, { x: p.x - x, y: p.y - y - dy, rot: p.rot - rot, sx: p.sx / sx, sy: p.sy / sy }];
-      }),
-    );
-    const authored = clip.keys.filter((k) => k.frame === frame).reverse();
-    const swaps = authored.find((k) => k.swaps)?.swaps;
-    const z = authored.find((k) => k.z)?.z;
-    const step = authored.find((k) => k.pose)?.ease === 'step';
-    return key(frame, pose, { ease: step ? 'step' : 'linear', ...(swaps && { swaps }), ...(z && { z }) });
-  });
-  return { ...clip, keys };
-}
-
 /** Face swaps. */
 export const FACE = { face: 'face' };
 export const BLINK = { face: 'faceBlink' };
 export const ANGRY = { face: 'faceAngry' };
 export const SHOUT = { face: 'faceShout' };
 export const HURT = { face: 'faceHurt' };
+export const SCARED = { face: 'faceScared' };
 export const HAPPY = { face: 'faceHappy' };
-export const FRONT = { face: 'faceFront' };
-export const FRONT_HAPPY = { face: 'faceFrontHappy' };
-export const DIZZY = { face: 'faceFrontDizzy' };
+export const FRONT = { face: 'faceFront', body: 'bodyFront' };
+export const FRONT_HAPPY = { face: 'faceFrontHappy', body: 'bodyFront' };
+export const DIZZY = { face: 'faceFrontDizzy', body: 'bodyFront' };
 /** Facing away (rolls, the back half of a spin): no face. */
-export const AWAY = { face: 'faceBack' };
+export const AWAY = { face: 'faceBack', body: 'bodyBack', marks: null };
 
-/**
- * Draw orders. Slots: fxBack 0, antB 1, far arm 2-5, cane 6, far leg 7-12, near leg 13-18, antF 19, body 20,
- * crest 21, face 22, hat 23, near arm 24-27, fx 28-29, and fxUnder 30, which draws under every fighter (Slot.under).
- */
-export const FAR_ARM_IN_FRONT = { armBLine: 27.1, foreBLine: 27.2, armB: 27.3, foreB: 27.4 };
+/** Draw order for `slots`, in the order given, just over slot `over` (the rig's slot order is back to front). */
+const above = (over: string, slots: string[]): Record<string, number> => {
+  const at = rig.slots.findIndex((s) => s.name === over);
+  return Object.fromEntries(slots.map((name, i) => [name, at + (i + 1) / (slots.length + 1)]));
+};
+const pieces = (...bones: string[]) => [...bones.map((b) => `${b}Line`), ...bones];
+/** The far arm drawn over everything, for punches, grabs and both hands on a ledge. */
+export const FAR_ARM_IN_FRONT = above('handF', pieces('armB', 'foreB', 'handB'));
+/** Her near leg drawn over her body, as it swings round in front of her seat. */
+export const NEAR_LEG_IN_FRONT = above('hat', pieces('thighF', 'shinF', 'footF'));
 
 /** Her standing pose from the front-view art: feet apart under the body, arms out a little at her sides. */
-export const STAND = hands(feet({ body: { y: 0.3 } }, [1.6, 0], [-1.4, 0]), [5.0, -4.3], [-4.9, -4.2]);
+export const STAND = hands(feet({ body: { y: 0.3 } }, [1.6, 0], [-1.4, 0]), [4.86, -4.3], [-4.78, -4.2]);
 
 /** Knees bent and body sunk, arms tucked. */
 export const CROUCH = hands(
@@ -252,15 +311,3 @@ export const CROUCH = hands(
   [4.8, -2.7],
   [-4.6, -2.6],
 );
-
-/** Airborne, legs tucked a little and arms out for balance. */
-export const AIR: Pose = {
-  thighB: { rot: -35 },
-  shinB: { rot: 40 },
-  thighF: { rot: 15 },
-  shinF: { rot: 30 },
-  armB: { rot: -40 },
-  foreB: { rot: -20 },
-  armF: { rot: 55 },
-  foreF: { rot: 25 },
-};
