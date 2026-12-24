@@ -15,7 +15,7 @@ import {
   type Node,
   type Pt,
 } from './draw';
-import { GAZE, LOOKS, sockets } from './face';
+import { GAZE, LOOKS, sockets, type Look } from './face';
 import { flat } from './model';
 import { moved } from './move';
 import { HEAD, YAW, level } from './views';
@@ -250,6 +250,7 @@ const lash: PathShape[] = [-46, -20, 8].map((deg, i) => {
   return fill(taper(sweep, 0.4, 0.3, 0.2), 'browLine');
 });
 
+/** The looks that draw a shut lid in place of an eye. */
 const SHUT = new Set(['shut', 'happy', 'wince']);
 /** Where the lashes sit on the far eye and the near one, about the point the eyes are drawn round. */
 function corners(headYaw: number, down: readonly [number, number]): [BonePose, BonePose] {
@@ -269,9 +270,9 @@ function corners(headYaw: number, down: readonly [number, number]): [BonePose, B
 }
 /** The lashes' places for a look, lowered with the lid of each eye. */
 export function lashCorners(look: string, headYaw: number): [BonePose, BonePose] {
-  const { near, ...far } = LOOKS[look] ?? {};
-  const shut = (as?: string) => (as && SHUT.has(as) ? 0.9 : 0);
-  return corners(headYaw, [shut(far.as), shut((near ?? far).as)]);
+  const far = LOOKS[look] ?? LOOKS.calm!;
+  const lowered = ({ as }: Look) => (as && SHUT.has(as) ? 0.9 : 0);
+  return corners(headYaw, [lowered(far), lowered(far.near ?? far)]);
 }
 
 /** Both eyes' lashes in one drawing on the parked head, `down` with the lids, for the blinking loop. */

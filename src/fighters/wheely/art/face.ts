@@ -8,7 +8,7 @@ import { flat, laid, onFront, type Lay, type View } from './model';
  * a mouth, its slats for teeth. All of it is drawn for a view, so the face turns with the car.
  */
 
-interface Look {
+export interface Look {
   /** Where the eyes look: -1 back to 1 ahead, -1 up to 1 down. */
   x: number;
   y: number;

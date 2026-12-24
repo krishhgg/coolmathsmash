@@ -9,6 +9,7 @@ import { flat, type V3 } from './model';
 import { moved } from './move';
 import { BODY, rig } from './rig';
 import { YAW, cabinName, eyesName, hullName, jawName, level, mouthName, tyreName, wingsName } from './views';
+import { lashCorners } from './wear';
 
 /**
  * His portrait, for the HUD card, the stocks and the menus: parked, with his head turned to the viewer and his grin on.
@@ -43,6 +44,11 @@ function parts(worn: Record<string, string>): Part[] {
     ['cabin', cabinName(cabin), move(BODY[0], BODY[1] - UP)],
     ...(roof ? [['wear', roof, move(rx, ry - UP, worn.load ? 0.75 : 1)] as Part] : []),
     ['eyes', eyesName('calm', HEAD), move(gaze[0], gaze[1] - UP)],
+    ...(worn.lashFar ? lashCorners('calm', HEAD) : []).map(({ x = 0, y = 0, sx = 1 }, i): Part => [
+      `lash${i}`,
+      'lash',
+      move(gaze[0] + x, gaze[1] - UP + y, sx),
+    ]),
     ['hull', hullName(hull), body],
     ['mouth', mouthName('grin', TURN), put(NOSE)],
     ...near.flatMap(([x, y], i): Part[] => [
