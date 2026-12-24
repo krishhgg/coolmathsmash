@@ -60,7 +60,7 @@ const DROPPING = { ...SHUT, fx1: 'fallLines' };
  * The scoop: a smear sweeping up off the front of the shell over the rising hit's boxes. It keeps its place until it
  * is hidden, so it never swings under him on the way out.
  */
-const SCOOP: Pose = { fx1: at(0.4, -5.3, -14, [1.35, 1.2]) };
+const SCOOP: Pose = { fx1: at(1.6, -5.6, 4, 1.1) };
 /** Pulling in: the neck and stalks shrink towards the shell. */
 const PULL_IN: Pose = mix(CROUCH, { neck: { rot: -18, sy: 0.6 } }, stalks(-30, 20, -20, 20, 0.45));
 

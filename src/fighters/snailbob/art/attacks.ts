@@ -407,7 +407,7 @@ const spinAt = (deg: number, side: 1 | -1 | 0, reach = 4.6): Pose =>
   mix(
     SHELL_DOWN,
     { shell: { x: 1.0 + 0.6 * side, rot: deg } },
-    side ? { fx1: at(reach * side - 0.3 + 0.6 * side, -5.0, side > 0 ? 0 : 180) } : {},
+    side ? { fx1: at(reach * side - 0.3 + 0.6 * side, -5.0, 0, [side, 1]) } : {},
   );
 
 const dsmash: AnimClip = {
@@ -424,7 +424,7 @@ const dsmash: AnimClip = {
     key(8, spinAt(80, 0), { ease: 'linear' }),
     ...strike(9, 11, spinAt(200, 1), { ...SPINNING, fx1: 'sideSmear' }),
     key(12, undefined, { swaps: SPINNING }),
-    key(13, spinAt(400, -1), { ease: 'linear', swaps: { ...SPINNING, fx1: 'sideSmear' } }),
+    key(13, spinAt(400, -1), { ease: 'linear', swaps: { ...SPINNING, fx1: 'scoopSmear' } }),
     key(15, spinAt(520, -1), { ease: 'out' }),
     key(16, undefined, { swaps: SPINNING }),
     key(28, spinAt(720, 0), { ease: 'out', swaps: IN_SHELL }),
@@ -448,7 +448,7 @@ const getupAttack: AnimClip = {
     key(15, spinAt(120, 0), { ease: 'linear' }),
     ...strike(16, 18, spinAt(200, 1), { ...SPINNING, fx1: 'sideSmear' }),
     key(19, undefined, { swaps: SPINNING }),
-    key(24, spinAt(400, -1), { ease: 'linear', swaps: { ...SPINNING, fx1: 'sideSmear' } }),
+    key(24, spinAt(400, -1), { ease: 'linear', swaps: { ...SPINNING, fx1: 'scoopSmear' } }),
     key(26, spinAt(520, -1), { ease: 'out' }),
     key(27, undefined, { swaps: SPINNING }),
     key(34, spinAt(720, 0), { ease: 'out', swaps: IN_SHELL }),

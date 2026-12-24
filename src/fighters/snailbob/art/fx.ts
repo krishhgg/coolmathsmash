@@ -247,7 +247,8 @@ const slimeSplat = (): PathShape[] => [
 
 /**
  * One swing's smear, round the origin from `tail` to `lead`: a cool blade that fades in from nothing, a white core
- * along its outer edge and a loose hair of wind on each side of it.
+ * along its outer edge and a loose hair of wind on each side of it. Keep `r1 - r0` below the depth of the arc, or the
+ * inner edge bulges out into a beak.
  */
 function swoosh(r0: number, r1: number, tail: number, lead: number, hairs = true): PathShape[] {
   const [a, b] = [polar(r1, tail), polar(r1, lead)];
@@ -273,10 +274,10 @@ function swoosh(r0: number, r1: number, tail: number, lead: number, hairs = true
   ];
 }
 
-/** The shell striking to one side, ahead of the origin, on its way down. */
-const sideSmear = () => swoosh(2.3, 6.0, -57, 55, false);
-/** The shell's front edge scooping up. */
-const scoopSmear = () => swoosh(2.3, 6.0, 64, -60, false);
+/** The shell striking ahead of the origin, over the top and down to the floor. */
+const sideSmear = () => swoosh(3.6, 6.0, -115, 55, false);
+/** The shell's edge scooping up from the floor and over. Flipped, it is the strike behind him. */
+const scoopSmear = () => swoosh(3.3, 6.0, 56, -105, false);
 /** Two blades chasing each other round the spinning shell. */
 const spinRing = () => [...swoosh(4.45, 6.2, 168, 335, false), ...swoosh(4.45, 6.2, -12, 155, false)];
 /** The stalks whipping over from back to front. */
