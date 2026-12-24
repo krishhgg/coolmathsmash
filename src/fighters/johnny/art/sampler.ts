@@ -83,10 +83,10 @@ export function worldFrom(local: Local, out: World = new Float64Array(COUNT * WO
     out[o + 4] = a * x + c * y + tx;
     out[o + 5] = e * x + d * y + ty;
     const keep = LOCAL_SCALE[b];
-    FRAME[o] = keep ? ba : out[o];
-    FRAME[o + 1] = keep ? bb : out[o + 1];
-    FRAME[o + 2] = keep ? bc : out[o + 2];
-    FRAME[o + 3] = keep ? bd : out[o + 3];
+    FRAME[o] = keep ? ba : out[o]!;
+    FRAME[o + 1] = keep ? bb : out[o + 1]!;
+    FRAME[o + 2] = keep ? bc : out[o + 2]!;
+    FRAME[o + 3] = keep ? bd : out[o + 3]!;
     FRAME[o + 4] = out[o + 4]!;
     FRAME[o + 5] = out[o + 5]!;
   }
@@ -112,7 +112,7 @@ export class Reel {
     let i = last;
     while (i > 0 && posed[i]!.frame > t) i--;
     let next = i + 1;
-    let u = 0;
+    let u: number;
     const loops = clip.loop && last > 0;
     const round = posed[0]!.frame + clip.length;
     if (t < posed[i]!.frame) {

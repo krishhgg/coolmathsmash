@@ -378,7 +378,7 @@ const RISE = aloft(
   fist(
     fist(
       mix(AIR, {
-        body: { rot: -6, sx: 0.95, sy: 1.06 },
+        body: { rot: -6, sx: 0.96, sy: 1.04 },
         armB: { x: 0.7 },
         thighF: { rot: 24 },
         shinF: { rot: 26 },
@@ -388,7 +388,7 @@ const RISE = aloft(
         footB: { rot: 12 },
       }),
       'B',
-      [5.6, -17.4],
+      [6.0, -16.1],
       1.45,
     ),
     'F',

@@ -214,12 +214,22 @@ const PUNCH_WIND = fist(
   1,
   -1,
 );
-const PUNCH_BASE = feet({ body: { rot: 18, x: 2.6 }, hip: { y: 0.7 } }, [6.0, 0], [-2.0, 0]);
+/** Lunging in behind the fist, his chin up and back so the whole arm shows. */
+const PUNCH_BASE = feet(
+  {
+    body: { rot: 24, x: 2.4 },
+    hip: { y: 0.9 },
+    neck: { rot: -30, x: -1.3, y: -0.3 },
+    armB: { x: 0.6, y: 0.5 },
+  },
+  [6.0, 0],
+  [-2.0, 0],
+);
 /** The fist swells as it lands: the attack-power upgrade. */
 const FSMASH = mix(fist(fist(PUNCH_BASE, 'B', [12.0, -10.0], 1.4), 'F', [0.4, -7.2], 1, 1), {
   foreB: { sx: 1.35 },
 });
-const FSMASH_HIT = mix(FSMASH, { fx1: star([13, -10], 2.0), fx3: trail([4.6, -10.0], [13.2, -10.0], 2.8) });
+const FSMASH_HIT = mix(FSMASH, { fx1: star([13, -10], 2.0), fx3: trail([6.8, -7.4], [13.2, -10.2], 2.6) });
 
 // --- Usmash: Double Uppercut, a rising near fist, then the far fist driven up overhead. ------------------
 const LOW_WIND = fist(
@@ -243,7 +253,7 @@ const UP2 = fist(
       [-2.0, 0],
     ),
     'B',
-    [6.0, -17.2],
+    [6.0, -17.1],
     1.5,
   ),
   'F',
@@ -253,7 +263,7 @@ const UP2 = fist(
 );
 const UP2_HIT = mix(UP2, {
   foreB: { sx: 1.25 },
-  fx1: star([4.6, -18.4], 1.8),
+  fx1: star([4.6, -18.3], 1.8),
   fx3: trail([5.4, -7.0], [5.0, -17.4], 1.7),
 });
 
@@ -554,7 +564,7 @@ const ROCKET = fist(
   fist(
     soles(feet({ body: { rot: -4, y: -1.6, sy: 1.05 }, armB: { x: 0.9 } }, [1.2, -1.2], [0.0, -1.2]), 50, 50),
     'B',
-    [5.8, -18.6],
+    [5.8, -18.45],
     1.5,
   ),
   'F',
@@ -563,7 +573,7 @@ const ROCKET = fist(
   1,
 );
 const ROCKET_HIT = mix(ROCKET, {
-  fx1: star([4.6, -19.6], 2.0),
+  fx1: star([4.6, -19.45], 2.0),
   fx3: trail([0.6, 5.0], [0.6, -0.6], 1.8),
 });
 
