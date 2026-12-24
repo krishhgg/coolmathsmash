@@ -11,7 +11,6 @@ import {
   ROAR,
   SHOUT,
   at,
-  bend,
   hang,
   jaw,
   key,
@@ -208,7 +207,6 @@ function blastClip(air: boolean): AnimClip {
     ],
   };
 }
-void bend;
 
 export const revUp: Record<string, AnimClip> = {
   neutralB: blastClip(false),

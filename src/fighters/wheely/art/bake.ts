@@ -1,12 +1,13 @@
+import { flattenPath } from '../../../render/rig/geometry';
 import { ease, toLocal, type Affine } from '../../../render/rig/sample';
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
-import { AXLE, CABIN, TRACK, TYRE, pipeEnd } from './body';
+import { AXLE, CABIN, TRACK, TYRE, cabinRim, hullRim, pipeEnd } from './body';
 import { rad, type Pt } from './draw';
-import { GAZE } from './face';
-import { flattenPath } from '../../../render/rig/geometry';
+import { GAZE, NOSE } from './face';
+import { BAY, HINGE } from './gadgets';
 import { MIDDLE, flat, hull, type V3, type View } from './model';
 import { PLAIN_TURN } from './poses';
-import { ANCHORS, BAY, BODY, EYE_YAWS, HINGE, REACHES, rig } from './rig';
+import { BODY, EYE_YAWS, REACHES, rig } from './rig';
 import {
   BENDS,
   HEAD,
@@ -39,6 +40,7 @@ import {
 export type Footing = 'ground' | 'air' | 'free';
 
 type Channels = Record<string, BonePose>;
+type Names = Record<string, string | null | undefined>;
 
 /** Each effect slot and the channel that places it. */
 const EFFECTS = [
@@ -66,7 +68,9 @@ function channelsAt(clip: AnimClip, posed: Key[], t: number): Channels {
   const [p, q] = [a.pose ?? {}, b.pose ?? {}];
   const out: Channels = {};
   // An effect whose drawing changes at the next key stays where it is until then, rather than sliding to the new one's place.
-  const [now, then] = [namesFor(clip, a.frame), namesFor(clip, b.frame)];
+  const shown = EFFECTS.some(([, fx]) => p[fx]);
+  const now: Names = shown ? namesFor(clip, a.frame) : {};
+  const then: Names = shown ? namesFor(clip, b.frame) : {};
   const still = new Set<string>(
     EFFECTS.filter(([slot]) => now[slot] !== then[slot]).flatMap(([, fx]) => [fx, `${fx}Pin`]),
   );
@@ -91,21 +95,27 @@ const WHEELS = [
 ] as const;
 
 const RIMS = new Map<string, Pt[]>();
-/** The outermost points of a drawing, in its bone's space: whichever is lowest carries him when his wheels don't. */
-function rimOf(name: string): Pt[] {
-  let rim = RIMS.get(name);
-  if (!rim) {
-    const drawn = rig.symbols[name]!;
-    const pts: Pt[] = [];
-    if (!Array.isArray(drawn)) for (const each of new Set(drawn.loop)) pts.push(...rimOf(each));
-    else
-      for (const { d } of drawn)
-        for (const poly of flattenPath(d, 4))
-          for (let i = 0; i < poly.length; i += 2) pts.push([poly[i]!, poly[i + 1]!]);
-    RIMS.set(name, (rim = hull(pts).map(([x, y]): Pt => [x, y])));
-  }
-  return rim;
+/** The outermost points of something, worked out once: whichever is lowest carries him when his wheels don't. */
+function rim(name: string, points: () => Pt[]): Pt[] {
+  let found = RIMS.get(name);
+  if (!found) RIMS.set(name, (found = hull(points()).map(([x, y]): Pt => [x, y])));
+  return found;
 }
+/** The outermost points of a drawing, or of every drawing in a loop, in its bone's space. */
+const rimOf = (name: string): Pt[] =>
+  rim(name, () => {
+    const drawn = rig.symbols[name]!;
+    if (!Array.isArray(drawn)) return [...new Set(drawn.loop)].flatMap(rimOf);
+    return drawn.flatMap(({ d }) =>
+      flattenPath(d, 4).flatMap((p) =>
+        Array.from({ length: p.length / 2 }, (_, i): Pt => [p[2 * i]!, p[2 * i + 1]!]),
+      ),
+    );
+  });
+/** The hull's and the cabin's come from the model: drawing every view a clip needs before it starts would stall a match. */
+const fromBody = (points: Pt[]) => points.map(([x, y]): Pt => [x, y + MIDDLE]);
+const rimOfHull = (view: View) => rim(hullName(view), () => fromBody(hullRim(view)));
+const rimOfCabin = (view: View) => rim(cabinName(view), () => fromBody(cabinRim(view)));
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const smooth = (a: number, b: number, v: number) => {
@@ -199,7 +209,7 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
     const view: View = { yaw, pitch, bend };
     const turn = rot + mirror * pitch;
     /** The same turn within half a turn of level, so a car that has flipped right over counts as standing. */
-    const slope = turn - 360 * Math.round(turn / 360);
+    const slope = slopeOf(turn);
     const thin = c.thin ?? {};
     const [sx, sy] = [(thin.sx ?? 1) * mirror, thin.sy ?? 1];
     const [cos, sin] = [Math.cos(rad(turn)), Math.sin(rad(turn))];
@@ -218,7 +228,7 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
       const [x, y] = flat(p, v);
       return [x, y + MIDDLE];
     };
-    const lip = on(ANCHORS.nose, view);
+    const lip = on(NOSE, view);
     const brow = -(pitch + bend * 0.95);
 
     // Where the body goes.
@@ -227,34 +237,37 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
     let [bx, by] = [dx, dy];
     if (footing === 'ground') {
       const byWheels = -TYRE.r + sag - Math.max(...mounts.map((p) => p[1])) - BODY[1];
-      const low = (name: string, x = 0, y = 0, deg = 0) => {
+      const low = (points: Pt[], x = 0, y = 0, deg = 0) => {
         const [lc, ls] = [Math.cos(rad(deg)), Math.sin(rad(deg))];
         return Math.max(
-          ...rimOf(name).map(([u, v]) => swung([x + u * lc - v * ls, y + u * ls + v * lc - MIDDLE])[1]),
+          ...points.map(([u, v]) => swung([x + u * lc - v * ls, y + u * ls + v * lc - MIDDLE])[1]),
         );
       };
-      const lows = [low(hullName(view)), low(wingsName(view)), low(cabinName(cabinView), 0, 0, spare)];
+      const lows = [low(rimOfHull(view))];
       if (yaw > 8)
         lows.push(
-          low(jawName(yaw), lip[0] + get(c, 'jaw', 'x'), lip[1] + Math.min(0.1, get(c, 'jaw', 'y')), brow),
+          low(
+            rimOf(jawName(yaw)),
+            lip[0] + get(c, 'jaw', 'x'),
+            lip[1] + Math.min(0.1, get(c, 'jaw', 'y')),
+            brow,
+          ),
         );
       if (Math.abs(slope) > 40) {
+        lows.push(low(rimOfCabin(cabinView), 0, 0, spare));
         if (EYE_YAWS.includes(headYaw))
-          lows.push(low(eyesName('calm', headYaw), ...on(GAZE, cabinView), -cabinView.pitch));
-        const [ex, ey] = swung([0, -MIDDLE], 0.9);
-        void ex;
-        lows.push(...mounts.map((p) => p[1] + ey + TYRE.r));
+          lows.push(low(rimOf(eyesName('calm', headYaw)), ...on(GAZE, cabinView), -cabinView.pitch));
+        const hung = swung([0, -MIDDLE], 0.9)[1];
+        lows.push(...mounts.map((p) => p[1] + hung + TYRE.r));
       }
       const byBody = -Math.max(...lows) - 0.02 - BODY[1];
       by = Math.min(byWheels, byBody) + dy;
       // A tilt turns about the axle that stays down, which keeps its place.
-      const up = (360 * Math.round(rot / 360) - rot) * mirror;
+      const up = -slopeOf(rot) * mirror;
       const [i, j] = up > 0 ? [0, 2] : [1, 3];
-      const place =
-        (WHEELS.map((w) => flat([w.x, TYRE.r, w.z], level(yaw))[0] * sx)[i]! +
-          flat([WHEELS[j]!.x, TYRE.r, WHEELS[j]!.z], level(yaw))[0] * sx) /
-        2;
-      bx += (place - (mounts[i]![0] + mounts[j]![0]) / 2) * (1 - smooth(45, 85, Math.abs(slope)));
+      const parked = WHEELS.map((w) => flat([w.x, TYRE.r, w.z], level(yaw))[0]);
+      const [was, is] = [parked[i]! + parked[j]!, mounts[i]![0] + mounts[j]![0]];
+      bx += ((was * sx - is) / 2) * (1 - smooth(45, 85, Math.abs(slope)));
     }
     const m: Affine = {
       a: cos * sx,
@@ -269,7 +282,9 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
     const now = { rot, x: bx, y: by };
     const [p1, p2] = [before[0] ?? now, before[1] ?? before[0] ?? now];
     const jolt = (key: 'rot' | 'x' | 'y') =>
-      clamp(now[key] - 2 * p1[key] + p2[key], key === 'rot' ? -8 : -1.2, key === 'rot' ? 8 : 1.2);
+      key === 'rot'
+        ? clamp(slopeOf(now.rot - p1.rot) - slopeOf(p1.rot - p2.rot), -8, 8)
+        : clamp(now[key] - 2 * p1[key] + p2[key], -1.2, 1.2);
     before = [now, p1];
     const push = -mirror * (jolt('x') * 5.5) - jolt('rot') * 0.34;
     const lean = springs.lean.step(get(c, 'cab', 'rot'), clamp(push, -3, 3));
@@ -388,10 +403,10 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
     const seen = EYE_YAWS.includes(headYaw);
     out.eyes = seen ? eyesName(look, headYaw) : null;
     const shut = look === 'shut' || look === 'happy' || look === 'wince';
-    const parked = headYaw === YAW + HEAD;
-    if (!parked || look !== 'idle') out.lashIdle = null;
-    if (!parked || look === 'idle' || shut) out.lashOpen = null;
-    if (!parked || !shut) out.lashShut = null;
+    const facing = headYaw === YAW + HEAD;
+    if (!facing || look !== 'idle') out.lashIdle = null;
+    if (!facing || look === 'idle' || shut) out.lashOpen = null;
+    if (!facing || !shut) out.lashShut = null;
     const nose = yaw > 8 ? yaw : null;
     out.mouth = nose ? mouthName(swaps.mouth ?? 'smile', nose) : null;
     out.jaw = nose ? jawName(nose) : null;
@@ -434,13 +449,7 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
         continue;
       }
       const at: Pt =
-        pin === 1
-          ? flat(pipeEnd(view), view)
-          : pin === 2
-            ? flat(ANCHORS.nose, view)
-            : pin === 4
-              ? BAY
-              : [0, 0];
+        pin === 1 ? flat(pipeEnd(view), view) : pin === 2 ? flat(NOSE, view) : pin === 4 ? BAY : [0, 0];
       const [ox, oy] = [p.x ?? 0, p.y ?? 0];
       const [u, v] = [ox * mirror, oy];
       const [rc, rs] = [Math.cos(rad(rot)), Math.sin(rad(rot))];
@@ -493,7 +502,7 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
 }
 
 /** The names a clip gives its slots on frame `f`: the last key that sets any, over the clip's own. */
-function namesFor(clip: AnimClip, f: number): Record<string, string | null | undefined> {
+function namesFor(clip: AnimClip, f: number): Names {
   let swaps: Key['swaps'];
   for (const k of clip.keys) {
     if (k.frame > f) break;

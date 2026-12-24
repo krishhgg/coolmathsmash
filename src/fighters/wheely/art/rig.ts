@@ -1,5 +1,5 @@
 import type { ArtSymbol, Bone, PathShape, Rig, Slot } from '../../../render/rig/types';
-import { AXLE, TRACK, TYRE, bumper, cabin, hull, wings } from './body';
+import { AXLE, TRACK, bumper, cabin, hull, wings } from './body';
 import { fill, glow, type Pt } from './draw';
 import { GAZE, LOOKS, MOUTH_NAMES, NOSE, eyes, mouth } from './face';
 import {
@@ -21,7 +21,7 @@ import {
   turbo,
   waves,
 } from './fx';
-import { BAY, HINGE, door, doorGap, hood, hoodBay } from './gadgets';
+import { door, doorGap, hood, hoodBay } from './gadgets';
 import { lazy } from './lazy';
 import { MIDDLE, flat, type V3 } from './model';
 import { shift } from './move';
@@ -64,7 +64,7 @@ for (const view of CABIN_VIEWS) lazy(symbols, cabinName(view), () => fromBody(ca
 
 /** The turns the face shows in: past these he is looking away. */
 export const EYE_YAWS = HEADS.filter((yaw) => yaw > 0);
-export const MOUTH_YAWS = YAWS.filter((yaw) => yaw > 8);
+const MOUTH_YAWS = YAWS.filter((yaw) => yaw > 8);
 /** He blinks every couple of seconds. */
 const blink = (open: string, yaw: number, hold: number): ArtSymbol => ({
   loop: [...Array<string>(hold).fill(open), 'blink1', 'blink2', 'shut', 'shut', 'blink2', 'blink1'].map((l) =>
@@ -121,9 +121,9 @@ const effects: Record<string, () => PathShape[]> = {
   fxHonk: () => waves(3, 0.55),
   fxBeep: () => beep(2),
   fxHonkBlast: () => beep(4),
-  fxSwoosh: () => swoosh(170),
+  fxSwoosh: () => swoosh(170, 0.3),
   /** The up tilt's smear, as long as the bumper's swing up from the floor. */
-  fxSwipe: () => swoosh(56),
+  fxSwipe: () => swoosh(64, 0.24),
   fxGravel: () => gravel,
   fxSkid: () => skid,
   fxSparks: () => sparks,
@@ -227,7 +227,3 @@ export const rig: Rig = {
   ],
   symbols,
 };
-
-/** The point on the nose effects are pinned to. */
-export const ANCHORS = { nose: NOSE };
-export { BAY, HINGE, TYRE };

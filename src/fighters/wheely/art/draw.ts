@@ -41,47 +41,43 @@ function fitRun(p: readonly Pt[], from: number, to: number, t0: Pt, t1: Pt, stra
   let worst = from + 1;
   for (let round = 0; round < 3; round++) {
     let [c00, c01, c11, x0, x1] = [0, 0, 0, 0, 0];
-    ts.forEach((t, i) => {
+    const cross = t0[0] * t1[0] + t0[1] * t1[1];
+    for (let i = 0; i < ts.length; i++) {
+      const t = ts[i]!;
       const s = 1 - t;
-      const [b0, b1, b2, b3] = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t];
-      const [q0, q1]: [Pt, Pt] = [
-        [t0[0] * b1, t0[1] * b1],
-        [t1[0] * b2, t1[1] * b2],
-      ];
-      const rest = sub(p[from + i]!, [
-        a[0] * (b0 + b1) + b[0] * (b2 + b3),
-        a[1] * (b0 + b1) + b[1] * (b2 + b3),
-      ]);
-      c00 += dot(q0, q0);
-      c01 += dot(q0, q1);
-      c11 += dot(q1, q1);
-      x0 += dot(q0, rest);
-      x1 += dot(q1, rest);
-    });
+      const [b1, b2] = [3 * s * s * t, 3 * s * t * t];
+      const [w0, w1] = [s * s * s + b1, b2 + t * t * t];
+      const q = p[from + i]!;
+      const [rx, ry] = [q[0] - a[0] * w0 - b[0] * w1, q[1] - a[1] * w0 - b[1] * w1];
+      c00 += b1 * b1;
+      c01 += b1 * b2 * cross;
+      c11 += b2 * b2;
+      x0 += b1 * (t0[0] * rx + t0[1] * ry);
+      x1 += b2 * (t1[0] * rx + t1[1] * ry);
+    }
     const det = c00 * c11 - c01 * c01;
     let [h0, h1] = det ? [(x0 * c11 - x1 * c01) / det, (c00 * x1 - c01 * x0) / det] : [direct, direct];
     if (h0 < direct * 0.05 || h1 < direct * 0.05 || h0 > direct * 6 || h1 > direct * 6)
       [h0, h1] = [direct, direct];
-    const [p1, p2]: [Pt, Pt] = [
-      [a[0] + t0[0] * h0, a[1] + t0[1] * h0],
-      [b[0] + t1[0] * h1, b[1] + t1[1] * h1],
-    ];
+    const [px, py, qx, qy] = [a[0] + t0[0] * h0, a[1] + t0[1] * h0, b[0] + t1[0] * h1, b[1] + t1[1] * h1];
     let far = 0;
-    const better = ts.map((t, i) => {
+    const better = new Array<number>(ts.length);
+    for (let i = 0; i < ts.length; i++) {
+      const t = ts[i]!;
       const s = 1 - t;
-      const at = (k: 0 | 1) =>
-        s * s * s * a[k] + 3 * s * s * t * p1[k] + 3 * s * t * t * p2[k] + t * t * t * b[k];
-      const d1 = (k: 0 | 1) =>
-        3 * (s * s * (p1[k] - a[k]) + 2 * s * t * (p2[k] - p1[k]) + t * t * (b[k] - p2[k]));
-      const d2 = (k: 0 | 1) => 6 * (s * (p2[k] - 2 * p1[k] + a[k]) + t * (b[k] - 2 * p2[k] + p1[k]));
+      const [b0, b1, b2, b3] = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t];
       const q = p[from + i]!;
-      const [dx, dy] = [at(0) - q[0], at(1) - q[1]];
+      const dx = b0 * a[0] + b1 * px + b2 * qx + b3 * b[0] - q[0];
+      const dy = b0 * a[1] + b1 * py + b2 * qy + b3 * b[1] - q[1];
       const off = dx * dx + dy * dy;
       if (off > far) [far, worst] = [off, from + i];
-      const [vx, vy] = [d1(0), d1(1)];
-      const slope = vx * vx + vy * vy + dx * d2(0) + dy * d2(1);
-      return slope ? Math.min(1, Math.max(0, t - (dx * vx + dy * vy) / slope)) : t;
-    });
+      const vx = 3 * (s * s * (px - a[0]) + 2 * s * t * (qx - px) + t * t * (b[0] - qx));
+      const vy = 3 * (s * s * (py - a[1]) + 2 * s * t * (qy - py) + t * t * (b[1] - qy));
+      const ux = 6 * (s * (qx - 2 * px + a[0]) + t * (b[0] - 2 * qx + px));
+      const uy = 6 * (s * (qy - 2 * py + a[1]) + t * (b[1] - 2 * qy + py));
+      const slope = vx * vx + vy * vy + dx * ux + dy * uy;
+      better[i] = slope ? Math.min(1, Math.max(0, t - (dx * vx + dy * vy) / slope)) : t;
+    }
     if (far < stray * stray) return out(h0, h1);
     if (far > stray * stray * 60) break;
     ts = better;

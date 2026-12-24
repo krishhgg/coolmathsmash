@@ -7,7 +7,6 @@ import {
   CALM,
   DIZZY,
   DOOR,
-  DOWN,
   FOCUS,
   HAPPY,
   HOOD,
@@ -204,21 +203,21 @@ export const attacks: Record<string, AnimClip> = {
       key(
         5,
         mix(tilt(-34, 1.5), hang(0.7), bend(12), lean(-4, 1.03), jaw(0.3), spin(0, 200), {
-          fx1: trail(-3.4, -1.4, 15.4, 55, false),
+          prop: trail(-3.4, -1.4, 15.1, 60, false),
         }),
-        { ease: 'out', swaps: { ...ROAR, fx1: 'fxSwipe' } },
+        { ease: 'out', swaps: { ...ROAR, prop: 'fxSwipe' } },
       ),
       key(
         7,
         mix(tilt(-40, 1.7, -0.2), hang(0.7), bend(12), lean(3, 1.05), jaw(0.5), spin(0, 320), {
-          fx1: trail(-3.2, -1.7, 15.4, 59, false),
+          prop: trail(-3.2, -1.7, 15.1, 62, false),
         }),
         { ease: 'out' },
       ),
       key(
         10,
         mix(tilt(-40, 1.7, -0.1), hang(0.5), bend(6), lean(5), jaw(0.4), spin(0, 430), {
-          fx1: trail(-3.2, -1.7, 15.4, 61, false),
+          prop: trail(-3.2, -1.7, 15.1, 63, false),
         }),
         { ease: 'inOut' },
       ),
@@ -636,11 +635,11 @@ export const attacks: Record<string, AnimClip> = {
         return key(
           f,
           mix(hang(0.3), tilt(rot), spin(-90 * i), lean(-4), jaw(0.3), {
-            fx1: trail(0, -5.2, 10.2, -9 - rot, false),
+            prop: trail(0, -5.2, 10.2, -9 - rot, false),
           }),
           {
             ease: 'linear',
-            ...(i === 0 ? { swaps: { ...ROAR, fx1: 'fxSwoosh' } } : {}),
+            ...(i === 0 ? { swaps: { ...ROAR, prop: 'fxSwoosh' } } : {}),
           },
         );
       }),
@@ -660,14 +659,14 @@ export const attacks: Record<string, AnimClip> = {
       key(
         9,
         mix(hang(0.7), tilt(32, 2.6, -0.7), squash(1.02, 1.06), lean(8), jaw(0.3), {
-          fx1: trail(2.6, -5.9, 9.7, -9 - 32),
+          prop: trail(2.6, -5.9, 9.7, -9 - 32),
         }),
-        { ease: 'linear', swaps: { ...ROAR, fx1: 'fxSwoosh' } },
+        { ease: 'linear', swaps: { ...ROAR, prop: 'fxSwoosh' } },
       ),
       key(
         13,
         mix(hang(0.9), tilt(54, 3, -0.7), squash(1.03, 1.03), lean(3), jaw(0.5), {
-          fx1: trail(3, -5.9, 9.9, -9 - 54),
+          prop: trail(3, -5.9, 9.9, -9 - 54),
         }),
         { ease: 'out' },
       ),
@@ -721,20 +720,20 @@ export const attacks: Record<string, AnimClip> = {
       key(
         6,
         mix(hang(1.1), tilt(-150, 0, -1.6), spin(-400), lean(-4), jaw(0.3), {
-          fx1: trail(0, -8, 6.8, 150, false),
+          prop: trail(0, -8, 6.8, 150, false),
         }),
-        { ease: 'out', swaps: { ...ROAR, ...BLUR, fx1: 'fxSwoosh' } },
+        { ease: 'out', swaps: { ...ROAR, ...BLUR, prop: 'fxSwoosh' } },
       ),
       key(
         9,
         mix(hang(1.5), tilt(-180, 0, -2.3), spin(-800), lean(4), jaw(0.3), {
-          fx1: trail(0, -8, 6.8, 160, false),
+          prop: trail(0, -8, 6.8, 160, false),
         }),
         { ease: 'inOut' },
       ),
       key(
         11,
-        mix(hang(1.4), tilt(-190, 0, -2.2), spin(-1000), jaw(0.3), { fx1: trail(0, -8, 6.8, 165, false) }),
+        mix(hang(1.4), tilt(-190, 0, -2.2), spin(-1000), jaw(0.3), { prop: trail(0, -8, 6.8, 165, false) }),
         { ease: 'in' },
       ),
       key(12, undefined, { swaps: { ...ROAR, ...BLUR } }),
@@ -1027,4 +1026,3 @@ export const attacks: Record<string, AnimClip> = {
     ],
   },
 };
-void DOWN;

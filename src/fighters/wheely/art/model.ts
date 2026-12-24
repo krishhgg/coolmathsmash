@@ -25,22 +25,47 @@ export const MIDDLE = 5.2;
 const LOOK_DOWN = 0.17;
 const LENGTH = 8;
 
+/** A view's turn, nose-up angle and bend, worked out once and kept for the points that follow. */
+interface Lens {
+  view: View;
+  k: number;
+  cp: number;
+  sp: number;
+  cy: number;
+  sy: number;
+}
+let lens: Lens | null = null;
+function lensFor(view: View): Lens {
+  if (lens?.view === view) return lens;
+  const [p, y] = [rad(view.pitch), rad(view.yaw)];
+  lens = {
+    view,
+    k: rad(view.bend) / LENGTH,
+    cp: Math.cos(p),
+    sp: Math.sin(p),
+    cy: Math.cos(y),
+    sy: Math.sin(y),
+  };
+  return lens;
+}
+
 /** A point as the viewer sees it: right, up, and towards the viewer. */
 export function see([X, Y, Z]: V3, view: View): V3 {
+  const { k, cp, sp, cy, sy } = lensFor(view);
   let [x, y] = [X, Y];
-  if (view.bend) {
-    const k = rad(view.bend) / LENGTH;
-    const a = k * X;
-    [x, y] = [Math.sin(a) / k - (Y - 2) * Math.sin(a), 2 + (1 - Math.cos(a)) / k + (Y - 2) * Math.cos(a)];
+  if (k) {
+    const [sin, cos] = [Math.sin(k * X), Math.cos(k * X)];
+    x = sin / k - (Y - 2) * sin;
+    y = 2 + (1 - cos) / k + (Y - 2) * cos;
   }
   if (view.pitch) {
-    const [c, s] = [Math.cos(rad(view.pitch)), Math.sin(rad(view.pitch))];
-    [x, y] = [x * c - (y - MIDDLE) * s, MIDDLE + x * s + (y - MIDDLE) * c];
+    const [u, v] = [x, y - MIDDLE];
+    x = u * cp - v * sp;
+    y = MIDDLE + u * sp + v * cp;
   }
-  const [c, s] = [Math.cos(rad(view.yaw)), Math.sin(rad(view.yaw))];
-  const near = x * s + Z * c;
+  const near = x * sy + Z * cy;
   const t = Math.max(0, Math.min(1, (y - 0.5) / 5));
-  return [x * c - Z * s, y - near * LOOK_DOWN * t * t * (3 - 2 * t), near];
+  return [x * cy - Z * sy, y - near * LOOK_DOWN * t * t * (3 - 2 * t), near];
 }
 
 /** Rig-space position (y down) of a point on the car. */
@@ -144,7 +169,7 @@ export function skin(panel: Panel, view: View, w = 49, h = 25): Skin {
   const sin = table(`s${w} ${panel.p}`, w, (i) => pow(Math.sin(lon(i)), 2 / panel.p));
   const ring = table(`r${h} ${panel.n}`, h, (j) => Math.abs(Math.cos(lat(j))) ** (2 / panel.n));
   const rise = table(`u${h} ${panel.n}`, h, (j) => pow(Math.sin(lat(j)), 2 / panel.n));
-  const seen: V3[] = [];
+  const deep = new Float64Array(m);
   const cz = panel.cz ?? 0;
   for (let j = 0; j < h; j++) {
     const up = rise[j]!;
@@ -153,24 +178,36 @@ export function skin(panel: Panel, view: View, w = 49, h = 25): Skin {
     for (let i = 0; i < w; i++) {
       const p: V3 = [x0 + panel.a * k * cos[i]!, y0, cz + panel.b * k * sin[i]!];
       const q = see(panel.warp ? panel.warp(p) : p, view);
-      seen.push(q);
-      s.x[j * w + i] = q[0];
-      s.y[j * w + i] = -q[1];
+      const n = j * w + i;
+      s.x[n] = q[0];
+      s.y[n] = -q[1];
+      deep[n] = q[2];
     }
   }
-  for (let j = 0; j < h; j++)
+  const { x, y } = s;
+  for (let j = 0; j < h; j++) {
+    const row = Math.max(1, Math.min(h - 2, j)) * w;
     for (let i = 0; i < w; i++) {
-      const jj = Math.max(1, Math.min(h - 2, j));
-      const [l, r] = [i ? i - 1 : w - 2, i < w - 1 ? i + 1 : 1];
-      const [a, b] = [seen[jj * w + l]!, seen[jj * w + r]!];
-      const [c, d] = [seen[(jj - 1) * w + i]!, seen[(jj + 1) * w + i]!];
-      const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-      const [vx, vy, vz] = [d[0] - c[0], d[1] - c[1], d[2] - c[2]];
-      const [x, y, z] = [vy * uz - vz * uy, vz * ux - vx * uz, vx * uy - vy * ux];
-      const len = Math.hypot(x, y, z) || 1;
-      const k = j * w + i;
-      [s.nx[k], s.ny[k], s.nz[k]] = [x / len, y / len, z / len];
+      // The two ways along the surface: round the panel, and up it.
+      const a = row + (i ? i - 1 : w - 2);
+      const b = row + (i < w - 1 ? i + 1 : 1);
+      const [c, d] = [row - w + i, row + w + i];
+      const ux = x[b]! - x[a]!;
+      const uy = y[a]! - y[b]!;
+      const uz = deep[b]! - deep[a]!;
+      const vx = x[d]! - x[c]!;
+      const vy = y[c]! - y[d]!;
+      const vz = deep[d]! - deep[c]!;
+      const nx = vy * uz - vz * uy;
+      const ny = vz * ux - vx * uz;
+      const nz = vx * uy - vy * ux;
+      const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      const n = j * w + i;
+      s.nx[n] = nx / len;
+      s.ny[n] = ny / len;
+      s.nz[n] = nz / len;
     }
+  }
   return s;
 }
 
@@ -180,7 +217,7 @@ const ends = (list: readonly Pt[]) => {
 };
 
 /** A closed outline with its points `gap` apart, sharp turns kept. */
-export function even(loop: readonly Pt[], gap: number): Node[] {
+function even(loop: readonly Pt[], gap: number): Node[] {
   const pts = ends(loop).filter((p, i, all) => {
     const q = all[(i + 1) % all.length]!;
     return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-4;
@@ -235,6 +272,10 @@ export function where(s: Skin, field: (k: number) => number, gap = 0.4, least = 
   // Edge ids: 2k runs right from grid point k, 2k + 1 runs down from it.
   const next = new Int32Array(2 * W * H).fill(-1);
   const starts: number[] = [];
+  const go = (from: number, to: number) => {
+    next[from] = to;
+    starts.push(from);
+  };
   for (let j = 0; j < H - 1; j++)
     for (let i = 0; i < W - 1; i++) {
       const k = j * W + i;
@@ -242,10 +283,6 @@ export function where(s: Skin, field: (k: number) => number, gap = 0.4, least = 
         (v[k]! > 0 ? 1 : 0) | (v[k + 1]! > 0 ? 2 : 0) | (v[k + W + 1]! > 0 ? 4 : 0) | (v[k + W]! > 0 ? 8 : 0);
       if (on === 0 || on === 15) continue;
       const [top, right, bottom, left] = [2 * k, 2 * (k + 1) + 1, 2 * (k + W), 2 * k + 1];
-      const go = (from: number, to: number) => {
-        next[from] = to;
-        starts.push(from);
-      };
       switch (on) {
         case 1:
           go(left, top);
@@ -335,7 +372,8 @@ export function hull(points: readonly Pt[], gap = 0.55): Node[] {
 /** The panel's outline as the viewer sees it. */
 export const outline = (s: Skin, gap?: number): Node[] =>
   hull(
-    Array.from(s.x, (x, k): Pt => [x, s.y[k]!]),
+    // Only points near the turn of the surface can be on the edge.
+    Array.from(s.x, (x, k): Pt => [x, s.y[k]!]).filter((_, k) => Math.abs(s.nz[k]!) < 0.45),
     gap,
   );
 
@@ -357,7 +395,7 @@ export function grow(shape: readonly Node[], thin: number, thick: number): Node[
 }
 
 /** `nodes` with `steps` points along each curve between them, corners kept, ready to lay over a curved panel. */
-export function finer(nodes: readonly Node[], closed = true, steps = 4): Node[] {
+function finer(nodes: readonly Node[], closed = true, steps = 4): Node[] {
   const m = nodes.length;
   const at = (i: number) => nodes[closed ? (i + m) % m : Math.max(0, Math.min(m - 1, i))]!;
   const out: Node[] = [];
@@ -387,14 +425,19 @@ export type Lay = (u: number, v: number) => V3;
  * `nodes` drawn on the car by `lay` and seen in `view`. Points that face away are left out, so a drawing that runs round
  * a corner stops at the edge. Null when under three points are left (two for an open line).
  */
-export function laid(nodes: readonly Node[], lay: Lay, view: View, closed = true, steps = 4): Node[] | null {
+export function laid(nodes: readonly Node[], lay: Lay, view: View, closed = true, steps = 3): Node[] | null {
   const E = 0.05;
+  /** Whether the car faces the viewer at (u, v), seen at `p`. */
+  const facing = (u: number, v: number, p: V3) => {
+    const [q, r] = [see(lay(u + E, v), view), see(lay(u, v + E), view)];
+    return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]) > 1e-5;
+  };
+  // Drawings all in sight, as most are, need no test between their nodes.
+  const all = nodes.every(([u, v]) => facing(u, v, see(lay(u, v), view)));
   const out: Node[] = [];
   for (const [u, v, corner] of finer(nodes, closed, steps)) {
-    const [p, q, r] = [see(lay(u, v), view), see(lay(u + E, v), view), see(lay(u, v + E), view)];
-    // Cross product of the two directions: its last part says whether the surface faces the viewer.
-    const facing = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
-    if (facing > 1e-5) out.push(corner ? [p[0], -p[1], 1] : [p[0], -p[1]]);
+    const p = see(lay(u, v), view);
+    if (all || facing(u, v, p)) out.push(corner ? [p[0], -p[1], 1] : [p[0], -p[1]]);
   }
   return out.length >= (closed ? 3 : 2) ? out : null;
 }

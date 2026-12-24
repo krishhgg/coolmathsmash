@@ -48,7 +48,6 @@ import {
   roll,
   rolling,
   sag,
-  shake,
   smoke,
   spin,
   squash,
@@ -999,8 +998,6 @@ const RETIMED: Record<string, [string, number, [number, number][]?]> = {
    */
   airDodge: ['airDodge', 52, [[29, 29]]],
 };
-void shake;
-void bend;
 
 const table = (autoBlur: boolean): Record<string, AnimClip> => {
   const out: Record<string, AnimClip> = {};

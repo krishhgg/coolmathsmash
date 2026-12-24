@@ -239,26 +239,34 @@ export const turbo = (seed: number) => fire(seed, 6.8, 1.0, ['turbo', 'white']);
 
 // ---------------------------------------------------------------- motion
 
-/** A crescent of radius 1 swept clockwise through `span` degrees to end at -20: nothing at its tail, full at its head. */
-export function swoosh(span: number): PathShape[] {
-  const crescent = (r0: number, r1: number, late: number): string => {
+/**
+ * A smear of radius 1 swept clockwise through `span` degrees to end at -20, `wide` at its widest: a crescent that starts
+ * as a hair, swells behind the leading edge and closes to a point at its head, brightest along the outside.
+ */
+export function swoosh(span: number, wide: number): PathShape[] {
+  const angle = (s: number) => span - 20 - span * s;
+  const swell = (s: number) => (s < 0.74 ? s / 0.74 : Math.cos(((s - 0.74) / 0.26) * (Math.PI / 2)) ** 0.85);
+  /** The crescent from `from` to `to` of the way round, `w` at its widest, its outer edge at `r`. */
+  const crescent = (r: number, w: number, from: number, to = 1): string => {
     const [outer, inner]: [Pt[], Pt[]] = [[], []];
-    for (let i = 0; i <= 18; i++) {
-      const s = i / 18;
-      const a = rad(span - 20 - span * (late + (1 - late) * s));
-      const w = (r1 - r0) * s ** 0.75;
-      outer.push([r1 * Math.cos(a), -r1 * Math.sin(a)]);
-      inner.push([(r1 - w) * Math.cos(a), -(r1 - w) * Math.sin(a)]);
+    for (let i = 0; i <= 14; i++) {
+      const s = i / 14;
+      const a = rad(angle(from + (to - from) * s));
+      const q = r - Math.max(0.002, w * swell(s));
+      outer.push([r * Math.cos(a), -r * Math.sin(a)]);
+      inner.push([q * Math.cos(a), -q * Math.sin(a)]);
     }
     return strip(outer, inner, FINE);
   };
-  const at = (deg: number): Pt => [Math.cos(rad(deg)), -Math.sin(rad(deg))];
+  const at = (s: number): Pt => [Math.cos(rad(angle(s))), -Math.sin(rad(angle(s)))];
   const along = (color: string, alpha: number): Paint =>
-    grad(at(span - 20), at(-20), [0, color, 0], [0.45, color, alpha * 0.55], [1, color, alpha]);
+    grad(at(0), at(1), [0, color, 0], [0.5, color, alpha * 0.7], [1, color, alpha]);
   return [
-    fill(crescent(0.6, 1.02, 0), along('smear', 0.85)),
-    fill(crescent(0.68, 0.99, 0.2), along('smearHi', 0.9)),
-    fill(crescent(0.8, 0.97, 0.42), along('white', 0.95)),
+    fill(crescent(1, wide, 0), along('smear', 0.85)),
+    fill(crescent(0.995, wide * 0.62, 0.2, 0.99), along('smearHi', 0.95)),
+    fill(crescent(0.99, wide * 0.3, 0.42, 0.985), along('white', 1)),
+    fill(crescent(1.06, 0.022, 0.18, 0.7), along('white', 0.8)),
+    fill(crescent(1 - wide * 1.25, 0.024, 0.34, 0.8), along('smear', 0.9)),
   ];
 }
 

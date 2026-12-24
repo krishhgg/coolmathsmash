@@ -1,6 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
-import { AXLE, HULL, TRACK, TYRE, number } from './body';
-import { C, curve, ellipse, fill, grad, poly, rad, rod, taper, type Node, type Pt } from './draw';
+import { HULL, TRACK } from './body';
+import { C, curve, ellipse, fill, grad, poly, rod, taper, type Node, type Pt } from './draw';
 import { flat, laid, onSide, onTop, type Lay, type V3 } from './model';
 import { PARKED } from './views';
 
@@ -255,5 +255,3 @@ export const hood: PathShape[] = (() => {
     fill(ellipse(0.35, -1.12, 0.18, 0.1, 0), 'shine'),
   ];
 })();
-
-export { AXLE, TYRE, number, rad };

@@ -159,7 +159,7 @@ const span = (nodes: Node[], lay: Lay, view: View): [Pt, Pt] => {
 
 // ---------------------------------------------------------------- the cabin
 
-/** Side windows: [frame, glass], the rear one and the door's. */
+/** The side windows, the back one and the door's. */
 const REAR_WINDOW: Node[] = [
   C(-5.6, 6.0),
   [-5.3, 7.5],
@@ -370,16 +370,19 @@ const middle = (list: readonly Pt[]): Pt => [
 ];
 
 /** Where the headlamps sit and which way each faces: the near one is turned out towards the viewer. */
-export const LAMPS: { at: V3; turn: number }[] = [
+const LAMPS: { at: V3; turn: number }[] = [
   { at: [7.0, 5.0, -2.75], turn: -18 },
   { at: [6.85, 5.0, 2.8], turn: 26 },
 ];
 
+/** A lamp's ring of radius `r`, `out` ahead of its seat. */
+const lampRing = ({ at, turn }: (typeof LAMPS)[number], r: number, out: number, view: View): Pt[] =>
+  disc([at[0] + out * Math.cos(rad(turn)), at[1], at[2] + out * Math.sin(rad(turn))], turn, r, view);
+
 /** A headlamp: a chrome ring, a warm bulb behind ribbed glass, and the glass's own glint. */
-function lamp({ at, turn }: (typeof LAMPS)[number], view: View): Layer {
-  if (Math.sin(rad(view.yaw + turn)) < 0.12) return [];
-  const ring = (r: number, out: number) =>
-    disc([at[0] + out * Math.cos(rad(turn)), at[1], at[2] + out * Math.sin(rad(turn))], turn, r, view);
+function lamp(seat: (typeof LAMPS)[number], view: View): Layer {
+  if (Math.sin(rad(view.yaw + seat.turn)) < 0.12) return [];
+  const ring = (r: number, out: number) => lampRing(seat, r, out, view);
   const lens = ring(0.84, 0.55);
   const [cx, cy] = middle(lens);
   const wide = Math.max(...lens.map((q) => q[0])) - cx;
@@ -480,7 +483,7 @@ export const bumper = (view: View): PathShape[] =>
   view.yaw > 0 ? bar(round(1, 1.12, 0.45, 44, -75), 0.42, view, BUMPER) : [];
 
 /** The number's white disc and the slanted 1 on it, on the door. */
-export function number(lay: Lay, view: View, x = -0.4, y = 4.0, r = 1.52): Layer {
+function number(lay: Lay, view: View, x = -0.4, y = 4.0, r = 1.52): Layer {
   const ring = (k: number): Node[] =>
     Array.from({ length: 16 }, (_, i) => [
       x + k * Math.cos((i * Math.PI) / 8),
@@ -513,7 +516,7 @@ export function number(lay: Lay, view: View, x = -0.4, y = 4.0, r = 1.52): Layer
   ];
 }
 
-/** A paint-filled panel with its outline. `line` null leaves the outline to the caller. */
+/** A panel's paint and everything it mirrors. */
 const painted = (s: Skin, shape: Node[], o?: Parameters<typeof gloss>[1]): Layer => [
   fill(curve(shape), 'paint'),
   ...gloss(s, o),
@@ -767,4 +770,41 @@ function wingEdge(view: View): PathShape[] {
   return ([-1, 1] as const).map((e) =>
     fill(curve(grow(outline(skin(wing(e, 1), view, 25, 13)), ...INK)), 'line'),
   );
+}
+
+// ---------------------------------------------------------------- where the car ends
+
+/** The outermost points of the hull and wings in `view`, worked out without drawing them. */
+export function hullRim(view: View): Pt[] {
+  const [x, y] = flat(pipeEnd(view), view);
+  const back = round(-1, 2.1, 0.2, 82, -75, 9).map((p) => flat(p, view));
+  const lamps = view.yaw > 0 ? LAMPS.flatMap((l) => lampRing(l, 1.24, 0.4, view)) : [];
+  return [
+    ...lamps,
+    ...[HULL, wing(1, 1), wing(1, -1), wing(-1, 1), wing(-1, -1)].flatMap((panel) =>
+      grow(outline(skin(panel, view, 25, 13)), ...INK).map(([u, v]): Pt => [u, v]),
+    ),
+    ...back.flatMap(([u, v]): Pt[] => [
+      [u, v - 0.64],
+      [u, v + 0.64],
+    ]),
+    [x - 0.3, y - 0.56],
+    [x - 0.3, y + 0.56],
+  ];
+}
+
+/** The same for the cabin with its rack. */
+export function cabinRim(view: View): Pt[] {
+  const rails = [-3.1, 1.9].flatMap((x) =>
+    [-2.1, 2.1].map((z) => flat([CABIN.cx + x, 10.04 - 0.02 * x * x, z], view)),
+  );
+  return [
+    ...grow(outline(skin(CABIN, view, 25, 13)), ...INK).map(([u, v]): Pt => [u, v]),
+    ...rails.flatMap(([u, v]): Pt[] => [
+      [u - 0.33, v],
+      [u + 0.33, v],
+      [u, v - 0.33],
+      [u, v + 0.33],
+    ]),
+  ];
 }
