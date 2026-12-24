@@ -84,6 +84,168 @@ test('Fireboy shows the chosen colour and fits above his name in every panel siz
   }
 });
 
+test('every fighter portrait fits clear of names, buttons and costumes in 2, 3 and 4 player cards', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.main-menu')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.css-screen')).toBeVisible();
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) a.finish();
+  });
+
+  const fighterKeys = await page
+    .locator('.css-tile:not(.is-locked)')
+    .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.key!).filter((k) => k !== 'tile:random'));
+  expect(fighterKeys.length).toBeGreaterThanOrEqual(12);
+
+  const panel = page.locator('.css-panel').first();
+  for (const count of [2, 3, 4]) {
+    if (count > 2) await page.locator('.css-add').click();
+    await expect(page.locator('.css-panel')).toHaveCount(count);
+    for (const key of fighterKeys) {
+      await page.locator(`[data-key="${key}"]`).click();
+      const issue = await panel.evaluate((p) => {
+        const pr = p.getBoundingClientRect();
+        const svg = p.querySelector<SVGSVGElement>('.css-panel-portrait svg')!;
+        const bb = svg.getBBox();
+        const ctm = svg.getScreenCTM()!;
+        const toScreen = (x: number, y: number) => {
+          const pt = svg.createSVGPoint();
+          pt.x = x;
+          pt.y = y;
+          return pt.matrixTransform(ctm);
+        };
+        const tl = toScreen(bb.x, bb.y);
+        const br = toScreen(bb.x + bb.width, bb.y + bb.height);
+        const drawn = { left: tl.x, top: tl.y, right: br.x, bottom: br.y };
+        const tol = 0.5;
+        if (drawn.left < pr.left - tol || drawn.top < pr.top - tol) return 'clipped at top-left';
+        if (drawn.right > pr.right + tol || drawn.bottom > pr.bottom + tol) return 'clipped at bottom-right';
+        for (const sel of [
+          '.css-name',
+          '.css-plate',
+          '.css-type',
+          '.css-remove',
+          '.css-device',
+          '.css-costumes',
+        ]) {
+          const el = p.querySelector(sel);
+          if (!el) continue;
+          const r = el.getBoundingClientRect();
+          if (
+            drawn.left < r.right - tol &&
+            r.left < drawn.right - tol &&
+            drawn.top < r.bottom - tol &&
+            r.top < drawn.bottom - tol
+          )
+            return `overlaps ${sel}`;
+        }
+        return null;
+      });
+      expect(issue, `${key} in ${count}P`).toBeNull();
+    }
+    // Check a CPU panel with a picked fighter and its hovered Choose for CPU hint as well.
+    await page.locator('[data-key="panel:1:token"]').click();
+    await page.locator('[data-key="tile:snailbob"]').click();
+    const cpuPanel = page.locator('.css-panel').nth(1);
+    await cpuPanel.locator('[data-key="panel:1:token"]').hover();
+    const cpuIssue = await cpuPanel.evaluate((p) => {
+      const pr = p.getBoundingClientRect();
+      const svg = p.querySelector<SVGSVGElement>('.css-panel-portrait svg')!;
+      const bb = svg.getBBox();
+      const ctm = svg.getScreenCTM()!;
+      const toScreen = (x: number, y: number) => {
+        const pt = svg.createSVGPoint();
+        pt.x = x;
+        pt.y = y;
+        return pt.matrixTransform(ctm);
+      };
+      const tl = toScreen(bb.x, bb.y);
+      const br = toScreen(bb.x + bb.width, bb.y + bb.height);
+      const drawn = { left: tl.x, top: tl.y, right: br.x, bottom: br.y };
+      const tol = 0.5;
+      if (drawn.left < pr.left - tol || drawn.top < pr.top - tol) return 'clipped at top-left';
+      if (drawn.right > pr.right + tol || drawn.bottom > pr.bottom + tol) return 'clipped at bottom-right';
+      for (const sel of [
+        '.css-name',
+        '.css-plate',
+        '.css-type',
+        '.css-remove',
+        '.css-level',
+        '.css-costumes',
+        '.css-token-hint',
+      ]) {
+        const el = p.querySelector(sel);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (
+          drawn.left < r.right - tol &&
+          r.left < drawn.right - tol &&
+          drawn.top < r.bottom - tol &&
+          r.top < drawn.bottom - tol
+        )
+          return `overlaps ${sel}`;
+      }
+      const hint = p.querySelector('.css-token-hint');
+      if (!hint || getComputedStyle(hint).opacity !== '1') return 'hint not visible on hover';
+      const hr = hint.getBoundingClientRect();
+      for (const sel of ['.css-level', '.css-costumes', '.css-name', '.css-plate']) {
+        const el = p.querySelector(sel);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (
+          hr.left < r.right - tol &&
+          r.left < hr.right - tol &&
+          hr.top < r.bottom - tol &&
+          r.top < hr.bottom - tol
+        )
+          return `hint overlaps ${sel}`;
+      }
+      return null;
+    });
+    expect(cpuIssue, `CPU snailbob in ${count}P`).toBeNull();
+  }
+});
+
+test('results card portraits are not clipped inside their frames', async ({ page }) => {
+  for (const preset of ['cards-2p', 'cards-4p']) {
+    await page.goto(`/lab.html?scene=menu&screen=results&preset=${preset}`);
+    await expect(page.locator('body')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+    await expect(page.locator('.result-card').first()).toBeVisible();
+    await page.evaluate(() => {
+      for (const a of document.getAnimations()) a.finish();
+    });
+    const clipped = await page.locator('.card-art').evaluateAll((arts) =>
+      arts.flatMap((art) => {
+        const fighter = (art as HTMLElement).dataset.fighter ?? '';
+        const ar = art.getBoundingClientRect();
+        const svg = art.querySelector<SVGSVGElement>('svg')!;
+        const bb = svg.getBBox();
+        const ctm = svg.getScreenCTM()!;
+        const toScreen = (x: number, y: number) => {
+          const pt = svg.createSVGPoint();
+          pt.x = x;
+          pt.y = y;
+          return pt.matrixTransform(ctm);
+        };
+        const tl = toScreen(bb.x, bb.y);
+        const br = toScreen(bb.x + bb.width, bb.y + bb.height);
+        const tol = 0.5;
+        const ok =
+          tl.x >= ar.left - tol && tl.y >= ar.top - tol && br.x <= ar.right + tol && br.y <= ar.bottom + tol;
+        return ok
+          ? []
+          : [`${fighter} (top=${(tl.y - ar.top).toFixed(1)}, bottom=${(ar.bottom - br.y).toFixed(1)})`];
+      }),
+    );
+    expect(clipped, preset).toEqual([]);
+  }
+});
+
 test('special/B backs out: first undoes a pick, then leaves for the main menu', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');

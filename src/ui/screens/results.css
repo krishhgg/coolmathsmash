@@ -371,14 +371,9 @@
 .card-art svg {
   display: block;
   width: 100%;
-  height: 130%;
-  margin-top: 2%;
-}
-
-/* The usual portrait crop cuts off the twins' smiles, which sit low. */
-.card-art:is([data-fighter='fireboy'], [data-fighter='watergirl']) svg {
   height: 100%;
-  margin-top: 0;
+  padding: 4px 10px;
+  box-sizing: border-box;
 }
 
 .card-out {

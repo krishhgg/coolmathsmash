@@ -5,6 +5,7 @@ Character select presents all 12 playable fighters plus Random, lets each player
 ## Sub-features
 
 - `fighter-grid-12` renders all 12 selectable fighters (`Papa Louie`, `Fireboy`, `Runner`, `Bob the Robber`, `Snail Bob`, `Red Ball`, `The Duck`, `Fluffy`, `Raft Wars Kids`, `Bloxorz Block`, `Johnny Upgrade`, `Wheely`) plus `Random`, with zero locked tiles and no standalone `Watergirl` tile.
+- `fighter-portrait-framing` frames every fighter portrait (all 12 selectable fighters plus `Watergirl`) by its drawn SVG bounds inside a safe card box on character select (2, 3, and 4 player layouts) and results cards, keeping faces, eyes, and mouths clear of name plates, remove buttons, device pills, and costume arrows at 1280x720.
 - `fighter-pick-undo` picks a fighter with confirm (`F`/`J`/`A`/click), places a port coin on the tile, and undoes the pick with back (`G`/`K`/`B`) before a second back press returns to the main menu.
 - `fighter-costume-cycle` cycles a fighter's palette swatches with `R`/`T` (P1), `U`/`I` (P2), gamepad `L`/`R`, or the panel prev/next arrows, updating costume-aware panel, HUD, and results portraits (such as Fireboy's flame portrait) while skipping costumes already worn by another slot on the same fighter.
 - `fighter-cpu-token` lets a player click a CPU panel portrait (`[data-key="panel:1:token"]`) and then click any roster tile to assign that fighter to the CPU.
