@@ -1,0 +1,66 @@
+name: Proof
+on:
+  push:
+    branches: ['capture/**']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  proof:
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: check, base: f5d945208ad7eb3604f30e63c566800137d8c925 }
+          - { job: stills, base: f5d945208ad7eb3604f30e63c566800137d8c925 }
+          - { job: load, base: f5d945208ad7eb3604f30e63c566800137d8c925 }
+          - { job: hash, base: affc0c162738bf8930df49dda7bd302fc6b57e52 }
+          - { job: gif, base: f5d945208ad7eb3604f30e63c566800137d8c925 }
+          - { job: perf, base: f5d945208ad7eb3604f30e63c566800137d8c925 }
+          - { job: verify, base: f5d945208ad7eb3604f30e63c566800137d8c925 }
+
+    env:
+      FIGHTER: duck
+      REPO: ${{ github.workspace }}/repo
+      BASE: ${{ github.workspace }}/base
+      WORK: ${{ github.workspace }}
+      OUT: ${{ github.workspace }}/out
+      STATES: "idle@0,run@6,jump@5,fsmash@14,usmash@11,dsmash@13,nair@6,hitstun@2,taunt@12,shield@10"
+      FOE: ""
+      SEEDS: ""
+      START: ""
+      CLIPS: ""
+      PALETTE: ""
+      STEP: ""
+      TESTS: "src/fighters/swingChecks.test.ts src/fighters/dodgeClips.test.ts src/fighters/clipNames.test.ts src/render/fighterView.test.ts src/render/entities.test.ts src/render/chargeGlow.test.ts"
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: kit }
+      - uses: actions/checkout@v4
+        with: { path: repo, ref: ac035f5f427a9bea91c22d1d34ed0d094cd53326 }
+      - uses: actions/checkout@v4
+        with: { path: base, ref: '${{ matrix.base }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: repo/.nvmrc, cache: npm, cache-dependency-path: repo/package-lock.json }
+      - run: |
+          (cd repo && npm ci) & (cd kit && npm init -y >/dev/null && npm i --no-audit --no-fund gifenc@1.0.3) & wait %1 && wait %2
+          if cmp -s repo/package-lock.json base/package-lock.json; then ln -s ../repo/node_modules base/node_modules; else (cd base && npm ci); fi
+      - run: cd repo && npx playwright install --with-deps chromium
+        if: matrix.job != 'check' && matrix.job != 'load'
+      - if: matrix.job != 'check' && matrix.job != 'load' && matrix.job != 'profile'
+        run: |
+          (cd repo && npx vite build --logLevel error --outDir ../dist-new) & a=$!; (cd base && npx vite build --logLevel error --outDir ../dist-base) & b=$!
+          wait $a && wait $b
+      - name: Run
+        shell: bash
+        run: |
+          mkdir -p out; f=kit/jobs/${{ matrix.job }}
+          if [ -f $f.sh ]; then bash $f.sh; else node $f.mjs; fi 2>&1 | tee out/${{ matrix.job }}.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'proof-${{ matrix.job }}', path: out, retention-days: 5 }
