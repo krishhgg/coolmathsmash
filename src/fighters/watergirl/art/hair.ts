@@ -1,5 +1,5 @@
 import type { Pose } from '../../../render/rig/author';
-import type { AnimClip, PathShape } from '../../../render/rig/types';
+import type { AnimClip, Key, PathShape } from '../../../render/rig/types';
 
 /**
  * Watergirl's ponytail: a stream of water poured back from her hair tie, drawn as ribbons along a curved spine with
@@ -126,24 +126,25 @@ const TAILS: Record<string, Tail> = {
     sway: 0.42,
     drip: [-0.8, -0.5],
   },
+  /** Spread out along the floor, once FLAT turns it up past her head. */
   hairDown: {
     long: [
-      [-0.5, -5.1, 0.5],
-      [-0.65, -6.4, 0.85],
-      [-0.1, -7.7, 1],
-      [0.3, -9, 0.85],
-      [0.2, -10.2, 0.5],
-      [0.8, -11.2, 0],
+      [-1.1, -5.9, 0.5],
+      [-2.4, -5.75, 0.85],
+      [-3.7, -6.3, 1],
+      [-5, -6.7, 0.85],
+      [-6.2, -6.6, 0.5],
+      [-7.2, -7.2, 0],
     ],
     short: [
-      [-0.4, -5.1, 0.5],
-      [0.6, -6.2, 0.8],
-      [1.4, -7.2, 0.8],
-      [1.7, -8.4, 0.5],
-      [2.5, -9.2, 0],
+      [-1.1, -6, 0.5],
+      [-2.2, -7, 0.8],
+      [-3.2, -7.8, 0.8],
+      [-4.4, -8.1, 0.5],
+      [-5.2, -8.9, 0],
     ],
     sway: 0.16,
-    drip: [0.4, -0.9],
+    drip: [-0.9, -0.4],
   },
 };
 
@@ -228,10 +229,15 @@ const LIFT: Record<string, readonly (readonly [frame: number, lift: number])[]> 
     [6, 38],
     [20, 8],
   ],
-  /** Flung up over her as she pushes off her back. */
+  // As her head turns up from FLAT, the ponytail stays where it lay, then drops as she stands.
+  getupStand: [
+    [9.75, 0],
+    [10, 82],
+    [18, 0],
+  ],
   getupAttack: [
-    [0, 0],
-    [12, 68],
+    [11.75, 0],
+    [12, 82],
     [17, 0],
   ],
   taunt: [
@@ -254,6 +260,9 @@ function lift(clip: string, frame: number): number {
   return a + ((b - a) * (frame - f0)) / (f1 - f0);
 }
 
+/** Turns the ponytail to lie past the top of her head while she is on her back. */
+const FLAT = 90;
+
 /** Gravity's share: the ponytail keeps most of its own angle as she leans, up to `MAX` degrees. */
 const HANG = 0.6;
 const MAX = 32;
@@ -263,22 +272,23 @@ function hangs(pose: Pose): number {
   return Math.min(MAX, Math.max(-MAX, -HANG * lean));
 }
 
-/** `clips` with her ponytail drawn to match each view of her head and swinging against her moves. */
-export function withHair(clips: Record<string, AnimClip>): Record<string, AnimClip> {
-  return Object.fromEntries(
-    Object.entries(clips).map(([name, clip]) => [
-      name,
-      {
-        ...clip,
-        ...(clip.swaps ? { swaps: dressed(name, clip.swaps) } : {}),
-        keys: clip.keys.map((k) => ({
-          ...k,
-          ...(k.swaps ? { swaps: dressed(name, k.swaps) } : {}),
-          ...(k.pose
-            ? { pose: { ...k.pose, hair: { rot: Math.round(hangs(k.pose) + lift(name, k.frame)) } } }
-            : {}),
-        })),
-      },
-    ]),
-  );
+/** `clip` with her ponytail drawn to match each view of her head and swinging against her moves. */
+function haired(name: string, clip: AnimClip): AnimClip {
+  const swaps = clip.swaps && dressed(name, clip.swaps);
+  let head = clip.swaps?.head;
+  const keys = clip.keys.map((k): Key => {
+    if (k.swaps) head = k.swaps.head ?? clip.swaps?.head;
+    const flat = head === 'headDown' ? FLAT : 0;
+    return {
+      ...k,
+      ...(k.swaps && { swaps: dressed(name, k.swaps) }),
+      ...(k.pose && {
+        pose: { ...k.pose, hair: { rot: Math.round(hangs(k.pose) + flat + lift(name, k.frame)) } },
+      }),
+    };
+  });
+  return { ...clip, ...(swaps && { swaps }), keys };
 }
+
+export const withHair = (clips: Record<string, AnimClip>): Record<string, AnimClip> =>
+  Object.fromEntries(Object.entries(clips).map(([name, clip]) => [name, haired(name, clip)]));
