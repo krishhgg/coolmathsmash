@@ -1509,6 +1509,10 @@ async function runPauseOptionsControls(page, baseUrl, outDir, quality) {
   // Open Options, adjust Master volume and Tap jump, verify localStorage, then test Reset confirm dialog.
   await page.locator('.tile-options').click();
   await page.locator('.options-screen').waitFor({ state: 'visible', timeout: 10_000 });
+  assert(
+    (await page.locator('.options-screen .header-plate').textContent())?.trim() === 'Options',
+    'Main menu Options header should read Options',
+  );
   await pressMenuKey(page, 'ArrowLeft');
   await pressMenuKey(page, 'ArrowLeft');
   const masterText = (await page.locator('.opt-row[data-option="master"]').textContent()) ?? '';
@@ -1603,6 +1607,10 @@ async function runPauseOptionsControls(page, baseUrl, outDir, quality) {
   // Open Settings from pause, lower Music volume, capture proof, and return to pause with focus on Settings.
   await page.locator('.pause-item[data-act="settings"]').click();
   await page.locator('.options-screen.is-overlay').waitFor({ state: 'visible', timeout: 10_000 });
+  assert(
+    (await page.locator('.options-screen .header-plate').textContent())?.trim() === 'Settings',
+    'In-match Settings header should read Settings',
+  );
   assert(
     await page.locator('.pause-layer').isHidden(),
     'Pause layer should hide while Settings overlay is open',

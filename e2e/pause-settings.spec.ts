@@ -103,6 +103,7 @@ test('pause menu opens Controls and Settings over a frozen match via keyboard, g
   // Mouse: click Settings, adjust Music volume, click Back tab to return with focus on Settings.
   await page.locator('.pause-item[data-act="settings"]').click();
   await expect(page.locator('.options-screen.is-overlay')).toBeVisible();
+  await expect(page.locator('.options-screen .header-plate')).toHaveText('Settings');
   await expect(page.locator('.pause-layer')).toBeHidden();
   await page.locator('.opt-row[data-option="music"]').hover();
   await pressMenu(page, 'ArrowLeft');
@@ -306,6 +307,7 @@ test('volume change updates the live audio bus, rebound keys and tap jump apply 
   await page.locator('.tile-options').click();
   await expect(page.locator('.options-screen')).toBeVisible();
   await expect(page.locator('.options-screen')).not.toHaveClass(/is-overlay/);
+  await expect(page.locator('.options-screen .header-plate')).toHaveText('Options');
   await expect(page.locator('.opt-row[data-option="music"]')).toContainText('40%');
   await expect(page.locator('.opt-row[data-option="tapJump"]')).toContainText('Off');
   expect((await musicBusGain())!.value).toBeCloseTo(loweredExpected, 3);

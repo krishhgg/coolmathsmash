@@ -20,7 +20,7 @@ import {
 } from '../../session/controls';
 import { padDevice } from '../../session/devices';
 import { defaultSettings } from '../../session/settings';
-import type { Flow, Screen, ScreenDef } from '../app';
+import type { Flow, Screen, ScreenDef, ScreenOptions } from '../app';
 import { controllerSvg, type PadTags } from '../art/controller';
 import { planetSvg } from '../art/logo';
 import { GAMEPAD_SVG, KEYBOARD_SVG, RESET_SVG } from '../art/icons';
@@ -140,7 +140,8 @@ export const screen: ScreenDef = {
  * keys; confirm on a row listens for the next key (or pad button) and makes it that action's only binding, taking it
  * off any other action. The selected action lights up on a keyboard or controller picture beside the list.
  */
-export function controlsScreen(flow: Flow, onBack: () => void = () => flow.go('main')): Screen {
+export function controlsScreen(flow: Flow, opts?: ScreenOptions): Screen {
+  const onBack = opts?.onBack ?? (() => flow.go('main'));
   let tab: Tab = openTab;
   let selected: ControlAction | 'reset' = 'up';
   let notice = '';
@@ -177,7 +178,7 @@ export function controlsScreen(flow: Flow, onBack: () => void = () => flow.go('m
     { class: 'controls-screen bg-menu', on: { mousedown: (e) => e.preventDefault() } },
     h('div', { class: 'bg-rays' }),
     backTab(onBack),
-    headerPlate('Controls'),
+    headerPlate(opts?.title ?? 'Controls'),
     h('div', { class: 'ctl-tabs' }, tabs),
     list,
     side,

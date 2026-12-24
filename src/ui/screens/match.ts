@@ -149,10 +149,10 @@ export function matchScreen(flow: Flow, game: Game, seed = newSeed()): Screen {
     focus.set(itemByAction[act]);
   }
 
-  function openSubScreen(act: 'controls' | 'settings', route: 'controls' | 'options'): void {
+  function openSubScreen(act: 'controls' | 'settings', route: 'controls' | 'options', title?: string): void {
     if (!paused) return;
     pauseLayer.hidden = true;
-    if (!flow.openOverlay?.(route, () => returnFromOverlay(act))) {
+    if (!flow.openOverlay?.(route, () => returnFromOverlay(act), title)) {
       pauseLayer.hidden = false;
     }
   }
@@ -160,7 +160,7 @@ export function matchScreen(flow: Flow, game: Game, seed = newSeed()): Screen {
   function pauseAction(act: PauseAction): void {
     if (act === 'resume') resume();
     else if (act === 'controls') openSubScreen('controls', 'controls');
-    else if (act === 'settings') openSubScreen('settings', 'options');
+    else if (act === 'settings') openSubScreen('settings', 'options', 'Settings');
     else if (act === 'restart') {
       restartSeed = seed;
       flow.go('match');

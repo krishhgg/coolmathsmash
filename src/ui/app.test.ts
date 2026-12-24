@@ -88,6 +88,7 @@ describe('App overlay lifecycle', () => {
     let overlayUpdates = 0;
     const overlayInputs: MenuEvent[] = [];
     const overlayClose: { fn: (() => void) | null } = { fn: null };
+    const seenTitles: (string | undefined)[] = [];
     let capturing = false;
 
     const screens: Partial<Record<Route, ScreenDef>> = {
@@ -112,8 +113,9 @@ describe('App overlay lifecycle', () => {
       },
       controls: {
         route: 'controls',
-        create: (_, onBack) => {
-          overlayClose.fn = onBack ?? null;
+        create: (_, opts) => {
+          overlayClose.fn = opts?.onBack ?? null;
+          seenTitles.push(opts?.title);
           return {
             el: fakeEl() as unknown as HTMLElement,
             enter: () => {
@@ -126,11 +128,23 @@ describe('App overlay lifecycle', () => {
               overlayInputs.push(e);
               if (e.action === 'back') {
                 if (capturing) capturing = false;
-                else onBack?.();
+                else opts?.onBack?.();
               }
             },
             update: () => {
               overlayUpdates++;
+            },
+          };
+        },
+      },
+      options: {
+        route: 'options',
+        create: (_, opts) => {
+          seenTitles.push(opts?.title);
+          return {
+            el: fakeEl() as unknown as HTMLElement,
+            input: (e) => {
+              if (e.action === 'back') opts?.onBack?.();
             },
           };
         },
@@ -192,6 +206,11 @@ describe('App overlay lifecycle', () => {
     app.input.keyUp('KeyF');
     expect(matchInputs).toEqual([{ device: 'kb1', action: 'confirm' }]);
     expect(overlayInputs).toHaveLength(2);
+
+    // An overlay forwards a custom title (such as Settings from pause), while go() leaves opts undefined.
+    expect(app.openOverlay('options', undefined, 'Settings')).toBe(true);
+    app.go('options');
+    expect(seenTitles).toEqual([undefined, 'Settings', undefined]);
   });
 
   it('uses standard gamepad menu buttons inside an overlay even when Pause is rebound to B', () => {
@@ -211,11 +230,11 @@ describe('App overlay lifecycle', () => {
       },
       options: {
         route: 'options',
-        create: (_, onBack) => ({
+        create: (_, opts) => ({
           el: fakeEl() as unknown as HTMLElement,
           input: (e) => {
             overlayActions.push(e.action);
-            if (e.action === 'back') onBack?.();
+            if (e.action === 'back') opts?.onBack?.();
           },
         }),
       },
@@ -266,8 +285,8 @@ describe('App overlay lifecycle', () => {
 
     const makeOverlay = (route: 'options' | 'controls'): ScreenDef => ({
       route,
-      create: (_, onBack): Screen => {
-        activeClose.fn = onBack ?? null;
+      create: (_, opts): Screen => {
+        activeClose.fn = opts?.onBack ?? null;
         return {
           el: fakeEl() as unknown as HTMLElement,
           input: () => {},

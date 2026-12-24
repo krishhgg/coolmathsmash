@@ -33,6 +33,12 @@ const DEPTH: Record<Route, number> = {
   results: 5,
 };
 
+/** Options passed to a screen when opened as an overlay over another screen. */
+export interface ScreenOptions {
+  onBack?: () => void;
+  title?: string;
+}
+
 /** What a screen can do to the rest of the game. */
 export interface Flow {
   readonly settings: Settings;
@@ -43,7 +49,7 @@ export interface Flow {
   saveSettings(): void;
   go(route: Route): void;
   /** Open another screen over the current one without leaving it; returns true when opened. */
-  openOverlay?(route: Route, onClose?: () => void): boolean;
+  openOverlay?(route: Route, onClose?: () => void, title?: string): boolean;
   /** Whether that screen exists yet. */
   has(route: Route): boolean;
   /** The game the match screens drive; null in the lab, which shows screens on their own. */
@@ -56,7 +62,7 @@ export interface Flow {
  */
 export interface ScreenDef {
   route: Route;
-  create(flow: Flow, onBack?: () => void): Screen;
+  create(flow: Flow, opts?: ScreenOptions): Screen;
   /** Needs the running game (the match), so the lab cannot show it. */
   needsGame?: boolean;
   /**
@@ -122,7 +128,7 @@ export class App implements Flow {
     next.enter?.();
   }
 
-  openOverlay(route: Route, onClose?: () => void): boolean {
+  openOverlay(route: Route, onClose?: () => void, title?: string): boolean {
     const def = this.screens[route];
     if (!def || def.needsGame) return false;
     this.closeOverlay(false);
@@ -132,7 +138,7 @@ export class App implements Flow {
     const close = () => {
       if (entry && this.overlay === entry) this.closeOverlay(true);
     };
-    const screen = def.create(this, close);
+    const screen = def.create(this, { onBack: close, title });
     entry = { route, screen, onClose };
     this.overlay = entry;
     screen.el.classList.add('screen', 'is-overlay');
