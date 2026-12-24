@@ -85,11 +85,11 @@ const themeA2Str = [
 
 const themeBStr = [
   'A5:3 C#6:1 E6:2 C#6:2',
-  'B5:3 D6:1 F#6:2 D6:2',
+  'B5:3 D#6:1 F#6:2 D#6:2',
   'G#5:2 B5:2 E6:2 B5:2',
   'C#6:4 G#5:4',
   'A5:2 E6:2 D6:2 C#6:2',
-  'B5:2 F#5:2 D6:2 B5:2',
+  'B5:2 F#5:2 D#6:2 B5:2',
   'G#5:3 B5:1 E6:2 G#6:2',
   'F#6:4 D#6:4',
 ].join(' ');
@@ -121,8 +121,9 @@ const guitarLead = sing(
 );
 const guitarHarm = sing(
   [
-    ...harmony(themeA2, 'E', -2, 'major').map((n) => ({ ...n, v: n.v * 0.82 })),
-    ...harmony(climaxMain, 'F#', -2, 'major').map((n) => ({ ...n, v: n.v * 0.86 })),
+    // Parent Ionian keys ('A' for E Mixolydian, 'B' for F# Mixolydian) keep flat-7 harmonies diatonic.
+    ...harmony(themeA2, 'A', -2, 'major').map((n) => ({ ...n, v: n.v * 0.82 })),
+    ...harmony(climaxMain, 'B', -2, 'major').map((n) => ({ ...n, v: n.v * 0.86 })),
   ],
   72,
 );

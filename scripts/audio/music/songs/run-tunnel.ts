@@ -2,7 +2,6 @@ import { airPad, glass, pluckSynth, pumpPad, roundBass, sub, superSaw } from '..
 import {
   accent,
   arp,
-  bass,
   cresc,
   grid,
   harmony,
@@ -82,7 +81,7 @@ const themeA2Str = [
   'A6:3 E6:1 C6:2 E6:1 A6:1',
   'G6:2 D6:2 B5:2 D6:1 G6:1',
   'F6:2 C6:2 A5:2 F6:2',
-  'E6:3 B5:1 G5:4',
+  'E6:3 B5:1 G#5:4',
 ].join(' ');
 
 const themeBStr = [

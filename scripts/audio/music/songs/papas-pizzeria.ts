@@ -273,7 +273,8 @@ const gallopBass = (symbols: string[], startBar: number, v: number) =>
 const walkBass = (symbols: string[], startBar: number, v: number) =>
   symbols.flatMap((s, i) => {
     const r = rootIn(s, 36);
-    const walk = [r, r + 4, r + 7, r + 9];
+    const third = /m/.test(s) ? 3 : 4;
+    const walk = [r, r + third, r + 7, r + 9];
     return walk.map((n, k) => ({ t: at(startBar + i) + k, d: 0.85, n, v: k === 0 ? v : v * 0.82 }));
   });
 const bassLine = humanize(
