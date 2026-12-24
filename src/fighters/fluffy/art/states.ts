@@ -117,6 +117,8 @@ const hang = (sway = 0, extra: Ball = {}): Pose =>
 const pull = (frame: number, moveEnd: number, distance: number, b: Ball): Pose =>
   ball(onCorner(b, corner(frame, moveEnd, distance)));
 
+/** The claw still on the lip after his paw has gone back into his fur, so the sleeve never swings out behind him. */
+const LET_GO = { ...CLAMP, pawB: null };
 const CLIMB = { end: 30, distance: 7 };
 const ROLL = { end: 40, distance: 25 };
 const ATTACK = { end: 20, distance: 7 };
@@ -394,8 +396,10 @@ export const STATES: Record<string, AnimClip> = {
         }),
         {
           ease: 'linear',
+          swaps: { ...EFFORT, ...LET_GO, ...FEET },
         },
       ),
+      key(8, undefined, { swaps: { ...EFFORT, ...AWAY, ...FEET } }),
       key(
         12,
         pull(12, CLIMB.end, CLIMB.distance, {
@@ -459,6 +463,7 @@ export const STATES: Record<string, AnimClip> = {
     swaps: { ...EFFORT, ...CLAMP },
     keys: [
       key(0, hang(0), { ease: 'in' }),
+      key(3, undefined, { swaps: { ...EFFORT, ...LET_GO } }),
       key(8, pull(8, ROLL.end, ROLL.distance, { x: 0.3, sx: 0.84, sy: 1.2, tilt: 16, look: [0.4, -0.5] }), {
         ease: 'linear',
       }),
@@ -477,11 +482,13 @@ export const STATES: Record<string, AnimClip> = {
     swaps: { ...EFFORT, ...CLAMP },
     keys: [
       key(0, hang(0), { ease: 'in' }),
+      key(3, undefined, { swaps: { ...EFFORT, ...LET_GO } }),
       key(
         8,
         pull(8, ATTACK.end, ATTACK.distance, { x: 0.3, sx: 0.84, sy: 1.2, tilt: 14, look: [0.4, -0.4] }),
         {
           ease: 'linear',
+          swaps: { ...EFFORT, ...LET_GO },
         },
       ),
       key(
