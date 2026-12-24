@@ -3,9 +3,9 @@ import type { Palette } from '../../../render/rig/types';
 /** Duck Life's duckling: bright yellow, black ink, a white eye with a cyan iris and an orange beak. */
 const yellow: Palette = {
   line: '#4a2c00',
-  body: '#ffff00',
-  bodyLo: '#ffc21a',
-  bodyHi: '#ffffc4',
+  body: '#ffe812',
+  bodyLo: '#f5a800',
+  bodyHi: '#fffbd0',
   /** The cool light that catches the lower right edge of every form. */
   rim: '#d8f4ff',
   feather: '#ffff80',

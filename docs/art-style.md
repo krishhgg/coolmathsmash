@@ -59,9 +59,10 @@ Lines inside the silhouette, such as the eye's edge, are 0.2.
 Give each material a base, a `Lo`, a `Hi` and, once per palette, a `rim`. Use palette keys, never literal colors, so
 every costume shades itself. All palettes of a fighter must have the same keys.
 
-- **Shadow.** Shift the hue as well as the brightness. The Duck's yellow `#ffff00` goes to orange `#ffc21a`, his red
+- **Shadow.** Shift the hue as well as the brightness. The Duck's yellow `#ffe812` goes to orange `#f5a800`, his red
   costume goes to crimson and his blue one to a deeper blue.
-- **Highlight.** A pale tint of the base, `#ffffc4` on yellow.
+- **Highlight.** A pale tint of the base, `#fffbd0` on yellow. Leave room for it: on the Duck's old pure yellow, `#ffff00`,
+  the highlight barely showed at match size, so the base is now a little deeper.
 - **Rim.** Pale and cool, `#d8f4ff` on yellow. On a dark costume use a mid blue, because near-white looks like a scratch.
 - **Outline.** A very dark version of the base, `#4a2c00` on yellow. Set it for every costume.
 - **Thin parts.** A part made only of line, like the Duck's legs, needs a lighter color than the outline. In the
