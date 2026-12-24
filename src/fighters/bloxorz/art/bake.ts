@@ -691,11 +691,11 @@ function bakeKeys(
     } else {
       kindle('A', head, glow, 1 - share);
       kindle('B', foot, glow, share);
-      // The seam only shows where one collar still sits over the other.
+      // The seam only shows where one collar still sits over the other, and until the gap is wide enough to see the core.
       const overlap = joined
         ? 1
         : 1 - Math.abs(dot([head.x - foot.x, head.y - foot.y], turn([1, 0], deg))) / 10;
-      if (!swaps.core && overlap > 0.1) {
+      if ((!swaps.core || p.gap < 0.9) && overlap > 0.1) {
         // As the ember crosses, the seam lights up round it.
         const crossing = share > 0.05 && share < 0.95;
         const power = Math.min(4, glow.power + (crossing ? 2 : 0)) as Power;
