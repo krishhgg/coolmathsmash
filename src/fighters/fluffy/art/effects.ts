@@ -1,5 +1,5 @@
 import type { ArtSymbol, GradientStop, PathShape } from '../../../render/rig/types';
-import { TAU, add, ellipse, fill, jit, poly, pt, rad, spline, stroke, type Pt } from './draw';
+import { TAU, add, ellipse, fill, jit, moved, poly, pt, rad, spline, stroke, type Pt } from './draw';
 import { BACK, FRONT, tapered } from './face';
 import { lick } from './fur';
 import { claw } from './grabber';
@@ -56,14 +56,14 @@ const star = (points: number, outer: number, inner: number, wobble: number, seed
   });
 
 /** An impact flash: a hot white star in a yellow one, inked by a deep orange edge. About 4 units across the tips. */
-export const burst = (seed: number): PathShape[] => [
+const burst = (seed: number): PathShape[] => [
   fill(poly(star(9, 4.3, 2.0, 0.26, seed, seed * 6)), 'sparkLo'),
   fill(poly(star(9, 3.7, 1.75, 0.26, seed, seed * 6)), 'spark'),
   fill(poly(star(8, 2.35, 1.1, 0.24, seed + 9, seed * 9 + 11)), 'glint'),
 ];
 
 /** Fuzz Frenzy's halo: tongues of glowing fur round the ball, about 8.5 units out. */
-export const aura = (variant: number): PathShape[] => {
+const aura = (variant: number): PathShape[] => {
   const tongues = (count: number, r: number, inner: number, turn: number, seed: number) => {
     const pts: string[] = [];
     for (let i = 0; i < count; i++) {
@@ -188,31 +188,15 @@ const wrap: PathShape[] = (() => {
       ]);
     }).join('');
   });
-  const shift = (s: PathShape): PathShape => ({
-    ...s,
-    d: s.d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x: string, y: string) =>
-      pt([Number(x) + 4.9, Number(y) + 2.75]),
-    ),
-  });
   return [
     fill(rings(0.58), 'line'),
     fill(cross(0.58), 'line'),
     fill(rings(0.32), 'cord'),
     fill(cross(0.32), 'cord'),
     fill(twist.join(''), 'cordLo'),
-    ...claw(0.2)
-      .slice(3)
-      .map(shift)
-      .map((s) => (typeof s.fill === 'object' ? { ...s, fill: moved(s.fill, 4.9, 2.75) } : s)),
+    ...moved(claw(0.2).slice(3), [4.9, 2.75]),
   ];
 })();
-
-/** A gradient moved by (dx, dy). */
-function moved(paint: Exclude<PathShape['fill'], string | undefined>, dx: number, dy: number) {
-  return paint.type === 'radial'
-    ? { ...paint, cx: paint.cx + dx, cy: paint.cy + dy }
-    : { ...paint, x0: paint.x0 + dx, x1: paint.x1 + dx, y0: paint.y0 + dy, y1: paint.y1 + dy };
-}
 
 const drop = (x: number, y: number, s: number, lean = 0): PathShape[] => {
   const p = (u: number, v: number): Pt => [x + (u + lean * -v) * s, y + v * s];
@@ -303,7 +287,7 @@ export const effects: Record<string, ArtSymbol> = {
     ...drop(BACK.at[0] - BACK.rx * 0.82, BACK.at[1] + 1.75, 0.72, 0.25),
     ...drop(FRONT.at[0] + FRONT.rx * 0.84, FRONT.at[1] + 1.8, 0.78, -0.25),
   ],
-  /** The streak behind the forward smash: hot at the claw, gone 26 units back. */
+  /** The streak behind the forward smash: hot at the claw, gone 30 units back. */
   thrustSmear: [
     fill(bolt(-30, 2.5, 2.9), {
       type: 'linear',

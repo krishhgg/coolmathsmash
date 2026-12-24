@@ -67,7 +67,7 @@ export function centreOf(b: Ball): [number, number] {
 }
 
 /** Grab bone pose for a line from `from` to `to` (rig space). */
-export function aim({ from, to, near = 0 }: Aim): BonePose {
+function aim({ from, to, near = 0 }: Aim): BonePose {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
   let rot = Math.atan2(dy, dx) * DEG;
@@ -279,8 +279,9 @@ function crown(k: Key): [number, number] {
   return [x + 4.4 * sy * Math.sin(rot / DEG), y - 4.4 * sy * Math.cos(rot / DEG)];
 }
 
-/** How far his hair can lean from its rest, in degrees. */
+/** How far his hair can lean from its rest, in degrees, and how far it can swing in a frame. */
 const LEAN = 24;
+const SWING = 15;
 
 /**
  * Loose hair for the keys that don't set it: it drags behind the top of his head, and swings through to the other side
@@ -288,40 +289,32 @@ const LEAN = 24;
  */
 export function trail(clip: AnimClip): AnimClip {
   const posed = clip.keys.filter((k) => k.pose);
+  // A loop ends on its first key again. Its hair is worked out going round twice, so the second lap starts from where
+  // the first one left it, and the last key gets the first one's.
+  const end = clip.loop && posed.at(-1)!.frame === clip.length ? posed.pop() : undefined;
+  const lean = new Map<Key, [deg: number, long: number]>();
   let last = 0;
-  const lean = new Map<Key, [number, number]>();
-  posed.forEach((k, i) => {
-    const prev = i ? posed[i - 1]! : clip.loop ? posed.at(-1)! : undefined;
-    let [now, long] = [0, 1];
-    if (prev && prev !== k) {
+  for (let lap = clip.loop ? 2 : 1; lap > 0; lap--)
+    posed.forEach((k, i) => {
+      const prev = i ? posed[i - 1]! : clip.loop ? posed.at(-1)! : undefined;
+      if (!prev || prev === k) return void lean.set(k, [0, 1]);
       const frames = i ? k.frame - prev.frame : k.frame + clip.length - prev.frame;
       const [[x0, y0], [x1, y1]] = [crown(prev), crown(k)];
       const [vx, vy] = [(x1 - x0) / Math.max(1, frames), (y1 - y0) / Math.max(1, frames)];
-      now = clamp(-vx * 26 + vy * 16, -LEAN, LEAN);
-      long = clamp(1 + vy * 0.12, 0.84, 1.22);
-    }
-    lean.set(k, [clamp(now - last * 0.5, -LEAN, LEAN), long]);
-    last = now;
-  });
+      const now = clamp(-vx * 26 + vy * 16, -LEAN, LEAN);
+      const from = lean.get(prev)?.[0] ?? 0;
+      const reach = SWING * Math.max(1, frames);
+      const deg = clamp(clamp(now - last * 0.5, -LEAN, LEAN), from - reach, from + reach);
+      lean.set(k, [deg, clamp(1 + vy * 0.12, 0.84, 1.22)]);
+      last = now;
+    });
+  if (end) lean.set(end, lean.get(posed[0]!)!);
   return {
     ...clip,
     keys: clip.keys.map((k) =>
       k.pose && !k.pose.lockA ? { ...k, pose: { ...k.pose, ...hair(...lean.get(k)!) } } : k,
     ),
   };
-}
-
-/**
- * A key whose swaps are `{}` puts him back as his costume draws him. The clip's own swaps would still show through it,
- * so in a clip with such a key they are written into the other keys instead.
- */
-export function clearing(clip: AnimClip): AnimClip {
-  const bare = (k: Key) => k.swaps && !Object.keys(k.swaps).length;
-  if (!clip.swaps || !clip.keys.some(bare)) return clip;
-  const { swaps, ...rest } = clip;
-  const keys = clip.keys.map((k) => (k.swaps && !bare(k) ? { ...k, swaps: { ...swaps, ...k.swaps } } : k));
-  if (!keys[0]!.swaps) keys[0] = { ...keys[0]!, swaps };
-  return { ...rest, keys };
 }
 
 /** The cord for a length in units: fewer coils when it is short, so they never crowd together. */
@@ -340,7 +333,13 @@ export function fitCord(clip: AnimClip): AnimClip {
       if (line !== 'line') return k;
       const from = posed.filter((p) => p.frame <= k.frame).at(-1);
       const to = posed.find((p) => p.frame > k.frame);
-      return { ...k, swaps: { ...swaps, grabLine: cordFor(Math.max(length(from), length(to))) } };
+      return {
+        ...k,
+        swaps: {
+          ...swaps,
+          grabLine: cordFor(from?.ease === 'step' ? length(from) : Math.max(length(from), length(to))),
+        },
+      };
     }),
   };
 }
@@ -351,30 +350,45 @@ export const LOOK_BACK: BonePose = { x: -2 * FACE[0], sx: -1 };
 /** How narrow his face gets as it turns away, before it comes round the other side. */
 const EDGE = 0.62;
 
-/** Turns his face round in one frame, half way, wherever two keys look opposite ways: tweened, it would close to a slit. */
+/**
+ * Turns his face round in one frame, half way through the move, wherever two keys look opposite ways: tweened, it would
+ * close to a slit. The frames between are baked, so everything else keeps the key's own ease.
+ */
 export function turnFace(clip: AnimClip): AnimClip {
   const posed = clip.keys.filter((k) => k.pose);
-  const side = (k: Key) => Math.sign(k.pose!.face?.sx ?? 1);
-  const keys = [...clip.keys];
+  const face = (k: Key) => ({ x: 0, y: 0, sx: 1, ...k.pose!.face });
+  const side = (k: Key) => Math.sign(face(k).sx);
+  const baked: Key[] = [];
+  const straight = new Set<Key>();
   posed.forEach((a, i) => {
     const b = posed[i + 1];
     if (!b || a.ease === 'step' || side(a) === side(b) || b.frame - a.frame < 2) return;
-    const part = (frame: number, sx: number, how: Key['ease']): Key => {
+    straight.add(a);
+    for (let frame = a.frame + 1; frame < b.frame; frame++) {
+      const t = ease(a.ease ?? 'inOut', (frame - a.frame) / (b.frame - a.frame));
+      const [near, u] = t < 0.5 ? [a, t * 2] : [b, 2 - t * 2];
+      const [{ x, sx }, edge] = [face(near), side(near) * EDGE];
       const pose = tween(a, b, frame);
-      return { frame, pose: { ...pose, face: { ...pose.face, x: -FACE[0], sx } }, ease: how };
-    };
-    const middle = a.frame + Math.floor((b.frame - a.frame) / 2);
-    const turned = [part(middle, side(a) * EDGE, 'step')];
-    if (middle + 1 < b.frame) turned.push(part(middle + 1, side(b) * EDGE, 'linear'));
-    keys.splice(keys.indexOf(b), 0, ...turned);
+      const turned = { ...pose.face, x: round(x + (-FACE[0] - x) * u), sx: round(sx + (edge - sx) * u) };
+      baked.push({ frame, pose: { ...pose, face: turned }, ease: 'linear' });
+    }
   });
-  return { ...clip, keys: keys.sort((p, q) => p.frame - q.frame) };
+  if (!baked.length) return clip;
+  const keys = clip.keys.map((k): Key => (straight.has(k) ? { ...k, ease: 'linear' } : k));
+  return { ...clip, keys: [...keys, ...baked].sort((p, q) => p.frame - q.frame) };
 }
+
+/** The grabber coiled short at the ball's centre, pointing `dir` degrees (0 forward, -90 up), `len` units long. */
+export const coil = (b: Ball, dir: number, len: number): Aim => {
+  const [cx, cy] = centreOf(b);
+  const r = dir / DEG;
+  return { from: [cx, cy], to: [cx + Math.cos(r) * len, cy + Math.sin(r) * len], near: dir };
+};
 
 /** Effect bone pose: a drawing at rig point (x, y), scaled. */
 export const at = (x: number, y: number, s = 1, rot = 0): BonePose => ({ x, y, sx: s, sy: s, rot });
 
-type Swaps = Record<string, string | null>;
+export type Swaps = Record<string, string | null>;
 
 /** Both eyes in one mood. */
 const eyes = (mood: string, iris = 'iris'): Swaps => ({
@@ -426,6 +440,5 @@ export const OPEN = { ...GRAB, tip: 'tipOpen' };
 export const CLAMP = { ...GRAB, tip: 'tipHalf' };
 export const SPIN = { ...GRAB, tip: 'tipSpin' };
 export const FEET = { footB: 'foot', footF: 'foot' };
-export const FISTS = { pawB: 'pawFist', pawF: 'mittFist' };
 export const PALMS = { pawB: 'pawOpen', pawF: 'mittOpen' };
 export const DUST = { fx: 'dust' };

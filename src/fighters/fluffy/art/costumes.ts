@@ -1,9 +1,12 @@
 import type { LinearGradient, PathShape } from '../../../render/rig/types';
-import { ellipse, fill, pt, poly, rad, spline, stroke, type Pt } from './draw';
+import { ellipse, fill, moved, pt, poly, rad, spline, stroke, type Pt } from './draw';
 import { candy } from './effects';
 import { tapered } from './face';
 
-/** What each costume wears, on the ball's own bone: his middle is the origin and the top of his head is y -4.4. */
+/**
+ * What each costume wears. Hats and the pin are drawn about his middle, with the top of his head at y -4.4. The ends of
+ * the hats and the leaves are drawn from the points they hang by, on bones of their own.
+ */
 
 const INK = 0.5;
 const shade = (hi: string, base: string, lo: string, a: Pt, b: Pt): LinearGradient => ({
@@ -59,27 +62,6 @@ function leaf(tip: Pt, fat: number): PathShape[] {
     fill(tapered(p(0.05, 0), p(0.5, -0.05), p(0.92, 0), 0.2, 0.3), 'leafLo'),
   ];
 }
-
-const small = (shapes: PathShape[], [x, y]: Pt, s: number): PathShape[] => {
-  const move = (d: string) =>
-    d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, u: string, v: string) =>
-      pt([Number(u) * s + x, Number(v) * s + y]),
-    );
-  return shapes.map((h) => ({
-    ...h,
-    d: move(h.d),
-    ...(typeof h.fill === 'object' &&
-      h.fill.type === 'linear' && {
-        fill: {
-          ...h.fill,
-          x0: h.fill.x0 * s + x,
-          y0: h.fill.y0 * s + y,
-          x1: h.fill.x1 * s + x,
-          y1: h.fill.y1 * s + y,
-        },
-      }),
-  }));
-};
 
 export const costumes: Record<string, PathShape[]> = {
   /** Christmas: a felt cap folded over at the top, on a roll of wool. Its end hangs from a bone of its own. */
@@ -171,7 +153,7 @@ export const costumes: Record<string, PathShape[]> = {
       stroke(wings, 'line', 0.46),
       fill(wings, 'candyHi'),
       fill(tapered([at[0] - 1.6, at[1] + 1.25], at, [at[0] + 1.6, at[1] - 1.25], 0.5, 0.5), 'candy'),
-      ...small(candy(20), at, 0.56),
+      ...moved(candy(20), at, 0.56),
     ];
   })(),
   /** Lime: two leaves on a stalk where his locks were. */

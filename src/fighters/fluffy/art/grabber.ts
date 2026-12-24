@@ -39,7 +39,7 @@ function jaw({ hinge, elbow, point, bow }: Jaw, s: 1 | -1): PathShape[] {
   const arm = `M${pt([hx - 0.3, hy - s * 0.1])}L${pt([ex - 0.42, ey + s * 0.12])}L${pt([ex + 0.34, ey + s * 0.02])}L${pt([hx + 0.42, hy - s * 0.24])}Z`;
   const talon = `M${pt([ex - 0.34, ey + s * 0.22])}C${pt([ex + 0.5, ey + s * (0.42 + bow)])} ${pt([px - 0.35, py + s * (0.62 + bow)])} ${pt([px, py])}C${pt([px - 0.62, py + s * 0.14])} ${pt([ex + 0.75, ey - s * 0.28])} ${pt([ex + 0.18, ey - s * 0.42])}Z`;
   const [top, bottom] = [Math.min(ey, py) - 0.5, Math.max(ey, py) + 0.5];
-  // The talon's lit edge, and a nick worn into it.
+  // The talon's lit edge.
   const edge =
     s < 0
       ? `M${pt([ex - 0.1, ey - 0.26])}C${pt([ex + 0.5, ey - 0.38 - bow])} ${pt([px - 0.55, py - 0.52 - bow])} ${pt([px - 0.16, py - 0.12])}C${pt([px - 0.62, py - 0.3 - bow])} ${pt([ex + 0.5, ey - 0.12 - bow])} ${pt([ex - 0.1, ey - 0.26])}Z`

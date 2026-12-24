@@ -175,7 +175,6 @@ export const LOCOMOTION: Record<string, AnimClip> = {
   /** Drops his feet and skids on his heels, leaning back, then rocks upright. */
   runBrake: {
     length: 14,
-    swaps: { ...EFFORT, ...FEET },
     keys: [
       key(
         0,
@@ -265,7 +264,6 @@ export const LOCOMOTION: Record<string, AnimClip> = {
   /** Shot out of the squash, long and thin with his feet dangling, then round again at the top. */
   jump: {
     length: 30,
-    swaps: { ...DELIGHT, ...RISE_FUR },
     keys: [
       key(
         0,
@@ -333,10 +331,10 @@ export const LOCOMOTION: Record<string, AnimClip> = {
   /** Kicks off nothing and tumbles once head over heels in a tight ball. */
   doubleJump: {
     length: 30,
-    swaps: { ...DELIGHT, ...PUFF },
     keys: [
       key(0, ball({ sx: 1.28, sy: 0.76, float: true, puff: 1.04, look: [0.2, 0.6], hair: 16 }), {
         ease: 'out',
+        swaps: { ...DELIGHT, ...PUFF },
       }),
       key(3, ball({ sx: 0.8, sy: 1.26, float: true, tilt: 40, look: [0.25, -0.5] }), {
         ease: 'linear',
@@ -414,10 +412,10 @@ export const LOCOMOTION: Record<string, AnimClip> = {
   },
   land: {
     length: 4,
-    swaps: { ...DUST, ...BLINK, ...FLAT_FUR },
     keys: [
       key(0, ball({ sx: 1.42, sy: 0.58, face: { y: 0.6 }, look: [0.2, 0.2], fx3: at(0, 0, 0.8), hair: 22 }), {
         ease: 'out',
+        swaps: { ...DUST, ...BLINK, ...FLAT_FUR },
       }),
       key(2, ball({ sx: 1.12, sy: 0.88, face: { y: 0.2 }, fx3: at(0, 0, 1.0), hair: -16 }), {
         swaps: { ...DUST },

@@ -192,7 +192,7 @@ const under = (s: FurStyle): Tuft[] =>
     swirl: s.round,
   });
 
-/** The under-fur and its outline, which is heavier on the shaded side. */
+/** The under-fur and its outline. */
 export function fur(style: FurStyle = {}): PathShape[] {
   const tufts = under(style);
   const d = outline(tufts);

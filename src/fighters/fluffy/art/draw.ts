@@ -1,4 +1,4 @@
-import type { PathShape } from '../../../render/rig/types';
+import type { Paint, PathShape } from '../../../render/rig/types';
 
 /** Path helpers for Fluffy's drawings: y down, facing right. They only build strings, so loading the art stays fast. */
 
@@ -41,6 +41,23 @@ export const stroke = (d: string, color: string, width: number): PathShape => ({
   d,
   stroke: { color, width },
 });
+
+/** `shapes` moved by (dx, dy) after scaling them by `s` about the origin. Line widths stay as they are. */
+export function moved(shapes: PathShape[], [dx, dy]: Pt, s = 1): PathShape[] {
+  const paint = (p: Paint): Paint =>
+    typeof p === 'string'
+      ? p
+      : p.type === 'radial'
+        ? { ...p, cx: p.cx * s + dx, cy: p.cy * s + dy, r: p.r * s }
+        : { ...p, x0: p.x0 * s + dx, y0: p.y0 * s + dy, x1: p.x1 * s + dx, y1: p.y1 * s + dy };
+  return shapes.map((h) => ({
+    ...h,
+    d: h.d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x: string, y: string) =>
+      pt([Number(x) * s + dx, Number(y) * s + dy]),
+    ),
+    ...(h.fill !== undefined && { fill: paint(h.fill) }),
+  }));
+}
 
 /** Fixed jitter, so the hand-drawn wobble is the same on every run. */
 const JITTER = [

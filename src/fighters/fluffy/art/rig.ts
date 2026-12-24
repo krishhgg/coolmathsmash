@@ -66,7 +66,7 @@ for (const [side, eye] of [
 export const CENTRE = Math.round(shapesBounds(furs.fur as PathShape[])[3] * 1000) / 1000;
 
 /** Where the irises rest in the eyes, looking a little ahead. */
-export const GAZE: readonly [number, number] = [0.32, 0.12];
+const GAZE: readonly [number, number] = [0.32, 0.12];
 
 /**
  * Fluffy's skeleton (rest pose: sitting on the floor, facing right). `body` is the ball: squash, stretch and lean.
