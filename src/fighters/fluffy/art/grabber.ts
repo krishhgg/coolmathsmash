@@ -82,6 +82,23 @@ function spring(from: number, to: number, turns = 4): PathShape[] {
   ];
 }
 
+/**
+ * The clenched claw in flat colors, its shading drawn as shapes, for the line the renderer draws from game state
+ * (`tetherLine`). Pixi needs a page to build a gradient, and that line is also built without one.
+ */
+export function flatClaw(): PathShape[] {
+  const flat = claw(0).map((s) =>
+    s.fill && typeof s.fill !== 'string' ? { ...s, fill: s.fill.stops[1]!.color } : s,
+  );
+  const shade = [
+    // Under the upper jaw, under the lower one and along the bottom of the hub.
+    `M${pt([1.94, -0.13])}C${pt([1.38, -0.26])} ${pt([1.1, -0.88])} ${pt([0.53, -0.74])}C${pt([1, -1.12])} ${pt([1.5, -0.66])} ${pt([1.94, -0.13])}Z`,
+    `M${pt([0.06, 1.4])}C${pt([0.85, 1.96])} ${pt([1.65, 1.12])} ${pt([1.96, 0.16])}C${pt([1.5, 0.94])} ${pt([0.85, 1.6])} ${pt([0.06, 1.4])}Z`,
+  ].join('');
+  const under = `M${pt([-0.86, 0.26])}C${pt([-0.6, 1.1])} ${pt([0.6, 1.1])} ${pt([0.86, 0.26])}C${pt([0.5, 0.74])} ${pt([-0.5, 0.74])} ${pt([-0.86, 0.26])}Z`;
+  return [...flat, fill(shade, 'steelLo'), fill(under, 'brassLo')];
+}
+
 /** The hub the jaws hinge on: painted brass, chipped, with a bolt through it. */
 const hub: PathShape[] = [
   fill(ellipse(0, 0, 1.13, 1.13), 'line'),

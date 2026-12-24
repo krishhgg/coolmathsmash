@@ -3,6 +3,7 @@ import type { AnimClip, ArtSymbol, FighterArt, Paint, Palette, PathShape } from 
 import { ATTACKS } from './attacks';
 import { LOCOMOTION } from './clips';
 import { FINAL_SMASH } from './finalSmash';
+import { flatClaw } from './grabber';
 import { palettes } from './palettes';
 import { clearing, fitCord, onFloor, trail, turnFace } from './poses';
 import { CENTRE, rig } from './rig';
@@ -144,7 +145,7 @@ export const art: FighterArt = {
    * 28, through the reel pose.
    */
   tetherLine: {
-    symbols: rig.symbols,
+    symbols: { line: rig.symbols.line!, tip: flatClaw() },
     line: 'line',
     tip: 'tip',
     moves: ['neutralB', 'upB'],
