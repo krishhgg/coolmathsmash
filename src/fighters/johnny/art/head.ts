@@ -179,7 +179,7 @@ function brow(inner: Q, outer: Q, arch: number, thick: number): PathShape[] {
     [outer[0], outer[1], 0],
     [mid[0], mid[1] + thick * 0.42],
   ]);
-  return [ring(d, [0.09, 0.15], 'hairLine', 28), fill(d, 'brow')];
+  return [ring(d, [0.09, 0.15], 'hairLine', 17), fill(d, 'brow')];
 }
 
 interface Expression {
@@ -199,7 +199,7 @@ interface Expression {
 /** An open mouth: its dark inside, then what `inside` draws, with an inked edge. */
 const maw = (points: readonly P[], inside: PathShape[]): PathShape[] => {
   const d = smooth(points);
-  return [ring(d, [0.12, 0.17], 'skinLine', 40), fill(d, 'mouth'), ...inside];
+  return [ring(d, [0.12, 0.17], 'skinLine', 25), fill(d, 'mouth'), ...inside];
 };
 
 function face({
@@ -229,7 +229,7 @@ function face({
     ),
     fill(d, 'skin'),
     // The far cheek and the underside of the jaw turn away from the light.
-    ...strips(d, SKIN, { shade: 1.15, deep: 0.42, spread: 98, samples: 56 }),
+    ...strips(d, SKIN, { shade: 1.15, deep: 0.42, spread: 98, samples: 35 }),
     // The hollow of the near cheek, from the cheekbone to the corner of the jaw.
     fill(
       smooth([
@@ -294,7 +294,7 @@ function face({
       ),
       'skinDark',
     ),
-    ring(d, INK, 'skinLine', 64),
+    ring(d, INK, 'skinLine', 40),
     ...mouth,
     ...slip(shades(shine)),
     // The nose sits over the bridge of the shades.
@@ -801,10 +801,10 @@ const sweepD = smooth(inHair(SWEEP));
 const curlD = smooth(inCurl(CURL));
 
 export const hair = {
-  line: [...modelled(sweepD, HAIR, [0.22, 0.38], { samples: 72 }).slice(0, 1)],
+  line: [...modelled(sweepD, HAIR, [0.22, 0.38], { samples: 45 }).slice(0, 1)],
   sweep: [
     fill(sweepD, 'hair'),
-    ...strips(sweepD, HAIR, { shade: 0.9, deep: 0.34, spread: 95, samples: 72 }),
+    ...strips(sweepD, HAIR, { shade: 0.9, deep: 0.34, spread: 95, samples: 45 }),
     // Strands, following the sweep from the temple up into the roll.
     ...(
       [
@@ -836,10 +836,10 @@ export const hair = {
       'hairHi',
     ),
   ],
-  curlLine: [...modelled(curlD, HAIR, [0.22, 0.38], { samples: 56 }).slice(0, 1)],
+  curlLine: [...modelled(curlD, HAIR, [0.22, 0.38], { samples: 35 }).slice(0, 1)],
   curl: [
     fill(curlD, 'hair'),
-    ...strips(curlD, HAIR, { shade: 1.0, deep: 0.4, spread: 100, samples: 56 }),
+    ...strips(curlD, HAIR, { shade: 1.0, deep: 0.4, spread: 100, samples: 35 }),
     // The roll's spiral, wide where it turns under and tapering into the middle.
     fill(
       taper(

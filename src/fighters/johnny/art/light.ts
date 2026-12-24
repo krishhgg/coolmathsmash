@@ -50,7 +50,7 @@ function once(key: string, draw: () => string): string {
 }
 const band = (d: string, o: BandOptions) =>
   once(`${o.towards} ${o.width} ${o.spread} ${o.inset} ${o.samples} ${d}`, () => drawBand(d, o));
-export const inked = (d: string, thin: number, thick: number, samples = 48) =>
+export const inked = (d: string, thin: number, thick: number, samples = 30) =>
   once(`${thin} ${thick} ${samples} ${d}`, () => drawInked(d, thin, thick, samples));
 
 export const fill = (d: string, color: Paint): PathShape => ({ d, fill: color });
@@ -61,7 +61,7 @@ export const line = (d: string, color: ColorRef, width: number): PathShape => ({
 
 /** The strips of light and shadow over the closed form `d`, without its base or its outline. */
 export function strips(d: string, m: Tone, o: Light = {}): PathShape[] {
-  const { shade = 0, deep = 0, light = 0, rim = 0, spread = 105, turn = 0, samples = 40 } = o;
+  const { shade = 0, deep = 0, light = 0, rim = 0, spread = 105, turn = 0, samples = 25 } = o;
   const out: [string, ColorRef][] = [];
   if (shade) out.push([band(d, { towards: SHADE_SIDE - turn, width: shade, spread, samples }), m.shade]);
   if (deep)
@@ -80,7 +80,7 @@ export function strips(d: string, m: Tone, o: Light = {}): PathShape[] {
 }
 
 /** The outline of `d` alone, as a ring with the form as its hole, to draw over shading that runs up to the edge. */
-export const ring = (d: string, ink: readonly [number, number], color: ColorRef, samples = 48): PathShape =>
+export const ring = (d: string, ink: readonly [number, number], color: ColorRef, samples = 30): PathShape =>
   fill(inked(d, ink[0], ink[1], samples) + d, color);
 
 /** A whole form: its outline underneath, its base and its strips. */
@@ -90,13 +90,13 @@ export const modelled = (
   ink: readonly [number, number] | null,
   o: Light = {},
 ): PathShape[] => [
-  ...(ink ? [fill(inked(d, ink[0], ink[1], o.samples ?? 40), m.line)] : []),
+  ...(ink ? [fill(inked(d, ink[0], ink[1], o.samples ?? 25), m.line)] : []),
   fill(d, m.base),
   ...strips(d, m, o),
 ];
 
 /** `inked`, stopped at the floor: nothing of it is drawn below `floor`, so a boot's sole is flat. */
-export function soled(d: string, thin: number, thick: number, floor: number, samples = 56): string {
+export function soled(d: string, thin: number, thick: number, floor: number, samples = 40): string {
   const pts = outline(d, samples);
   const ns = normals(pts);
   const a = (SHADE_SIDE * Math.PI) / 180;
@@ -113,7 +113,7 @@ export function soled(d: string, thin: number, thick: number, floor: number, sam
  * creases, strands of hair and folds. `peak` (0 to 1) is where along it the stroke is widest.
  */
 export function taper(points: readonly P[], width: number, peak = 0.5): string {
-  const steps = 5;
+  const steps = 2;
   const path: [number, number][] = [];
   const at = (i: number) => points[Math.min(Math.max(i, 0), points.length - 1)]!;
   for (let i = 0; i < points.length - 1; i++) {

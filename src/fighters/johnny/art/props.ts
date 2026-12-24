@@ -80,9 +80,9 @@ export function gunShapes(): PathShape[] {
   const body = smooth(tank);
   const glass = ellipse(-0.2, y - 0.06, 1.02, 0.56);
   return held([
-    ...modelled(grip, { ...STEEL, base: 'gunLo', shade: 'gunDeep' }, INK, { shade: 0.45, samples: 32 }),
+    ...modelled(grip, { ...STEEL, base: 'gunLo', shade: 'gunDeep' }, INK, { shade: 0.45, samples: 20 }),
     fill(block(-1.36, 1.5, -0.0, 1.92), 'suit'),
-    ...modelled(fin, TRIM, INK, { shade: 0.3, light: 0.14, samples: 32 }),
+    ...modelled(fin, TRIM, INK, { shade: 0.3, light: 0.14, samples: 20 }),
     // The barrel glows between its coils.
     fill(inked(block(1.0, y - 0.36, 3.7, y + 0.36, 0), INK[0], INK[1], 32), 'gunLine'),
     fill(
@@ -101,13 +101,13 @@ export function gunShapes(): PathShape[] {
       modelled(block(x - 0.02, y - 0.66, x + 0.36, y + 0.66, 0.35), TRIM, [0.1, 0.16], {
         shade: 0.3,
         light: 0.12,
-        samples: 24,
+        samples: 15,
       }),
     ),
-    ...modelled(bell, STEEL, INK, { shade: 0.5, light: 0.16, samples: 36 }),
+    ...modelled(bell, STEEL, INK, { shade: 0.5, light: 0.16, samples: 22 }),
     // The body and its glass tank.
-    ...modelled(body, STEEL, INK, { shade: 0.62, deep: 0.2, light: 0.22, samples: 44 }),
-    ring(glass, [0.14, 0.2], 'gunLine', 32),
+    ...modelled(body, STEEL, INK, { shade: 0.62, deep: 0.2, light: 0.22, samples: 27 }),
+    ring(glass, [0.14, 0.2], 'gunLine', 20),
     fill(
       glass,
       radial(-0.2, y + 0.05, 1.05, [
@@ -128,7 +128,7 @@ export function gunShapes(): PathShape[] {
       'shine',
     ),
     // The lip of the emitter and the light in it.
-    ...modelled(block(4.5, y - 1.08, 4.78, y + 1.08, 0.5), TRIM, [0.12, 0.18], { shade: 0.3, samples: 24 }),
+    ...modelled(block(4.5, y - 1.08, 4.78, y + 1.08, 0.5), TRIM, [0.12, 0.18], { shade: 0.3, samples: 15 }),
     glow(4.9, y, 1.15, 'laser', 0.85),
     fill(ellipse(4.84, y, 0.16, 0.6), 'laserHi'),
   ]);
@@ -174,7 +174,7 @@ export function magnetShapes(): PathShape[] {
   const d = smooth(HORSESHOE);
   const pole = (y0: number, y1: number): PathShape[] => {
     const tip = block(3.3, y0, 4.5, y1, 0.14);
-    return modelled(tip, STEEL, INK, { shade: 0.42, light: 0.18, samples: 32 });
+    return modelled(tip, STEEL, INK, { shade: 0.42, light: 0.18, samples: 20 });
   };
   const arc = (points: readonly P[]): PathShape[] => [
     {
@@ -194,9 +194,9 @@ export function magnetShapes(): PathShape[] {
   ];
   return held([
     glow(4.4, 0, 1.9, 'laser', 0.55),
-    fill(inked(d, INK[0], INK[1], 72), 'magnetLine'),
+    fill(inked(d, INK[0], INK[1], 43), 'magnetLine'),
     fill(d, 'magnet'),
-    ...strips(d, red, { shade: 0.46, deep: 0.18, samples: 72 }),
+    ...strips(d, red, { shade: 0.46, deep: 0.18, samples: 45 }),
     fill(
       taper(
         [

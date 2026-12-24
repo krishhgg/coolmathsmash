@@ -128,7 +128,7 @@ function ab(x0: number, x1: number, y: number, h: number): PathShape[] {
       'suitLo',
     ),
     fill(d, 'suit'),
-    ...strips(d, SUIT, { light: 0.16, samples: 24 }),
+    ...strips(d, SUIT, { light: 0.16, samples: 15 }),
   ];
 }
 
@@ -139,7 +139,7 @@ export function torso(shadow: boolean): PathShape[] {
   return [
     fill(d, 'suit'),
     // The flank away from the light, and the hollow under the ribs on both sides.
-    ...strips(d, SUIT, { shade: 1.05, spread: 78, samples: 64 }),
+    ...strips(d, SUIT, { shade: 1.05, spread: 78, samples: 40 }),
     fill(
       smooth([
         [-3.6, -4.6, 0],
@@ -168,9 +168,9 @@ export function torso(shadow: boolean): PathShape[] {
     fill(smooth(down(PEC_NEAR, 0.42)), 'suitDeep'),
     fill(smooth(down(PEC_FAR, 0.38)), 'suitDeep'),
     fill(near, 'suit'),
-    ...strips(near, SUIT, { shade: 0.5, spread: 70, samples: 36 }),
+    ...strips(near, SUIT, { shade: 0.5, spread: 70, samples: 22 }),
     fill(far, 'suit'),
-    ...strips(far, SUIT, { shade: 0.8, spread: 85, samples: 36 }),
+    ...strips(far, SUIT, { shade: 0.8, spread: 85, samples: 22 }),
     fill(
       smooth([
         [-2.85, -5.7],
@@ -245,8 +245,8 @@ export function torso(shadow: boolean): PathShape[] {
       ]),
       'suitLo',
     ),
-    ring(d, INK, 'suitLine', 72),
-    ...strips(d, SUIT, { rim: 0.16, samples: 64 }),
+    ring(d, INK, 'suitLine', 45),
+    ...strips(d, SUIT, { rim: 0.16, samples: 40 }),
     ...belt(),
   ];
 }
@@ -332,7 +332,7 @@ export const ANKLE = 0.55;
 const limb = (points: readonly P[], tone: Tone, light: Light, extra: PathShape[] = []): Part => {
   const d = smooth(points);
   return {
-    line: [fill(inked(d, INK[0], INK[1], 48), 'suitLine')],
+    line: [fill(inked(d, INK[0], INK[1], 29), 'suitLine')],
     fill: (turn) => [fill(d, tone.base), ...strips(d, tone, { ...light, turn }), ...extra],
   };
 };
@@ -371,7 +371,7 @@ export function upperArm({ suit }: Limb): Part {
       suit.deep,
     ),
   ];
-  return limb(ARM, suit, { shade: 0.95, deep: 0.3, light: 0.5, samples: 40 }, crease);
+  return limb(ARM, suit, { shade: 0.95, deep: 0.3, light: 0.5, samples: 25 }, crease);
 }
 
 /** The forearm: thick at the elbow, down to the wrist, where a gold band matches his boots. */
@@ -398,12 +398,12 @@ const BAND: P[] = [
 export function forearm({ suit, boot, skin }: Limb, hand: (skin: Tone, turn: Turn) => PathShape[]): Part {
   const [arm, band] = [smooth(FORE), smooth(BAND)];
   return {
-    line: [fill(inked(arm, INK[0], INK[1], 40), 'suitLine'), fill(inked(band, 0.2, 0.3, 32), 'bootLine')],
+    line: [fill(inked(arm, INK[0], INK[1], 24), 'suitLine'), fill(inked(band, 0.2, 0.3, 19), 'bootLine')],
     fill: (turn) => [
       fill(arm, suit.base),
-      ...strips(arm, suit, { shade: 0.72, light: 0.28, turn, samples: 32 }),
-      ring(band, [0.1, 0.14], 'bootLine', 32),
-      ...modelled(band, boot, null, { shade: 0.6, light: 0.2, turn, samples: 28 }),
+      ...strips(arm, suit, { shade: 0.72, light: 0.28, turn, samples: 20 }),
+      ring(band, [0.1, 0.14], 'bootLine', 20),
+      ...modelled(band, boot, null, { shade: 0.6, light: 0.2, turn, samples: 17 }),
       ...hand(skin, turn),
     ],
   };
@@ -447,7 +447,7 @@ export function fist(k = FIST_SCALE) {
   const thumb = smooth(hand(THUMB, k));
   return (skin: Tone, turn: Turn): PathShape[] => [
     fill(d, skin.base),
-    ...strips(d, skin, { shade: 0.85, deep: 0.26, light: 0.3, turn, samples: 36 }),
+    ...strips(d, skin, { shade: 0.85, deep: 0.26, light: 0.3, turn, samples: 22 }),
     // Between the fingers, from the back of the hand over the knuckles.
     ...[-0.56, 0.0, 0.56].map((x) =>
       fill(
@@ -469,8 +469,8 @@ export function fist(k = FIST_SCALE) {
     ...[-0.84, -0.28, 0.28, 0.8].map((x) =>
       fill(ellipse(x * k * 0.96, H + 0.68 * k, 0.17 * k, 0.12 * k), skin.light),
     ),
-    ring(d, HAND_INK, 'skinLine', 44),
-    ...modelled(thumb, skin, [0.1, 0.16], { shade: 0.26, light: 0.15, turn, samples: 32 }),
+    ring(d, HAND_INK, 'skinLine', 27),
+    ...modelled(thumb, skin, [0.1, 0.16], { shade: 0.26, light: 0.15, turn, samples: 20 }),
   ];
 }
 
@@ -520,12 +520,14 @@ export function palm(k = PALM_SCALE) {
   ].map((points) => smooth(hand(points, k)));
   const d = smooth(hand(PALM, k));
   return (skin: Tone, turn: Turn): PathShape[] => [
-    ...[...fingers, d].map((path) => fill(inked(path, HAND_INK[0], HAND_INK[1], 32), 'skinLine')),
-    ...fingers.flatMap((path) =>
-      modelled(path, skin, [0.07, 0.1], { shade: 0.24, light: 0.12, turn, samples: 28 }),
-    ),
+    ...[...fingers, d].map((path) => fill(inked(path, HAND_INK[0], HAND_INK[1], 19), 'skinLine')),
+    // Curled shadows down the fingers; the ink of each one shows between it and the next.
+    ...fingers.flatMap((path) => [
+      fill(path, skin.base),
+      ...strips(path, skin, { shade: 0.26, spread: 80, turn, samples: 14 }),
+    ]),
     fill(d, skin.base),
-    ...strips(d, skin, { shade: 0.6, turn, samples: 28 }),
+    ...strips(d, skin, { shade: 0.6, turn, samples: 17 }),
     fill(
       smooth(
         hand(
@@ -601,9 +603,9 @@ const SHIN_SHAPE: P[] = [
 ];
 
 export const thigh = ({ suit }: Limb): Part =>
-  limb(THIGH_SHAPE, suit, { shade: 0.8, light: 0.32, samples: 36 });
+  limb(THIGH_SHAPE, suit, { shade: 0.8, light: 0.32, samples: 22 });
 export const shin = ({ suit }: Limb): Part =>
-  limb(SHIN_SHAPE, suit, { shade: 0.62, light: 0.24, samples: 32 });
+  limb(SHIN_SHAPE, suit, { shade: 0.62, light: 0.24, samples: 20 });
 
 /** The boot in foot space: ankle at the origin, a flat sole at `ANKLE`, the toe along +x, a rolled cuff up the shin. */
 const BOOT_SHAPE: P[] = [
@@ -632,7 +634,7 @@ export function boot({ boot: tone }: Limb, turn: Turn): PathShape[] {
   return [
     fill(soled(d, 0.24, 0.36, ANKLE), 'bootLine'),
     fill(d, tone.base),
-    ...strips(d, tone, { shade: 0.62, light: 0.26, turn, samples: 48 }),
+    ...strips(d, tone, { shade: 0.62, light: 0.26, turn, samples: 30 }),
     // The toe cap's seam and the shadow under the cuff.
     fill(
       taper(
@@ -660,7 +662,7 @@ export function boot({ boot: tone }: Limb, turn: Turn): PathShape[] {
       shade: 0.45,
       light: 0.18,
       turn,
-      samples: 32,
+      samples: 20,
     }),
   ];
 }
