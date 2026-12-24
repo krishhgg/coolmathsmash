@@ -20,7 +20,7 @@ export const swingChecks: SwingChecks = {
     },
     {
       bone: 'fx2',
-      why: 'The up tilt spins the dough overhead inside a swoosh ring that turns with it.',
+      why: 'The up tilt spins the dough overhead inside a smear that turns with it.',
       clips: ['utilt'],
     },
   ],
