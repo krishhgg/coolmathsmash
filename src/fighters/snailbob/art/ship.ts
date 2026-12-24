@@ -113,7 +113,7 @@ const RIM = blob([
 const PORT: Pt = [3.4, -0.35];
 
 /** The ship itself, without its exhaust. */
-const hull: PathShape[] = [
+const hull = (): PathShape[] => [
   { d: TOP_FIN, fill: 'knob', stroke: { color: 'knobLine', width: LINE * 1.6 } },
   fill(band(TOP_FIN, { towards: SHADE_SIDE, width: 0.8, spread: 95 }), 'knobLo'),
   { d: LOW_FIN, fill: 'knob', stroke: { color: 'knobLine', width: LINE * 1.6 } },
@@ -188,9 +188,9 @@ const exhaust = (len: number, w: number, lean: number): PathShape[] =>
   });
 
 /** The ship with its exhaust: three cels for the flame's flicker. */
-export const ship1: PathShape[] = [...exhaust(7.5, 2.2, 0.3), ...hull];
-export const ship2: PathShape[] = [...exhaust(9.2, 2.4, -0.45), ...hull];
-export const ship3: PathShape[] = [...exhaust(6.4, 2.05, 0.1), ...hull];
+const ship1 = (): PathShape[] => [...exhaust(7.5, 2.2, 0.3), ...hull()];
+const ship2 = (): PathShape[] => [...exhaust(9.2, 2.4, -0.45), ...hull()];
+const ship3 = (): PathShape[] => [...exhaust(6.4, 2.05, 0.1), ...hull()];
 
 /** How far behind the nozzle the swoop's streak reaches. */
 export const TRAIL = 40;
@@ -206,7 +206,7 @@ const streak = (len: number, h: number): string =>
     [SHIP_TAIL - len * 0.45, h * 0.66],
     [SHIP_TAIL + 1, h, true],
   ]);
-export const shipSwoop: PathShape[] = [
+const shipSwoop = (): PathShape[] => [
   {
     d: streak(TRAIL, 4.6),
     fill: fade(
@@ -239,7 +239,7 @@ export const shipSwoop: PathShape[] = [
     fill(needle([SHIP_TAIL + x0 + 1, y0], [SHIP_TAIL + x1, y1], w), 'smear'),
   ]),
   ...exhaust(10.5, 2.6, 0),
-  ...hull,
+  ...hull(),
 ];
 
 /** The laser's length in its own space: the clips stretch it (sx) to reach the target. */
@@ -255,7 +255,7 @@ const beamPath = (h: number): string =>
     [BEAM, h, true],
     [0, h * 0.78, true],
   ]);
-export const laser: PathShape[] = [
+const laser = (): PathShape[] => [
   {
     d: box(0, -2.3, BEAM, 2.3),
     fill: fade(
@@ -287,7 +287,7 @@ const glow = (r: number, color: string): PathShape => ({
   },
 });
 /** The laser charging at the muzzle (origin): a cyan ball with sparks, scaled up by the clips as it builds. */
-export const charge: PathShape[] = [
+const charge = (): PathShape[] => [
   glow(2.5, 'laser'),
   fill(star([2.1, 1.3], 6, 0.72, -78), 'laserLo'),
   fill(star([1.8, 1.1], 6, 0.66, -78), 'laser'),
@@ -295,7 +295,7 @@ export const charge: PathShape[] = [
 ];
 
 /** Where the laser lands: a cyan splash at the origin. */
-export const zap: PathShape[] = [
+const zap = (): PathShape[] => [
   glow(4.8, 'laser'),
   fill(star([4.3, 2.6, 3.6, 2.3], 9, 1.5), 'laserLo'),
   fill(star([3.8, 2.2, 3.1, 1.95], 9, 1.25), 'laser'),
@@ -307,7 +307,7 @@ export const zap: PathShape[] = [
  * The final blast, centred on the origin: a Flash-style explosion, a jagged orange star over a red one with a pale
  * hot core and puffs of smoke round it, about 14 units across.
  */
-export const shipBlast: PathShape[] = [
+const shipBlast = (): PathShape[] => [
   ...billow(
     [18, 74, 128, 182, 240, 300].map((deg, i) => [...polar(5.3, deg), 2.2 + (i % 2) * 0.45] as const),
     0.36,
@@ -324,7 +324,7 @@ export const shipBlast: PathShape[] = [
 ];
 
 /** The blast going out: a loose cloud opening up, lit from inside by the last of the fire, and embers. */
-export const shipBlastFade: PathShape[] = [
+const shipBlastFade = (): PathShape[] => [
   ...billow(
     [
       [-3.9, 1.6, 2.5],
@@ -351,3 +351,16 @@ export const shipBlastFade: PathShape[] = [
     fill(placed(star([r, r * 0.7], 4, r * 0.3, 10), x, y), 'flameHi'),
   ]),
 ];
+
+/** The ship and everything it fires, each drawn on its first use. */
+export const shipSymbols = {
+  ship1,
+  ship2,
+  ship3,
+  shipSwoop,
+  laser,
+  charge,
+  zap,
+  shipBlast,
+  shipBlastFade,
+};

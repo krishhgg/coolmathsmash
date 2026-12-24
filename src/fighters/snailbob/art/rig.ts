@@ -41,7 +41,7 @@ import { withLazy } from './draw';
 import { fxSymbols } from './fx';
 import { propSymbols } from './props';
 import type { Part } from './shapes';
-import { charge, laser, ship1, ship2, ship3, shipBlast, shipBlastFade, shipSwoop, zap } from './ship';
+import { shipSymbols } from './ship';
 
 /** Outline slots for both segments of a limb, then their fills, so the joint has no seam. */
 function limbSlots(upper: string, lower: string, upperSym: string | null, lowerSym: string | null): Slot[] {
@@ -179,17 +179,8 @@ export const rig: Rig = {
       /** Crate Drop's radio waves, pulsing out from the remote's antenna. */
       signal: { loop: ['signal1', 'signal2', 'signal3'], fps: 15 },
       /** Shell Ship (the Final Smash, ship.ts): the spaceship, its exhaust flickering on the match clock. */
-      ship1,
-      ship2,
-      ship3,
       ship: { loop: ['ship1', 'ship2', 'ship3', 'ship2'], fps: 20 },
-      shipSwoop,
-      laser,
-      charge,
-      zap,
-      shipBlast,
-      shipBlastFade,
     },
-    { ...propSymbols, ...fxSymbols },
+    { ...propSymbols, ...fxSymbols, ...shipSymbols },
   ),
 };
