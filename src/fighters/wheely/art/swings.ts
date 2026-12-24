@@ -9,6 +9,8 @@ export const swingChecks: SwingChecks = {
     'fxPuff',
     // The Final Smash cut scene's last honk: sound waves bursting round the foe as they blow them away.
     'fxHonk',
+    // The shock of his donut, a ring lying on the floor in perspective.
+    'fxRing',
   ],
   spins: [
     {

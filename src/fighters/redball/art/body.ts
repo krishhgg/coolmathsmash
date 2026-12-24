@@ -12,9 +12,12 @@ import { arcPoints, blob, brush, curve, ellipse, lune, type Pt } from './draw';
 
 /** Ball radius: about 10.5 units across, ink included. */
 export const R = 5.25;
-/** The rubber inside the ink. Moved up and left of the middle, so the line is thin in the light and heavy in shade. */
-export const IN = 4.79;
-const SHIFT: Pt = [-0.09, -0.1];
+/**
+ * The rubber inside the ink, which leaves a line about 0.33 units wide, 2 pixels at match size like the rest of the cast.
+ * Moved up and left of the middle, so the line is thin in the light and heavy in shade.
+ */
+export const IN = 4.92;
+const SHIFT: Pt = [-0.065, -0.072];
 
 export const fill = (d: string, paint: Paint): PathShape => ({ d, fill: paint });
 export const line = (d: string, width = 0.28, color = 'line'): PathShape => ({ d, stroke: { color, width } });
@@ -111,25 +114,25 @@ function body(outline: readonly Pt[]): Body {
         type: 'radial',
         cx: -0.95,
         cy: -1.2,
-        r: 6.4,
+        r: 6.57,
         stops: [
           { offset: 0.7, color: 'shadow', alpha: 0.85 },
           { offset: 0.86, color: 'shadow', alpha: 0.62 },
           { offset: 1, color: 'bounce', alpha: 0.75 },
         ],
       }),
-      // The thin cool rim, low on the right.
+      // The thin cool rim: only the lower right, gone at both ends, or it reads as a second outline.
       fill(
-        lune(scaled(rubber, 1, SHIFT), [-0.24, -0.13], 0.968, 0.96),
+        lune(scaled(rubber, 1, SHIFT), [-0.47, -0.36], 1.05, 0.965),
         fade(
           'rim',
-          [1.2, 5],
-          [4.6, -2],
+          [0.7, 4.7],
+          [4.8, -0.6],
           [
             [0, 0],
-            [0.3, 0.95],
-            [0.75, 0.95],
-            [1, 0.2],
+            [0.4, 0.95],
+            [0.6, 0.95],
+            [1, 0],
           ],
         ),
       ),
@@ -161,7 +164,7 @@ const ballShine: PathShape[] = [
  */
 const seam: PathShape[] = [
   fill(
-    `M 0.35 -4.74${' '}C -3.1 -3.9 -4.05 -1.7 -4.05 0 C -4.05 1.7 -3.1 3.9 0.35 4.74 C -2.9 5 -4.83 2.5 -4.83 0 C -4.83 -2.5 -2.9 -5 0.35 -4.74 Z`,
+    `M 0.35 -4.74${' '}C -3.1 -3.9 -4.05 -1.7 -4.05 0 C -4.05 1.7 -3.1 3.9 0.35 4.74 C -2.9 5.09 -4.92 2.5 -4.92 0 C -4.92 -2.5 -2.9 -5.09 0.35 -4.74 Z`,
     'panel',
   ),
   fill(
