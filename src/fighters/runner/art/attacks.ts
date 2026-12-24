@@ -378,6 +378,9 @@ const HANDSTAND = (spread: number, jab: Pt = [7.0, -4.6]): Pose =>
     mix(FLIP, ANTENNAE_FLAT, {
       root: { sy: -1, y: -13.3 },
       body: { y: -1.35 },
+      // Nearer straight than flat, because the flip throws them back under her head.
+      antB: { rot: -10 },
+      antF: { rot: 22 },
       thighB: { rot: -spread },
       shinB: { rot: 0 },
       thighF: { rot: spread },
