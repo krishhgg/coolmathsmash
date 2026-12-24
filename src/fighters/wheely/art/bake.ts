@@ -389,7 +389,10 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
       // A clip may ask for a blur, but not on a wheel that has all but stopped.
       const rate = Math.max(Math.abs(spin(f) - spin(f - 1)), Math.abs(spin(f + 1) - spin(f)));
       const blurred = swaps[w.front ? 'wheelF' : 'wheelB'] === 'wheelBlur' && rate > PLAIN_TURN / 2;
-      const tread = Math.floor(((((deg / 24) % 1) + 1) % 1) * TREADS) % TREADS;
+      // The tread creeps round only while he rolls along the floor. Changing any drawing makes Pixi go through the whole
+      // scene again, so it isn't worth doing in the air, where nobody can see it.
+      const rolls = footing === 'ground' && !flips && rate > 1;
+      const tread = rolls ? Math.floor(((((deg / 24) % 1) + 1) % 1) * TREADS) % TREADS : 0;
       out[`tyre${w.name}`] = tyreName(wheelYaw, blurred ? 'blur' : tread);
       if (!w.near) continue;
       pose[`hub${w.name}`] = { sx: Math.max(0.12, Math.cos(rad(wheelYaw))) / Math.cos(rad(YAW)) };
