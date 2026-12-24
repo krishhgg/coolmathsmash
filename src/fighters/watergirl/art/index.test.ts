@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath, poseBounds, shapesContain, slotsCovering } from '../../../render/rig/geometry';
 import { resolveSymbol, samplePose, toLocal } from '../../../render/rig/sample';
+import { gradientFaults, luminance } from '../../../render/rig/shadeChecks';
 import type { PathShape } from '../../../render/rig/types';
 import { SINK } from '../../../render/rig/swingChecks';
 import { moveClipFrame } from '../../../render/rig/timing';
@@ -199,11 +200,6 @@ describe('watergirl art', () => {
   });
 
   it('lights both twins from the upper left in every costume: the rim light is dimmer than the lit side', () => {
-    const light = (c: string) =>
-      [0.2126, 0.7152, 0.0722].reduce(
-        (sum, k, i) => sum + k * (parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16) / 255) ** 2.2,
-        0,
-      );
     /** Each list goes from the darkest color to the lightest. */
     const ramps = {
       fireboy: [
@@ -212,7 +208,7 @@ describe('watergirl art', () => {
         ['eyeLo', 'eye'],
       ],
       watergirl: [
-        ['waterLo', 'rim', 'water'],
+        ['waterLo', 'rim', 'water', 'waterHi'],
         ['hairLo', 'hair', 'hairHi'],
         ['iris', 'irisHi'],
         ['eyeLo', 'eye'],
@@ -222,9 +218,30 @@ describe('watergirl art', () => {
       for (const [name, p] of Object.entries(palettes))
         for (const ramp of ramps[twin as keyof typeof ramps])
           for (const [i, key] of ramp.slice(1).entries())
-            expect(light(p[key]!), `${twin} ${name}: ${key} over ${ramp[i]}`).toBeGreaterThan(
-              light(p[ramp[i]!]!),
+            expect(luminance(p[key]!), `${twin} ${name}: ${key} over ${ramp[i]}`).toBeGreaterThan(
+              luminance(p[ramp[i]!]!),
             );
+  });
+
+  it('has soft light on the upper left of both twins heads, in every view', () => {
+    const views = {
+      fireboy: ['headFront', 'headSide', 'headDown'],
+      watergirl: ['headFront', 'headSide', 'headUp', 'headDown'],
+    };
+    for (const [twin, { rig, palettes }] of Object.entries({ fireboy, watergirl: art }))
+      for (const view of views[twin as keyof typeof views]) {
+        const drawings = Object.entries(rig.symbols).filter(
+          (entry): entry is [string, PathShape[]] => entry[0].startsWith(view) && Array.isArray(entry[1]),
+        );
+        expect(drawings.length, `${twin}'s ${view}`).toBeGreaterThan(0);
+        for (const [name, shapes] of drawings) {
+          expect(
+            shapes.some(({ fill }) => fill && typeof fill === 'object'),
+            `${twin}'s ${name}`,
+          ).toBe(true);
+          expect(gradientFaults(shapes, palettes), `${twin}'s ${name}`).toEqual([]);
+        }
+      }
   });
 
   it("draws Tidal Wave's wave on its boxes: on every frame it is out, facing both ways, its front and top within 1.5 units of theirs", () => {

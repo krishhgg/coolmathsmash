@@ -81,9 +81,25 @@ function transform(d: string, f: (x: number, y: number) => [number, number]): st
   return out;
 }
 
+/** A fill moved along with its shape: a gradient's light has to stay where it was on the form. */
+function shift(paint: Paint, f: (x: number, y: number) => [number, number], scale: number): Paint {
+  if (typeof paint === 'string') return paint;
+  if (paint.type === 'radial') {
+    const [cx, cy] = f(paint.cx, paint.cy);
+    return { ...paint, cx, cy, r: paint.r * scale };
+  }
+  const [[x0, y0], [x1, y1]] = [f(paint.x0, paint.y0), f(paint.x1, paint.y1)];
+  return { ...paint, x0, y0, x1, y1 };
+}
+
 /** Shapes stretched about the origin by (sx, sy), keeping their ink widths. */
 export function resize(shapes: PathShape[], sx: number, sy = sx): PathShape[] {
-  return shapes.map((p) => ({ ...p, d: transform(p.d, (x, y) => [x * sx, y * sy]) }));
+  const f = (x: number, y: number): [number, number] => [x * sx, y * sy];
+  return shapes.map((p) => ({
+    ...p,
+    d: transform(p.d, f),
+    ...(p.fill ? { fill: shift(p.fill, f, (sx + sy) / 2) } : {}),
+  }));
 }
 
 /** Shapes placed by (dx, dy) and scaled by s (outlines thicken with s). */
@@ -91,6 +107,7 @@ export function moved(shapes: PathShape[], dx: number, dy: number, s = 1): PathS
   return shapes.map((p) => ({
     ...p,
     d: place(p.d, dx, dy, s),
+    ...(p.fill ? { fill: shift(p.fill, (x, y) => [x * s + dx, y * s + dy], s) } : {}),
     ...(p.stroke ? { stroke: { ...p.stroke, width: p.stroke.width * s } } : {}),
   }));
 }
@@ -128,21 +145,22 @@ const fromLeft = (width: number): Strip => [width, -160, 45];
 
 /**
  * A flat part's color as soft light: `key` as far as `hold` of the way out from (x, y), then on to its shadow color at
- * `reach`. With `bright` it starts from the part's highlight color.
+ * `reach`. With `from` it starts from that color instead. Put (x, y) outside the form then, or the form's own highlight
+ * won't show over it.
  */
 const soft = (
   key: string,
   [x, y]: readonly [number, number],
   reach: number,
   hold = 0.4,
-  bright = false,
+  from = key,
 ): Paint => ({
   type: 'radial',
   cx: x,
   cy: y,
   r: reach,
   stops: [
-    { offset: 0, color: bright ? `${key}Hi` : key },
+    { offset: 0, color: from },
     { offset: hold, color: key },
     { offset: 1, color: `${key}Lo` },
   ],
@@ -292,7 +310,7 @@ const SKULL =
  * nose or ears drawn, just the dot eyes, high arched brows and the moustache doing all the work.
  */
 export const head = inked(
-  [[SKULL, soft('skin', [-0.55, -0.9], 3.3, 0.45, true)]],
+  [[SKULL, soft('skin', [-2, -2.6], 5.6, 0.5, 'skinHi')]],
   [
     ...lit(SKULL, 'skin', shadow(0.5)),
     { d: strip(SKULL, [0.1, 16, 42], 0.4), fill: 'rim' },
@@ -534,8 +552,8 @@ export const paddle = inked(
       'M-0.95 3.3C-1.65 3.35 -2.1 3.65 -2.1 4.35L-2.1 7.4C-2.1 8.2 -1.6 8.6 -0.9 8.6L0.9 8.6C1.6 8.6 2.1 8.2 2.1 7.4L2.1 4.35C2.1 3.65 1.65 3.35 0.95 3.3Z',
       {
         type: 'linear',
-        x0: 2.1,
-        y0: 7.6,
+        x0: 3.6,
+        y0: 9.6,
         x1: -1.2,
         y1: 4.6,
         stops: [

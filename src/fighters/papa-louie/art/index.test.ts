@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { poseBounds, shapesBounds, slotsCovering } from '../../../render/rig/geometry';
 import { samplePose } from '../../../render/rig/sample';
+import { gradientFaults, luminance } from '../../../render/rig/shadeChecks';
 import { moveClipFrame } from '../../../render/rig/timing';
 import {
   AIR_DODGE_NEUTRAL,
@@ -220,44 +221,33 @@ describe('papa louie art', () => {
   });
 
   it('is lit from the upper left in every costume, and keeps his swatch colors', () => {
-    const light = (c: string) =>
-      [0.2126, 0.7152, 0.0722].reduce(
-        (sum, k, i) => sum + k * (parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16) / 255) ** 2.2,
-        0,
-      );
     for (const [name, p] of Object.entries(art.palettes)) {
       for (const lo of Object.keys(p).filter((k) => k.endsWith('Lo'))) {
         const key = lo.slice(0, -2);
-        if (p[key]) expect(light(p[key]), `${name}: ${key} over its shadow`).toBeGreaterThan(light(p[lo]!));
+        if (p[key])
+          expect(luminance(p[key]), `${name}: ${key} over its shadow`).toBeGreaterThan(luminance(p[lo]!));
         if (p[`${key}Hi`] && p[key])
-          expect(light(p[`${key}Hi`]!), `${name}: ${key}'s highlight over it`).toBeGreaterThanOrEqual(
-            light(p[key]),
+          expect(luminance(p[`${key}Hi`]!), `${name}: ${key}'s highlight over it`).toBeGreaterThanOrEqual(
+            luminance(p[key]),
           );
       }
-      expect(light(p.skinHi!), `${name}: skin highlight over its rim`).toBeGreaterThan(light(p.rim!));
-      expect(light(p.coat!), `${name}: lit coat over its rim`).toBeGreaterThan(light(p.coatRim!));
+      expect(luminance(p.skinHi!), `${name}: skin highlight over its rim`).toBeGreaterThan(luminance(p.rim!));
+      expect(luminance(p.coat!), `${name}: lit coat over its rim`).toBeGreaterThan(luminance(p.coatRim!));
       // Character select shows the first two colors that aren't black or white.
       expect(Object.keys(p).slice(0, 2)).toEqual(['line', 'skin']);
     }
   });
 
-  it('has soft light on the upper left of his head, coat, apron, hats and peel', () => {
-    for (const name of ['head', 'torso', 'apron', 'hat', 'hatChute', 'cap', 'captainHat', 'paddle']) {
-      const soft = (art.rig.symbols[name] as PathShape[]).filter(
-        ({ fill }) => fill && typeof fill === 'object',
-      );
-      expect(soft.length, name).toBeGreaterThan(0);
-      for (const shape of soft) {
-        const [x0, y0, x1, y1] = shapesBounds([shape]);
-        const paint = shape.fill as Exclude<PathShape['fill'], string | undefined>;
-        const [x, y] = paint.type === 'radial' ? [paint.cx, paint.cy] : [paint.x0, paint.y0];
-        // He holds the peel blade up, so it is lit from the other corner of its drawing.
-        const up = name === 'paddle' ? -1 : 1;
-        expect(up * (x - (x0 + x1) / 2), `${name}, across`).toBeLessThan(0);
-        expect(up * (y - (y0 + y1) / 2), `${name}, down`).toBeLessThan(0);
-        // In a match, a gradient whose last stop is short of the end comes out too solid.
-        expect(paint.stops.at(-1)!.offset, name).toBe(1);
-      }
+  it('has soft light on the upper left of his head, coat, apron, hats, peel and portrait', () => {
+    const lit = ['head', 'torso', 'apron', 'hat', 'hatChute', 'cap', 'captainHat', 'paddle', 'iconHead'];
+    for (const name of lit) {
+      const shapes = art.rig.symbols[name] as PathShape[];
+      expect(
+        shapes.some(({ fill }) => fill && typeof fill === 'object'),
+        name,
+      ).toBe(true);
+      // He holds the peel blade up.
+      expect(gradientFaults(shapes, art.palettes, name === 'paddle'), name).toEqual([]);
     }
   });
 
@@ -274,7 +264,15 @@ describe('papa louie art', () => {
   });
 
   it('keeps the end of his upper arm under the round end of his forearm, however far the arm stretches', () => {
-    const reach = (name: string) => shapesBounds(art.rig.symbols[name] as PathShape[]);
+    /** The top and bottom of a symbol, strokes and all. */
+    const reach = (name: string) => {
+      const ends = (art.rig.symbols[name] as PathShape[]).map((shape) => {
+        const [, top, , bottom] = shapesBounds([shape]);
+        const ink = (shape.stroke?.width ?? 0) / 2;
+        return [top - ink, bottom + ink] as const;
+      });
+      return [Math.min(...ends.map(([top]) => top)), Math.max(...ends.map(([, bottom]) => bottom))] as const;
+    };
     const elbow = art.rig.bones.find(({ name }) => name === 'foreF')!.y;
     let most = 0;
     for (const [name, clip] of Object.entries(art.clips))
@@ -283,12 +281,23 @@ describe('papa louie art', () => {
         for (const side of ['F', 'B']) {
           if (!symbols[`arm${side}`]) continue;
           const [upper, fore] = [world[`arm${side}`]!, world[`fore${side}`]!];
-          const past = (reach('upperArmLine')[3] - elbow) * Math.hypot(upper.c, upper.d);
-          const round = -reach('foreArmLine')[1] * Math.hypot(fore.a, fore.b);
+          const past = (reach('upperArmLine')[1] - elbow) * Math.hypot(upper.c, upper.d);
+          const round = -reach('foreArmLine')[0] * Math.hypot(fore.a, fore.b);
           most = Math.max(most, past - round);
         }
       }
     expect(most).toBeLessThan(0.06);
+  });
+
+  it('puts his front arm behind his coat while it reaches far overhead, and in front of it the rest of the time', () => {
+    const behind = (name: string, frame: number) => {
+      const { z } = samplePose(art, name, frame, 0);
+      return ['armFLine', 'foreFLine', 'armF', 'foreF'].map((slot) => z[slot]! < z.torso!);
+    };
+    const [all, none] = [Array<boolean>(4).fill(true), Array<boolean>(4).fill(false)];
+    for (let f = 0; f <= art.clips.glide!.length; f++) expect(behind('glide', f), `glide@${f}`).toEqual(all);
+    for (let f = 0; f <= art.clips.upB!.length; f++)
+      expect(behind('upB', f), `upB@${f}`).toEqual(f >= 5 && f < 32 ? all : none);
   });
 
   it('has his chef whites and four alternate costumes with the same colour keys, and an icon', () => {

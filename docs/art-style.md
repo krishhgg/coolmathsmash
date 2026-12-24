@@ -88,8 +88,10 @@ Papa Louie's, as widths for the shadow, highlight and rim. 0 leaves a strip out.
 | Small props | 0.15 to 0.25      | 0 to 0.1  | 0    |
 
 If a large part still looks flat between its strips, fill it with a radial gradient in place of its base color. Center it
-towards the light and go from the base, or `Hi`, to `Lo`, as `soft` does in Papa Louie's `parts.ts`. Put the last stop at
-offset 1 and make the radius large instead. In a match, a gradient that ends part way out comes out too solid.
+towards the light and go from the base to `Lo`, as `soft` does in Papa Louie's `parts.ts`. To start from `Hi`, put the
+center outside the form, or the highlight drawn over it disappears. Put the last stop at offset 1 and make the radius
+large instead. In a match, a gradient that ends part way out comes out too solid. A helper that moves or scales shapes has
+to do the same to their gradients. `gradientFaults` in `src/render/rig/shadeChecks.ts` finds all of these in a test.
 
 White cloth gets no highlight, because nothing is lighter than it. Give the rim only to the two or three largest forms.
 On every part it turns into noise at match size.
@@ -135,8 +137,8 @@ parts never separate, one symbol is enough.
 
 - Don't move a bone, a clip key or a hit frame to suit the shading.
 - An outline drawn as a fill counts in `poseBounds`, and a `stroke` does not add its width. Changing one to the other can
-  move a fighter off the floor in the tests. Keep whichever the part uses. To make a filled outline wider, add the
-  difference as a stroke round it, as `limbLine` in Papa Louie's `parts.ts` does.
+  move a fighter off the floor in the tests. Keep whichever the part uses. To make a filled outline wider, add a
+  stroke along its edge that is twice the difference wide, as `limbLine` in Papa Louie's `parts.ts` does.
 - Some clips work out where the floor is from the drawn parts, as Snail Bob's `motion.ts` does. There, shading that passes
   a form by a hundredth of a unit moves him. Compare every frame's pose and `poseBounds` before and after.
 - Coverage tests count filled paths. Shading inside a form can't break them, but shrinking a form can.
@@ -177,8 +179,8 @@ to be `true` before taking a picture.
    on the shaded side, or a wide bright rim, makes it look lit from the wrong side.
 3. Every clip has been looked at facing both ways, enlarged and at match size.
 4. The portrait, the HUD icon and the stock icon have been checked. They come from the same symbols. See-through
-   gradient stops show in all of them. End a radial gradient at alpha 0, because Pixi first fills the whole shape with
-   its last color.
+   gradient stops show in all of them. End a see-through radial gradient at alpha 0, because Pixi first fills the whole
+   shape with its last color.
 5. Match-state hashes are the same before and after.
 6. The corners and draw calls have been counted before and after, as above.
 
@@ -199,9 +201,9 @@ to be `true` before taking a picture.
 - **A strip on a small round form.** On an eye or a short, uneven blob, the inner edge of a strip comes out wavy when the
   fighter is drawn large. Fill the form with its shadow color and draw the lit part over it as a smooth shape of its own.
   Snail Bob's shell, head and eyes do that in his `parts.ts`. It also takes fewer points than a strip.
-- **A round end on a limb that stretches.** A bone that stretches to reach also stretches the outline round the end of the
-  limb, which turns into a black loop at the joint. If the next part's round end lies over that joint, draw this end
-  nearly flat, as `upperArm` in Papa Louie's `parts.ts` does. If an arm reaches far overhead, put it behind the body
-  with `z`, as `ARM_BEHIND` does in his `attacks.ts`.
+- **A round end on a limb that stretches.** A bone that stretches to reach also stretches the outline round both ends of
+  the limb, which turns into a black loop at each joint. If the next part's round end lies over the far joint, draw that
+  end nearly flat, as `upperArm` in Papa Louie's `parts.ts` does. The shoulder has to stay round, so while the arm reaches
+  far overhead put it behind the body with `z`, as `ARM_BEHIND` in Papa Louie's `attacks.ts` does.
 - **Capturing from the dev server.** On a busy machine the page is still loading and the picture is blank, and it serves
   edits made since. Capture each version from its own build.

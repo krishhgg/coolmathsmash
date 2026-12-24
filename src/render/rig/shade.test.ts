@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath, shapesContain } from './geometry';
 import { KEY_LIGHT, SHADE_SIDE, band, form, inked, normals, outline } from './shade';
-import { largestLoop, strays } from './shadeChecks';
+import { gradientFaults, largestLoop, strays } from './shadeChecks';
+import type { LinearGradient, PathShape, RadialGradient } from './types';
 
 /** A circle of radius `r` about the origin, clockwise on screen, and the same one drawn the other way round. */
 const K = 0.5523;
@@ -132,5 +133,28 @@ describe('shade', () => {
       'base',
       'shade',
     ]);
+  });
+
+  it('finds what is wrong with a gradient that shades a form', () => {
+    const palettes = { default: { hi: '#ffffff', base: '#ff0000', lo: '#800000' } };
+    const stops = [
+      { offset: 0, color: 'hi' },
+      { offset: 0.5, color: 'base' },
+      { offset: 1, color: 'lo' },
+    ];
+    const soft: RadialGradient = { type: 'radial', cx: -3, cy: -4, r: 9, stops };
+    const shine: PathShape = { d: 'M-1.5 -1.5L0 -1.5L0 0L-1.5 0Z', fill: 'hi' };
+    const faults = (fill: RadialGradient | LinearGradient, upsideDown = false) =>
+      gradientFaults([{ d: circle(3), fill }, shine], palettes, upsideDown);
+    expect(faults(soft)).toEqual([]);
+    expect(faults(soft, true)).toEqual(['its light is on the wrong side']);
+    expect(faults({ ...soft, cy: 4 })).toEqual(['its light is on the wrong side']);
+    expect(faults({ ...soft, cx: -1, cy: -1 })).toEqual(['it hides the hi highlight over it']);
+    expect(faults({ ...soft, stops: stops.slice(0, 2) })).toEqual(['its last stop is short of the end']);
+    const backwards = [stops[1]!, { ...stops[2]!, offset: 0.5 }, { ...stops[1]!, offset: 1 }];
+    expect(faults({ ...soft, stops: backwards })).toEqual(['it gets lighter away from the light in default']);
+    const across: LinearGradient = { type: 'linear', x0: -4, y0: -4, x1: 3, y1: 3, stops };
+    expect(faults(across)).toEqual([]);
+    expect(faults({ ...across, x1: -5 })).toContain('it runs towards the light');
   });
 });
