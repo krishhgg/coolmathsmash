@@ -38,20 +38,28 @@ export interface Light {
 }
 
 export const fill = (d: string, color: Paint): PathShape => ({ d, fill: color });
-export const line = (d: string, color: ColorRef, width: number): PathShape => ({ d, stroke: { color, width } });
+export const line = (d: string, color: ColorRef, width: number): PathShape => ({
+  d,
+  stroke: { color, width },
+});
 
 /** The strips of light and shadow over the closed form `d`, without its base or its outline. */
 export function strips(d: string, m: Tone, o: Light = {}): PathShape[] {
   const { shade = 0, deep = 0, light = 0, rim = 0, spread = 105, turn = 0, samples = 40 } = o;
   const out: [string, ColorRef][] = [];
   if (shade) out.push([band(d, { towards: SHADE_SIDE - turn, width: shade, spread, samples }), m.shade]);
-  if (deep) out.push([band(d, { towards: SHADE_SIDE - turn, width: deep, spread: spread * 0.72, samples }), m.deep]);
+  if (deep)
+    out.push([band(d, { towards: SHADE_SIDE - turn, width: deep, spread: spread * 0.72, samples }), m.deep]);
   if (light)
     out.push([
       band(d, { towards: KEY_LIGHT - turn, width: light, spread: 52, inset: light * 0.75, samples }),
       m.light,
     ]);
-  if (rim) out.push([band(d, { towards: RIM_SIDE - turn, width: rim, spread: 48, inset: rim * 0.3, samples }), m.rim]);
+  if (rim)
+    out.push([
+      band(d, { towards: RIM_SIDE - turn, width: rim, spread: 48, inset: rim * 0.3, samples }),
+      m.rim,
+    ]);
   return out.filter(([path]) => path).map(([path, color]) => fill(path, color));
 }
 
@@ -112,7 +120,8 @@ export function taper(points: readonly P[], width: number, peak = 0.5): string {
       const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
       const len = Math.hypot(dx, dy) || 1;
       const u = i / last;
-      const w = (width / 2) * Math.sin(Math.PI * (u < peak ? u / (2 * peak) : 1 - (1 - u) / (2 * (1 - peak))));
+      const w =
+        (width / 2) * Math.sin(Math.PI * (u < peak ? u / (2 * peak) : 1 - (1 - u) / (2 * (1 - peak))));
       return [x - (dy / len) * w * sign, y + (dx / len) * w * sign];
     });
   const [one, other] = [side(1), side(-1).slice(1, -1).reverse()];
@@ -130,7 +139,11 @@ export const linear = (
   y0: from[1],
   x1: to[0],
   y1: to[1],
-  stops: stops.map(([offset, color, alpha]) => ({ offset, color, ...(alpha === undefined ? {} : { alpha }) })),
+  stops: stops.map(([offset, color, alpha]) => ({
+    offset,
+    color,
+    ...(alpha === undefined ? {} : { alpha }),
+  })),
 });
 
 export const radial = (
@@ -143,7 +156,11 @@ export const radial = (
   cx,
   cy,
   r,
-  stops: stops.map(([offset, color, alpha]) => ({ offset, color, ...(alpha === undefined ? {} : { alpha }) })),
+  stops: stops.map(([offset, color, alpha]) => ({
+    offset,
+    color,
+    ...(alpha === undefined ? {} : { alpha }),
+  })),
 });
 
 /** `shapes` moved by `m`, a turn or a shift: their paths and the gradients in them. */

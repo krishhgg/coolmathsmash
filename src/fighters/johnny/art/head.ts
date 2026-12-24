@@ -109,7 +109,14 @@ function shades(shine: number): PathShape[] {
         [-2.0, -3.1, 0.3],
         [-0.7, -3.12, 0.3],
       ]),
-      { line: 'visorLine', base: 'visorHi', shade: 'visor', deep: 'visorLo', light: 'visorGlow', rim: 'visorGlow' },
+      {
+        line: 'visorLine',
+        base: 'visorHi',
+        shade: 'visor',
+        deep: 'visorLo',
+        light: 'visorGlow',
+        rim: 'visorGlow',
+      },
       [0.14, 0.2],
       { shade: 0.3 },
     ),
@@ -142,9 +149,7 @@ function shades(shine: number): PathShape[] {
       [-0.62 + shine, 0.62],
       [0.3 + shine, 0.26],
       [1.72 + shine, 0.5],
-    ].flatMap(([x, w]) =>
-      x! > -0.95 && x! + w! < 2.4 ? [fill(glint(x!, w!), 'visorShine')] : [],
-    ),
+    ].flatMap(([x, w]) => (x! > -0.95 && x! + w! < 2.4 ? [fill(glint(x!, w!), 'visorShine')] : [])),
     fill(
       taper(
         [
@@ -197,7 +202,14 @@ const maw = (points: readonly P[], inside: PathShape[]): PathShape[] => {
   return [ring(d, [0.12, 0.17], 'skinLine', 40), fill(d, 'mouth'), ...inside];
 };
 
-function face({ drop = 0, slide = 0, mouth, shine = 0, slip = (s) => s, over = [] }: Expression): PathShape[] {
+function face({
+  drop = 0,
+  slide = 0,
+  mouth,
+  shine = 0,
+  slip = (s) => s,
+  over = [],
+}: Expression): PathShape[] {
   const d = smooth(skull(drop, slide));
   const low = drop * 0.9;
   return [
@@ -439,10 +451,7 @@ const EXPRESSIONS: Record<string, Expression> = {
     ),
   },
   smirk: {
-    brows: [
-      ...brow([0.95, -4.5], [-1.15, -4.5], 0.5, 0.48),
-      ...brow([1.95, -4.16], [3.3, -4.5], 0.0, 0.46),
-    ],
+    brows: [...brow([0.95, -4.5], [-1.15, -4.5], 0.5, 0.48), ...brow([1.95, -4.16], [3.3, -4.5], 0.0, 0.46)],
     mouth: [
       fill(
         taper(
@@ -628,9 +637,7 @@ const sweepD = smooth(inHair(SWEEP));
 const curlD = smooth(inCurl(CURL));
 
 export const hair = {
-  line: [
-    ...modelled(sweepD, HAIR, [0.22, 0.38], { samples: 72 }).slice(0, 1),
-  ],
+  line: [...modelled(sweepD, HAIR, [0.22, 0.38], { samples: 72 }).slice(0, 1)],
   sweep: [
     fill(sweepD, 'hair'),
     ...strips(sweepD, HAIR, { shade: 0.9, deep: 0.34, spread: 95, samples: 72 }),

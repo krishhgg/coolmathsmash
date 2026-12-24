@@ -119,7 +119,15 @@ function ab(x0: number, x1: number, y: number, h: number): PathShape[] {
     [x0 + 0.06, y + h, 0.7],
   ]);
   return [
-    fill(smooth([[x0 + 0.02, y + h * 0.4, 0.6], [x1, y + h * 0.4, 0.6], [x1 - 0.02, y + h + 0.17, 0.7], [x0 + 0.08, y + h + 0.17, 0.7]]), 'suitLo'),
+    fill(
+      smooth([
+        [x0 + 0.02, y + h * 0.4, 0.6],
+        [x1, y + h * 0.4, 0.6],
+        [x1 - 0.02, y + h + 0.17, 0.7],
+        [x0 + 0.08, y + h + 0.17, 0.7],
+      ]),
+      'suitLo',
+    ),
     fill(d, 'suit'),
     ...strips(d, SUIT, { light: 0.16, samples: 24 }),
   ];
@@ -471,7 +479,15 @@ export function fist(k = FIST_SCALE) {
 const finger = (x: number, y: number, lean: number, len: number, r: number): P[] => {
   const [c, s] = [Math.cos(lean), Math.sin(lean)];
   const on = (u: number, v: number): P => [x + s * u + c * v, y + c * u - s * v];
-  return [on(0, -r), on(len * 0.55, -r * 1.04), on(len, -r * 0.62), on(len + r * 0.42, 0), on(len, r * 0.62), on(len * 0.55, r * 1.04), on(0, r)];
+  return [
+    on(0, -r),
+    on(len * 0.55, -r * 1.04),
+    on(len, -r * 0.62),
+    on(len + r * 0.42, 0),
+    on(len, r * 0.62),
+    on(len * 0.55, r * 1.04),
+    on(0, r),
+  ];
 };
 
 const PALM: P[] = [
@@ -587,7 +603,8 @@ const SHIN_SHAPE: P[] = [
 
 export const thigh = ({ suit }: Limb): Part =>
   limb(THIGH_SHAPE, suit, { shade: 0.8, light: 0.32, samples: 36 });
-export const shin = ({ suit }: Limb): Part => limb(SHIN_SHAPE, suit, { shade: 0.62, light: 0.24, samples: 32 });
+export const shin = ({ suit }: Limb): Part =>
+  limb(SHIN_SHAPE, suit, { shade: 0.62, light: 0.24, samples: 32 });
 
 /** The boot in foot space: ankle at the origin, a flat sole at `ANKLE`, the toe along +x, a rolled cuff up the shin. */
 const BOOT_SHAPE: P[] = [
@@ -640,6 +657,11 @@ export function boot({ boot: tone }: Limb, turn: Turn): PathShape[] {
       ]),
       tone.shade,
     ),
-    ...modelled(cuff, { ...tone, line: 'bootLine' }, [0.18, 0.26], { shade: 0.45, light: 0.18, turn, samples: 32 }),
+    ...modelled(cuff, { ...tone, line: 'bootLine' }, [0.18, 0.26], {
+      shade: 0.45,
+      light: 0.18,
+      turn,
+      samples: 32,
+    }),
   ];
 }

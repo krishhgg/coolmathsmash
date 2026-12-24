@@ -43,7 +43,8 @@ function hullOf(name: string): readonly number[] {
   const symbol = rig.symbols[name];
   const pts: [number, number][] = [];
   for (const { d } of Array.isArray(symbol) ? symbol : [])
-    for (const path of flattenPath(d)) for (let i = 0; i < path.length; i += 2) pts.push([path[i]!, path[i + 1]!]);
+    for (const path of flattenPath(d))
+      for (let i = 0; i < path.length; i += 2) pts.push([path[i]!, path[i + 1]!]);
   pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   const half = (points: [number, number][]) => {
     const out: [number, number][] = [];
@@ -489,7 +490,19 @@ function above(over: string, slots: string[]): Record<string, number> {
 
 export const BACK_ARM_IN_FRONT = above('foreF', ['armBLine', 'foreBLine', 'armB', 'foreB']);
 export const FRONT_ARM_BEHIND = above('fxBack', ['armFLine', 'foreFLine', 'armF', 'foreF']);
-export const HEAD_IN_FRONT = above('foreF', ['', '', '', '', 'head', 'face', 'hairLine', 'curlLine', 'hair', 'curl', 'brow']);
+export const HEAD_IN_FRONT = above('foreF', [
+  '',
+  '',
+  '',
+  '',
+  'head',
+  'face',
+  'hairLine',
+  'curlLine',
+  'hair',
+  'curl',
+  'brow',
+]);
 /** The far arm drawn over his head and torso but under the near arm, for guards held across the face. */
 export const BACK_ARM_OVER_HEAD = above('brow', ['armBLine', 'foreBLine', 'armB', 'foreB']);
 /** The far leg drawn over the torso but under the head and near arm (the knee). */
@@ -503,7 +516,11 @@ export const FRONT_LEG_IN_FRONT = above('torso', ['thighFLine', 'shinFLine', 'th
  */
 export const STANCE = hands(
   mix(
-    feet({ hip: { x: -0.2, y: 0.25 }, body: { rot: -2 }, torso: { rot: -3 }, neck: { rot: 4 } }, [3.2, 0], [-2.4, 0]),
+    feet(
+      { hip: { x: -0.2, y: 0.25 }, body: { rot: -2 }, torso: { rot: -3 }, neck: { rot: 4 } },
+      [3.2, 0],
+      [-2.4, 0],
+    ),
     { footF: { sx: -1 } },
   ),
   [6.6, -9.3],
