@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { poseBounds, slotsCovering } from '../../../render/rig/geometry';
+import { poseBounds, shapesBounds, slotsCovering } from '../../../render/rig/geometry';
 import { samplePose } from '../../../render/rig/sample';
 import { moveClipFrame } from '../../../render/rig/timing';
 import {
@@ -19,6 +19,7 @@ import {
   TECH_IN_PLACE,
   TECH_ROLL,
 } from '../../../sim/constants';
+import type { PathShape } from '../../../render/rig/types';
 import type { MoveDef } from '../../types';
 import { entities } from '../entities';
 import { SHAKER, moves } from '../moves';
@@ -238,6 +239,56 @@ describe('papa louie art', () => {
       // Character select shows the first two colors that aren't black or white.
       expect(Object.keys(p).slice(0, 2)).toEqual(['line', 'skin']);
     }
+  });
+
+  it('has soft light on the upper left of his head, coat, apron, hats and peel', () => {
+    for (const name of ['head', 'torso', 'apron', 'hat', 'hatChute', 'cap', 'captainHat', 'paddle']) {
+      const soft = (art.rig.symbols[name] as PathShape[]).filter(
+        ({ fill }) => fill && typeof fill === 'object',
+      );
+      expect(soft.length, name).toBeGreaterThan(0);
+      for (const shape of soft) {
+        const [x0, y0, x1, y1] = shapesBounds([shape]);
+        const paint = shape.fill as Exclude<PathShape['fill'], string | undefined>;
+        const [x, y] = paint.type === 'radial' ? [paint.cx, paint.cy] : [paint.x0, paint.y0];
+        // He holds the peel blade up, so it is lit from the other corner of its drawing.
+        const up = name === 'paddle' ? -1 : 1;
+        expect(up * (x - (x0 + x1) / 2), `${name}, across`).toBeLessThan(0);
+        expect(up * (y - (y0 + y1) / 2), `${name}, down`).toBeLessThan(0);
+        // In a match, a gradient whose last stop is short of the end comes out too solid.
+        expect(paint.stops.at(-1)!.offset, name).toBe(1);
+      }
+    }
+  });
+
+  // poseBounds leaves out a stroke's width, and his clips set him on the floor by it.
+  it('draws the wider part of his limbs outline as a stroke, so it cannot lift him off the floor', () => {
+    const shapes = (name: string) => art.rig.symbols[name] as PathShape[];
+    for (const name of ['upperArm', 'foreArm', 'foreArmFront', 'thigh', 'shin']) {
+      const [limb, line] = [shapesBounds([shapes(name)[0]!]), shapesBounds(shapes(`${name}Line`))];
+      expect(limb[0] - line[0], name).toBeCloseTo(0.2, 2);
+      expect(line[2] - limb[2], name).toBeCloseTo(0.2, 2);
+      const extra = shapes(`${name}Line`).reduce((most, { stroke }) => Math.max(most, stroke?.width ?? 0), 0);
+      expect(0.2 + extra / 2, name).toBeCloseTo(0.28, 2);
+    }
+  });
+
+  it('keeps the end of his upper arm under the round end of his forearm, however far the arm stretches', () => {
+    const reach = (name: string) => shapesBounds(art.rig.symbols[name] as PathShape[]);
+    const elbow = art.rig.bones.find(({ name }) => name === 'foreF')!.y;
+    let most = 0;
+    for (const [name, clip] of Object.entries(art.clips))
+      for (let f = 0; f <= clip.length; f++) {
+        const { world, symbols } = samplePose(art, name, f, 0);
+        for (const side of ['F', 'B']) {
+          if (!symbols[`arm${side}`]) continue;
+          const [upper, fore] = [world[`arm${side}`]!, world[`fore${side}`]!];
+          const past = (reach('upperArmLine')[3] - elbow) * Math.hypot(upper.c, upper.d);
+          const round = -reach('foreArmLine')[1] * Math.hypot(fore.a, fore.b);
+          most = Math.max(most, past - round);
+        }
+      }
+    expect(most).toBeLessThan(0.06);
   });
 
   it('has his chef whites and four alternate costumes with the same colour keys, and an icon', () => {

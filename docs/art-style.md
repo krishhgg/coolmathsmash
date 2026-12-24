@@ -87,6 +87,10 @@ Papa Louie's, as widths for the shadow, highlight and rim. 0 leaves a strip out.
 | Neckerchief | 0.3               | 0.1       | 0    |
 | Small props | 0.15 to 0.25      | 0 to 0.1  | 0    |
 
+If a large part still looks flat between its strips, fill it with a radial gradient in place of its base color. Center it
+towards the light and go from the base, or `Hi`, to `Lo`, as `soft` does in Papa Louie's `parts.ts`. Put the last stop at
+offset 1 and make the radius large instead. In a match, a gradient that ends part way out comes out too solid.
+
 White cloth gets no highlight, because nothing is lighter than it. Give the rim only to the two or three largest forms.
 On every part it turns into noise at match size.
 
@@ -131,7 +135,8 @@ parts never separate, one symbol is enough.
 
 - Don't move a bone, a clip key or a hit frame to suit the shading.
 - An outline drawn as a fill counts in `poseBounds`, and a `stroke` does not add its width. Changing one to the other can
-  move a fighter off the floor in the tests. Keep whichever the part uses.
+  move a fighter off the floor in the tests. Keep whichever the part uses. To make a filled outline wider, add the
+  difference as a stroke round it, as `limbLine` in Papa Louie's `parts.ts` does.
 - Coverage tests count filled paths. Shading inside a form can't break them, but shrinking a form can.
 - One light for the whole fighter. Shading turns with its bone, so in a roll the shadow is briefly on the wrong side.
   Leave it. A few frames of that cost less than a second set of drawings.
@@ -184,5 +189,9 @@ to be `true` before taking a picture.
 - **A strip on a thin limb.** On a limb less than about 0.35 units in radius, a strip comes out lumpy at the joints. Draw
   the limb in its shadow color and lay a slimmer one in the base color over it, moved towards the light. `litTube` in
   Fireboy's `parts.ts` does that.
+- **A round end on a limb that stretches.** A bone that stretches to reach also stretches the outline round the end of the
+  limb, which turns into a black loop at the joint. If the next part's round end lies over that joint, draw this end
+  nearly flat, as `upperArm` in Papa Louie's `parts.ts` does. If he reaches far overhead, put the arm behind the body
+  with `z`, as `ARM_BEHIND` does in his `attacks.ts`.
 - **Capturing from the dev server.** On a busy machine the page is still loading and the picture is blank, and it serves
   edits made since. Capture each version from its own build.

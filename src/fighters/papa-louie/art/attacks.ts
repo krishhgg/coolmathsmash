@@ -252,6 +252,8 @@ export const SHOUT: Swaps = { face: 'faceAngry', stache: 'stacheShout' };
 
 /** Draw orders: the paddle behind his body (wind-ups behind his back). */
 export const PADDLE_BEHIND = { paddle: 0.5 };
+/** The front arm behind his coat as he reaches far overhead, so that the coat covers the stretched shoulder. */
+export const ARM_BEHIND = { armFLine: 16.1, foreFLine: 16.2, armF: 16.3, foreF: 16.4 };
 /** The back arm and its prop in front of his body (shaking pepper over the held opponent). */
 export const BACK_ARM_FRONT = {
   armBLine: 24.1,
@@ -1092,8 +1094,10 @@ const clips: Record<string, AnimClip> = {
         ease: 'in',
         swaps: GRIT,
       }),
-      ...Array.from({ length: 27 }, (_, i) => propeller(i + 5)),
+      { ...propeller(5), z: ARM_BEHIND },
+      ...Array.from({ length: 26 }, (_, i) => propeller(i + 6)),
       key(32, PROPELLER_FOLLOW, { ease: 'out', swaps: GRIT }),
+      key(36, undefined, { z: {} }),
       key(38, grip(AIR, [3.3, -6.4], -129), { ease: 'inOut', swaps: {} }),
       key(45, AIR),
     ],

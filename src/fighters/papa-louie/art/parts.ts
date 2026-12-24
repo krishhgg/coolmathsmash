@@ -29,13 +29,14 @@ export function ellipse(x: number, y: number, rx: number, ry: number): string {
   ].join('');
 }
 
-/** Closed capsule from (x, y0) radius r0 to (x, y1) radius r1. */
-export function tube(x: number, y0: number, y1: number, r0: number, r1: number): string {
+/** Closed capsule from (x, y0) radius r0 to (x, y1) radius r1. Its far end is round, or flatter with `end` under 1. */
+export function tube(x: number, y0: number, y1: number, r0: number, r1: number, end = 1): string {
+  const [k, far] = [n(y1 + K * r1 * end), n(y1 + r1 * end)];
   return [
     `M${n(x + r0)} ${n(y0)}`,
     `L${n(x + r1)} ${n(y1)}`,
-    `C${n(x + r1)} ${n(y1 + K * r1)} ${n(x + K * r1)} ${n(y1 + r1)} ${n(x)} ${n(y1 + r1)}`,
-    `C${n(x - K * r1)} ${n(y1 + r1)} ${n(x - r1)} ${n(y1 + K * r1)} ${n(x - r1)} ${n(y1)}`,
+    `C${n(x + r1)} ${k} ${n(x + K * r1)} ${far} ${n(x)} ${far}`,
+    `C${n(x - K * r1)} ${far} ${n(x - r1)} ${k} ${n(x - r1)} ${n(y1)}`,
     `L${n(x - r0)} ${n(y0)}`,
     `C${n(x - r0)} ${n(y0 - K * r0)} ${n(x - K * r0)} ${n(y0 - r0)} ${n(x)} ${n(y0 - r0)}`,
     `C${n(x + K * r0)} ${n(y0 - r0)} ${n(x + r0)} ${n(y0 - K * r0)} ${n(x + r0)} ${n(y0)}Z`,
@@ -148,9 +149,9 @@ const soft = (
 });
 
 /** The outline of a limb segment, behind its fill. */
-const limbLine = (len: number, r0: number, r1: number): PathShape[] => [
+const limbLine = (len: number, r0: number, r1: number, end = 1): PathShape[] => [
   {
-    d: tube(0, 0, len, r0 + SOLID, r1 + SOLID),
+    d: tube(0, 0, len, r0 + SOLID, r1 + SOLID, end),
     fill: 'line',
     stroke: { color: 'line', width: (LINE - SOLID) * 2 },
   },
@@ -461,18 +462,26 @@ export const UPPER_ARM = 1.9;
 export const FORE_ARM = 1.55;
 const ARM_R = 0.55;
 
-/** A white sleeve segment down +y, as an outline symbol and a fill symbol. `shaded` is the side its shadow is on. */
-function sleevePart(len: number, r0: number, r1: number, cuff: boolean, shaded = SHAFT) {
+/**
+ * A white sleeve segment down +y, as an outline symbol and a fill symbol. `shaded` is the side its shadow is on and
+ * `end` how round its far end is.
+ */
+function sleevePart(len: number, r0: number, r1: number, cuff: boolean, shaded = SHAFT, end = 1) {
+  const d = tube(0, 0, len, r0, r1, end);
   return {
-    line: limbLine(len, r0, r1),
+    line: limbLine(len, r0, r1, end),
     fill: [
-      { d: tube(0, 0, len, r0, r1), fill: 'coat' },
-      ...lit(tube(0, 0, len, r0, r1), 'coat', [r1 * 0.75, shaded, 62]),
+      { d, fill: 'coat' },
+      ...lit(d, 'coat', [r1 * 0.75, shaded, 62]),
       ...(cuff ? [{ d: tube(0, len - 0.2, len, r1 + 0.02, r1 + 0.04), fill: 'coatLo' }] : []),
     ],
   } satisfies { line: PathShape[]; fill: PathShape[] };
 }
-export const upperArm = sleevePart(UPPER_ARM, ARM_R, ARM_R * 0.92, false);
+/**
+ * His arm stretches up to four times its length to reach, and a round elbow would stretch into a black loop. The round
+ * end of the forearm lies over the same joint, so this end is nearly flat.
+ */
+export const upperArm = sleevePart(UPPER_ARM, ARM_R, ARM_R * 0.92, false, SHAFT, 0.28);
 export const foreArm = sleevePart(FORE_ARM, ARM_R * 0.92, ARM_R * 0.85, true);
 /** The front one mostly points forward or up, holding the paddle, so its lower right side is the other one. */
 export const foreArmFront = sleevePart(FORE_ARM, ARM_R * 0.92, ARM_R * 0.85, true, 180);
