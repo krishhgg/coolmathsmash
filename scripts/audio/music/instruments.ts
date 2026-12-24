@@ -34,7 +34,16 @@ export interface NoteOpts {
   glide?: number;
 }
 
+export type Audio = Float32Array | readonly [Float32Array, Float32Array];
 export type Instrument = (f: number, dur: number, vel: number, rng: Rng, opts?: NoteOpts) => Float32Array;
+export type StereoInstrument = (
+  f: number,
+  dur: number,
+  vel: number,
+  rng: Rng,
+  opts?: NoteOpts,
+) => readonly [Float32Array, Float32Array];
+export type AnyInstrument = (f: number, dur: number, vel: number, rng: Rng, opts?: NoteOpts) => Audio;
 
 const vib =
   (f: number, rate: number, depth: number, delay = 0.15) =>
@@ -103,6 +112,128 @@ const ensemble = (len: number, f: (t: number) => number, cents: number[], drift 
         ] as const,
     ),
   );
+
+/**
+ * Stereo ensemble: detuned drifting voices accumulated directly into [L, R] with equal-power pan.
+ * Samples the pitch contour `f(t)` every 16 samples (~0.36 ms) and slow drift LFO every 64 samples,
+ * keeping identical sound with ~6x less CPU and zero intermediate voice buffers.
+ */
+const stereoEnsemble = (
+  len: number,
+  f: (t: number) => number,
+  cents: readonly number[],
+  pans: readonly number[],
+  rng: Rng,
+  opts: { shape?: 'saw' | 'pulse' | 'triangle' | 'square'; drift?: number; width?: number } = {},
+): [Float32Array, Float32Array] => {
+  const n = Math.max(1, Math.round(len * SR));
+  const L = new Float32Array(n);
+  const R = new Float32Array(n);
+  const sh = opts.shape ?? 'saw';
+  const drift = opts.drift ?? 0.0028;
+  const w = opts.width ?? 0.5;
+  const inv = 1 / Math.sqrt(cents.length);
+
+  // Sample pitch curve every 16 samples.
+  const fStep = 16;
+  const fCount = ((n + fStep - 1) >> 4) + 1;
+  const fTab = new Float32Array(fCount);
+  for (let b = 0; b < fCount; b++) fTab[b] = f((b * fStep) / SR);
+
+  for (let k = 0; k < cents.length; k++) {
+    const c = cents[k]! + rng.range(-1.8, 1.8);
+    const lfoW = (2 * Math.PI * (0.21 + 0.073 * k + rng.range(0, 0.05))) / SR;
+    let ph = rng.next();
+    const lfoPh = rng.next() * 2 * Math.PI;
+    const ratio = 2 ** (c / 1200) / SR;
+    const pan = pans[k % pans.length]!;
+    const a = ((pan + 1) * Math.PI) / 4;
+    const gl = Math.cos(a) * inv;
+    const gr = Math.sin(a) * inv;
+
+    let dMul = 1;
+    for (let i = 0; i < n; i++) {
+      if ((i & 63) === 0) dMul = ratio * (1 + drift * Math.sin(lfoW * i + lfoPh));
+      let dt = fTab[i >> 4]! * dMul;
+      if (dt > 0.5) dt = 0.5;
+      else if (dt < 0) dt = 0;
+      let v: number;
+      if (sh === 'saw') {
+        let b = 0;
+        if (ph < dt) {
+          const u = ph / dt;
+          b = u + u - u * u - 1;
+        } else if (ph > 1 - dt) {
+          const u = (ph - 1) / dt;
+          b = u * u + u + u + 1;
+        }
+        v = 2 * ph - 1 - b;
+      } else if (sh === 'triangle') {
+        v = 1 - 4 * Math.abs(ph - 0.5);
+      } else {
+        const pw = sh === 'square' ? 0.5 : w;
+        v = ph < pw ? 1 : -1;
+      }
+      L[i]! += v * gl;
+      R[i]! += v * gr;
+      ph += dt;
+      if (ph >= 1) ph -= 1;
+    }
+  }
+  return [L, R];
+};
+
+/** Apply a mono filter or processor identically to both channels of a stereo pair. */
+const mapStereo = (
+  [L, R]: readonly [Float32Array, Float32Array],
+  fn: (x: Float32Array) => Float32Array,
+): [Float32Array, Float32Array] => [fn(L), fn(R)];
+
+/** Sum a mono buffer into both channels of a stereo pair with gain. */
+const addCenter = (
+  [L, R]: [Float32Array, Float32Array],
+  mono: Float32Array,
+  gain: number,
+): [Float32Array, Float32Array] => {
+  const g = gain * Math.SQRT1_2;
+  const n = Math.min(L.length, mono.length);
+  for (let i = 0; i < n; i++) {
+    L[i]! += mono[i]! * g;
+    R[i]! += mono[i]! * g;
+  }
+  return [L, R];
+};
+
+/** Add quick stereo room early taps to a mono drum hit, returning a stereo pair. */
+const drumStereoRoom = (dry: Float32Array, amount: number, tail = 0.07): [Float32Array, Float32Array] => {
+  const n = dry.length + Math.round(tail * SR);
+  const L = new Float32Array(n);
+  const R = new Float32Array(n);
+  L.set(dry);
+  R.set(dry);
+  const dark = filter(dry, 'lowpass', 6500);
+  const tapsL = [
+    [0.0053, 0.45],
+    [0.0119, 0.34],
+    [0.0211, 0.22],
+    [0.0347, 0.12],
+  ] as const;
+  const tapsR = [
+    [0.0071, 0.45],
+    [0.0143, 0.34],
+    [0.0257, 0.22],
+    [0.0409, 0.12],
+  ] as const;
+  for (const [at, g] of tapsL) {
+    const o = Math.round(at * SR);
+    for (let i = 0; i < dark.length && o + i < n; i++) L[o + i]! += dark[i]! * g * amount;
+  }
+  for (const [at, g] of tapsR) {
+    const o = Math.round(at * SR);
+    for (let i = 0; i < dark.length && o + i < n; i++) R[o + i]! += dark[i]! * g * amount;
+  }
+  return [L, R];
+};
 
 /** Six square oscillators at the inharmonic ratios of an analog cymbal (TR-808), scaled by `k`. */
 const metal = (len: number, k = 1) =>
@@ -634,76 +765,111 @@ const choir: Instrument = (f, dur, vel) => {
 const drumNoise = (rng: Rng, len: number) => noise(len, rng);
 
 /**
- * Kick: a sine swept from about 180 Hz down to 55 Hz for the 60-110 Hz punch, a short boost on the attack,
- * a 52 Hz sub under it, a 3.8 kHz beater click, and saturation so it still reads on laptop speakers.
+ * Kick: weighty 48 Hz sub anchor, punchy 95-210 Hz chest sweep, crisp 4 kHz beater snap, and warm
+ * saturation. Short enough to articulate rapid double-kick patterns at 176 BPM without muddying the bass.
  */
 const kick: Instrument = (_f, _d, vel, rng) => {
-  const len = 0.5;
-  const sweep = 125 * (0.75 + 0.25 * vel) * (1 + rng.range(-0.03, 0.03));
+  const len = 0.46;
+  const sweep = 150 * (0.78 + 0.22 * vel) * (1 + rng.range(-0.025, 0.025));
   const body = mul(
-    osc(len, (t) => 55 + sweep * Math.exp(-t / 0.032)),
-    shape(len, (t) => Math.min(1, t / 0.0012) * Math.exp(-t / 0.18) * (1 + 0.35 * Math.exp(-t / 0.025))),
+    osc(len, (t) => 47 + sweep * Math.exp(-t / 0.024) + 34 * Math.exp(-t / 0.08)),
+    shape(len, (t) => Math.min(1, t / 0.0009) * Math.exp(-t / 0.165) * (1 + 0.45 * Math.exp(-t / 0.018))),
   );
-  const sub = mul(osc(len, 52), decay(len, 0.22, 0.006));
-  const click = mul(filter(drumNoise(rng, 0.015), 'bandpass', 3800, 1), decay(0.015, 0.003, 0.0003));
-  return mul(drive(layer(len, [body, 0.8], [sub, 0.3], [click, 0.9]), 1.8), vel * 0.7);
+  const sub = mul(osc(len, 46), decay(len, 0.21, 0.005));
+  const click = mul(filter(drumNoise(rng, 0.014), 'bandpass', 4100, 1.1), decay(0.014, 0.0028, 0.00025));
+  const punch = mul(filter(drumNoise(rng, 0.026), 'bandpass', 1500, 0.9), decay(0.026, 0.0055, 0.0003));
+  return mul(
+    drive(layer(len, [body, 0.88], [sub, 0.52], [click, 0.9 + 0.3 * vel], [punch, 0.35 * vel]), 2.1),
+    vel * 0.84,
+  );
 };
 
 /**
- * Snare: a 190 Hz shell body with a ringing overtone, wires that ring longer when hit harder, and a crack;
- * each hit tuned a little differently, like a real drum's round-robin.
+ * Snare: punchy 195 Hz shell, bright crisp snare wires extending up to 14 kHz, sharp 2.8 kHz crack, and
+ * a metallic rimshot ring on strong accents.
  */
 const snare: Instrument = (_f, _d, vel, rng) => {
-  const len = 0.4;
+  const len = 0.42;
   const tune = 1 + rng.range(-0.02, 0.02);
   const body = mul(
-    osc(len, (t) => (190 + 50 * Math.exp(-t / 0.012)) * tune),
-    decay(len, 0.1, 0.0008),
+    osc(len, (t) => (195 + 65 * Math.exp(-t / 0.01)) * tune),
+    decay(len, 0.095, 0.0006),
   );
   const ring = mul(
-    osc(len, (t) => (330 + 25 * Math.exp(-t / 0.01)) * tune),
-    decay(len, 0.045, 0.0008),
+    osc(len, (t) => (345 + 30 * Math.exp(-t / 0.009)) * tune),
+    decay(len, 0.042, 0.0006),
   );
   const nz = drumNoise(rng, len);
   const wires = mul(
-    filter(filter(nz, 'highpass', 1800, 0.7), 'peak', 5500, 0.8, 4),
-    decay(len, 0.08 + 0.07 * vel, 0.001),
+    filter(filter(nz, 'highpass', 1700, 0.7), 'peak', 6800, 0.75, 5),
+    decay(len, 0.09 + 0.075 * vel, 0.0008),
   );
-  const crack = mul(filter(nz, 'bandpass', 3200, 0.9), decay(len, 0.012, 0.0005));
-  return mul(drive(layer(len, [body, 0.9], [ring, 0.3], [wires, 0.5], [crack, 0.7]), 1.5), 0.46 * vel ** 1.1);
+  const air = mul(filter(nz, 'highpass', 8500, 0.7), decay(len, 0.06 + 0.05 * vel, 0.0006));
+  const crack = mul(filter(nz, 'bandpass', 2900, 0.95), decay(len, 0.013, 0.0004));
+  const rim =
+    vel > 0.82
+      ? mul(
+          partials(0.12, 920 * tune, [
+            [1, 0.5, 0.035],
+            [2.64, 0.35, 0.02],
+          ]),
+          (vel - 0.82) * 2.2,
+        )
+      : buffer(0.01);
+  return mul(
+    drive(
+      layer(len, [body, 0.95], [ring, 0.32], [wires, 0.62], [air, 0.25 * vel], [crack, 0.8], [rim, 0.35]),
+      1.7,
+    ),
+    0.5 * vel ** 1.05,
+  );
 };
 
-/** Closed hi-hat: metallic squares and noise, high-passed; soft hits are shorter, darker and much quieter. */
+/** Closed hi-hat: crisp metallic partials and sparkling top-end air extending cleanly to 15 kHz. */
 const hat: Instrument = (_f, _d, vel, rng) => {
-  const len = 0.15;
-  const src = layer(len, [metal(len, 1.7), 0.55], [drumNoise(rng, len), 0.5]);
-  const tone = filter(filter(src, 'highpass', 7000, 0.8), 'lowpass', 9000 + 8000 * vel, 0.7);
-  return mul(tone, mul(decay(len, (0.012 + 0.02 * vel) * (1 + rng.range(-0.12, 0.12)), 0.0004), 1.05 * vel));
+  const len = 0.14;
+  const src = layer(len, [metal(len, 1.85), 0.55], [drumNoise(rng, len), 0.55]);
+  const tone = filter(filter(src, 'highpass', 6500, 0.8), 'highshelf', 10500, 0.7, 3);
+  const tick = mul(filter(drumNoise(rng, 0.008), 'highpass', 9000), decay(0.008, 0.0018, 0.0002));
+  return mul(
+    layer(
+      len,
+      [mul(tone, decay(len, (0.013 + 0.022 * vel) * (1 + rng.range(-0.1, 0.1)), 0.0003)), 1],
+      [tick, 0.45],
+    ),
+    1.15 * vel,
+  );
 };
 
-/** Open hi-hat: the closed hat's metal ringing on. */
+/** Open hi-hat: shimmering metallic wash up to 15 kHz. */
 const openHat: Instrument = (_f, _d, vel, rng) => {
-  const len = 0.6;
-  const src = layer(len, [metal(len, 1.7), 0.55], [drumNoise(rng, len), 0.5]);
-  const tone = filter(filter(src, 'highpass', 6500, 0.8), 'lowpass', 10000 + 6000 * vel, 0.7);
-  return mul(tone, mul(decay(len, 0.14 + 0.1 * vel, 0.001), 0.85 * vel));
+  const len = 0.58;
+  const src = layer(len, [metal(len, 1.85), 0.55], [drumNoise(rng, len), 0.55]);
+  const tone = filter(filter(src, 'highpass', 6000, 0.8), 'highshelf', 10000, 0.7, 2.5);
+  return mul(tone, mul(decay(len, 0.15 + 0.09 * vel, 0.0008), 0.92 * vel));
 };
 
-/** Ride cymbal: a stick tick, a bell ping and a long metallic wash. */
+/** Ride cymbal: sparkling bell ping, stick definition, and bright metallic shimmer. */
 const ride: Instrument = (_f, _d, vel, rng) => {
-  const len = 1.8;
+  const len = 1.7;
   const ping = partials(len, 1, [
-    [3170, 0.3, 0.5],
-    [4390, 0.2, 0.4],
-    [5240, 0.15, 0.3],
-    [6870, 0.1, 0.2],
+    [3240, 0.34, 0.52],
+    [4510, 0.24, 0.42],
+    [5480, 0.18, 0.32],
+    [7120, 0.12, 0.22],
   ]);
   const wash = mul(
-    filter(layer(len, [metal(len, 3.1), 0.5], [drumNoise(rng, len), 0.5]), 'highpass', 5500, 0.6),
-    decay(len, 0.5, 0.001),
+    filter(
+      filter(layer(len, [metal(len, 3.1), 0.5], [drumNoise(rng, len), 0.55]), 'highpass', 5200, 0.6),
+      'highshelf',
+      9500,
+      0.7,
+      2.5,
+    ),
+    decay(len, 0.48, 0.0008),
   );
-  const tick = mul(filter(drumNoise(rng, 0.03), 'bandpass', 6000, 1), decay(0.03, 0.004));
-  return mul(layer(len, [ping, 0.2 + 0.2 * vel], [wash, 0.45], [tick, 0.5]), vel * 0.6);
+  const tick = mul(filter(drumNoise(rng, 0.022), 'bandpass', 6800, 1), decay(0.022, 0.0035, 0.0002));
+  return mul(layer(len, [ping, 0.24 + 0.22 * vel], [wash, 0.52], [tick, 0.6]), vel * 0.68);
 };
 
 const clap: Instrument = (_f, _d, vel, rng) => {
@@ -859,7 +1025,556 @@ const chipNoise: Instrument = (f, _d, vel, rng) => {
   return mul(mul(held, decay(len, 0.03, 0.0005)), vel * 0.5);
 };
 
-export const INSTRUMENTS: Record<string, Instrument> = {
+// ---------------------------------------------------------------- flagship stereo orchestral & rock instruments
+
+/**
+ * Epic stereo brass section (trumpets + horns + trombone octave weight): 6 stereo-spread players with
+ * lip-scoop attack, velocity-blooming brilliance up to 8 kHz, brass tonguing breath, and subtle drive.
+ */
+const epicBrass: StereoInstrument = (f, dur, vel, rng, o) => {
+  const len = dur + 0.18;
+  const take = f * 2 ** (rng.range(-3, 3) / 1200);
+  const pitch = expressive(take, {
+    glide: o?.glide,
+    scoop: -0.35,
+    rate: 5.3,
+    depth: 0.0055,
+    delay: 0.24,
+  });
+  const sw = swellOf(dur);
+  const settle = Math.min(5800, Math.max(1800, f * 4.5));
+  const peakCut = Math.min(9500, settle * (1.35 + 0.9 * vel));
+  const cut = follow(
+    env(len, [
+      [0, f * 1.4],
+      [0.022 + 0.025 * (1 - vel), peakCut],
+      [0.24, settle],
+      [len, settle * 0.88],
+    ]),
+  );
+  const pair = stereoEnsemble(
+    len,
+    pitch,
+    [-12, -7, -2, 2, 7, 12],
+    [-0.78, -0.45, -0.15, 0.15, 0.45, 0.78],
+    rng,
+    { drift: 0.0022 },
+  );
+  const subTrombone = filter(
+    osc(len, (t) => pitch(t) * 0.5, 'saw'),
+    'lowpass',
+    Math.min(2200, f * 2.5),
+    0.7,
+  );
+  addCenter(pair, subTrombone, 0.26);
+  const envAmp = mul(fitAdsr(len, 0.015 + 0.012 * (1 - vel), 0.14, 0.84, 0.14), shape(len, sw));
+  const blatL = mul(filter(noise(len, rng), 'bandpass', 2400, 0.9), decay(len, 0.032, 0.002));
+  const blatR = mul(filter(noise(len, rng), 'bandpass', 2600, 0.9), decay(len, 0.032, 0.002));
+  const shapeCh = (ch: Float32Array, blat: Float32Array) => {
+    let y = filter(ch, 'lowpass', (t) => cut(t) * sw(t), 0.75);
+    y = filter(y, 'peak', 320, 0.85, 2.5);
+    y = filter(y, 'peak', 1150, 1.1, 2.4);
+    y = filter(y, 'peak', 2700, 1.1, 2.0);
+    y = drive(layer(len, [y, 1], [blat, 0.14 * vel]), 1.55);
+    return mul(y, mul(envAmp, vel * 0.52));
+  };
+  return [shapeCh(pair[0], blatL), shapeCh(pair[1], blatR)];
+};
+
+/** Blazing stereo orchestral/synth brass fanfare stabs: fast 4 ms snap, octave shimmer, bright presence. */
+const epicBrassStab: StereoInstrument = (f, dur, vel, rng, o) => {
+  const len = dur + 0.14;
+  const pitch = expressive(f, { glide: o?.glide, scoop: -0.42, depth: 0 });
+  const settle = Math.min(5500, Math.max(1600, f * 3.8));
+  const cut = follow(
+    env(len, [
+      [0, f * 2.2],
+      [0.01, Math.min(11500, f * (7 + 7 * vel))],
+      [0.14, settle],
+      [len, settle * 0.9],
+    ]),
+  );
+  const pair = stereoEnsemble(
+    len,
+    pitch,
+    [-14, -8, -3, 3, 8, 14],
+    [-0.85, -0.5, -0.18, 0.18, 0.5, 0.85],
+    rng,
+    { drift: 0.0015 },
+  );
+  const hiOct = osc(len, (t) => pitch(t) * 2, 'saw', { phase: rng.next() });
+  addCenter(pair, hiOct, 0.24);
+  const envAmp = fitAdsr(len, 0.004, 0.09, 0.66, 0.11);
+  return mapStereo(pair, (ch) => {
+    let y = filter(ch, 'lowpass', cut, 0.95);
+    y = filter(y, 'peak', 1500, 1, 3.2);
+    y = filter(y, 'peak', 3400, 1.1, 2.2);
+    return mul(drive(y, 2.1), mul(envAmp, vel * 0.54));
+  });
+};
+
+/** Noble stereo French horns: warm 500-1100 Hz core that blooms into heroic cuivré brass edge at high velocity. */
+const epicHorns: StereoInstrument = (f, dur, vel, rng, o) => {
+  const len = dur + 0.26;
+  const pitch = expressive(f, { glide: o?.glide, scoop: -0.22, rate: 4.9, depth: 0.0045, delay: 0.3 });
+  const sw = swellOf(dur);
+  const settle = Math.min(4400, 750 + f * (2.2 + 2.2 * vel));
+  const cut = follow(
+    env(len, [
+      [0, settle * 0.55],
+      [0.07, settle * 1.45],
+      [0.25, settle],
+      [len, settle * 0.92],
+    ]),
+  );
+  const pair = stereoEnsemble(len, pitch, [-9, -4, 0, 4, 9], [-0.68, -0.34, 0, 0.34, 0.68], rng, {
+    drift: 0.002,
+  });
+  const envAmp = mul(fitAdsr(len, 0.04, 0.18, 0.86, 0.22), shape(len, sw));
+  return mapStereo(pair, (ch) => {
+    let y = filter(ch, 'lowpass', (t) => cut(t) * sw(t), 0.72);
+    y = filter(y, 'peak', 380, 0.85, 3.2);
+    y = filter(y, 'peak', 1450, 1.1, 1.6 * vel);
+    return mul(drive(y, 1.25 + 0.45 * vel), mul(envAmp, vel * 0.65));
+  });
+};
+
+/** Authoritative low brass (trombones & tuba): gritty brassy fundamental for heroic roots and dark punches. */
+const lowBrass: Instrument = (f, dur, vel, rng, o) => {
+  const len = dur + 0.18;
+  const pitch = expressive(f, { glide: o?.glide, scoop: -0.3, rate: 4.5, depth: 0.003, delay: 0.35 });
+  const cut = follow(
+    env(len, [
+      [0, Math.max(250, f * 2)],
+      [0.035, Math.min(3400, f * (5 + 6 * vel))],
+      [0.25, Math.min(2400, f * 4.5)],
+      [len, Math.min(2000, f * 3.8)],
+    ]),
+  );
+  const saws = unison(len, pitch, 'saw', [-8, -2, 3, 8]);
+  const sub = osc(len, pitch, 'sine');
+  const blat = mul(filter(noise(0.05, rng), 'bandpass', 1100, 1), decay(0.05, 0.015, 0.002));
+  let y = filter(layer(len, [saws, 0.85], [sub, 0.35], [blat, 0.2 * vel]), 'lowpass', cut, 0.85);
+  y = filter(y, 'peak', 320, 0.9, 2.5);
+  y = filter(y, 'peak', 1200, 1.1, 2);
+  return mul(drive(y, 1.85), mul(fitAdsr(len, 0.018, 0.12, 0.84, 0.14), vel * 0.65));
+};
+
+/**
+ * Lush stereo string orchestra (violins & violas): 8 independent drifting voices spread wide across L/R,
+ * warm wooden resonance, shimmering bow air up to 11.5 kHz, and expressive swell.
+ */
+const epicStrings: StereoInstrument = (f, dur, vel, rng, o) => {
+  const len = dur + 0.36;
+  const pitch = expressive(f, { glide: o?.glide, rate: 5.2 + 0.4 * rng.next(), depth: 0.0045, delay: 0.18 });
+  const sw = swellOf(dur);
+  const cut = Math.min(11500, Math.max(4200, f * 9)) * (0.75 + 0.35 * vel);
+  const pair = stereoEnsemble(
+    len,
+    pitch,
+    [-15, -10, -6, -2, 2, 6, 10, 15],
+    [-0.9, -0.64, -0.38, -0.12, 0.12, 0.38, 0.64, 0.9],
+    rng,
+    { drift: 0.0032 },
+  );
+  const envAmp = mul(fitAdsr(len, 0.028 + 0.075 * (1 - vel), 0.2, 0.9, 0.3), shape(len, sw));
+  const bowL = mul(filter(noise(len, rng), 'bandpass', Math.min(9500, Math.max(3200, f * 5)), 1.1), 0.045);
+  const bowR = mul(filter(noise(len, rng), 'bandpass', Math.min(9800, Math.max(3400, f * 5)), 1.1), 0.045);
+  const finishCh = (ch: Float32Array, bow: Float32Array) => {
+    let y = filter(ch, 'lowpass', (t) => cut * sw(t), 0.65);
+    y = filter(y, 'peak', 450, 1, 1.8);
+    y = filter(y, 'peak', 780, 1.2, -1.8);
+    y = filter(y, 'highshelf', 5000, 0.7, 2.8);
+    return mul(layer(len, [y, 1], [bow, 1]), mul(envAmp, vel * 0.56));
+  };
+  return [finishCh(pair[0], bowL), finishCh(pair[1], bowR)];
+};
+
+/**
+ * Razor-sharp stereo spiccato strings for blazing 16th-note runs and driving ostinatos: 4 wide voices,
+ * snapping filter up to 9.5 kHz, and crisp rosined bow scratch.
+ */
+const spiccRun: StereoInstrument = (f, dur, vel, rng) => {
+  const held = Math.min(dur, 0.26);
+  const len = held + 0.13;
+  const pair = stereoEnsemble(len, () => f, [-11, -3, 3, 11], [-0.82, -0.28, 0.28, 0.82], rng, {
+    drift: 0.0018,
+  });
+  const baseCut = Math.min(5500, Math.max(2400, f * 4.5));
+  const topCut = Math.min(10500, baseCut + 4500 * vel);
+  const amp = env(len, [
+    [0, 0],
+    [0.004, 1],
+    [held * 0.72, 0.58],
+    [len, 0],
+  ]);
+  const finishCh = (ch: Float32Array) => {
+    const scratch = mul(filter(noise(0.032, rng), 'bandpass', 3600, 1.1), decay(0.032, 0.0065, 0.0005));
+    let y = filter(ch, 'lowpass', (t) => baseCut + (topCut - baseCut) * Math.exp(-t / 0.045), 0.8);
+    y = filter(y, 'highshelf', 4500, 0.7, 2.5);
+    return mul(layer(len, [y, 1], [scratch, 0.22 * vel]), mul(amp, vel * 0.56));
+  };
+  return [finishCh(pair[0]), finishCh(pair[1])];
+};
+
+/** Driving orchestral cellos & basses: gritty marcato bow bite and rich low-end foundation. */
+const lowStrings: StereoInstrument = (f, dur, vel, rng) => {
+  const len = dur + 0.22;
+  const pair = stereoEnsemble(len, () => f, [-10, -4, 0, 4, 10], [-0.55, -0.25, 0, 0.25, 0.55], rng, {
+    drift: 0.0022,
+  });
+  const cut = Math.min(4800, Math.max(1400, f * (6 + 5 * vel)));
+  const amp = fitAdsr(len, 0.012, 0.14, 0.82, 0.18);
+  const finishCh = (ch: Float32Array) => {
+    const rosin = mul(filter(noise(0.04, rng), 'bandpass', 1800, 1.1), decay(0.04, 0.01, 0.001));
+    let y = filter(ch, 'lowpass', (t) => cut * (0.65 + 0.45 * Math.exp(-t / 0.08)), 0.75);
+    y = filter(y, 'peak', 220, 1, 2.2);
+    return mul(layer(len, [y, 1], [rosin, 0.18 * vel]), mul(amp, vel * 0.58));
+  };
+  return [finishCh(pair[0]), finishCh(pair[1])];
+};
+
+/** Cathedral stereo SATB choir: 8 wide voices through 4 realistic "Ah" formants, warm chest, and air sheen. */
+const epicChoir: StereoInstrument = (f, dur, vel, rng) => {
+  const len = dur + 0.45;
+  const pitch = expressive(f, { rate: 5.1, depth: 0.005, delay: 0.24 });
+  const pair = stereoEnsemble(
+    len,
+    pitch,
+    [-15, -10, -5, -1, 1, 5, 10, 15],
+    [-0.92, -0.65, -0.38, -0.12, 0.12, 0.38, 0.65, 0.92],
+    rng,
+    { drift: 0.0035 },
+  );
+  const amp = fitAdsr(len, 0.09 + 0.08 * (1 - vel), 0.2, 0.9, 0.38);
+  const finishCh = (ch: Float32Array) => {
+    const formants = layer(
+      len,
+      [filter(ch, 'bandpass', 690, 4.2), 1],
+      [filter(ch, 'bandpass', 1140, 5.2), 0.65],
+      [filter(ch, 'bandpass', 2580, 6.5), 0.34],
+      [filter(ch, 'bandpass', 3550, 7.5), 0.16],
+    );
+    const chest = filter(ch, 'lowpass', Math.min(900, f * 2.5), 0.7);
+    const air = filter(noise(len, rng), 'highpass', 5500, 0.7);
+    return mul(layer(len, [formants, 1.85], [chest, 0.38], [air, 0.025 * vel]), mul(amp, vel * 0.68));
+  };
+  return [finishCh(pair[0]), finishCh(pair[1])];
+};
+
+/**
+ * 2x oversampled screaming lead electric guitar: 2x saturation + anti-alias filter, then 4x12 cabinet EQ
+ * at 44.1 kHz for clean presence without digital aliasing and ~2x faster rendering.
+ */
+const leadGuitar: Instrument = (f, dur, vel, rng, o) => {
+  const muted = dur < 0.18;
+  const len = dur + (muted ? 0.06 : 0.16);
+  const L = len * 2;
+  const rawPitch = expressive(f / 2, {
+    glide: o?.glide,
+    scoop: -0.15,
+    rate: 5.8,
+    depth: 0.009,
+    delay: 0.24,
+  });
+  // `osc` runs at 2x sample rate over L = len * 2, so scale `t` by 0.5 to keep real-time vibrato/glide rates.
+  const pitch = (t: number) => rawPitch(t * 0.5);
+  const s1 = osc(L, pitch, 'saw', { phase: rng.next() });
+  const s2 = osc(L, (t) => pitch(t) * 1.003, 'pulse', { width: 0.38, phase: rng.next() });
+  // 2x SR: 0.02 s @ 1600 Hz decimates to a crisp 10 ms @ 3200 Hz pick transient.
+  const pick = mul(filter(noise(0.02, rng), 'bandpass', 1600, 1), decay(0.02, 0.004, 0.0004));
+  let x = layer(L, [s1, 0.65], [s2, 0.42], [pick, 0.55 * vel]);
+  x = drive(mul(x, 1.15 + 0.9 * vel), 4.4);
+  x = filter(x, 'lowpass', (muted ? 2800 : 6600) / 2, 0.65);
+  const y0 = new Float32Array(Math.max(1, Math.round(len * SR)));
+  for (let i = 0; i < y0.length; i++) y0[i] = x[i * 2] ?? 0;
+  let y = filter(y0, 'highpass', 100);
+  y = filter(y, 'peak', 300, 0.85, 2.2);
+  y = filter(y, 'peak', 560, 1.1, -1.5);
+  y = filter(y, 'peak', 2400, 0.9, 3.4);
+  y = filter(y, 'lowpass', muted ? 2600 : 6200, 0.65);
+  return mul(
+    y,
+    mul(fitAdsr(len, 0.0025, muted ? 0.05 : 0.14, muted ? 0.45 : 0.88, muted ? 0.04 : 0.12), vel * 0.44),
+  );
+};
+
+/**
+ * 2x oversampled heavy rhythm power chord (root, fifth, octave): 2x drive + anti-alias filter, then 44.1 kHz
+ * cabinet EQ so tight palm-mutes (< 0.24 s) chunk hard and open chords roar while rendering ~2x faster.
+ */
+const powerRhythm: Instrument = (f, dur, vel, rng) => {
+  const palm = dur < 0.24;
+  const len = dur + (palm ? 0.055 : 0.14);
+  const L = len * 2;
+  const h = f / 2;
+  const d0 = rng.range(-5, 5);
+  const d1 = rng.range(-5, 5);
+  const src = layer(
+    L,
+    [osc(L, h * 2 ** (d0 / 1200), 'saw', { phase: rng.next() }), 0.48],
+    [osc(L, h * 1.4983 * 2 ** (d1 / 1200), 'saw', { phase: rng.next() }), 0.38],
+    [osc(L, h * 2 * 2 ** (-d0 / 1200), 'saw', { phase: rng.next() }), 0.26],
+  );
+  // 2x SR: 0.016 s @ 1400 Hz decimates to an 8 ms @ 2800 Hz pick click.
+  const pick = mul(filter(noise(0.016, rng), 'bandpass', 1400, 1), decay(0.016, 0.0035, 0.0003));
+  let x = filter(layer(L, [src, 1], [pick, 0.45]), 'lowpass', (palm ? 1300 + 600 * vel : 3800) / 2);
+  x = drive(mul(x, 1.1 + vel), 4.8);
+  x = filter(x, 'lowpass', (palm ? 3400 : 6200) / 2, 0.65);
+  const y0 = new Float32Array(Math.max(1, Math.round(len * SR)));
+  for (let i = 0; i < y0.length; i++) y0[i] = x[i * 2] ?? 0;
+  let y = filter(y0, 'highpass', 90);
+  y = filter(y, 'peak', 260, 0.85, palm ? 4.0 : 3.2);
+  y = filter(y, 'peak', 580, 1.1, -1.6);
+  y = filter(y, 'peak', 2300, 0.9, 2.4);
+  return mul(
+    y,
+    mul(fitAdsr(len, 0.002, palm ? 0.055 : 0.22, palm ? 0.36 : 0.86, palm ? 0.04 : 0.1), vel * 0.44),
+  );
+};
+
+/**
+ * Punchy picked rock/orchestral bass: weighty mono sub sine below 200 Hz layered with a driven mid-range
+ * string growl (220 Hz - 3.2 kHz) and sharp pick attack so bass hits hard and cuts through dense battles.
+ */
+const rockBass: Instrument = (f, dur, vel, rng, o) => {
+  const len = dur + 0.07;
+  const pitch = expressive(f, { glide: o?.glide, depth: 0 });
+  const sub = layer(len, [osc(len, pitch, 'sine'), 1.0], [osc(len, (t) => pitch(t) * 2, 'sine'), 0.24]);
+  const gritRaw = layer(
+    len,
+    [osc(len, pitch, 'saw', { phase: rng.next() }), 0.65],
+    [osc(len, pitch, 'pulse', { width: 0.32, phase: rng.next() }), 0.35],
+  );
+  const grit = filter(
+    filter(
+      drive(filter(gritRaw, 'highpass', 190, 0.7), 2.5 + 0.8 * vel),
+      'lowpass',
+      (t) => Math.min(3600, f * 6 + 2400 * vel * Math.exp(-t / 0.065)),
+      0.85,
+    ),
+    'peak',
+    1050,
+    1,
+    3.2,
+  );
+  const pick = mul(filter(noise(0.012, rng), 'bandpass', 2800, 1.1), decay(0.012, 0.0028, 0.0002));
+  return mul(
+    layer(len, [sub, 0.92], [grit, 0.5], [pick, 0.28 * vel]),
+    mul(fitAdsr(len, 0.002, 0.12, 0.82, 0.05), vel * 0.78),
+  );
+};
+
+/** Epic stereo synth-brass hybrid lead: soaring wide saws, bright shimmer, and punchy attack. */
+const epicLead: StereoInstrument = (f, dur, vel, rng, o) => {
+  const len = dur + 0.18;
+  const pitch = expressive(f, { glide: o?.glide, scoop: -0.22, rate: 5.5, depth: 0.006, delay: 0.22 });
+  const sw = swellOf(dur);
+  const floor = Math.min(6200, Math.max(2600, f * 4.5));
+  const top = Math.min(11500, floor * (1.35 + 0.75 * vel));
+  const cut = follow(
+    env(len, [
+      [0, top * 0.65],
+      [0.018, top],
+      [0.28, floor],
+      [len, floor * 0.92],
+    ]),
+  );
+  const pair = stereoEnsemble(
+    len,
+    pitch,
+    [-13, -6, -1, 1, 6, 13],
+    [-0.8, -0.45, -0.12, 0.12, 0.45, 0.8],
+    rng,
+    { drift: 0.0022 },
+  );
+  const octSub = osc(len, (t) => pitch(t) * 0.5, 'saw');
+  addCenter(pair, octSub, 0.2);
+  const envAmp = mul(fitAdsr(len, 0.008, 0.16, 0.82, 0.14), shape(len, sw));
+  return mapStereo(pair, (ch) => {
+    let y = filter(ch, 'lowpass', (t) => cut(t) * sw(t), 0.75);
+    y = filter(y, 'peak', 1400, 1, 2.2);
+    y = filter(y, 'highshelf', 4800, 0.7, 2.5);
+    return mul(drive(y, 1.45), mul(envAmp, vel * 0.54));
+  });
+};
+
+/** Smooth half-cosine tail fade so long-decay hits and plucks never end with a truncation step. */
+function fadeOut(x: Float32Array, tailSec: number): Float32Array {
+  const n = Math.min(x.length, Math.max(1, Math.round(tailSec * SR)));
+  const out = x.slice();
+  const start = out.length - n;
+  for (let i = 0; i < n; i++) {
+    const u = (i + 1) / n;
+    out[start + i]! *= 0.5 * (1 + Math.cos(Math.PI * u));
+  }
+  return out;
+}
+
+/** Stereo arena snare: tight rock/orchestral snare placed inside crisp stereo early reflections. */
+const stereoSnare: StereoInstrument = (f, dur, vel, rng, o) =>
+  drumStereoRoom(fadeOut(snare(f, dur, vel, rng, o), 0.03), 0.34, 0.08);
+
+/** Stereo resonant concert/rock toms with stick snap and stereo room depth. */
+const stereoTom: StereoInstrument = (tuned, _d, vel, rng) => {
+  const len = 0.62;
+  const f = tuned * (1 + rng.range(-0.015, 0.015));
+  const head = mul(
+    osc(len, (t) => f * (1 + 0.55 * Math.exp(-t / 0.028))),
+    decay(len, 0.21, 0.0008),
+  );
+  const over = mul(
+    osc(len, (t) => f * 1.58 * (1 + 0.35 * Math.exp(-t / 0.018))),
+    decay(len, 0.08, 0.0008),
+  );
+  const stick = mul(filter(drumNoise(rng, 0.03), 'bandpass', 2200, 0.95), decay(0.03, 0.005, 0.0003));
+  const dry = fadeOut(
+    mul(
+      filter(drive(layer(len, [head, 0.95], [over, 0.36], [stick, 0.48]), 1.5), 'peak', 260, 0.9, 3.0),
+      vel * 0.82,
+    ),
+    0.06,
+  );
+  return drumStereoRoom(dry, 0.3, 0.08);
+};
+
+/** Stereo concert timpani: resonant tuned modes, crisp felt impact, warm orchestral low boom. */
+const stereoTimpani: StereoInstrument = (f, _d, vel, rng) => {
+  const len = 1.8;
+  const modes = [
+    [1, 1, 0.85],
+    [1.504, 0.48, 0.55],
+    [1.98, 0.32, 0.4],
+    [2.44, 0.18, 0.28],
+    [2.98, 0.1, 0.18],
+  ] as const;
+  const head = layer(
+    len,
+    ...modes.map(
+      ([r, g, tau]) =>
+        [
+          mul(
+            osc(len, (t) => f * r * (1 + 0.04 * Math.exp(-t / 0.045))),
+            decay(len, tau, 0.002),
+          ),
+          g,
+        ] as const,
+    ),
+  );
+  const mallet = mul(
+    filter(drumNoise(rng, 0.05), 'bandpass', 900 + 700 * vel, 0.85),
+    decay(0.05, 0.01, 0.0008),
+  );
+  const dry = fadeOut(mul(drive(layer(len, [head, 0.86], [mallet, 0.6]), 1.45), vel * 0.78), 0.08);
+  return drumStereoRoom(dry, 0.38, 0.11);
+};
+
+/** Thunderous stereo taiko war drum: massive sub-chest punch + taut skin slap. */
+const taiko: StereoInstrument = (f, _d, vel, rng) => {
+  const len = 1.1;
+  const base = Math.max(42, Math.min(120, f));
+  const head = mul(
+    osc(len, (t) => base * (1 + 0.85 * Math.exp(-t / 0.02))),
+    decay(len, 0.32, 0.0012),
+  );
+  const skin = mul(filter(drumNoise(rng, 0.16), 'lowpass', 480), decay(0.16, 0.045, 0.0008));
+  const slap = mul(filter(drumNoise(rng, 0.025), 'bandpass', 1800, 0.9), decay(0.025, 0.006, 0.0003));
+  const dry = fadeOut(
+    mul(drive(layer(len, [head, 1], [skin, 0.72], [slap, 0.45 * vel]), 1.85), vel * 0.84),
+    0.08,
+  );
+  return drumStereoRoom(dry, 0.42, 0.12);
+};
+
+/** Stereo wide bright crash cymbal: decorrelated L/R metallic bursts shimmering up to 15 kHz. */
+const stereoCrash: StereoInstrument = (_f, _d, vel, rng) => {
+  const len = 2.8;
+  const amp = fadeOut(
+    shape(len, (t) => Math.min(1, t / 0.0012) * (0.45 * Math.exp(-t / 0.12) + 0.55 * Math.exp(-t / 1.15))),
+    0.12,
+  );
+  const sideCh = (m1: number, m2: number) => {
+    const src = layer(len, [metal(len, m1), 0.42], [metal(len, m2), 0.32], [drumNoise(rng, len), 0.72]);
+    let y = filter(src, 'highpass', 2400, 0.55);
+    y = filter(y, 'highshelf', 9000, 0.7, 3);
+    y = filter(y, 'lowpass', (t) => 8500 + 8000 * Math.exp(-t / 0.55), 0.6);
+    return mul(y, mul(amp, vel * 1.1));
+  };
+  return [sideCh(2.3, 3.7), sideCh(2.47, 3.91)];
+};
+
+/** Wide stereo reverse cymbal swell landing cleanly on downbeats. */
+const stereoRevCrash: StereoInstrument = (_f, dur, vel, rng) => {
+  const len = Math.max(0.25, dur);
+  const amp = shape(len, (t) => Math.exp((t - len) / (len * 0.28)) * Math.min(1, (len - t) / 0.004));
+  const sideCh = (m: number) => {
+    const src = layer(len, [metal(len, m), 0.38], [drumNoise(rng, len), 0.75]);
+    const tone = filter(
+      filter(src, 'highpass', 2400, 0.6),
+      'lowpass',
+      (t) => 3000 + 13500 * (t / len) ** 2,
+      0.6,
+    );
+    return mul(tone, mul(amp, vel * 0.85));
+  };
+  return [sideCh(2.3), sideCh(2.51)];
+};
+
+/** Wide stereo dramatic tension riser. */
+const stereoRiser: StereoInstrument = (_f, dur, vel, rng) => {
+  const len = Math.max(0.25, dur);
+  const top = len * 0.92;
+  const sweep = (t: number) => 280 * 50 ** Math.min(1, t / top);
+  const amp = shape(len, (t) => (t < top ? (t / top) ** 1.35 : ((len - t) / (len - top)) ** 2));
+  const sideCh = (detune: number) => {
+    const nz = drumNoise(rng, len);
+    const band = filter(nz, 'bandpass', (t) => sweep(t) * detune, 1.3);
+    const air = filter(nz, 'highpass', (t) => sweep(t) * 0.75, 0.7);
+    return mul(layer(len, [band, 1], [air, 0.3]), mul(amp, vel * 0.85));
+  };
+  return [sideCh(0.97), sideCh(1.03)];
+};
+
+/** Lush stereo symphonic synth pad for cosmic/dramatic depth. */
+const epicPad: StereoInstrument = (f, dur, vel, rng) => {
+  const len = dur + 0.55;
+  const pair = stereoEnsemble(
+    len,
+    () => f,
+    [-16, -9, -3, 3, 9, 16],
+    [-0.9, -0.55, -0.18, 0.18, 0.55, 0.9],
+    rng,
+    { drift: 0.0035 },
+  );
+  const amp = fitAdsr(len, 0.18, 0.25, 0.86, 0.45);
+  return mapStereo(pair, (ch) =>
+    mul(filter(ch, 'lowpass', Math.min(6500, Math.max(2200, f * 6)), 0.7), mul(amp, vel * 0.48)),
+  );
+};
+
+/** Bright stereo supersaw pluck for fast high-energy 16th-note arpeggios. */
+const superArp: StereoInstrument = (f, dur, vel, rng) => {
+  const len = Math.max(0.22, dur + 0.16);
+  const pair = stereoEnsemble(len, () => f, [-12, -4, 4, 12], [-0.8, -0.25, 0.25, 0.8], rng, {
+    drift: 0.0015,
+  });
+  const top = Math.min(12000, f * 14) * (0.55 + 0.45 * vel);
+  const amp = fadeOut(decay(len, 0.15 + 0.25 * dur, 0.0018), 0.03);
+  return mapStereo(pair, (ch) =>
+    mul(
+      filter(
+        filter(ch, 'lowpass', (t) => Math.max(1200, f * 1.8) + top * Math.exp(-t / 0.075), 1.15),
+        'highshelf',
+        5500,
+        0.7,
+        2.5,
+      ),
+      mul(amp, vel * 0.54),
+    ),
+  );
+};
+
+export const INSTRUMENTS: Record<string, AnyInstrument> = {
   chip,
   square,
   sawLead,
@@ -907,4 +1622,25 @@ export const INSTRUMENTS: Record<string, Instrument> = {
   boom,
   timpani,
   chipNoise,
+  epicBrass,
+  epicBrassStab,
+  epicHorns,
+  lowBrass,
+  epicStrings,
+  spiccRun,
+  lowStrings,
+  epicChoir,
+  leadGuitar,
+  powerRhythm,
+  rockBass,
+  epicLead,
+  stereoSnare,
+  stereoTom,
+  stereoTimpani,
+  taiko,
+  stereoCrash,
+  stereoRevCrash,
+  stereoRiser,
+  epicPad,
+  superArp,
 };

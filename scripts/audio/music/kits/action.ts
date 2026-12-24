@@ -19,7 +19,7 @@ import {
   partials,
   pluck,
 } from '../../dsp.ts';
-import type { Instrument } from '../instruments.ts';
+import type { AnyInstrument, Instrument } from '../instruments.ts';
 import type { Note } from '../notes.ts';
 
 type Hz = (t: number) => number;
@@ -665,15 +665,18 @@ export const hookPluck: Instrument = (f, dur, vel, rng) => {
  * four-on-the-floor kick would), `depth` 0..1. Notes should start on a beat.
  */
 export const pumped =
-  (inst: Instrument, bpm: number, depth = 0.6): Instrument =>
-  (f, dur, vel, rng) => {
-    const x = inst(f, dur, vel, rng);
+  (inst: AnyInstrument, bpm: number, depth = 0.6): AnyInstrument =>
+  (f, dur, vel, rng, opts) => {
+    const x = inst(f, dur, vel, rng, opts);
     const beat = 60 / bpm;
-    for (let i = 0; i < x.length; i++) {
-      const ph = ((i / SR) % beat) / beat;
-      x[i]! *= 1 - depth * Math.exp(-ph * 7);
-    }
-    return x;
+    const apply = (buf: Float32Array) => {
+      for (let i = 0; i < buf.length; i++) {
+        const ph = ((i / SR) % beat) / beat;
+        buf[i]! *= 1 - depth * Math.exp(-ph * 7);
+      }
+      return buf;
+    };
+    return x instanceof Float32Array ? apply(x) : ([apply(x[0]), apply(x[1])] as const);
   };
 
 // ---------------------------------------------------------------- arranging helpers

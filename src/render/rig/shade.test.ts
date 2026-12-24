@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath, shapesContain } from './geometry';
 import { KEY_LIGHT, SHADE_SIDE, band, form, inked, normals, outline } from './shade';
-import { largestLoop, strays } from './shadeChecks';
+import { gradientFaults, largestLoop, strays } from './shadeChecks';
+import type { LinearGradient, PathShape, RadialGradient } from './types';
 
 /** A circle of radius `r` about the origin, clockwise on screen, and the same one drawn the other way round. */
 const K = 0.5523;
@@ -147,5 +148,98 @@ describe('shade', () => {
     expect(() => (again as [number, number][]).push([0, 0])).toThrow();
     expect(() => ((again[0] as unknown as number[])[0] = 999)).toThrow();
     expect(outline(d, 40)[0]).toEqual(firstPoint);
+  });
+
+  describe('gradientFaults', () => {
+    const palettes = {
+      default: { hi: '#ffffff', base: '#ff0000', lo: '#800000' },
+      night: { hi: '#8080ff', base: '#0000ff', lo: '#000040' },
+    };
+    const stops = [
+      { offset: 0, color: 'hi' },
+      { offset: 0.5, color: 'base' },
+      { offset: 1, color: 'lo' },
+    ];
+    const soft: RadialGradient = { type: 'radial', cx: -3, cy: -4, r: 9, stops };
+    const across: LinearGradient = { type: 'linear', x0: -4, y0: -4, x1: 3, y1: 3, stops };
+    const box = (x: number, y: number, size: number, fill: string): PathShape => ({
+      d: `M${x} ${y}L${x + size} ${y}L${x + size} ${y + size}L${x} ${y + size}Z`,
+      fill,
+    });
+    const shine = box(-1.5, -1.5, 1.5, 'hi');
+    const faults = (fill: RadialGradient | LinearGradient, upsideDown = false, over = [shine]) =>
+      gradientFaults([{ d: circle(3), fill }, ...over], palettes, upsideDown);
+    const everywhere = (fault: string) => [`${fault} in default`, `${fault} in night`];
+
+    it('passes soft light from the upper left, or from the lower right on a part held upside down', () => {
+      expect(faults(soft)).toEqual([]);
+      expect(faults(across)).toEqual([]);
+      // The same light as `across`, with both ends moved along the shadow's edge.
+      expect(faults({ ...across, x0: 0, y0: -8, x1: 7, y1: -1 })).toEqual([]);
+      expect(faults({ ...soft, cx: 3, cy: 4 }, true)).toEqual([]);
+      expect(faults({ ...across, x0: 4, y0: 4, x1: -3, y1: -3 }, true)).toEqual([]);
+      const written = stops.map(({ offset, color }) => ({ offset, color: palettes.default[color as 'hi'] }));
+      expect(faults({ ...soft, stops: written })).toEqual([]);
+    });
+
+    it('finds light from the wrong side', () => {
+      const wrong = ['its light is on the wrong side'];
+      expect(faults({ ...soft, cx: 3 })).toEqual(wrong);
+      expect(faults({ ...soft, cy: 4 })).toEqual(wrong);
+      expect(faults(soft, true)).toEqual(wrong);
+      for (const turned of [{ x1: -5 }, { y1: -5 }])
+        expect(faults({ ...across, ...turned }, false, [])).toContain('it runs towards the light');
+      const backwards = [stops[1]!, { ...stops[2]!, offset: 0.5 }, { ...stops[1]!, offset: 1 }];
+      expect(faults({ ...soft, stops: backwards })).toEqual(
+        everywhere('it gets lighter away from the light'),
+      );
+      const dim = { ...palettes, night: { ...palettes.night, lo: '#c0c0ff' } };
+      expect(gradientFaults([{ d: circle(3), fill: soft }], dim)).toEqual([
+        'it gets lighter away from the light in night',
+      ]);
+    });
+
+    it('finds a gradient too small, too large or too far away to show on the form', () => {
+      const flat = everywhere('it leaves the form one color');
+      for (const r of [-5, 0, 1, 10_000]) expect(faults({ ...soft, r }, false, []), `r ${r}`).toEqual(flat);
+      expect(faults({ ...across, x0: -20, y0: -20, x1: -10, y1: -10 }, false, [])).toEqual(flat);
+      const same = stops.map(({ offset }) => ({ offset, color: 'base' }));
+      expect(faults({ ...soft, stops: same })).toEqual(flat);
+      // Light from inside the form shows even where all of its edge is in shadow, but not when it is a speck.
+      const inside = { ...soft, cx: -0.45, cy: -0.45 };
+      expect(faults({ ...inside, r: 2 }, false, [])).toEqual([]);
+      for (const r of [-7, 0, 0.05]) expect(faults({ ...inside, r }, false, []), `r ${r}`).toEqual(flat);
+      const black = { default: { hi: '#000000', base: '#000000', lo: '#000000' } };
+      expect(gradientFaults([{ d: circle(3), fill: soft }], black)).toEqual([flat[0]]);
+      // A straight edge is lit in its middle and not at its ends.
+      const plank = { d: 'M-3 -1L3 -1L3 1L-3 1Z', fill: { ...soft, cx: -0.5, cy: -1.5, r: 2.5 } };
+      expect(gradientFaults([plank], palettes)).toEqual([]);
+    });
+
+    it('finds stops that are out of order or short of the end', () => {
+      const swapped = [{ ...stops[0]!, offset: 0.8 }, { ...stops[1]!, offset: 0.2 }, stops[2]!];
+      expect(faults({ ...soft, stops: swapped }, false, [])).toContain('its stops are out of order');
+      expect(faults({ ...soft, stops: stops.slice(0, 2) })).toEqual(['its last stop is short of the end']);
+    });
+
+    it('finds a color that no palette has', () => {
+      for (const color of ['bsae', '#fff']) {
+        const wrong = stops.map((stop, i) => (i === 1 ? { ...stop, color } : stop));
+        expect(faults({ ...soft, stops: wrong })).toEqual(everywhere(`${color} is not a color`));
+      }
+    });
+
+    it('finds a highlight the light hides, and only one that is drawn over the form', () => {
+      const hidden = ['it hides the hi highlight over it'];
+      const near: RadialGradient = { ...soft, cx: -1, cy: -1 };
+      expect(faults(near)).toEqual(hidden);
+      expect(faults({ ...across, x0: -2, y0: -2, x1: 5, y1: 5 })).toEqual(hidden);
+      const held = [stops[0]!, { offset: 0.5, color: 'hi' }, { ...stops[1]!, offset: 0.8 }, stops[2]!];
+      expect(faults({ ...soft, stops: held })).toEqual(hidden);
+      expect(faults({ ...soft, stops: [{ ...stops[0]!, offset: 0.4 }, ...stops.slice(1)] })).toEqual(hidden);
+      // As close to the light as a hidden one, but beside the form.
+      expect(faults(near, false, [box(-2.7, -2.7, 0.5, 'hi')])).toEqual([]);
+      expect(gradientFaults([shine, { d: circle(3), fill: near }], palettes)).toEqual([]);
+    });
   });
 });

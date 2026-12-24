@@ -13,7 +13,7 @@
  * The master bus is either the original gentle compressor and soft ceiling, or (with `master`) glue
  * compression, loudness normalisation and a look-ahead limiter.
  */
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
@@ -28,8 +28,11 @@ import {
   wav,
   type ReverbOptions,
 } from '../dsp.ts';
-import { INSTRUMENTS, type Instrument } from './instruments.ts';
+import { INSTRUMENTS, type AnyInstrument, type Audio } from './instruments.ts';
 import type { Note } from './notes.ts';
+
+/** Path to ffmpeg: honors FFMPEG env var, defaulting to 'ffmpeg' on PATH. */
+export const ffmpegBin = () => process.env.FFMPEG || 'ffmpeg';
 
 /** One EQ band. */
 export interface EqBand {
@@ -65,7 +68,7 @@ export interface Echo {
   lp?: number;
 }
 
-/** Master bus: EQ, glue compression, the static gain to the song's loudness, then a look-ahead limiter. */
+/** Master bus: EQ, stereo width, glue compression, gain, optional bus saturation, and a true-peak limiter. */
 export interface Master {
   /** EQ bands on the whole mix, before the glue (default none): an air shelf, a low-mid cut. */
   eq?: EqBand[];
@@ -73,13 +76,23 @@ export interface Master {
   threshold?: number;
   /** Glue ratio (default 2). */
   ratio?: number;
-  /** Limiter ceiling in dBFS (default -1.2). */
+  /** Glue attack in seconds (default 0.025). */
+  attack?: number;
+  /** Glue release in seconds (default 0.25). */
+  release?: number;
+  /** Gentle analog-style bus saturation (tanh drive >= 1, default none) applied before the limiter. */
+  drive?: number;
+  /** Master M/S stereo width scale above `monoBelow` Hz (default 1). */
+  width?: number;
+  /** High-pass corner in Hz for the master side signal, keeping bass mono (default 150 when width is set). */
+  monoBelow?: number;
+  /** True-peak limiter ceiling in dBTP (default -1.2). */
   ceiling?: number;
 }
 
 export interface Track {
-  /** A key in INSTRUMENTS, or an instrument of the song's own. */
-  inst: string | Instrument;
+  /** A key in INSTRUMENTS, or an instrument of the song's own (mono or stereo). */
+  inst: string | AnyInstrument;
   /** Level in dB. */
   gain?: number;
   /** -1 left .. 1 right. */
@@ -168,26 +181,47 @@ const periodic = (x: Float32Array, wrap: boolean, fn: (x: Float32Array) => Float
 const place = (j: number, len: number, wrap: boolean) =>
   j >= 0 && j < len ? j : wrap ? ((j % len) + len) % len : -1;
 
+const isStereo = (x: Audio): x is readonly [Float32Array, Float32Array] => Array.isArray(x);
+
 function renderNotes(
   notes: Note[],
-  inst: string | Instrument,
+  inst: string | AnyInstrument,
   secPerBeat: number,
   transpose: number,
   rng: Rng,
-  out: Float32Array,
+  len: number,
   wrap: boolean,
-): void {
+): { left: Float32Array; right: Float32Array | null } {
   const fn = typeof inst === 'string' ? INSTRUMENTS[inst] : inst;
   if (!fn) throw new Error(`unknown instrument "${String(inst)}"`);
+  const left = new Float32Array(len);
+  let right: Float32Array | null = null;
   for (const n of notes) {
     const f = 440 * 2 ** ((n.n + transpose - 69) / 12);
     const x = fn(f, n.d * secPerBeat, n.v, rng, n.glide ? { glide: n.glide } : undefined);
     const o = Math.round(n.t * secPerBeat * SR);
-    for (let i = 0; i < x.length; i++) {
-      const j = place(o + i, out.length, wrap);
-      if (j >= 0) out[j]! += x[i]!;
+    if (isStereo(x)) {
+      if (!right) right = new Float32Array(left);
+      const [xl, xr] = x;
+      const nLen = Math.min(xl.length, xr.length);
+      for (let i = 0; i < nLen; i++) {
+        const j = place(o + i, len, wrap);
+        if (j >= 0) {
+          left[j]! += xl[i]!;
+          right[j]! += xr[i]!;
+        }
+      }
+    } else {
+      for (let i = 0; i < x.length; i++) {
+        const j = place(o + i, len, wrap);
+        if (j >= 0) {
+          left[j]! += x[i]!;
+          if (right) right[j]! += x[i]!;
+        }
+      }
     }
   }
+  return { left, right };
 }
 
 /** Per-sample sidechain amount 0..1 from the key tracks' hits (velocity-scaled), or null when nothing ducks. */
@@ -236,6 +270,32 @@ const side = (x: Float32Array, period: number) => {
   );
 };
 
+/** Keep stereo side information above `hpHz` and scale it by `scale` in place. */
+function shapeStereo(
+  L: Float32Array,
+  R: Float32Array,
+  scale: number,
+  hpHz: number,
+  wrap: boolean,
+): [Float32Array, Float32Array] {
+  const len = L.length;
+  const mid = new Float32Array(len);
+  const rawSide = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    mid[i] = 0.5 * (L[i]! + R[i]!);
+    rawSide[i] = 0.5 * (L[i]! - R[i]!);
+  }
+  const cleanSide = periodic(rawSide, wrap, (x) => filter(x, 'highpass', hpHz));
+  const outL = new Float32Array(len);
+  const outR = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    const s = cleanSide[i]! * scale;
+    outL[i] = mid[i]! + s;
+    outR[i] = mid[i]! - s;
+  }
+  return [outL, outR];
+}
+
 /** Dry stereo and mono sends (hall, room, delay) for one section, per track, already panned. */
 function renderSection(song: Song, part: 'intro' | 'loop', len: number, wrap: boolean) {
   const spb = 60 / song.bpm;
@@ -249,33 +309,66 @@ function renderSection(song: Song, part: 'intro' | 'loop', len: number, wrap: bo
   song.tracks.forEach((tr, k) => {
     const notes = notesOf(tr);
     if (notes.length === 0) return;
-    let mono: Float32Array = new Float32Array(len);
-    renderNotes(
+    const rendered = renderNotes(
       notes,
       tr.inst,
       spb,
       tr.transpose ?? 0,
       new Rng((song.seed ?? 1) * 7919 + k * 104729 + (part === 'loop' ? 1 : 2)),
-      mono,
+      len,
       wrap,
     );
-    if (tr.hp || tr.lp || tr.eq?.length) mono = periodic(mono, wrap, (x) => channel(x, tr));
-    const s = tr.width ? periodic(mono, wrap, (x) => side(x, len / SR)) : null;
-    const w = (tr.width ?? 0) * 0.7;
     const g = dbGain(tr.gain ?? 0);
     const [gl, gr] = panGains(tr.pan ?? 0);
     const sv = tr.verb ?? 0.2;
     const sr = tr.room ?? 0;
     const se = tr.echo ?? 0;
-    for (let i = 0; i < len; i++) {
-      const gi = tr.duck && keys ? g * dbGain(-tr.duck * keys[i]!) : g;
-      const v = mono[i]! * gi;
-      const d = s ? s[i]! * gi * w : 0;
-      L[i]! += (v + d) * gl;
-      R[i]! += (v - d) * gr;
-      hall[i]! += v * sv;
-      if (sr) room[i]! += v * sr;
-      if (se) echo[i]! += v * se;
+    if (rendered.right) {
+      let trL = rendered.left;
+      let trR = rendered.right;
+      if (tr.hp || tr.lp || tr.eq?.length) {
+        trL = periodic(trL, wrap, (x) => channel(x, tr));
+        trR = periodic(trR, wrap, (x) => channel(x, tr));
+      }
+      const wScale = tr.width ?? 1;
+      if ((tr.hp ?? 0) >= 200) {
+        if (wScale !== 1) {
+          for (let i = 0; i < len; i++) {
+            const m = 0.5 * (trL[i]! + trR[i]!);
+            const s = 0.5 * (trL[i]! - trR[i]!) * wScale;
+            trL[i] = m + s;
+            trR[i] = m - s;
+          }
+        }
+      } else {
+        [trL, trR] = shapeStereo(trL, trR, wScale, 200, wrap);
+      }
+      for (let i = 0; i < len; i++) {
+        const gi = tr.duck && keys ? g * dbGain(-tr.duck * keys[i]!) : g;
+        const vl = trL[i]! * gi;
+        const vr = trR[i]! * gi;
+        const vm = 0.5 * (vl + vr);
+        L[i]! += vl * gl;
+        R[i]! += vr * gr;
+        hall[i]! += vm * sv;
+        if (sr) room[i]! += vm * sr;
+        if (se) echo[i]! += vm * se;
+      }
+    } else {
+      let mono = rendered.left;
+      if (tr.hp || tr.lp || tr.eq?.length) mono = periodic(mono, wrap, (x) => channel(x, tr));
+      const s = tr.width ? periodic(mono, wrap, (x) => side(x, len / SR)) : null;
+      const w = (tr.width ?? 0) * 0.7;
+      for (let i = 0; i < len; i++) {
+        const gi = tr.duck && keys ? g * dbGain(-tr.duck * keys[i]!) : g;
+        const v = mono[i]! * gi;
+        const d = s ? s[i]! * gi * w : 0;
+        L[i]! += (v + d) * gl;
+        R[i]! += (v - d) * gr;
+        hall[i]! += v * sv;
+        if (sr) room[i]! += v * sr;
+        if (se) echo[i]! += v * se;
+      }
     }
   });
   return { L, R, hall, room, echo };
@@ -297,15 +390,69 @@ function pingPong(x: Float32Array, d: number, fb: number, lp: number): [Float32A
   return [L, R];
 }
 
+/** Add asymmetric stereo early reflections into L/R for realistic scoring-stage and room width. */
+function addEarlyReflections(
+  src: Float32Array,
+  L: Float32Array,
+  R: Float32Array,
+  tapsL: readonly (readonly [number, number])[],
+  tapsR: readonly (readonly [number, number])[],
+  gain: number,
+  lpHz: number,
+): void {
+  const damped = filter(src, 'lowpass', lpHz);
+  for (const [ms, g] of tapsL) {
+    const d = Math.round((ms / 1000) * SR);
+    const a = g * gain;
+    for (let i = d; i < L.length; i++) L[i]! += damped[i - d]! * a;
+  }
+  for (const [ms, g] of tapsR) {
+    const d = Math.round((ms / 1000) * SR);
+    const a = g * gain;
+    for (let i = d; i < R.length; i++) R[i]! += damped[i - d]! * a;
+  }
+}
+
+const HALL_ER_L = [
+  [11.3, 0.26],
+  [19.7, 0.2],
+  [29.1, 0.14],
+  [41.3, 0.09],
+] as const;
+const HALL_ER_R = [
+  [13.9, 0.26],
+  [23.3, 0.2],
+  [33.7, 0.14],
+  [47.1, 0.09],
+] as const;
+const ROOM_ER_L = [
+  [4.7, 0.3],
+  [10.9, 0.2],
+  [17.3, 0.12],
+] as const;
+const ROOM_ER_R = [
+  [6.3, 0.3],
+  [13.1, 0.2],
+  [20.9, 0.12],
+] as const;
+
 /** The section's dry mix plus every effect return, twice as long when it loops (see renderSong). */
 function mix(song: Song, sec: ReturnType<typeof renderSection>, wrap: boolean): [Float32Array, Float32Array] {
   const prep = (x: Float32Array) => (wrap ? twice(x) : x);
   const L = prep(sec.L);
   const R = prep(sec.R);
-  const addReverb = (send: Float32Array, bus: Bus, wet: number) => {
+  const addReverb = (
+    send: Float32Array,
+    bus: Bus,
+    wet: number,
+    erL?: readonly (readonly [number, number])[],
+    erR?: readonly (readonly [number, number])[],
+    erGain = 0,
+  ) => {
     let x = prep(send);
     if (bus.hp) x = filter(x, 'highpass', bus.hp);
     if (bus.lp) x = filter(x, 'lowpass', bus.lp);
+    if (erL && erR && erGain > 0) addEarlyReflections(x, L, R, erL, erR, erGain * wet, bus.lp ?? 7000);
     const [vl, vr] = reverb(x, {
       room: bus.room,
       damp: bus.damp,
@@ -320,10 +467,17 @@ function mix(song: Song, sec: ReturnType<typeof renderSection>, wrap: boolean): 
       R[i]! += vr[i]! * wet;
     }
   };
-  addReverb(sec.hall, { room: 0.6, damp: 0.5, ...song.reverb }, song.reverb?.wet ?? 0.35);
+  addReverb(
+    sec.hall,
+    { room: 0.6, damp: 0.5, ...song.reverb },
+    song.reverb?.wet ?? 0.35,
+    HALL_ER_L,
+    HALL_ER_R,
+    0.22,
+  );
   if (song.tracks.some((tr) => tr.room)) {
     const room = { room: 0.12, damp: 0.55, width: 0.9, predelay: 0.003, hp: 150, ...song.room };
-    addReverb(sec.room, room, song.room?.wet ?? 0.4);
+    addReverb(sec.room, room, song.room?.wet ?? 0.4, ROOM_ER_L, ROOM_ER_R, 0.28);
   }
   if (song.tracks.some((tr) => tr.echo)) {
     const e = song.echo ?? {};
@@ -373,11 +527,18 @@ const rmsOf = (L: Float32Array, R: Float32Array) => {
   return Math.sqrt(s / Math.max(1, L.length));
 };
 
-/** Glue compression: stereo-linked RMS detection, soft knee, slow attack and release, in place. */
-function glue(L: Float32Array, R: Float32Array, threshold: number, ratio: number): void {
-  const det = Math.exp(-1 / (0.005 * SR));
-  const att = Math.exp(-1 / (0.025 * SR));
-  const rel = Math.exp(-1 / (0.25 * SR));
+/** Glue compression: stereo-linked RMS detection, soft knee, tunable attack and release, in place. */
+function glue(
+  L: Float32Array,
+  R: Float32Array,
+  threshold: number,
+  ratio: number,
+  attack = 0.025,
+  release = 0.25,
+): void {
+  const det = Math.exp(-1 / (0.004 * SR));
+  const att = Math.exp(-1 / (attack * SR));
+  const rel = Math.exp(-1 / (release * SR));
   const thr = 20 * Math.log10(threshold);
   const knee = 6;
   const slope = 1 - 1 / ratio;
@@ -396,19 +557,61 @@ function glue(L: Float32Array, R: Float32Array, threshold: number, ratio: number
   }
 }
 
+/** Gentle analog-style soft saturation on the master bus, in place. */
+function saturateBus(L: Float32Array, R: Float32Array, amount: number): void {
+  if (amount <= 1) return;
+  const norm = Math.tanh(amount);
+  for (let i = 0; i < L.length; i++) {
+    L[i] = Math.tanh(L[i]! * amount) / norm;
+    R[i] = Math.tanh(R[i]! * amount) / norm;
+  }
+}
+
+/** 4x oversampled Catmull-Rom inter-sample true peak over the interval [i, i + 1]. */
+function truePeakAt(ch: Float32Array, i: number, circular: boolean): number {
+  const n = ch.length;
+  let p0: number;
+  let p1: number;
+  let p2: number;
+  let p3: number;
+  if (i >= 1 && i + 2 < n) {
+    p0 = ch[i - 1]!;
+    p1 = ch[i]!;
+    p2 = ch[i + 1]!;
+    p3 = ch[i + 2]!;
+  } else if (circular) {
+    p0 = ch[(i - 1 + n) % n]!;
+    p1 = ch[i % n]!;
+    p2 = ch[(i + 1) % n]!;
+    p3 = ch[(i + 2) % n]!;
+  } else {
+    p0 = i >= 1 ? ch[i - 1]! : 0;
+    p1 = i >= 0 && i < n ? ch[i]! : 0;
+    p2 = i + 1 < n ? ch[i + 1]! : 0;
+    p3 = i + 2 < n ? ch[i + 2]! : 0;
+  }
+  const s25 = (-9 * p0 + 111 * p1 + 29 * p2 - 3 * p3) * (1 / 128);
+  const s50 = (-p0 + 9 * p1 + 9 * p2 - p3) * (1 / 16);
+  const s75 = (-3 * p0 + 29 * p1 + 111 * p2 - 9 * p3) * (1 / 128);
+  const a1 = p1 < 0 ? -p1 : p1;
+  const a25 = s25 < 0 ? -s25 : s25;
+  const a50 = s50 < 0 ? -s50 : s50;
+  const a75 = s75 < 0 ? -s75 : s75;
+  return Math.max(a1, a25, a50, a75);
+}
+
 /**
- * Look-ahead limiter, in place: no sample leaves above `ceiling`. Gain drops ahead of each peak over 5 ms and
- * recovers over about 120 ms. A `circular` buffer is treated as a loop: it runs twice so the gain where it
- * ends leads into where it starts.
+ * Look-ahead true-peak limiter, in place: no 4x inter-sample peak leaves above `ceiling`. Gain drops ahead of
+ * each peak over 5 ms and recovers over about 100 ms. A `circular` buffer runs twice so the gain wraps cleanly.
  */
 function limit(L: Float32Array, R: Float32Array, ceiling: number, circular: boolean): void {
   const n = L.length;
   const look = samples(0.005);
-  const rel = 1 - Math.exp(-1 / (0.12 * SR));
+  const rel = 1 - Math.exp(-1 / (0.1 * SR));
   const N = circular ? 2 * n : n;
   const target = (i: number) => {
     if (!circular && i >= n) return 1;
-    const p = Math.max(Math.abs(L[i % n]!), Math.abs(R[i % n]!));
+    const p = Math.max(truePeakAt(L, i % n, circular), truePeakAt(R, i % n, circular));
     return p > ceiling ? ceiling / p : 1;
   };
   const m = new Float32Array(N);
@@ -442,15 +645,21 @@ function limit(L: Float32Array, R: Float32Array, ceiling: number, circular: bool
   }
 }
 
-/** The master chain on the intro: EQ, glue at the loop's threshold, the loop's static gain, then the limiter. */
+/** The master chain on the intro: EQ, width, glue at the loop's threshold, static gain, saturation, limiter. */
 function finish(L: Float32Array, R: Float32Array, m: Master, threshold: number, gain: number) {
   L.set(equalize(L, m.eq ?? []));
   R.set(equalize(R, m.eq ?? []));
-  glue(L, R, threshold, m.ratio ?? 2);
+  if (m.width !== undefined || m.monoBelow !== undefined) {
+    const [wL, wR] = shapeStereo(L, R, m.width ?? 1, m.monoBelow ?? 150, false);
+    L.set(wL);
+    R.set(wR);
+  }
+  glue(L, R, threshold, m.ratio ?? 2, m.attack, m.release);
   for (let i = 0; i < L.length; i++) {
     L[i]! *= gain;
     R[i]! *= gain;
   }
+  if (m.drive) saturateBus(L, R, m.drive);
   limit(L, R, dbGain(m.ceiling ?? -1.2), false);
 }
 
@@ -471,12 +680,15 @@ export function renderSong(song: Song): Rendered {
     bodyL = L2.subarray(loopLen);
     bodyR = R2.subarray(loopLen);
   } else {
-    // EQ and glue over both passes, then aim the static gain at the target loudness, measured after limiting.
+    // EQ, stereo width and glue over both passes, then aim the static gain at the target loudness after drive+limit.
     const m = song.master;
     L2 = equalize(L2, m.eq ?? []);
     R2 = equalize(R2, m.eq ?? []);
+    if (m.width !== undefined || m.monoBelow !== undefined) {
+      [L2, R2] = shapeStereo(L2, R2, m.width ?? 1, m.monoBelow ?? 150, false);
+    }
     threshold = rmsOf(L2.subarray(loopLen), R2.subarray(loopLen)) * dbGain(m.threshold ?? 3);
-    glue(L2, R2, threshold, m.ratio ?? 2);
+    glue(L2, R2, threshold, m.ratio ?? 2, m.attack, m.release);
     const glued = [L2.slice(loopLen), R2.slice(loopLen)] as const;
     let db = (song.lufs ?? -16) - loudness(glued);
     for (let pass = 0; ; pass++) {
@@ -487,9 +699,10 @@ export function renderSong(song: Song): Rendered {
         bodyL[i]! *= gain;
         bodyR[i]! *= gain;
       }
+      if (m.drive) saturateBus(bodyL, bodyR, m.drive);
       limit(bodyL, bodyR, dbGain(m.ceiling ?? -1.2), true);
       const miss = (song.lufs ?? -16) - loudness([bodyL, bodyR]);
-      if (pass === 2 || Math.abs(miss) < 0.05) break;
+      if (pass === 3 || Math.abs(miss) < 0.05) break;
       db += miss;
     }
   }
@@ -517,11 +730,18 @@ export function renderSong(song: Song): Rendered {
 
 /** Measure with ffmpeg (stderr), returning integrated LUFS. */
 export function measureLufs(path: string): number {
-  const r = execFileSync(
-    'sh',
-    ['-c', `ffmpeg -hide_banner -nostats -i "${path}" -af ebur128=framelog=quiet -f null - 2>&1`],
+  const res = spawnSync(
+    ffmpegBin(),
+    ['-hide_banner', '-nostats', '-i', path, '-af', 'ebur128=framelog=quiet', '-f', 'null', '-'],
     { encoding: 'utf8' },
   );
+  if (res.error) throw res.error;
+  if (res.status !== 0 || res.signal) {
+    throw new Error(
+      `ffmpeg loudness check failed (status=${res.status ?? 'null'}, signal=${res.signal ?? 'none'}): ${(res.stderr ?? '').trim()}`,
+    );
+  }
+  const r = `${res.stdout ?? ''}\n${res.stderr ?? ''}`;
   const m = /I:\s+(-?[\d.]+) LUFS/.exec(r.split('Summary:').pop() ?? '');
   if (!m) throw new Error('could not measure loudness');
   return Number(m[1]);

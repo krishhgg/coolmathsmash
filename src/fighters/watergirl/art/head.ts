@@ -1,6 +1,6 @@
 import { flattenPath } from '../../../render/rig/geometry';
 import { RIM_SIDE, SHADE_SIDE, band } from '../../../render/rig/shade';
-import type { PathShape } from '../../../render/rig/types';
+import type { PathShape, RadialGradient } from '../../../render/rig/types';
 import { eyeball, ink, line, weight } from '../../fireboy/art/head';
 import { ellipse } from '../../fireboy/art/parts';
 
@@ -16,6 +16,24 @@ function under(d: string, depth: number): string {
   const low = top.map(([x, y], i) => [x, y + depth * Math.sin((Math.PI * i) / (top.length - 1)) ** 0.7]);
   return `M${[...top, ...low.reverse()].map(([x, y]) => `${x.toFixed(3)} ${y.toFixed(3)}`).join('L')}Z`;
 }
+
+/** Light on a round form: `hi` at `cx`, `cy`, the form's own color `mid` at `hold` of the way out, `lo` at `r`. */
+const glow = (
+  [hi, mid, lo]: readonly [string, string, string],
+  [cx, cy]: Pt,
+  r: number,
+  hold: number,
+): RadialGradient => ({
+  type: 'radial',
+  cx,
+  cy,
+  r,
+  stops: [
+    { offset: 0, color: hi },
+    { offset: hold, color: mid },
+    { offset: 1, color: lo },
+  ],
+});
 
 type View = 'front' | 'side' | 'up' | 'down';
 type Pt = readonly [number, number];
@@ -74,7 +92,7 @@ function head(view: View): PathShape[] {
   const fringe = `M${brow}` + edge.join('');
   const hairs = hair.join('') + back;
   return [
-    ink(outline, 'water', 0.24),
+    ink(outline, glow(['waterHi', 'water', 'waterLo'], [-1.2, -1.4], 6, 0.6), 0.24),
     { d: band(outline, { towards: SHADE_SIDE, width: 0.95, spread: 100, samples: 96 }), fill: 'waterLo' },
     {
       d: band(outline, { towards: RIM_SIDE, width: 0.22, spread: 42, inset: 0.36, samples: 96 }),
@@ -82,7 +100,8 @@ function head(view: View): PathShape[] {
     },
     // The fringe's shadow on her brow. In profile it ends where the hair turns down in front of her ear.
     { d: under(side ? `M${brow}${edge[0]}${edge[1]}` : fringe, 0.55), fill: 'waterLo' },
-    { d: hairs, fill: 'hair' },
+    // Its light starts outside the head, so the streak over the crown still shows.
+    { d: hairs, fill: glow(['hairHi', 'hair', 'hairLo'], [-4.6, -4.8], 10, 0.55) },
     { d: band(hairs, { towards: RIM_SIDE, width: 0.6, spread: 70, samples: 96 }), fill: 'hairLo' },
     // Light running over the crown, and a glint where the drop is wettest.
     {

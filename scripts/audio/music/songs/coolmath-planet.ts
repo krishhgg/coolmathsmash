@@ -1,288 +1,585 @@
-import { chord, grid, loop, root, seq, shift, type Note } from '../notes.ts';
-import type { Song } from '../render.ts';
 import {
-  accents,
-  arc,
-  boom,
-  brass,
-  choir,
-  crash,
-  hat,
-  horn,
-  human,
-  kick,
-  lowStrings,
-  phrase,
-  powerChord,
-  ramp,
-  ride,
-  rockBass,
-  snare,
-  spiccato,
-  strings,
+  accent,
+  arp,
+  bass,
+  cresc,
+  grid,
+  harmony,
+  humanize,
+  legato,
+  loop,
+  pads,
+  portamento,
+  roll,
+  rootIn,
+  seq,
+  shift,
   swell,
-  taiko,
-  timpani,
-  tom,
-} from '../kits/atmos.ts';
+  voice,
+  type Note,
+} from '../notes.ts';
+import type { Song } from '../render.ts';
 
 /**
- * Coolmath Planet: the original Final Destination theme. An epic, dark orchestral-rock piece in D minor at
- * 150 BPM, the main menu's opening motif (F#-E-D-E-F#-A in D major) recast in the minor. Form: Riff
- * (bars 1-4, chugging guitars, taiko and choir hits), A (5-12, the brass theme), B (13-20, the choir carries
- * a broad heroic line over running strings) and a bridge (21-24) that turns to D major, the menu's key,
- * before falling back into the riff.
+ * Coolmath Planet: apocalyptic orchestral-metal arena finale in B minor at 176 BPM, modulating up a half
+ * step to C minor for the final climax. Form (46 bars, 62.73 s loop):
+ *   Opening  (bars 0-3):  instant drop-B war-call with taiko, brass, guitars, choir hits, and baroque strings.
+ *   Theme A  (bars 4-11): full-power dark orchestral-metal main hook landing at least as hard as the opening.
+ *   Theme A' (bars 12-19): twin lead guitars, octave choir lift, and Neapolitan C-major surge into F#7.
+ *   Contrast (bars 20-27): sweeping D-major/B-minor symphonic chorus led by SATB choir, strings, and horns.
+ *   Breakdown(bars 28-31): ominous cosmic void over Bm-C-G-F#7 with deep choir, taiko, and eerie baroque motif.
+ *   Build    (bars 32-35): accelerating snare/timpani war roll and harmonic climb pivoting via G7 to C minor.
+ *   Climax   (bars 36-45): full-throttle C minor (+1st) tutti, pivoting via Ab-F#7 seamlessly back to bar 0.
  */
 const BAR = 4;
 const at = (bar: number) => bar * BAR;
 
-const RIFF = ['Dm', 'Bb', 'Gm', 'A'];
-const A = ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'Bb', 'Gm', 'A'];
-const B = ['F', 'C', 'Dm', 'Bb', 'Gm', 'Bb', 'C', 'A'];
-const BRIDGE = ['Bb', 'C', 'D', 'A'];
-const chords = [...RIFF, ...A, ...B, ...BRIDGE];
+const OPEN = ['Bm', 'G', 'C', 'F#7'];
+const A1 = ['Bm', 'G', 'Em', 'F#7', 'Bm', 'A', 'G', 'F#7'];
+const A2 = ['Bm', 'G', 'A', 'F#m', 'G', 'Em', 'C', 'F#7'];
+const B = ['D', 'A', 'Bm', 'F#m', 'G', 'D', 'Em', 'F#7'];
+const C = ['Bm', 'C', 'G', 'F#7', 'Bm', 'C', 'G', 'G7'];
+const D = ['Cm', 'Ab', 'Fm', 'G7', 'Cm', 'Bb', 'Ab', 'G7', 'Ab', 'F#7'];
+const TOTAL_BARS = OPEN.length + A1.length + A2.length + B.length + C.length + D.length; // 46 bars = 62.73 s
 
-// ---------------------------------------------------------------- melody
+const barsGrid = (from: number, to: number, pattern: string, n = 0) =>
+  loop(grid(pattern, { start: at(from), n }), to - from, BAR);
+const hit = (t: number, v: number, n = 60): Note[] => [{ t, d: 1, n, v }];
+const drum = (notes: Note[], seed: number) => humanize(notes, { seed, time: 0.006, vel: 0.07 });
+const sing = (notes: Note[], seed: number) =>
+  humanize(portamento(legato(notes, { maxGap: 0.24 }), 5), { seed, time: 0.008, vel: 0.05 });
+const land = (bar: number, beats: number, v: number) => swell(at(bar) + 0.02, beats + 0.02, v);
+const rise = (bar: number, beats: number, v: number) => [{ t: at(bar) - beats, d: beats / 0.92, n: 60, v }];
 
-const themeA = seq(
+// ---------------------------------------------------------------- melodies
+
+const openStr = [
+  'B4:3 F#5:1 D5:2 B4:2',
+  'G5:3 D5:1 B4:2 G4:2',
+  'C5:3 G5:1 E5:2 C5:2',
+  'F#5:2 A#5:2 C#6:2 F#5:2',
+].join(' ');
+
+const themeA1Str = [
+  'B5:3 D6:1 F#5:2 B5:1 C#6:1',
+  'D6:2 B5:2 G5:2 A5:1 B5:1',
+  'G5:3 E5:1 B5:2 G5:2',
+  'F#5:2 A#5:2 C#6:3 B5:1',
+  'D6:3 B5:1 F#5:2 D6:1 E6:1',
+  'C#6:2 A5:2 E5:2 A5:1 B5:1',
+  'G5:2 B5:2 D6:2 E6:1 D6:1',
+  'C#6:3 A#5:1 F#5:4',
+].join(' ');
+
+const themeA2Str = [
+  'B5:3 D6:1 F#5:2 B5:1 C#6:1',
+  'D6:3 B5:1 G6:2 D6:2',
+  'E6:3 C#6:1 A5:2 C#6:2',
+  'F#6:2 C#6:2 A5:4',
+  'G6:3 D6:1 B5:2 G6:1 F#6:1',
+  'E6:2 B5:2 G5:2 B5:1 E6:1',
+  'G6:2 E6:2 C6:2 E6:1 G6:1',
+  'F#6:3 C#6:1 A#5:4',
+].join(' ');
+
+const themeBStr = [
+  'F#5:4 A5:2 D6:2',
+  'C#6:3 E6:1 C#6:2 A5:2',
+  'B5:4 F#5:2 D6:2',
+  'C#6:6 A5:2',
+  'B5:3 G5:1 D6:2 B5:2',
+  'A5:4 F#5:2 D5:2',
+  'G5:2 B5:2 E6:2 D6:2',
+  'C#6:4 A#5:4',
+].join(' ');
+
+const breakdownStr = [
+  'B4:2 F#5:2 D5:2 A#4:2',
+  'C5:2 G5:2 E5:2 C5:2',
+  'G4:2 D5:2 B4:2 G4:2',
+  'F#4:2 C#5:2 A#4:2 F#5:2',
+].join(' ');
+
+const buildStr = ['B4:4 D5:4', 'C5:4 G5:4', 'G5:4 B5:4', 'B5:2 D6:2 F6:2 G6:2'].join(' ');
+const turnStr = ['Eb6:2 C6:2 Ab5:2 Eb6:2', 'C#6:2 A#5:2 F#5:2 C#6:2'].join(' ');
+
+const openNotes = seq(openStr, { step: 0.5, start: at(0), v: 0.94 });
+const themeA1 = seq(themeA1Str, { step: 0.5, start: at(4), v: 0.96 });
+const themeA2 = seq(themeA2Str, { step: 0.5, start: at(12), v: 0.98 });
+const themeB = seq(themeBStr, { step: 0.5, start: at(20), v: 0.92 });
+const breakdownNotes = seq(breakdownStr, { step: 0.5, start: at(28), v: 0.86 });
+const buildNotes = seq(buildStr, { step: 0.5, start: at(32), v: 0.96 });
+const climaxMain = shift(seq(themeA1Str, { step: 0.5, start: at(36), v: 1 }), 0, 1);
+const climaxTurn = seq(turnStr, { step: 0.5, start: at(44), v: 1 });
+
+const brassLead = sing(
+  [...openNotes, ...themeA1, ...themeA2, ...cresc(buildNotes, 0.7, 1), ...climaxMain, ...climaxTurn],
+  71,
+);
+
+const guitarLead = sing(
   [
-    'F5:3 E5 D5 E5 F5 A5',
-    'Bb5:4 A5:2 F5:2',
-    'G5:3 F5 E5 D5 E5 G5',
-    'A5:6 E5 G5',
-    'F5:3 E5 D5 E5 F5 A5',
-    'D6:4 C6:2 Bb5:2',
-    'Bb5:3 A5 G5 F5 E5 G5',
-    'A5:4 E5 F5 G5 A5',
-  ].join(' '),
-  { step: 0.5, start: at(4), v: 0.82 },
+    ...shift(openNotes, 0, 12).map((n) => ({ ...n, v: 0.84 })),
+    ...themeA1.map((n) => ({ ...n, v: 0.94 })),
+    ...themeA2,
+    ...breakdownNotes.map((n) => ({ ...n, n: n.n + 12, v: 0.78 })),
+    ...climaxMain,
+    ...climaxTurn,
+  ],
+  72,
 );
-const themeB = seq(
+
+const guitarHarm = sing(
   [
-    'A5:4 C6:4',
-    'G5:6 E5:2',
-    'F5:4 A5:4',
-    'D6:8',
-    'Bb5:4 D6:4',
-    'C6:6 Bb5:2',
-    'G5:4 C6:2 D6:2',
-    'D6:4 C#6:4',
-  ].join(' '),
-  { step: 0.5, start: at(12), v: 0.8 },
-);
-const themeBridge = seq(
-  ['D5:3 F5 Bb5:4', 'E5:3 G5 C6:4', 'F#5:3 A5 D6:4', 'C#6:2 E6:2 G6:2 A6:2'].join(' '),
-  {
-    step: 0.5,
-    start: at(20),
-    v: 0.9,
-  },
-);
-const lead = human(arc([...themeA, ...themeBridge], phrase(8, 0.15)), 71, 0.05, 0.006);
-const choirLine = arc(themeB, ramp(at(12), at(20), 0.85, 1.05));
-
-// ---------------------------------------------------------------- orchestra and guitars
-
-const triads = (
-  symbols: string[],
-  from: number,
-  octave: number,
-  beats: number[],
-  d: number,
-  v: number,
-): Note[] =>
-  symbols.flatMap((s, i) =>
-    beats.flatMap((b) => chord(s, octave).map((n) => ({ t: at(from + i) + b, d, n, v }))),
-  );
-
-/** Choir: hits in the riff, held chords under the A theme, the melody in B (with a chord bed), bridge chords. */
-const choirHits = triads(RIFF, 0, 4, [0], 1.2, 0.85);
-const choirBed = arc(triads(A, 4, 4, [0], BAR, 0.5), phrase(16, 0.3));
-const choirBridge = triads(BRIDGE, 20, 4, [0], BAR, 0.75);
-/** The last bar's A major swells and rings across the loop point into the riff. */
-const choirWrap = triads(['A'], 23, 4, [0], 5, 0.7);
-const choirs = [...choirHits, ...choirBed, ...choirBridge, ...choirWrap];
-/** Basses and tenors an octave under the B melody. */
-const choirLow = shift(choirLine, 0, -12).map((n) => ({ ...n, v: n.v * 0.8 }));
-
-/** Brass stabs: the fanfare push (1, the and of 2, 4) in the riff and bridge. */
-const stabs = [
-  ...triads(RIFF, 0, 4, [0, 1.5, 3], 0.55, 0.8),
-  ...triads(BRIDGE, 20, 3, [0, 1.5, 3], 0.55, 0.75),
-];
-
-/** Violins: sustained in A, a running sixteenth figure in B. */
-const violinsA = arc(triads(A, 4, 5, [0], BAR, 0.5), phrase(8, 0.3));
-const run = (symbols: string[], from: number, v: number): Note[] =>
-  symbols.flatMap((s, i) => {
-    const [a, b, c] = chord(s, 5);
-    return [a!, b!, c!, a! + 12, c!, b!, a!, b!, c!, a! + 12, b! + 12, c!, a! + 12, c!, b!, c!].map(
-      (n, k) => ({
-        t: at(from + i) + k * 0.25,
-        d: 0.22,
-        n,
-        v: v * (k % 4 === 0 ? 1 : 0.7),
-      }),
-    );
-  });
-const violinsB = arc(run(B, 12, 0.75), ramp(at(12), at(20), 0.7, 1.1));
-/** An ascending pickup run into B. */
-const pickup = seq('A4 B4 C#5 D5 E5 F5 G5 A5', { step: 0.25, start: at(11) + 2, v: 0.8 }).map((n, i) => ({
-  ...n,
-  v: 0.55 + i * 0.05,
-}));
-
-/** Cellos and basses chug eighths on the root; spiccato doubles them an octave up. */
-const chug = (symbols: string[], from: number, v: number) =>
-  accents(
-    symbols.flatMap((s, i) =>
-      Array.from({ length: 8 }, (_, k) => ({ t: at(from + i) + k * 0.5, d: 0.45, n: root(s, 2), v })),
-    ),
-    [1, 0.6, 0.75, 0.6],
-    0.5,
-    2,
-  );
-const celloChug = [
-  ...chug(RIFF, 0, 0.8),
-  ...chug(A, 4, 0.75),
-  ...chug(B, 12, 0.7),
-  ...chug(BRIDGE, 20, 0.85),
-];
-const cellos = human(celloChug, 72, 0.05, 0.004);
-const horns = [
-  ...shift(lead, 0, -12).map((n) => ({ ...n, v: n.v * 0.85 })),
-  ...arc(shift(themeB, 0, -12), ramp(at(12), at(20), 0.75, 0.95)),
-];
-/** B pulls back at its start and swells into the bridge. */
-const buildB = (t: number) => (t >= at(12) && t < at(20) ? 0.72 + (0.28 * (t - at(12))) / at(8) : 1);
-
-/** Guitars: palm-muted eighths with open accents on 1 and the and of 2, double-tracked. */
-const guitar = (symbols: string[], from: number, v: number) =>
-  symbols.flatMap((s, i) =>
-    Array.from({ length: 8 }, (_, k) => {
-      const open = k === 0 || k === 3;
-      return { t: at(from + i) + k * 0.5, d: open ? 1.4 : 0.2, n: root(s, 2), v: open ? v : v * 0.7 };
-    }).filter((n, k) => k !== 1 && k !== 4),
-  );
-const guitars = [
-  ...guitar(RIFF, 0, 0.9),
-  ...guitar(A, 4, 0.75),
-  ...guitar(B, 12, 0.7),
-  ...guitar(BRIDGE, 20, 0.9),
-];
-const bassLine = human(
-  chords.flatMap((s, i) =>
-    [0, 1, 1.5, 2, 3, 3.5].map((b, k) => ({
-      t: at(i) + b,
-      d: 0.45,
-      n: root(s, 1) + (k === 3 ? 12 : 0),
-      v: k % 2 ? 0.7 : 0.9,
-    })),
-  ),
+    ...harmony(themeA2, 'B', -2, 'minor').map((n) => ({ ...n, v: 0.82 })),
+    ...harmony(climaxMain, 'C', -2, 'minor').map((n) => ({ ...n, v: 0.86 })),
+  ],
   73,
-  0.04,
-  0.003,
 );
+
+const hornsPart = sing(
+  [
+    ...shift(openNotes, 0, -12).map((n) => ({ ...n, v: 0.86 })),
+    ...shift(themeA1, 0, -12).map((n) => ({ ...n, v: 0.88 })),
+    ...shift(themeB, 0, -12).map((n) => ({ ...n, v: 0.9 })),
+    ...breakdownNotes.map((n) => ({ ...n, v: 0.88 })),
+    ...cresc(shift(buildNotes, 0, -12), 0.7, 1),
+    ...shift(climaxMain, 0, -12).map((n) => ({ ...n, v: 0.92 })),
+  ],
+  74,
+);
+
+// ---------------------------------------------------------------- guitars, orchestra & choir
+
+const lowRoot = (s: string) => rootIn(s, 35);
+
+/** Relentless drop-B metal gallop: heavy open hits + tight palm-muted 16ths. */
+const metalChug = (symbols: string[], startBar: number, v: number) =>
+  symbols.flatMap((s, i) => {
+    const t = at(startBar + i);
+    const r = lowRoot(s);
+    const pat: [number, number, number][] = [
+      [0, 0.85, 1],
+      [1, 0.18, 0.8],
+      [1.25, 0.18, 0.72],
+      [1.5, 0.85, 0.96],
+      [2.5, 0.18, 0.78],
+      [2.75, 0.18, 0.72],
+      [3, 0.2, 0.88],
+      [3.5, 0.2, 0.82],
+    ];
+    return pat.map(([b, d, a]) => ({ t: t + b, d, n: r, v: v * a }));
+  });
+
+/** Broader sustained chords in Contrast B so choir and strings own the upper space. */
+const broadGtr = (symbols: string[], startBar: number, v: number) =>
+  symbols.flatMap((s, i) => [
+    { t: at(startBar + i), d: 1.8, n: lowRoot(s), v },
+    { t: at(startBar + i) + 2, d: 1.7, n: lowRoot(s), v: v * 0.86 },
+  ]);
+
+const guitars = [
+  ...metalChug(OPEN, 0, 0.94),
+  ...metalChug(A1, 4, 0.98),
+  ...metalChug(A2, 12, 1),
+  ...broadGtr(B, 20, 0.72),
+  ...cresc(metalChug(C.slice(4), 32, 0.96), 0.55, 1),
+  ...metalChug(D, 36, 1),
+];
+
+const bassLine = humanize(
+  accent([
+    ...bass(OPEN, [0, 0, 0, 12, 0, 0, 7, 0], { octave: 1, step: 0.5, gate: 0.85, v: 0.94, start: at(0) }),
+    ...bass(A1, [0, 0, 12, 0, 0, 0, 7, 12], { octave: 1, step: 0.5, gate: 0.85, v: 0.96, start: at(4) }),
+    ...bass(A2, [0, 0, 12, 0, 7, 12, 0, 12], { octave: 1, step: 0.5, gate: 0.85, v: 0.96, start: at(12) }),
+    ...bass(B, [0, '.', 7, '.', 12, '.', 7, 0], { octave: 1, step: 0.5, gate: 0.88, v: 0.86, start: at(20) }),
+    ...bass(C.slice(0, 4), [0, '.', '.', '.', 0, '.', '.', '.'], {
+      octave: 1,
+      step: 0.5,
+      gate: 0.92,
+      v: 0.78,
+      start: at(28),
+    }),
+    ...cresc(
+      bass(C.slice(4), [0, 0, 0, 0, 0, 0, 0, 0], {
+        octave: 1,
+        step: 0.5,
+        gate: 0.85,
+        v: 0.96,
+        start: at(32),
+      }),
+      0.6,
+      1,
+    ),
+    ...bass(D, [0, 0, 12, 0, 0, 7, 12, 0], { octave: 1, step: 0.5, gate: 0.85, v: 0.98, start: at(36) }),
+  ]),
+  { seed: 75, time: 0.005, vel: 0.05 },
+);
+
+/** Furious 16th baroque spiccato string runs driving the cosmic-arena tension. */
+const spiccOstinato = humanize(
+  accent([
+    ...arp(OPEN, [0, 1, 2, 3, 2, 1, 2, 3], { octave: 4, step: 0.25, v: 0.86, gate: 0.72, start: at(0) }),
+    ...arp(A1, [0, 2, 1, 3, 2, 4, 3, 2], { octave: 4, step: 0.25, v: 0.84, gate: 0.72, start: at(4) }),
+    ...arp(A2, [0, 1, 2, 3, 4, 3, 2, 1], { octave: 4, step: 0.25, v: 0.88, gate: 0.74, start: at(12) }),
+    ...arp(B, [0, 1, 2, 3, 4, 3, 2, 1], { octave: 4, step: 0.25, v: 0.82, gate: 0.74, start: at(20) }),
+    ...arp(C.slice(0, 4), [0, 2, 1, 3, 2, 1, 0, 2], {
+      octave: 5,
+      step: 0.5,
+      v: 0.66,
+      gate: 0.6,
+      start: at(28),
+    }),
+    ...cresc(
+      arp(C.slice(4), [0, 1, 2, 3, 2, 3, 4, 5], {
+        octave: 4,
+        step: 0.25,
+        v: 0.94,
+        gate: 0.74,
+        start: at(32),
+      }),
+      0.6,
+      1,
+    ),
+    ...arp(D, [0, 2, 1, 3, 4, 3, 2, 1], { octave: 5, step: 0.25, v: 0.92, gate: 0.74, start: at(36) }),
+  ]),
+  { seed: 76, time: 0.005, vel: 0.06 },
+);
+
+const highStrings = [
+  ...pads(OPEN, { low: 59, v: 0.58, start: at(0) }),
+  ...pads(A1, { low: 59, v: 0.58, start: at(4) }),
+  ...pads(A2, { low: 62, v: 0.66, start: at(12) }),
+  ...sing(themeB, 77),
+  ...pads(B, { low: 62, v: 0.62, start: at(20) }),
+  ...pads(C.slice(0, 4), { low: 59, v: 0.5, start: at(28) }),
+  ...cresc(pads(C.slice(4), { low: 59, v: 0.74, start: at(32) }), 0.65, 1),
+  ...pads(D, { low: 60, v: 0.8, start: at(36) }),
+];
+
+const lowStrNotes = humanize(
+  accent([
+    ...bass(OPEN, [0, 0, 7, 0, 0, 7, 12, 7], { octave: 2, step: 0.5, gate: 0.82, v: 0.86, start: at(0) }),
+    ...bass(A1, [0, 0, 7, 0, 12, 0, 7, 0], { octave: 2, step: 0.5, gate: 0.82, v: 0.9, start: at(4) }),
+    ...bass(A2, [0, 0, 7, 12, 0, 7, 12, 7], { octave: 2, step: 0.5, gate: 0.82, v: 0.9, start: at(12) }),
+    ...bass(B, [0, 0, 7, 0, 12, 0, 7, 0], { octave: 2, step: 0.5, gate: 0.84, v: 0.76, start: at(20) }),
+    ...bass(C.slice(0, 4), [0, '.', 0, '.', 0, '.', 0, '.'], {
+      octave: 2,
+      step: 0.5,
+      gate: 0.9,
+      v: 0.72,
+      start: at(28),
+    }),
+    ...cresc(
+      bass(C.slice(4), [0, 0, 0, 0, 0, 0, 7, 0], {
+        octave: 2,
+        step: 0.5,
+        gate: 0.82,
+        v: 0.92,
+        start: at(32),
+      }),
+      0.6,
+      1,
+    ),
+    ...bass(D, [0, 0, 7, 0, 12, 7, 0, 7], { octave: 2, step: 0.5, gate: 0.84, v: 0.96, start: at(36) }),
+  ]),
+  { seed: 78, time: 0.005, vel: 0.05 },
+);
+
+const lowBrassNotes = humanize(
+  [
+    ...OPEN.flatMap((s, i) => [
+      { t: at(i), d: 1.4, n: rootIn(s, 35), v: 0.94 },
+      { t: at(i) + 2, d: 1.5, n: rootIn(s, 35), v: 0.86 },
+    ]),
+    ...A1.flatMap((s, i) => [
+      { t: at(4 + i), d: 1.4, n: rootIn(s, 35), v: 0.94 },
+      { t: at(4 + i) + 2, d: 1.5, n: rootIn(s, 35), v: 0.84 },
+    ]),
+    ...A2.flatMap((s, i) => [
+      { t: at(12 + i), d: 1.4, n: rootIn(s, 35), v: 0.94 },
+      { t: at(12 + i) + 2, d: 1.5, n: rootIn(s, 35), v: 0.86 },
+    ]),
+    ...C.slice(0, 4).flatMap((s, i) => [{ t: at(28 + i), d: 3.2, n: rootIn(s, 35), v: 0.82 }]),
+    ...D.flatMap((s, i) => [
+      { t: at(36 + i), d: 1.4, n: rootIn(s, 36), v: 0.98 },
+      { t: at(36 + i) + 2, d: 1.5, n: rootIn(s, 36), v: 0.88 },
+    ]),
+  ],
+  { seed: 79, time: 0.006, vel: 0.05 },
+);
+
+const stabHits = (symbols: string[], startBar: number, beats: number[], v: number) =>
+  symbols.flatMap((s, i) =>
+    beats.flatMap((b, j) =>
+      voice(s, 52).map((n) => ({ t: at(startBar + i) + b, d: 0.42, n, v: v * (j === 0 ? 1 : 0.84) })),
+    ),
+  );
+const stabs = [
+  ...stabHits(OPEN, 0, [0, 1.5, 3], 0.94),
+  ...stabHits(A1, 4, [0, 1.5, 3], 0.94),
+  ...stabHits(A2, 12, [0, 1.5, 3], 0.94),
+  ...stabHits(B, 20, [0], 0.72),
+  ...cresc(stabHits(C.slice(4), 32, [0, 1, 2, 3], 0.94), 0.65, 1),
+  ...stabHits(D, 36, [0, 1.5, 3], 0.98),
+];
+
+/** Full apocalyptic choir: hits in opening, dramatic counter-chords in A'/B/Breakdown, massive tutti in Climax. */
+const choirNotes = [
+  ...OPEN.flatMap((s, i) => voice(s, 55).map((n) => ({ t: at(i), d: 1.4, n, v: 0.9 }))),
+  ...pads(A1.slice(4), { low: 55, v: 0.62, start: at(8) }),
+  ...pads(A2, { low: 57, v: 0.74, start: at(12) }),
+  ...sing(themeB, 80),
+  ...shift(themeB, 0, -12).map((n) => ({ ...n, v: n.v * 0.82 })),
+  ...pads(B, { low: 55, v: 0.56, start: at(20) }),
+  ...pads(C.slice(0, 4), { low: 52, v: 0.72, start: at(28) }),
+  ...cresc(pads(C.slice(4), { low: 55, v: 0.88, start: at(32) }), 0.68, 1),
+  ...pads(D, { low: 57, v: 0.94, start: at(36) }),
+  ...climaxMain.map((n) => ({ ...n, v: n.v * 0.72 })),
+];
+
+/** Dark cosmic shimmer pad under Contrast B and Breakdown. */
+const cosmicPad = [
+  ...pads(B, { low: 50, v: 0.52, start: at(20) }),
+  ...pads(C.slice(0, 4), { low: 47, v: 0.74, start: at(28) }),
+];
 
 // ---------------------------------------------------------------- percussion
 
-const bars = (pattern: string, from: number, count: number, n = 0) =>
-  loop(grid(pattern, { n, start: at(from) }), count, BAR);
+const kickNotes = [
+  ...barsGrid(0, 3, 'x.x...x.x.x...x.'),
+  ...barsGrid(3, 4, 'x.x.x.x.x.x.x.x.'),
+  ...barsGrid(4, 11, 'x.x.x.x.x.x...x.'),
+  ...barsGrid(11, 12, 'x.x.x.x.x.x.x.x.'),
+  ...barsGrid(12, 19, 'x.x.x.x.x.x.x.x.'),
+  ...barsGrid(19, 20, 'x.x.x.x.x.x.x.x.'),
+  // Contrast B spacious half-time / symphonic groove
+  ...barsGrid(20, 27, 'x.....x...x.....'),
+  ...barsGrid(27, 28, 'x.....x.x.......'),
+  // Breakdown drops kick (taiko + timpani only), Build accelerates
+  ...barsGrid(32, 34, 'x...x...x...x...'),
+  ...barsGrid(34, 35, 'x.x.x.x.x.x.x.x.'),
+  ...barsGrid(35, 36, 'x.x.x.x.x.......'),
+  // Climax C minor double-kick apocalypse
+  ...barsGrid(36, 44, 'x.x.x.x.x.x.x.x.'),
+  ...barsGrid(44, 45, 'x..x..x.x..x..x.'),
+  ...barsGrid(45, 46, 'x.x.x.x.........'),
+];
 
-const kicks = [
-  ...bars('x..x..x...x.....', 0, 4),
-  ...bars('x.....x.x.......', 4, 7),
-  ...bars('x.....x.x...x.x.', 11, 1),
-  ...bars('x...x...x...x...', 12, 7),
-  ...bars('x...x...x.x.x.x.', 19, 1),
-  ...bars('x.....x.x.....x.', 20, 3),
-  ...bars('x.x.x.x.x.x.xxxx', 23, 1),
+const snareNotes = [
+  ...barsGrid(0, 3, '....x..-....x.--'),
+  ...barsGrid(3, 4, '....x...'),
+  ...roll(at(3) + 2, 2, { step: 0.25, from: 0.5, to: 1 }),
+  ...barsGrid(4, 11, '..-.x..-..-.x.--'),
+  ...barsGrid(11, 12, '....x...'),
+  ...roll(at(11) + 2, 2, { step: 0.25, from: 0.45, to: 1 }),
+  ...barsGrid(12, 19, '..-.x..-..-.x.--'),
+  ...barsGrid(19, 20, '....x...'),
+  ...roll(at(19) + 2, 2, { step: 0.125, from: 0.45, to: 1 }),
+  // Contrast B half-time snare
+  ...barsGrid(20, 27, '........x.......'),
+  ...barsGrid(27, 28, '........x...'),
+  ...roll(at(27) + 3, 1, { step: 0.25, from: 0.5, to: 0.9 }),
+  // Build war-drum snare ascent
+  ...roll(at(32), 8, { step: 0.5, from: 0.35, to: 0.72 }),
+  ...roll(at(34), 4, { step: 0.25, from: 0.62, to: 0.96 }),
+  ...roll(at(35), 2, { step: 0.125, from: 0.74, to: 1 }),
+  // Climax
+  ...barsGrid(36, 44, '..-.x..-..-.x.--'),
+  ...barsGrid(44, 45, '....x.......x...'),
+  ...roll(at(45), 2, { step: 0.25, from: 0.55, to: 0.98 }),
 ];
-const snares = [
-  ...bars('........x.......', 0, 3),
-  ...bars('........x...x.xx', 3, 1),
-  ...bars('....x.......x...', 4, 7),
-  ...bars('....x.......xoxx', 11, 1),
-  ...bars('....x.......x...', 12, 7),
-  ...bars('....x...x.x.xxxx', 19, 1),
-  ...bars('....x.......x...', 20, 3),
+
+const tomNotes = [
+  ...seq('B3 A3 F#3 D3', { step: 0.25, start: at(3) + 3, v: 0.95 }),
+  ...seq('B3 B3 F#3 F#3 D3 D3 B2 B2', { step: 0.25, start: at(19) + 2, v: 0.96 }),
+  ...[20, 22, 24, 26].flatMap((b) => [
+    { t: at(b) + 3, d: 0.4, n: 47, v: 0.74 },
+    { t: at(b) + 3.5, d: 0.4, n: 43, v: 0.8 },
+  ]),
+  ...seq('C4 C4 G3 G3 Eb3 Eb3 C3 C3', { step: 0.25, start: at(35) + 2, v: 1 }),
+  ...seq('C4 C4 B3 B3 A3 F#3 D3 B2', { step: 0.25, start: at(45) + 2, v: 1 }),
 ];
-const fill = arc(
-  seq('D3 D3 A2 A2 F2 F2 D2 D2', { step: 0.25, start: at(23) + 2, v: 0.8 }),
-  ramp(at(23) + 2, at(24), 0.7, 1),
-);
-const fillTaiko = [
-  ...grid('x.x.x.xx', { start: at(23) + 2, n: 33 }),
-  ...grid('x.x.x.x.', { start: at(11) + 2, n: 33 }).map((n) => ({ ...n, v: n.v * 0.7 })),
+
+const hatNotes = accent([...barsGrid(0, 12, 'xoxoxoxoxoxoxoxo'), ...barsGrid(32, 35, 'xoxoxoxoxoxoxoxo')]);
+const rideNotes = accent([
+  ...barsGrid(12, 20, 'xoxoxoxoxoxoxoxo'),
+  ...barsGrid(20, 28, 'x.o.x.o.x.o.x.o.'),
+  ...barsGrid(36, 45, 'xoxoxoxoxoxoxoxo'),
+]);
+const openHatNotes = [
+  ...barsGrid(4, 12, '..............o.'),
+  ...barsGrid(12, 20, '..o...o...o...o.'),
+  ...barsGrid(36, 44, '..o...o...o...o.'),
 ];
-const hats = accents(bars('x.x.x.x.x.x.x.x.', 4, 8), [1, 0.6], 0.5, 1);
-const rides = accents(bars('x.x.x.x.x.x.x.x.', 12, 8), [1, 0.55], 0.5, 1);
-const taikos = [...bars('x.......x.......', 0, 4, 33), ...bars('x...x...x...x...', 20, 3, 33)];
-const timps = [
-  ...RIFF.map((s, i) => ({ t: at(i), d: 1, n: root(s, 2), v: 0.85 })),
-  ...seq('A2 . A2 . D3 D3 A2 A2', { step: 0.25, start: at(11) + 2, v: 0.6 }),
-  { t: at(12), d: 1, n: 41, v: 1 },
-  ...BRIDGE.map((s, i) => ({ t: at(20 + i), d: 1, n: root(s, 2), v: 0.9 })),
+
+const crashNotes = [
+  ...hit(at(0), 1),
+  ...hit(at(2), 0.78),
+  ...hit(at(4), 1),
+  ...hit(at(8), 0.94),
+  ...hit(at(12), 1),
+  ...hit(at(16), 0.88),
+  ...hit(at(20), 0.92),
+  ...hit(at(24), 0.74),
+  ...hit(at(28), 0.86),
+  ...hit(at(32), 0.78),
+  ...hit(at(36), 1),
+  ...hit(at(38), 0.82),
+  ...hit(at(40), 0.96),
+  ...hit(at(42), 0.82),
+  ...hit(at(44), 0.96),
 ];
-const crashes = [0, 4, 12, 16, 20].map((b) => ({ t: at(b), d: 1, n: 0, v: b === 0 || b === 12 ? 1 : 0.8 }));
-const booms = [0, 12].map((b) => ({ t: at(b), d: 1, n: 0, v: 0.9 }));
+const boomNotes = [
+  ...hit(at(0), 0.96),
+  ...hit(at(4), 0.92),
+  ...hit(at(12), 0.88),
+  ...hit(at(20), 0.92),
+  ...hit(at(28), 0.94),
+  ...hit(at(36), 1),
+];
+const taikoNotes = [
+  ...barsGrid(0, 12, 'x.......x.....x.', 35),
+  ...barsGrid(28, 32, 'x.......x...o...', 35),
+  ...barsGrid(36, 44, 'x.......x.....x.', 36),
+];
+const timpNotes = [
+  ...OPEN.flatMap((s, i) => [{ t: at(i), d: 1, n: rootIn(s, 35), v: 0.94 }]),
+  ...A1.flatMap((s, i) => [{ t: at(4 + i), d: 1, n: rootIn(s, 35), v: 0.92 }]),
+  ...C.slice(0, 4).flatMap((s, i) => [{ t: at(28 + i), d: 1.5, n: rootIn(s, 35), v: 0.82 }]),
+  ...roll(at(34), 6, { step: 0.25, from: 0.35, to: 1, n: 43 }),
+  ...D.flatMap((s, i) => [{ t: at(36 + i), d: 1, n: rootIn(s, 36), v: 0.98 }]),
+  ...roll(at(45), 3, { step: 0.25, from: 0.45, to: 1, n: 42 }),
+];
+const swells = [
+  ...land(4, 2, 0.82),
+  ...land(12, 4, 0.88),
+  ...land(20, 4, 0.86),
+  ...land(28, 4, 0.84),
+  ...land(36, 4, 1),
+  ...land(TOTAL_BARS, 4, 0.96),
+];
+const risers = [...rise(12, 6, 0.74), ...rise(36, 8, 0.98), ...rise(TOTAL_BARS, 6, 0.88)];
+
+const airLift = { type: 'highshelf' as const, f: 7500, gain: 2.0 };
 
 export const song: Song = {
   id: 'coolmath-planet',
   title: 'Coolmath Planet',
-  evokes: "an original Final Destination theme with a nod to the main menu's motif",
-  bpm: 150,
-  loopBeats: 24 * BAR,
+  evokes: 'an original cosmic Final Destination orchestral-metal anthem',
+  bpm: 176,
+  loopBeats: at(TOTAL_BARS),
+  lufs: -14.8,
+  quality: 7,
   seed: 71,
-  reverb: { room: 0.82, damp: 0.4, wet: 0.36 },
+  reverb: { room: 0.78, damp: 0.38, wet: 0.24, predelay: 0.022, hp: 220, lp: 11500 },
+  room: { room: 0.14, damp: 0.42, wet: 0.4, hp: 140, lp: 11500 },
+  echo: { beats: 0.75, feedback: 0.28, wet: 0.34, hp: 360, lp: 5500 },
+  master: {
+    eq: [
+      { type: 'lowshelf', f: 85, gain: 2.2 },
+      { f: 310, gain: 1.8, q: 0.8 },
+      { f: 2800, gain: 1.4, q: 0.85 },
+      { type: 'highshelf', f: 7500, gain: 2.8 },
+    ],
+    width: 1.28,
+    monoBelow: 155,
+    threshold: -0.5,
+    ratio: 3.1,
+    attack: 0.012,
+    release: 0.11,
+    drive: 1.36,
+    ceiling: -1.6,
+  },
   tracks: [
-    { inst: brass, gain: 4, pan: -0.08, verb: 0.3, loop: lead },
-    { inst: horn, gain: -5, pan: 0.25, verb: 0.35, loop: horns },
-    { inst: brass, gain: -8, pan: 0.25, verb: 0.3, loop: human(stabs, 74, 0.06, 0.006) },
-    { inst: choir, gain: -3, pan: -0.55, verb: 0.55, loop: [...choirs, ...choirLine] },
-    { inst: choir, gain: -6, pan: 0, verb: 0.55, loop: choirLow },
-    { inst: choir, gain: -3, pan: 0.55, verb: 0.55, loop: shift([...choirs, ...choirLine], 0.015) },
-    { inst: strings, gain: -3, pan: -0.4, verb: 0.4, loop: violinsA },
-    { inst: strings, gain: -3, pan: 0.4, verb: 0.4, loop: shift(violinsA, 0.01, -12) },
-    { inst: spiccato, gain: 0, pan: 0.55, verb: 0.3, loop: human(violinsB, 75, 0.05, 0.004) },
-    { inst: spiccato, gain: -2, pan: -0.3, verb: 0.3, loop: pickup },
+    // Heroic dark brass, screaming twin guitars, French horns & low brass
+    { inst: 'epicBrass', gain: -1.6, pan: -0.06, width: 1.08, verb: 0.28, hp: 120, loop: brassLead },
+    { inst: 'leadGuitar', gain: -2.0, pan: 0.1, verb: 0.22, echo: 0.24, hp: 110, loop: guitarLead },
+    { inst: 'leadGuitar', gain: -5.4, pan: -0.38, verb: 0.26, echo: 0.2, hp: 140, loop: guitarHarm },
+    { inst: 'epicHorns', gain: -2.8, pan: 0.26, width: 1.0, verb: 0.34, hp: 90, loop: hornsPart },
+    { inst: 'lowBrass', gain: -3.0, pan: 0.1, verb: 0.28, hp: 45, duck: 2.2, loop: lowBrassNotes },
     {
-      inst: spiccato,
-      gain: -2,
-      pan: -0.35,
-      verb: 0.3,
-      loop: human(shift(violinsB, 0, -12), 76, 0.05, 0.004),
+      inst: 'epicBrassStab',
+      gain: -5.0,
+      width: 1.18,
+      verb: 0.26,
+      hp: 140,
+      duck: 1.6,
+      loop: humanize(stabs, { seed: 81, time: 0.005, vel: 0.05 }),
     },
-    { inst: lowStrings, gain: -8, pan: -0.2, verb: 0.25, loop: arc(cellos, buildB) },
-    { inst: spiccato, gain: -6, pan: 0.2, verb: 0.2, loop: arc(shift(cellos, 0.005, 12), buildB) },
+    // Apocalyptic SATB choir, cosmic pad, baroque spiccato & strings
     {
-      inst: powerChord,
-      gain: -6,
-      pan: -0.85,
-      verb: 0.12,
-      loop: arc(human(guitars, 77, 0.05, 0.005), buildB),
+      inst: 'epicChoir',
+      gain: -4.8,
+      width: 1.3,
+      verb: 0.48,
+      hp: 210,
+      eq: [airLift],
+      duck: 1.8,
+      loop: choirNotes,
     },
-    { inst: powerChord, gain: -6, pan: 0.85, verb: 0.12, loop: arc(human(guitars, 78, 0.05, 0.01), buildB) },
-    { inst: rockBass, gain: -7, pan: 0, verb: 0.05, loop: bassLine },
-    { inst: kick, gain: -11, pan: 0, verb: 0.05, loop: human(kicks, 79, 0.05, 0) },
-    { inst: snare, gain: -5, pan: 0.05, verb: 0.3, loop: human(snares, 80, 0.06, 0.003) },
-    { inst: tom, gain: -9, pan: -0.2, verb: 0.3, loop: fill },
-    { inst: hat, gain: 6, pan: 0.35, verb: 0.1, loop: human(hats, 81, 0.08, 0.004) },
-    { inst: ride, gain: -3, pan: -0.4, verb: 0.2, loop: arc(human(rides, 82, 0.14, 0.006), buildB) },
-    { inst: taiko, gain: -11, pan: 0, verb: 0.45, loop: human([...taikos, ...fillTaiko], 83, 0.06, 0) },
-    { inst: timpani, gain: -8, pan: 0.1, verb: 0.4, loop: timps },
-    { inst: crash, gain: -2, pan: -0.4, verb: 0.35, loop: crashes },
-    { inst: crash, gain: -5, pan: 0.45, verb: 0.35, loop: shift(crashes.slice(1), 0.01) },
-    { inst: boom, gain: -6, pan: 0, verb: 0.3, loop: booms },
+    { inst: 'epicPad', gain: -9.5, width: 1.3, verb: 0.5, hp: 160, duck: 2.0, loop: cosmicPad },
     {
-      inst: swell,
-      gain: -3,
-      pan: 0.2,
-      verb: 0.35,
-      loop: [
-        { t: at(11), d: 4, n: 0, v: 0.8 },
-        { t: at(23), d: 4, n: 0, v: 0.9 },
-      ],
+      inst: 'spiccRun',
+      gain: -2.2,
+      width: 1.24,
+      verb: 0.22,
+      hp: 180,
+      eq: [airLift],
+      duck: 1.5,
+      loop: spiccOstinato,
     },
+    {
+      inst: 'epicStrings',
+      gain: -5.8,
+      width: 1.24,
+      verb: 0.42,
+      hp: 180,
+      eq: [airLift],
+      duck: 1.8,
+      loop: highStrings,
+    },
+    { inst: 'lowStrings', gain: -3.2, width: 0.9, verb: 0.26, hp: 65, duck: 2.4, loop: lowStrNotes },
+    // Hard-panned drop-B metal guitars & rock bass
+    ...[-0.94, 0.94].map((pan, k) => ({
+      inst: 'powerRhythm',
+      gain: -2.2,
+      pan,
+      transpose: k ? 0.05 : -0.05,
+      verb: 0.07,
+      room: 0.12,
+      hp: 90,
+      eq: [{ f: k ? 2100 : 1450, gain: 1.2 }],
+      duck: 1.8,
+      loop: humanize(guitars, { seed: 82 + k, time: 0.016, vel: 0.07 }),
+    })),
+    { inst: 'rockBass', gain: -2.4, verb: 0, hp: 32, duck: 3.8, loop: bassLine },
+    // Orchestral metal drums & thunder percussion
+    { inst: 'kick', gain: -1.8, verb: 0, room: 0.08, loop: drum(kickNotes, 84) },
+    { inst: 'stereoSnare', gain: -0.6, pan: 0.04, verb: 0.16, room: 0.36, loop: drum(snareNotes, 85) },
+    { inst: 'stereoTom', gain: -4.0, pan: -0.15, verb: 0.16, room: 0.36, loop: drum(tomNotes, 86) },
+    {
+      inst: 'hat',
+      gain: -2.2,
+      pan: 0.38,
+      verb: 0.04,
+      room: 0.12,
+      loop: humanize(hatNotes, { seed: 87, time: 0.01, vel: 0.1 }),
+    },
+    {
+      inst: 'ride',
+      gain: -4.0,
+      pan: -0.42,
+      verb: 0.08,
+      room: 0.14,
+      loop: humanize(rideNotes, { seed: 88, time: 0.01, vel: 0.1 }),
+    },
+    { inst: 'openHat', gain: -4.6, pan: 0.38, verb: 0.06, room: 0.14, loop: drum(openHatNotes, 89) },
+    { inst: 'stereoCrash', gain: -4.0, width: 1.24, verb: 0.2, room: 0.1, loop: crashNotes },
+    { inst: 'stereoRevCrash', gain: -6.6, width: 1.18, verb: 0.22, loop: swells },
+    { inst: 'stereoRiser', gain: -10.5, width: 1.15, verb: 0.3, loop: risers },
+    { inst: 'boom', gain: -5.8, verb: 0.2, hp: 28, loop: boomNotes },
+    { inst: 'taiko', gain: -4.8, verb: 0.3, hp: 40, loop: drum(taikoNotes, 90) },
+    { inst: 'stereoTimpani', gain: -4.8, verb: 0.34, hp: 42, loop: drum(timpNotes, 91) },
   ],
 };
