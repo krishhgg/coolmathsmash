@@ -48,7 +48,8 @@ describe("watergirl's head", () => {
   it('has no strip of light or shadow that folds over itself, in any view', () => {
     for (const name of ['headFront', 'headSide', 'headUp', 'headDown'])
       for (const shape of art.rig.symbols[name] as PathShape[])
-        if (!shape.stroke) expect(largestLoop(shape.d), `${name}, ${String(shape.fill)}`).toBeLessThan(0.03);
+        if (!shape.stroke)
+          expect(largestLoop(shape.d), `${name}, ${JSON.stringify(shape.fill)}`).toBeLessThan(0.03);
   });
 
   it('hides the cut ends of both locks under the hair tie or her head on every frame of every clip', () => {

@@ -173,8 +173,8 @@ describe('fireboy art', () => {
           const points = flattenPath(colour.d).flat();
           for (let i = 0; i < points.length; i += 2)
             expect(shapesContain([outline!], points[i]!, points[i + 1]!), name).toBe(true);
-          expect(strays(colour.d, outline!.d), `${name}, ${String(colour.fill)}`).toBeLessThan(0.005);
-          expect(largestLoop(colour.d), `${name}, ${String(colour.fill)}`).toBeLessThan(0.01);
+          expect(strays(colour.d, outline!.d), `${name}, ${JSON.stringify(colour.fill)}`).toBeLessThan(0.005);
+          expect(largestLoop(colour.d), `${name}, ${JSON.stringify(colour.fill)}`).toBeLessThan(0.01);
         }
       }
       expect(outlines.size).toBe(5);
