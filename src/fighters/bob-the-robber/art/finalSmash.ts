@@ -521,9 +521,11 @@ function cinematic(): AnimClip {
     key(368, mix(BOW(), stars(6)), { ease: 'inOut' }),
     key(374, mix(BOW(16), stars(7)), { ease: 'inOut' }),
     key(380, mix(BOW(), stars(8)), { ease: 'inOut' }),
+    // The baton is clear of his cheek here, so his arm can go under his head: his elbow would cross his mouth.
+    key(390, undefined, { z: {} }),
     key(400, mix(swing(STANCE, [2.4, -6.2], -40), stars(10)), { ease: 'in', swaps: WINDUP }),
     key(410, mix(RAISE, stars(11)), { ease: 'in' }),
-    key(415, mix(LOWER, stars(11)), { ease: 'linear', z: {} }),
+    key(415, mix(LOWER, stars(11)), { ease: 'linear' }),
     key(418, mix(TUCK_UNDER, stars(12)), { ease: 'linear' }),
     key(launch - 4, mix(BACKSWING, stars(12)), { ease: 'step' }),
     key(launch - 2, mix(UPSWING_LOW, stars(12)), { ease: 'step', swaps: { ...WINDUP, baton: 'batonShort' } }),

@@ -120,13 +120,13 @@ function clip(base: (lean?: number, x?: number) => Pose, settle: Pose): AnimClip
         key(30, holdTaser(base(2), [PRONGS[0] - 0.3, PRONGS[1]], -2), {
           ease: 'inOut',
           swaps: { ...GRIN, ...TASER },
+          // Under his head before the taser comes down: his elbow rises on the way, and would cross his mouth.
+          z: {},
         }),
         key(38, lower, { ease: 'in' }),
-        // Back under his head as the taser goes away: moved while it is drawn, it would jump behind his head.
         key(43, holdTaser(base(), [3.0, -2.7], 80), {
           ease: 'linear',
           swaps: { ...GRIN, gun: null, handF: 'fist' },
-          z: {},
         }),
         key(STUN_GUN.faf - 1, settle, { swaps: SIDE }),
       ],
