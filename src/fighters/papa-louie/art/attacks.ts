@@ -11,6 +11,7 @@ import {
   feet,
   hands,
   key,
+  lerp,
   lerpPose,
   mix,
   pointOf,
@@ -173,8 +174,6 @@ export function unwrap(clip: AnimClip): AnimClip {
   });
   return { ...clip, keys };
 }
-
-const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
 const ankles = (pose: Pose): [Pt, Pt] => [pointOf(pose, 'footB'), pointOf(pose, 'footF')];
 const footAim = (pose: Pose, foot: string): number => toward(pointOf(pose, foot), pointOf(pose, foot, 0, 1));

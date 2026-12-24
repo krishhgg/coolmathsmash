@@ -64,7 +64,7 @@ function locals(pose: Pose, bones = rig.bones): Record<string, BoneTransform> {
   return out;
 }
 
-/** For each bone, a rig of just it and the bones it hangs from, the outermost first: all that places it. */
+/** For each bone, a rig of just it and the bones it hangs from, the root first: all that places it. */
 const chains: Record<string, Rig> = {};
 for (const bone of rig.bones)
   chains[bone.name] = { ...rig, bones: [...(bone.parent ? chains[bone.parent]!.bones : []), bone] };

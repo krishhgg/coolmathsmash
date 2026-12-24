@@ -2,7 +2,7 @@ import { poseBounds } from '../../../render/rig/geometry';
 import { ease, samplePose } from '../../../render/rig/sample';
 import { continuous } from '../../../render/rig/keys';
 import { retimeClip } from '../../../render/rig/timing';
-import type { AnimClip, BonePose, Ease, FighterArt, Key } from '../../../render/rig/types';
+import type { AnimClip, Ease, FighterArt, Key } from '../../../render/rig/types';
 import {
   GETUP_STAND,
   LEDGE_ATTACK,
@@ -188,11 +188,6 @@ function settle(
 /** Moves the whole figure (a pose built on the floor) to stand on a floor at (x, y). */
 function shift(pose: Pose, x: number, y: number): Pose {
   return mix(pose, { root: { x: (pose.root?.x ?? 0) + x, y: (pose.root?.y ?? 0) + y } });
-}
-
-/** The `swish` smear on an effect bone, about (x, y) with radius r; its 90-degree arc trails a tip at aim deg. */
-function smear(x: number, y: number, r: number, deg: number): BonePose {
-  return { x, y, rot: deg + 90, sx: r / 9, sy: r / 9 };
 }
 
 /** The paddle spun about its long axis (a twirl in his fingers): cos of the turn, never quite edge-on. */
@@ -1168,9 +1163,10 @@ const raw: Record<string, AnimClip> = {
       // The back arm swings back and down from over his head as he digs in, so it reaches the crouch without a snap.
       key(3, mix(aim(aim(skid(1), 'armB', 114), 'foreB', 70), { body: { sx: -1 } }), { ease: 'inOut' }),
       key(5, mix(CROUCH, { body: { sx: -1 } }), { ease: 'step', swaps: BLINK }),
-      key(6, mix(SQUASH, { fx1: smear(0, -5.5, 8.5, -150) }), {
+      // The peel comes round with him, so its smear goes round him too.
+      key(6, mix(SQUASH, { fx1: { x: 0, y: -6.2, sx: 0.78, sy: 0.78 } }), {
         ease: 'out',
-        swaps: { ...DETERMINED, fx1: 'swish' },
+        swaps: { ...DETERMINED, fx1: 'spinNear' },
         z: { fx1: UNDER_PEEL },
       }),
       key(7, undefined, { swaps: DETERMINED, z: {} }),

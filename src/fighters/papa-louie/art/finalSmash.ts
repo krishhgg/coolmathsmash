@@ -147,7 +147,8 @@ function lob(toss: number, lands: number, symbol: string, scale: number, base: S
       }),
     );
   }
-  keys.push(key(lands, BY_OVEN, { ease: 'inOut', swaps: base, z: {} }));
+  // Still at the chimney as it goes, so it isn't drawn on its way back to him on the frame before.
+  keys.push(key(lands, mix(BY_OVEN, { fx2: arc(from, 1, scale) }), { ease: 'inOut', swaps: base, z: {} }));
   return keys;
 }
 
