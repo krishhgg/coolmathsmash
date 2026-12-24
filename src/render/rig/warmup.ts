@@ -150,9 +150,15 @@ function enqueueSymbol(
 ): void {
   if (!name || depth >= 8) return;
   let byScale = entry.queued.get(table);
-  if (!byScale) entry.queued.set(table, (byScale = new Map()));
+  if (!byScale) {
+    byScale = new Map();
+    entry.queued.set(table, byScale);
+  }
   let names = byScale.get(scale);
-  if (!names) byScale.set(scale, (names = new Set()));
+  if (!names) {
+    names = new Set();
+    byScale.set(scale, names);
+  }
   if (names.has(name)) return;
   names.add(name);
   entry.pending.push({ table, name, scale, depth });
