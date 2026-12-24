@@ -37,7 +37,21 @@ export interface BandOptions {
 const num = (v: number) => String(Math.round(v * 1000) / 1000);
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
-/** `count` points evenly spaced along the first subpath of `d`, in drawing order. */
+/** Twice the area inside the closed outline `pts`: positive when it is drawn clockwise on screen. */
+function winding(pts: readonly P[]): number {
+  return pts.reduce((sum, a, i) => {
+    const b = pts[(i + 1) % pts.length]!;
+    return sum + a[0] * b[1] - b[0] * a[1];
+  }, 0);
+}
+
+/** A turn sharper than this many degrees between two flattened edges is a corner, not a curve. */
+const CORNER = 35;
+
+/**
+ * `count` points spaced evenly along the first subpath of `d`, in drawing order. The point nearest a sharp notch moves
+ * onto its corner. Otherwise the points either side of the notch would join up straight across it, outside the form.
+ */
 export function outline(d: string, count = 48): P[] {
   const flat = flattenPath(d, 16)[0] ?? [];
   const pts: P[] = [];
@@ -55,6 +69,7 @@ export function outline(d: string, count = 48): P[] {
   });
   const total = lengths.reduce((a, b) => a + b, 0);
   const out: P[] = [];
+  const turns = new Array<number>(count).fill(CORNER);
   let edge = 0;
   let before = 0;
   for (let k = 0; k < count; k++) {
@@ -64,18 +79,23 @@ export function outline(d: string, count = 48): P[] {
     const [a, b] = [pts[edge]!, pts[(edge + 1) % pts.length]!];
     out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
   }
+  const inwards = winding(pts) > 0 ? -1 : 1;
+  let at = 0;
+  pts.forEach((p, i) => {
+    const [a, b] = [pts.at(i - 1)!, pts[(i + 1) % pts.length]!];
+    const [ax, ay, bx, by] = [p[0] - a[0], p[1] - a[1], b[0] - p[0], b[1] - p[1]];
+    const turn = (inwards * Math.atan2(ax * by - ay * bx, ax * bx + ay * by)) / rad(1);
+    const k = Math.round((at / total) * count) % count;
+    if (turn > turns[k]!) [turns[k], out[k]] = [turn, p];
+    at += lengths[i]!;
+  });
   return out;
 }
 
 /** Unit normals pointing out of the closed outline `pts`, whichever way round it is drawn. */
 export function normals(pts: readonly P[]): P[] {
   const m = pts.length;
-  let area = 0;
-  for (let i = 0; i < m; i++) {
-    const [a, b] = [pts[i]!, pts[(i + 1) % m]!];
-    area += a[0] * b[1] - b[0] * a[1];
-  }
-  const side = area > 0 ? 1 : -1;
+  const side = winding(pts) > 0 ? 1 : -1;
   return pts.map((_, i) => {
     const [a, b] = [pts[(i - 1 + m) % m]!, pts[(i + 1) % m]!];
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
@@ -103,17 +123,21 @@ function through(pts: readonly P[]): string {
 /** How far the form reaches straight in from its edge at each point, along that point's normal. */
 function depths(pts: readonly P[], ns: readonly P[]): number[] {
   const m = pts.length;
-  return pts.map(([x, y], i) => {
-    const [dx, dy] = [-ns[i]![0], -ns[i]![1]];
+  return pts.map((p, i) => {
+    const dx = -ns[i]![0];
+    const dy = -ns[i]![1];
     let near = Infinity;
     for (let j = 0; j < m; j++) {
       // The two edges that meet at the point itself always touch it.
       if (j === i || (j + 1) % m === i) continue;
-      const [a, b] = [pts[j]!, pts[(j + 1) % m]!];
-      const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+      const a = pts[j]!;
+      const b = pts[(j + 1) % m]!;
+      const ex = b[0] - a[0];
+      const ey = b[1] - a[1];
       const cross = dx * ey - dy * ex;
       if (Math.abs(cross) < 1e-9) continue;
-      const [ax, ay] = [a[0] - x, a[1] - y];
+      const ax = a[0] - p[0];
+      const ay = a[1] - p[1];
       const along = (ax * ey - ay * ex) / cross;
       const on = (ax * dy - ay * dx) / cross;
       if (along > 1e-6 && on >= 0 && on <= 1) near = Math.min(near, along);
@@ -122,28 +146,47 @@ function depths(pts: readonly P[], ns: readonly P[]): number[] {
   });
 }
 
-/** How far the point `p` is from the closed outline `pts`. */
-function gap([x, y]: P, pts: readonly P[]): number {
-  let near = Infinity;
-  pts.forEach((a, i) => {
+/** Whether the point `p` is more than `by` from the closed outline `pts`. */
+function clear(p: P, pts: readonly P[], by: number): boolean {
+  if (by < 0) return true;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i]!;
     const b = pts[(i + 1) % pts.length]!;
-    const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
-    const t = ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1);
-    const on = Math.max(0, Math.min(1, t));
-    near = Math.min(near, Math.hypot(x - a[0] - ex * on, y - a[1] - ey * on));
-  });
-  return near;
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const x = p[0] - a[0];
+    const y = p[1] - a[1];
+    const on = Math.max(0, Math.min(1, (x * ex + y * ey) / (ex * ex + ey * ey || 1)));
+    if ((x - ex * on) ** 2 + (y - ey * on) ** 2 <= by * by) return false;
+  }
+  return true;
+}
+
+/** Whether the straight line from `a` to `b` leaves the closed outline `pts` by more than a hair. */
+function leaves(a: P, b: P, pts: readonly P[]): boolean {
+  for (let t = 0.05; t < 1; t += 0.1) {
+    const p: P = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    let inside = false;
+    for (let i = 0; i < pts.length; i++) {
+      const [c, d] = [pts[i]!, pts[(i + 1) % pts.length]!];
+      if (c[1] > p[1] !== d[1] > p[1] && p[0] < c[0] + ((d[0] - c[0]) * (p[1] - c[1])) / (d[1] - c[1]))
+        inside = !inside;
+    }
+    if (!inside && clear(p, pts, 0.01)) return true;
+  }
+  return false;
 }
 
 /**
  * Path data for a strip along the edge of the closed form `d` (see BandOptions). Empty if none of it faces that way. A
  * strip that goes into the form stops halfway across it, so it can't come out of a narrow part or a sharp notch, and it
- * turns a sharp corner with one straight cut.
+ * turns a sharp corner with one straight cut. Where such a cut would leave the form, the strip ends and starts again.
  */
 export function band(d: string, options: BandOptions): string {
   const { towards, width, min = 0, spread = 90, inset = 0, samples = 48 } = options;
   const pts = outline(d, samples);
   if (!pts.length) return '';
+  const m = pts.length;
   const ns = normals(pts);
   const [lx, ly] = [Math.cos(rad(towards)), Math.sin(rad(towards))];
   const edge = Math.cos(rad(spread));
@@ -160,19 +203,44 @@ export function band(d: string, options: BandOptions): string {
   };
   /**
    * One long edge of the strip, `by(i)` in from the outline, as smooth stretches. Round a sharp corner the edge would
-   * fold back over itself. The points that do are nearer the outline than they were moved, so they are left out and the
-   * edge starts a new stretch after them.
+   * fold back over itself, and beside a sharp tip a point can have no form to move into. Both are left out, and the
+   * edge starts a new stretch after them. A point that folds back is nearer the outline than it was moved.
    */
+  const free = (i: number, by: number) => {
+    const moved = Math.abs(reach(i, by));
+    const stuck = moved < 1e-6 && by > 1e-6;
+    return !stuck && clear(move(i, by), pts, 0.9 * moved - 1e-6);
+  };
   const stretches = (run: readonly number[], by: (i: number) => number): P[][] => {
     const out: P[][] = [[]];
     for (const i of run) {
-      const p = move(i, by(i));
-      if (gap(p, pts) > 0.9 * Math.abs(reach(i, by(i))) - 1e-6) out.at(-1)!.push(p);
+      if (free(i, by(i))) out.at(-1)!.push(move(i, by(i)));
       else if (out.at(-1)!.length) out.push([]);
     }
     return out.filter((s) => s.length);
   };
-  const m = pts.length;
+  /** The parts of `run` where both long edges can be drawn, cut wherever a line across a gap would leave the form. */
+  const pieces = (run: readonly number[]): number[][] => {
+    const out: number[][] = [];
+    for (const i of run) {
+      if (!free(i, inset) || !free(i, inset + widths[i]!)) continue;
+      const last = out.at(-1)?.at(-1);
+      const cut =
+        last === undefined ||
+        ((last + 1) % m !== i &&
+          (leaves(move(last, inset), move(i, inset), pts) ||
+            leaves(move(last, inset + widths[last]!), move(i, inset + widths[i]!), pts)));
+      if (cut) out.push([i]);
+      else out.at(-1)!.push(i);
+    }
+    return out.filter((piece) => piece.length > 1);
+  };
+  const strip = (run: readonly number[]): P[][] => [
+    ...stretches(run, () => inset),
+    ...stretches([...run].reverse(), (j) => inset + widths[j]!),
+  ];
+  const path = (sides: P[][]) =>
+    `${sides.map((s, j) => `${j ? 'L' : 'M'}${num(s[0]![0])} ${num(s[0]![1])}${through(s)}`).join('')}Z`;
   const start = widths.findIndex((w, i) => w === 0 && widths[(i + 1) % m] !== 0);
   // An outline that never tapers to nothing: the whole ring, with the form itself as its hole.
   if (start < 0) {
@@ -190,12 +258,14 @@ export function band(d: string, options: BandOptions): string {
     run.push(i);
     if (widths[i] !== 0 || run.length === 1) continue;
     if (run.length > 2) {
-      const sides = [
-        ...stretches(run, () => inset),
-        ...stretches([...run].reverse(), (j) => inset + widths[j]!),
-      ];
-      out +=
-        sides.map((s, j) => `${j ? 'L' : 'M'}${num(s[0]![0])} ${num(s[0]![1])}${through(s)}`).join('') + 'Z';
+      const sides = strip(run);
+      const whole =
+        width < 0 || !sides.some((s, j) => leaves(s.at(-1)!, sides[(j + 1) % sides.length]![0]!, pts));
+      out += whole
+        ? path(sides)
+        : pieces(run)
+            .map((piece) => path(strip(piece)))
+            .join('');
     }
     run = [i];
   }

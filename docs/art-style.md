@@ -13,8 +13,8 @@ shared light in its place.
 Use the helpers in this order. The first two cover most of a fighter.
 
 1. `form` on each large closed shape that has its own outline, such as a head, a body or a paw.
-2. `band` towards `SHADE_SIDE` on a shape that must keep its own outline. Papa Louie's `lit` wraps `form` for this: it
-   leaves out the outline and the base, and returns the strips to lay over the shape.
+2. `band` towards `SHADE_SIDE` on a shape that must keep its own outline. Papa Louie's `lit` does this: it
+   returns the shadow and the highlight to lay over the shape.
 3. `inked` in place of an even outline, once the shading is right.
 
 Start with the body, then the head, then the limbs, and look at the fighter at match size after each. Do the props and
@@ -96,7 +96,9 @@ or white are the costume's swatch on the character select screen, so add new key
   costume goes to crimson and his blue one to a deeper blue.
 - **Highlight.** A pale tint of the base, `#fffbd0` on yellow. Leave room for it: on the Duck's old pure yellow, `#ffff00`,
   the highlight barely showed at match size, so the base is now a little deeper.
-- **Rim.** Pale and cool, `#d8f4ff` on yellow. On a dark costume use a mid blue, because near-white looks like a scratch.
+- **Rim.** Cooler than the base, `#d8f4ff` on yellow, and always dimmer than the highlight. On a form with no highlight, such as
+  Watergirl's face, keep it between the shadow and the base. On a dark costume use a mid blue, because near-white looks
+  like a scratch.
 - **Outline.** A very dark version of the base, `#4a2c00` on yellow. Set it for every costume.
 - **Thin parts.** A part made only of line, like the Duck's legs, needs a lighter color than the outline. In the
   outline's brown his legs vanished against a dark background.
@@ -174,5 +176,8 @@ to be `true` before taking a picture.
   left, and the new light made that obvious. Look for old `Lo` shapes and replace them, don't add to them.
 - **Light everywhere at once.** A highlight, a rim and a crease on one small part turn to mud at match size. If a part
   looks busy at zoom 5, take the rim off first.
+- **A strip on a thin limb.** On a limb less than about 0.35 units in radius, a strip comes out lumpy at the joints. Draw
+  the limb in its shadow color and lay a slimmer one in the base color over it, moved towards the light. `litTube` in
+  Fireboy's `parts.ts` does that.
 - **Capturing from the dev server.** On a busy machine the page is still loading and the picture is blank, and it serves
   edits made since. Capture each version from its own build.
