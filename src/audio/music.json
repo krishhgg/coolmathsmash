@@ -58,9 +58,9 @@
   "papas-pizzeria": {
     "file": "music/papas-pizzeria.mp3",
     "title": "Papa's Pizzeria",
-    "evokes": "Papa's Pizzeria (Flipline Studios): an original café swing and tarantella",
+    "evokes": "Papa's Pizzeria (Flipline Studios): an original blazing Italian tarantella-orchestral showdown",
     "loopStart": 0,
-    "loopEnd": 43.636372
+    "loopEnd": 62.857143
   },
   "raft-wars-water": {
     "file": "music/raft-wars-water.mp3",
@@ -72,9 +72,9 @@
   "run-tunnel": {
     "file": "music/run-tunnel.mp3",
     "title": "Run Tunnel",
-    "evokes": "an original theme in the spirit of Run and Run 3's spacey electronica",
+    "evokes": "an original hyper-speed cosmic space-synth DnB theme in the spirit of Run and Run 3",
     "loopStart": 0,
-    "loopEnd": 37.5
+    "loopEnd": 64.186054
   },
   "snail-bob-construction": {
     "file": "music/snail-bob-construction.mp3",
@@ -86,9 +86,9 @@
   "wheely-trucks": {
     "file": "music/wheely-trucks.mp3",
     "title": "Wheely",
-    "evokes": "Wheely (Pegas Games): an original feel-good funk-pop drive",
+    "evokes": "Wheely (Pegas Games): an original high-octane highway funk-rock convoy anthem",
     "loopStart": 0,
-    "loopEnd": 42.857143
+    "loopEnd": 63.614467
   },
   "worlds-hardest-game": {
     "file": "music/worlds-hardest-game.mp3",
