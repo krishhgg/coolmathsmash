@@ -8,7 +8,12 @@ export function lazily<T>(makers: Record<string, () => T>): Record<string, T> {
   return table;
 }
 
-export function lazy<T>(table: Record<string, T>, name: string, make: () => T): void {
+/** `make` that works its value out once and hands the same one back after that. */
+export function once<T>(make: () => T): () => T {
   let made: T | undefined;
-  Object.defineProperty(table, name, { enumerable: true, configurable: true, get: () => (made ??= make()) });
+  return () => (made ??= make());
+}
+
+export function lazy<T>(table: Record<string, T>, name: string, make: () => T): void {
+  Object.defineProperty(table, name, { enumerable: true, configurable: true, get: once(make) });
 }

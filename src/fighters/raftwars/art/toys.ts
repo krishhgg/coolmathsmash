@@ -1,6 +1,7 @@
 import type { PathShape } from '../../../render/rig/types';
 import { FINE, MID, blob, fill, inkRound, flat, mat, oval, pen, shaded, shadow, type Pt } from './ink';
 import { ball } from './launcher';
+import { once } from './lazy';
 
 /** What the kids throw and ride: tennis balls, the big toy rocket and the grenade. */
 
@@ -108,7 +109,7 @@ const fin = (s: 1 | -1): string =>
     [s * 1.25, -0.3],
     [s * 0.62, -0.45],
   ]);
-export const rocket = (): PathShape[] => {
+export const rocket = once((): PathShape[] => {
   const TRIM = mat('trim');
   return [
     ...shaded(
@@ -186,7 +187,7 @@ export const rocket = (): PathShape[] => {
       { ink: FINE, shade: 0.12, light: 0 },
     ),
   ];
-};
+});
 
 /** The grenade, in the hand's space: the fist at the origin, its lever and pin on top. */
 const SHELL = blob([
@@ -199,7 +200,7 @@ const SHELL = blob([
   [0, 0.94],
   [-0.74, 0.58],
 ]);
-export const grenade = (): PathShape[] => [
+export const grenade = once((): PathShape[] => [
   ...shaded(
     blob([
       [-0.38, -1.14],
@@ -265,7 +266,7 @@ export const grenade = (): PathShape[] => [
     'grenadeInk',
     [0.7, 0.7],
   ),
-];
+]);
 
 export const toys: Record<string, () => PathShape[]> = {
   fxBall: tennisBall,

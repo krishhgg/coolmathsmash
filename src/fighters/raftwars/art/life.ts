@@ -6,9 +6,9 @@ import {
   type BoneTransform,
 } from '../../../render/rig/sample';
 import type { Pose } from '../../../render/rig/author';
-import type { AnimClip, Bone, BonePose, FighterArt, Key } from '../../../render/rig/types';
+import type { AnimClip, Bone, BonePose, FighterArt, Key, Rig } from '../../../render/rig/types';
 import { FORE_ARM, GRIP_FRONT, GRIP_REAR } from './parts';
-import { DIPS, MEASURED, keepGrip, lowestDrawn } from './poses';
+import { DIPS, REST, keepGrip, lowestDrawn } from './poses';
 import { edged, rig } from './rig';
 
 /**
@@ -104,6 +104,11 @@ const WIND: Record<string, Pt> = {
   ledgeJump: [0, 0.6],
 };
 
+/** The bones the springs move, those that ride on them and those they ride on. */
+const SPRUNG: Rig = {
+  ...rig,
+  bones: rig.bones.filter((b) => /^(root|body|hip|torso|neck|head|hat|ring|goggles|bro)/.test(b.name)),
+};
 const RESTS = SPRINGS.map((s) => rig.bones.find((b) => b.name === s.bone)!);
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -209,7 +214,8 @@ export function alive(name: string, authored: AnimClip): AnimClip {
   const clip = { ...authored, keys: pinned(authored.keys) };
   const { length, loop } = clip;
   const art: FighterArt = {
-    rig: { ...rig, slots: MEASURED },
+    // Which drawings show only changes at a key, so a frame is just its bones.
+    rig: { ...rig, slots: [] },
     clips: { clip, last: { ...clip, loop: false } },
     palettes: { default: {} },
     height: 0,
@@ -244,6 +250,8 @@ export function alive(name: string, authored: AnimClip): AnimClip {
   const grips = { B: gripping('B'), F: gripping('F') };
 
   let swaps: Key['swaps'];
+  /** The drawing in each slot. */
+  let shown: Record<string, string | null> = { ...REST, ...clip.swaps };
   let held = true;
   let step = false;
   let next = 0;
@@ -259,16 +267,6 @@ export function alive(name: string, authored: AnimClip): AnimClip {
         sy: p.sy * (o.sy ?? 1),
       };
     }
-    const world = worldTransforms(rig, local);
-    if (name !== DIPS) {
-      const sunk = lowestDrawn(world, sample.symbols);
-      if (sunk > 0) local.body = { ...local.body!, y: local.body!.y - sunk };
-    }
-    const pose: Pose = {};
-    for (const bone of rig.bones) {
-      const p = offRest(local[bone.name]!, bone);
-      if (p) pose[bone.name] = p;
-    }
     let swapped = false;
     let z: Key['z'];
     for (; next < clip.keys.length && clip.keys[next]!.frame <= frame; next++) {
@@ -277,9 +275,20 @@ export function alive(name: string, authored: AnimClip): AnimClip {
       if (k.z) z = k.z;
       if (!k.swaps) continue;
       swaps = k.swaps;
+      shown = { ...REST, ...clip.swaps, ...swaps };
       swapped = true;
     }
-    const holds = grips.B(frame) && !sample.symbols.foreBLine?.startsWith('mitten');
+    const world = { ...sample.world, ...worldTransforms(SPRUNG, local) };
+    if (name !== DIPS) {
+      const sunk = lowestDrawn(world, shown);
+      if (sunk > 0) local.body = { ...local.body!, y: local.body!.y - sunk };
+    }
+    const pose: Pose = {};
+    for (const bone of rig.bones) {
+      const p = offRest(local[bone.name]!, bone);
+      if (p) pose[bone.name] = p;
+    }
+    const holds = grips.B(frame) && !shown.foreBLine?.startsWith('mitten');
     const changed = holds !== held;
     held = holds;
     return {

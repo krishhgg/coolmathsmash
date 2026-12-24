@@ -35,8 +35,12 @@ export const FINE: readonly [number, number] = [0.13, 0.2];
 export const PART: readonly [number, number] = [0.12, 0.2];
 export const INNER: readonly [number, number] = [0.09, 0.15];
 
-/** How many points to shade `d` from: one every seventh of a unit, so a drop of water costs less than a hat. */
+/**
+ * How many points to shade `d` from: one every seventh of a unit, so a drop of water costs less than a hat. An oval, four
+ * long curves, has no corners to catch and needs no more than 20 at any size.
+ */
 function points(d: string): number {
+  if (d.split('C').length === 5) return 20;
   const flat = flattenPath(d, 3)[0] ?? [];
   let round = 0;
   for (let i = 2; i < flat.length; i += 2)

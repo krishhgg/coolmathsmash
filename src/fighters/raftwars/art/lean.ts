@@ -101,13 +101,16 @@ const fits = (a: Box, b: Box) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] &&
 export const path = (loop: Loop): string =>
   `M${Array.from({ length: loop.length / 2 }, (_, k) => `${num(loop[2 * k]!)} ${num(loop[2 * k + 1]!)}`).join('L')}Z`;
 
+/** How many steps each curve of `d` takes: the shading's outlines have dozens of short ones, an oval four long ones. */
+const curves = (d: string): number => (d.split('C').length > 16 ? 4 : 12);
+
 /** `shapes` in straight steps, drawn at up to `size` times their own size. */
 export function lean(shapes: PathShape[], size = 1): PathShape[] {
   const drawn = shapes.map((shape) => ({
     shape,
     loops: shape.stroke
       ? []
-      : flattenPath(shape.d, 12)
+      : flattenPath(shape.d, curves(shape.d))
           .map((loop) => straight(loop, TOLERANCE / size))
           .filter((loop) => loop.length >= 6 && area(loop) > SPECK / size ** 2),
   }));

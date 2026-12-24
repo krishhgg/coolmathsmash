@@ -1,6 +1,6 @@
 import type { ArtSymbol, PathShape, Rig, Slot } from '../../../render/rig/types';
 import * as big from './big';
-import { hats } from './badges';
+import { badges } from './badges';
 import * as bro from './bro';
 import { gun } from './launcher';
 import { arsenalDrawings } from './arsenalParts';
@@ -209,7 +209,6 @@ const figure: Record<string, () => PathShape[]> = {
   head: big.head,
   ...big.faces,
   hat: big.hat,
-  ...hats,
   torso: big.torso,
   ...big.shoes,
   fingers: big.fingers,
@@ -241,6 +240,12 @@ for (const name of Object.keys(figure)) {
   // Faces and gripping fingers never reach the outside, and a limb's ink goes all the way round its fill.
   if (INSIDE.has(name) || `${name}Line` in figure) continue;
   lazy(symbols, `${name}Edge`, () => outline(smooth[name]!, EDGE, 'line'));
+}
+/** A costume's hat is the plain one with its badge on the front. */
+export const badge = lazily(badges);
+for (const name of Object.keys(badges)) {
+  lazy(symbols, name, () => [...symbols.hat!, ...lean(badge[name]!)]);
+  lazy(symbols, `${name}Edge`, () => [...symbols.hatEdge!, ...outline(badge[name]!, EDGE, 'line')]);
 }
 for (const [suffix, pattern] of Object.entries(RINGS)) {
   const rings = lazily({ both: () => ringSymbols(pattern) });

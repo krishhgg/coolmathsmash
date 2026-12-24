@@ -7,7 +7,7 @@ import { lazily } from './lazy';
 import { lean } from './lean';
 import { outline } from './outline';
 import { EDGE } from './parts';
-import { smooth } from './rig';
+import { badge, smooth } from './rig';
 
 /** The portrait and stock icon: the older brother's head with the little one leaning in over his shoulder. */
 
@@ -33,21 +33,21 @@ const shared: Record<string, PathShape[]> = lazily({
       ...broFreckles(),
       ...smooth.goggles!,
     ]),
-  edge: () => outline([...smooth.head!, ...shared.bro!], EDGE, 'line', SIZE),
-  leanHead: () => lean(smooth.head!, SIZE),
+  edge: () => outline([...smooth.head!, ...smooth.hat!, ...shared.bro!], EDGE, 'line', SIZE),
+  leanHead: () => lean([...smooth.head!, ...smooth.hat!], SIZE),
   leanFace: () => lean([...smooth.face!, ...freckles()], SIZE),
   leanBro: () => lean(shared.bro!, SIZE),
 });
 
-const drawings = (hat: string): Record<string, PathShape[]> => ({
-  // The two of them as one shape, as in a match.
-  edge: [...shared.edge!, ...outline(smooth[hat]!, EDGE, 'line', SIZE)],
-  big: [...shared.leanHead!, ...lean(smooth[hat]!, SIZE), ...shared.leanFace!],
-  bro: shared.leanBro!,
-});
-
-export function portrait(palette: Palette, hat = 'hat'): string {
-  const symbols = drawings(hat);
+/** The portrait in `palette`, with the badge of the costume's `hat` if it has one. */
+export function portrait(palette: Palette, hat?: string): string {
+  const onHat = hat ? badge[hat]! : [];
+  const symbols: Record<string, PathShape[]> = {
+    // The two of them as one shape, as in a match.
+    edge: [...shared.edge!, ...outline(onHat, EDGE, 'line', SIZE)],
+    big: [...shared.leanHead!, ...lean(onHat, SIZE), ...shared.leanFace!],
+    bro: shared.leanBro!,
+  };
   // Every costume's portrait is framed alike, whatever it wears on the hat.
   const [x0, y0, x1, y1] = shapesBounds([...smooth.head!, ...smooth.hat!, ...symbols.bro!]);
   const size = Math.max(x1 - x0, y1 - y0) + 2 * EDGE;

@@ -2,7 +2,7 @@ import { pointOf, reach, type Pose } from '../../../render/rig/author';
 import { flattenPath } from '../../../render/rig/geometry';
 import { worldTransforms, type Affine, type BoneTransform } from '../../../render/rig/sample';
 import type { BonePose, Key, PathShape, Rig } from '../../../render/rig/types';
-import { hats } from './badges';
+import { badges } from './badges';
 import { shoes } from './big';
 import { EDGE, GRIP_FRONT, GRIP_REAR, MUZZLE } from './parts';
 import { EDGED, FOOT, HAND, rig } from './rig';
@@ -121,7 +121,7 @@ const UNMEASURED = new Set(
 );
 
 /** The slots a frame is measured by. */
-export const MEASURED = rig.slots.filter((s) => !UNMEASURED.has(s.name));
+const MEASURED = rig.slots.filter((s) => !UNMEASURED.has(s.name));
 
 /** The lowest point of `names` on the bone at `m`, with the dark line round them if they have one. */
 function lowestOf(names: string, m: Affine, edged: boolean): number {
@@ -140,7 +140,8 @@ function lowestIn(world: Record<string, Affine>, symbols: Record<string, string 
   return low;
 }
 
-const HATS = Object.keys(hats).join(' ');
+/** Every costume's hat. */
+const HATS = Object.keys(badges).join(' ');
 /**
  * The lowest point the kids draw (rig y, down positive), from where their bones are and the drawings they show, whichever
  * costume's hat the big kid has on: a head torch reaches further than a plain brim.
@@ -149,7 +150,8 @@ export function lowestDrawn(world: Record<string, Affine>, symbols: Record<strin
   return Math.max(lowestIn(world, symbols), lowestOf(HATS, world.hat!, true));
 }
 
-const REST = Object.fromEntries(rig.slots.map((s) => [s.name, s.symbol]));
+/** The drawing each slot shows until a clip swaps it. */
+export const REST = Object.fromEntries(rig.slots.map((s) => [s.name, s.symbol]));
 /** The lowest drawn point of `pose` (rig y, down positive), in the rig's own drawings. */
 const lowest = (pose: Pose): number => lowestIn(worldOf(pose), REST);
 

@@ -1,6 +1,7 @@
 import type { PathShape } from '../../../render/rig/types';
 import { brow, eyeball, mouth, shut, spiral, wince, type Eye, type Look } from './eyes';
 import { INNER, PART, blob, fill, inkRound, mat, oval, pen, shaded, shadow, tube, type Pt } from './ink';
+import { once } from './lazy';
 import { FORE_ARM, SHIN, THIGH, UPPER_ARM } from './parts';
 
 /**
@@ -435,7 +436,7 @@ const BAND = blob([
   [-1.98, -4.5],
 ]);
 
-export const hat = (): PathShape[] => [
+export const hat = once((): PathShape[] => [
   // Its underside, showing past the head at both ends.
   fill(
     blob([
@@ -452,7 +453,7 @@ export const hat = (): PathShape[] => [
   ...shaded(CROWN, HAT, { ink: PART, shade: 0.95, light: 0.42 }),
   ...shaded(BAND, mat('hatBand'), { ink: INNER, shade: 0.26, light: 0.1 }),
   ...shaded(BRIM, HAT, { ink: PART, shade: 0.34, light: 0.2, rim: 0 }),
-];
+]);
 
 // ---------------------------------------------------------------------------------------------------------
 // The body, in torso space: the origin is the middle of his hips.

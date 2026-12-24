@@ -1,5 +1,4 @@
 import type { PathShape } from '../../../render/rig/types';
-import { hat } from './big';
 import { INNER, blob, fill, mat, oval, pen, shaded, type Pt } from './ink';
 
 /**
@@ -163,9 +162,10 @@ function cherries(): PathShape[] {
   ];
 }
 
-export const hats: Record<string, () => PathShape[]> = {
-  hatSunset: () => [...hat(), ...hibiscus()],
-  hatLagoon: () => [...hat(), ...scallop()],
-  hatNight: () => [...hat(), ...torch()],
-  hatCherry: () => [...hat(), ...cherries()],
+/** The badge on each costume's hat, by the hat's name. */
+export const badges: Record<string, () => PathShape[]> = {
+  hatSunset: hibiscus,
+  hatLagoon: scallop,
+  hatNight: torch,
+  hatCherry: cherries,
 };
