@@ -1,3 +1,4 @@
+import { KEY_LIGHT, RIM_SIDE, SHADE_SIDE, band, inked } from '../../../render/rig/shade';
 import type { PathShape } from '../../../render/rig/types';
 
 /**
@@ -143,10 +144,27 @@ export function place(points: P[], deg: number, tx: number, ty: number, s = 1): 
 }
 
 /** Body and head: an ink disc drawn behind both fills, so the two circles read as one round duckling. */
-export const bodyLine: PathShape[] = [{ d: circle(0, 0, BODY_R + LINE / 2), fill: 'line' }];
-export const body: PathShape[] = [{ d: circle(0, 0, BODY_R - LINE / 2), fill: 'body' }];
-export const headLine: PathShape[] = [{ d: circle(0, 0, HEAD_R + LINE / 2), fill: 'line' }];
-export const head: PathShape[] = [{ d: circle(0, 0, HEAD_R - LINE / 2), fill: 'body' }];
+const BELLY = circle(0, 0, BODY_R - LINE / 2);
+const SKULL = circle(0, 0, HEAD_R - LINE / 2);
+/** The ink ring round a disc: half as heavy towards the light as on the shaded side. */
+const ring = (disc: string): PathShape[] => [{ d: inked(disc, LINE * 0.5, LINE), fill: 'line' }];
+/** A disc of plumage under the shared light: base, shadow, highlight and rim (src/render/rig/shade.ts). */
+const lit = (disc: string, shade: number, under: PathShape[] = []): PathShape[] => [
+  { d: disc, fill: 'body' },
+  { d: band(disc, { towards: SHADE_SIDE, width: shade, spread: 105 }), fill: 'bodyLo' },
+  ...under,
+  { d: band(disc, { towards: KEY_LIGHT, width: 0.5, spread: 50, inset: 0.38 }), fill: 'bodyHi' },
+  { d: band(disc, { towards: RIM_SIDE, width: 0.2, spread: 48, inset: 0.1 }), fill: 'rim' },
+];
+/** The shadow the head drops on the belly just below it, kept inside the belly. */
+const NECK: PathShape = {
+  d: lens([0, 0, BODY_R - LINE / 2], [0.62, -2.75, HEAD_R + 0.12]),
+  fill: 'bodyLo',
+};
+export const bodyLine: PathShape[] = ring(BELLY);
+export const body: PathShape[] = lit(BELLY, 1.25, [NECK]);
+export const headLine: PathShape[] = ring(SKULL);
+export const head: PathShape[] = lit(SKULL, 0.85);
 
 /** The eye, high on the front of the head: white, a crescent of iris and a big pupil against the front edge. */
 const EX = 1.0;
@@ -163,7 +181,9 @@ function eye(look: P = [0, 0]): PathShape[] {
   return [
     { d: circle(EX, EY, ER), fill: 'eye' },
     { d: lens([EX, EY, ER - 0.04], [EX + 0.55 + lx, EY + ly, 0.84]), fill: 'iris' },
+    { d: lens([EX, EY, ER - 0.04], [EX + 0.62 + lx, EY + 0.42 + ly, 0.42]), fill: 'irisHi' },
     { d: lens([EX, EY, ER - 0.04], [EX + 0.92 + lx, EY + 0.03 + ly, 0.6]), fill: 'pupil' },
+    { d: circle(EX + 0.42 + lx, EY - 0.36 + ly, 0.2), fill: 'eye' },
     { d: circle(EX, EY, ER), stroke: { color: 'line', width: INK } },
   ];
 }
@@ -198,7 +218,7 @@ const LID_BACK = (-128 * PI) / 180;
 const LID_FRONT = (8 * PI) / 180;
 const lidAt = (a: number): P => [EX + ER * cos(a), EY + ER * sin(a)];
 const evilEye: PathShape[] = [
-  ...eye().slice(0, 3),
+  ...eye().slice(0, 5),
   {
     d: `M${n(lidAt(LID_BACK)[0])} ${n(lidAt(LID_BACK)[1])}${arc(EX, EY, ER, LID_BACK, LID_FRONT)}Z`,
     fill: 'body',
@@ -254,6 +274,7 @@ const beakShut: PathShape[] = [
     ]),
     fill: 'beak',
   },
+  { d: 'M2.3 0.06L3.9 0.06L2.3 0.7Z', fill: 'beakLo' },
   edge(
     [
       [2.62, -0.72],
@@ -305,14 +326,13 @@ export const WING = 3.78;
  * The open wing for wing attacks: a plain teardrop in body colour under a heavy ink contour, round at the shoulder
  * (origin) and pointed at the tip back along -x, with a shallow notch under the tip.
  */
+const WING_SHAPE =
+  `M${n(-WING)} -0.02C-2.9 -0.66 -1.7 -1.06 -0.6 -0.98C0.28 -0.9 0.68 -0.24 0.44 0.32` +
+  `C0.16 0.9 -1.0 0.98 -1.9 0.8C-2.6 0.66 -3.1 0.5 -3.5 0.3L-3.16 0.14L${n(-WING)} -0.02Z`;
 export const wingOpen: PathShape[] = [
-  {
-    d:
-      `M${n(-WING)} -0.02C-2.9 -0.66 -1.7 -1.06 -0.6 -0.98C0.28 -0.9 0.68 -0.24 0.44 0.32` +
-      `C0.16 0.9 -1.0 0.98 -1.9 0.8C-2.6 0.66 -3.1 0.5 -3.5 0.3L-3.16 0.14L${n(-WING)} -0.02Z`,
-    fill: 'body',
-    stroke: { color: 'line', width: LINE },
-  },
+  { d: WING_SHAPE, fill: 'body', stroke: { color: 'line', width: LINE } },
+  { d: band(WING_SHAPE, { towards: 90, width: 0.55, inset: LINE / 2, spread: 80 }), fill: 'bodyLo' },
+  { d: band(WING_SHAPE, { towards: -90, width: 0.2, inset: LINE / 2 + 0.12, spread: 40 }), fill: 'bodyHi' },
 ];
 
 /**
