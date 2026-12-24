@@ -39,7 +39,17 @@ const ENGINE_MATH = [
 ];
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'test-results', 'playwright-report', 'captures', 'node_modules'] },
+  {
+    ignores: [
+      'dist',
+      'dist-offline',
+      'coverage',
+      'test-results',
+      'playwright-report',
+      'captures',
+      'node_modules',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {
