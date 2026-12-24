@@ -211,6 +211,27 @@ describe('duck art', () => {
     ]);
   });
 
+  it('keeps every pose of a clip when it changes the belly, the one that ends a loop included', () => {
+    const clip: AnimClip = {
+      length: 30,
+      loop: true,
+      keys: [
+        { frame: 0, pose: { body: { rot: 0 } }, ease: 'linear' },
+        { frame: 20, pose: { body: { rot: -240 }, head: { x: 4 } }, ease: 'linear' },
+        { frame: 30, pose: { body: { rot: -360 } } },
+      ],
+    };
+    const poses = (c: AnimClip) =>
+      c.keys.filter((k) => k.pose).map(({ frame, pose, ease }) => ({ frame, pose, ease }));
+    expect(poses(neckShadow(clip))).toEqual(poses(clip));
+    // The tumble spins one way all the way round.
+    for (let f = 1; f < art.clips.tumble!.length; f++) {
+      const turn =
+        samplePose(art, 'tumble', f, 0).local.body!.rot - samplePose(art, 'tumble', f - 1, 0).local.body!.rot;
+      expect(turn, `tumble@${f}`).toBeLessThan(0);
+    }
+  });
+
   it('is lit from the upper left in every costume: the rim light is dimmer than the highlight', () => {
     const light = (c: string) =>
       [0.2126, 0.7152, 0.0722].reduce(

@@ -228,6 +228,41 @@ export function slotsCovering(art: FighterArt, pose: RigPose, x: number, y: numb
     .map((slot) => slot.name);
 }
 
+type P = readonly [number, number];
+
+const CORNERS = new WeakMap<PathShape[], P[]>();
+
+/**
+ * The convex hull of a drawing's points. However a drawing is turned or stretched, only these can be its outermost
+ * points, and the shading inside a form adds none, so a drawing's bounds cost the same with its shading as without.
+ */
+function corners(shapes: PathShape[]): P[] {
+  const known = CORNERS.get(shapes);
+  if (known) return known;
+  const points: P[] = [];
+  for (const shape of shapes)
+    for (const p of flattenPath(shape.d, 4))
+      for (let i = 0; i < p.length; i += 2) points.push([p[i]!, p[i + 1]!]);
+  points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  // Andrew's monotone chain: the lower side from left to right, then the upper side back.
+  const side = (from: P[]) => {
+    const out: P[] = [];
+    for (const [x, y] of from) {
+      for (;;) {
+        const a = out.at(-2);
+        const b = out.at(-1);
+        if (!a || !b || (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) > 0) break;
+        out.pop();
+      }
+      out.push([x, y]);
+    }
+    return out;
+  };
+  const hull = [...side(points), ...side([...points].reverse())];
+  CORNERS.set(shapes, hull);
+  return hull;
+}
+
 /**
  * Rig-space [minX, minY, maxX, maxY] of every slot drawn in `pose`, decorations included: the renderer draws
  * those too, so a glow or a hat below the floor shows on screen like any other part.
@@ -239,16 +274,14 @@ export function poseBounds(art: FighterArt, pose: RigPose): [number, number, num
     const sym = name ? art.rig.symbols[name] : undefined;
     if (!Array.isArray(sym)) continue;
     const m = pose.world[slot.bone]!;
-    for (const shape of sym)
-      for (const p of flattenPath(shape.d, 4))
-        for (let i = 0; i < p.length; i += 2) {
-          const x = m.a * p[i]! + m.c * p[i + 1]! + m.tx;
-          const y = m.b * p[i]! + m.d * p[i + 1]! + m.ty;
-          b[0] = Math.min(b[0], x);
-          b[1] = Math.min(b[1], y);
-          b[2] = Math.max(b[2], x);
-          b[3] = Math.max(b[3], y);
-        }
+    for (const [px, py] of corners(sym)) {
+      const x = m.a * px + m.c * py + m.tx;
+      const y = m.b * px + m.d * py + m.ty;
+      b[0] = Math.min(b[0], x);
+      b[1] = Math.min(b[1], y);
+      b[2] = Math.max(b[2], x);
+      b[3] = Math.max(b[3], y);
+    }
   }
   return b;
 }
