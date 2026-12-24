@@ -148,6 +148,66 @@ test('every fighter portrait fits clear of names, buttons and costumes in 2, 3 a
       });
       expect(issue, `${key} in ${count}P`).toBeNull();
     }
+    // Check a CPU panel with a picked fighter and its hovered Choose for CPU hint as well.
+    await page.locator('[data-key="panel:1:token"]').click();
+    await page.locator('[data-key="tile:snailbob"]').click();
+    const cpuPanel = page.locator('.css-panel').nth(1);
+    await cpuPanel.locator('[data-key="panel:1:token"]').hover();
+    const cpuIssue = await cpuPanel.evaluate((p) => {
+      const pr = p.getBoundingClientRect();
+      const svg = p.querySelector<SVGSVGElement>('.css-panel-portrait svg')!;
+      const bb = svg.getBBox();
+      const ctm = svg.getScreenCTM()!;
+      const toScreen = (x: number, y: number) => {
+        const pt = svg.createSVGPoint();
+        pt.x = x;
+        pt.y = y;
+        return pt.matrixTransform(ctm);
+      };
+      const tl = toScreen(bb.x, bb.y);
+      const br = toScreen(bb.x + bb.width, bb.y + bb.height);
+      const drawn = { left: tl.x, top: tl.y, right: br.x, bottom: br.y };
+      const tol = 0.5;
+      if (drawn.left < pr.left - tol || drawn.top < pr.top - tol) return 'clipped at top-left';
+      if (drawn.right > pr.right + tol || drawn.bottom > pr.bottom + tol) return 'clipped at bottom-right';
+      for (const sel of [
+        '.css-name',
+        '.css-plate',
+        '.css-type',
+        '.css-remove',
+        '.css-level',
+        '.css-costumes',
+        '.css-token-hint',
+      ]) {
+        const el = p.querySelector(sel);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (
+          drawn.left < r.right - tol &&
+          r.left < drawn.right - tol &&
+          drawn.top < r.bottom - tol &&
+          r.top < drawn.bottom - tol
+        )
+          return `overlaps ${sel}`;
+      }
+      const hint = p.querySelector('.css-token-hint');
+      if (!hint || getComputedStyle(hint).opacity !== '1') return 'hint not visible on hover';
+      const hr = hint.getBoundingClientRect();
+      for (const sel of ['.css-level', '.css-costumes', '.css-name', '.css-plate']) {
+        const el = p.querySelector(sel);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (
+          hr.left < r.right - tol &&
+          r.left < hr.right - tol &&
+          hr.top < r.bottom - tol &&
+          r.top < hr.bottom - tol
+        )
+          return `hint overlaps ${sel}`;
+      }
+      return null;
+    });
+    expect(cpuIssue, `CPU snailbob in ${count}P`).toBeNull();
   }
 });
 

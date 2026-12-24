@@ -232,18 +232,23 @@
 
 .css-token-hint {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  left: 14px;
+  top: 126px;
   white-space: nowrap;
   font-size: 14px;
   padding: 2px 8px;
   border-radius: 5px;
   background: rgb(0 0 0 / 0.5);
   opacity: 0;
+  pointer-events: none;
 }
 
-.css-panel-art.is-pointed .css-token-hint,
-.css-panel-art:hover .css-token-hint {
+.css-panels:has(.port-3) .css-token-hint {
+  left: 12px;
+  top: 124px;
+}
+
+.css-panel-art:is(:hover, .is-pointed) + .css-token-hint {
   opacity: 1;
 }
 

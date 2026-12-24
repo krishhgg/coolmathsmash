@@ -68,6 +68,7 @@ export function rulesSummary(setup: MatchSetup): string {
 }
 
 const SVG_ATTR = /([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+const SVG_CONTAINER = /<(svg|g)\b([^>]*)>/gi;
 const SVG_SHAPE = /<(path|circle|ellipse|rect|line|polygon|polyline)\b([^>]*?)\/?>/gi;
 const PORTRAIT_PAD = 0.03;
 const PORTRAIT_CACHE = new Map<string, string>();
@@ -83,11 +84,22 @@ function parseSvgAttrs(raw: string): Record<string, string> {
 
 /**
  * Drawn bounds `[minX, minY, maxX, maxY]` of an SVG portrait in user coordinates, including stroke half-widths.
- * Returns null if the markup has transforms, unsupported path commands, or no drawable shapes.
+ * Returns null if the markup has transforms, inherited container strokes/styles, unsupported path commands (A, S, T),
+ * non-shape elements, or no drawable shapes.
  */
 export function svgDrawnBounds(markup: string): [number, number, number, number] | null {
   const body = markup.replace(/<!--[\s\S]*?-->/g, '').replace(/<defs\b[\s\S]*?<\/defs>/gi, '');
-  if (/\btransform\s*=/.test(body)) return null;
+  if (/\b(?:transform|style)\s*=/i.test(body) || /<(?:use|text|image)\b/i.test(body)) return null;
+  for (const match of body.matchAll(SVG_CONTAINER)) {
+    const attrs = parseSvgAttrs(match[2]!);
+    const stroke = attrs.stroke;
+    if (
+      (stroke !== undefined && stroke !== '' && stroke !== 'none') ||
+      attrs['stroke-width'] !== undefined ||
+      attrs.fill === 'none'
+    )
+      return null;
+  }
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -110,6 +122,9 @@ export function svgDrawnBounds(markup: string): [number, number, number, number]
     switch (tag) {
       case 'path': {
         if (!attrs.d) continue;
+        // flattenPath only tokenizes M L H V Q C Z commands and plain decimals; fall back on A, S, T, + or exponents.
+        const commands = attrs.d.replace(/-?(?:\d+\.?\d*|\.\d+)/g, '').replace(/[\s,]+/g, '');
+        if (/[^MLHVQCZmlhvqcz]/.test(commands)) return null;
         let polys: number[][];
         try {
           polys = flattenPath(attrs.d, 12);
@@ -474,14 +489,20 @@ export function characterSelectScreen(flow: Flow): Screen {
       'div',
       { class: `css-panel is-${s.kind} port-${i + 1}`, style: `--port: var(--p${i + 1})` },
       h('div', { class: 'css-panel-bg' }),
-      s.kind === 'cpu'
-        ? btn(
-            'token',
-            'css-panel-art',
-            portrait(s.fighter, 'css-panel-portrait', s.costume),
-            h('span', { class: 'css-token-hint' }, 'Choose for CPU'),
-          )
-        : h('div', { class: 'css-panel-art' }, portrait(s.fighter, 'css-panel-portrait', s.costume)),
+      ...(s.kind === 'cpu'
+        ? [
+            h(
+              'button',
+              {
+                class: 'css-panel-art',
+                'aria-label': 'Choose for CPU',
+                data: { nav: '', key: `panel:${i}:token` },
+              },
+              portrait(s.fighter, 'css-panel-portrait', s.costume),
+            ),
+            h('span', { class: 'css-token-hint', 'aria-hidden': 'true' }, 'Choose for CPU'),
+          ]
+        : [h('div', { class: 'css-panel-art' }, portrait(s.fighter, 'css-panel-portrait', s.costume))]),
       h(
         'div',
         { class: 'css-panel-top' },

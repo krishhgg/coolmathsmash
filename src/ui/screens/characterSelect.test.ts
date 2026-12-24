@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import '../../fighters/registry';
 import { fighterCostumes, fighterIcon, selectableFighterIds } from '../../session/roster';
-import { SILHOUETTE_SVG } from '../art/icons';
+import { CPU_SVG, RESET_SVG, SILHOUETTE_SVG } from '../art/icons';
 import { framePortraitSvg, svgDrawnBounds } from './characterSelect';
 
 function parseViewBox(markup: string): [number, number, number, number] {
@@ -69,5 +69,34 @@ describe('portrait drawn-bounds framing', () => {
     const empty = `<svg viewBox="0 0 50 50"></svg>`;
     expect(svgDrawnBounds(empty)).toBeNull();
     expect(framePortraitSvg(empty)).toBe(empty);
+  });
+
+  it('falls back on unsupported path commands (A, S, T) and inherited container strokes or styles', () => {
+    // Arcs (RESET_SVG) and smooth Bezier shorthands (S, T) cannot be measured by flattenPath.
+    expect(svgDrawnBounds(RESET_SVG)).toBeNull();
+    expect(framePortraitSvg(RESET_SVG)).toBe(RESET_SVG);
+
+    const smoothCubic = `<svg viewBox="0 0 100 100"><path d="M10 50 C20 10 40 10 50 50 S80 90 90 50" fill="none" stroke="#000" stroke-width="2"/></svg>`;
+    expect(svgDrawnBounds(smoothCubic)).toBeNull();
+    expect(framePortraitSvg(smoothCubic)).toBe(smoothCubic);
+
+    const smoothQuad = `<svg viewBox="0 0 100 100"><path d="M10 50 Q30 10 50 50 T90 50" fill="none" stroke="#000" stroke-width="2"/></svg>`;
+    expect(svgDrawnBounds(smoothQuad)).toBeNull();
+
+    // Exponents in path data also fall back rather than mis-parsing under flattenPath.
+    const sci = `<svg viewBox="0 0 100 100"><path d="M10 2.5E+1 L50 60 Z" fill="#f00"/></svg>`;
+    expect(svgDrawnBounds(sci)).toBeNull();
+    expect(framePortraitSvg(sci)).toBe(sci);
+
+    // Inherited strokes/styles on <g> or <svg> fall back rather than clipping strokes.
+    expect(svgDrawnBounds(CPU_SVG)).toBeNull();
+    expect(framePortraitSvg(CPU_SVG)).toBe(CPU_SVG);
+
+    const groupStroke = `<svg viewBox="0 0 100 100"><g stroke="#000" stroke-width="10"><rect x="20" y="20" width="60" height="60" fill="red"/></g></svg>`;
+    expect(svgDrawnBounds(groupStroke)).toBeNull();
+    expect(framePortraitSvg(groupStroke)).toBe(groupStroke);
+
+    const inlineStyle = `<svg viewBox="0 0 100 100"><rect x="10" y="10" width="20" height="20" style="stroke:#000;stroke-width:8"/></svg>`;
+    expect(svgDrawnBounds(inlineStyle)).toBeNull();
   });
 });
