@@ -1,26 +1,43 @@
-import { shapesBounds } from '../../../render/rig/geometry';
+import { shapesBounds, transformPath } from '../../../render/rig/geometry';
 import { symbolsToSvg } from '../../../render/rig/svg';
-import type { ArtSymbol, FighterArt } from '../../../render/rig/types';
+import type { ArtSymbol, FighterArt, PathShape, Rig } from '../../../render/rig/types';
 import { art as fireboy } from '../../fireboy/art';
-import { sharedSymbols } from '../../fireboy/art/rig';
-import { clips } from './clips';
-import { pumps } from './pumps';
-import { palettes } from './palettes';
+import { limbSymbols, sharedSymbols } from '../../fireboy/art/rig';
 import { WAVE } from '../finalSmashData';
-import { faces, headFront, headSide, headUp, splashes, streams, swells, waves } from './parts';
+import { body } from './body';
+import { clips } from './clips';
+import { TIE, tails, withHair } from './hair';
+import { down, faces, front, side, up } from './head';
+import { palettes } from './palettes';
+import { splashes, streams, swells, waves } from './parts';
+import { pumps } from './pumps';
 
-const frames = (name: string, drawings: ArtSymbol[]) =>
+const frames = (name: string, drawings: readonly ArtSymbol[]) =>
   Object.fromEntries(drawings.map((d, i) => [`${name}${i}`, d]));
-const loop = (name: string, fps: number) => ({ loop: [0, 1, 2].map((i) => `${name}${i}`), fps });
+const loop = (name: string, fps: number, count = 3) => ({
+  loop: Array.from({ length: count }, (_, i) => `${name}${i}`),
+  fps,
+});
+
+/** Moves a drawing made round the head centre onto the ponytail's bone at the hair tie. */
+const onTie = (shapes: PathShape[]) =>
+  shapes.map((s) => ({ ...s, d: transformPath(s.d, { a: 1, b: 0, c: 0, d: 1, tx: -TIE.x, ty: -TIE.y }) }));
 
 /** The shared fxJet, fxBall and fxFlame loops pick up these water drawings. */
 const symbols: Record<string, ArtSymbol> = {
   ...sharedSymbols,
-  headFront,
-  headDown: headFront,
-  headSide,
-  headUp,
+  ...limbSymbols(body),
+  headFront: front,
+  headSide: side,
+  headUp: up,
+  headDown: down,
   ...faces,
+  ...Object.fromEntries(
+    Object.entries(tails).flatMap(([name, drawings]) => [
+      ...Object.entries(frames(name, drawings.map(onTie))),
+      [name, loop(name, 12, drawings.length)],
+    ]),
+  ),
   ...frames('fxJet', streams),
   ...frames('fxBall', splashes),
   ...frames('fxWave', waves),
@@ -31,24 +48,41 @@ const symbols: Record<string, ArtSymbol> = {
   fxSwell: loop('fxSwell', 10),
 };
 
-/** Square viewBox around the front head, for the HUD icon. */
+/** The twins' skeleton with her ponytail on it, in the backmost slot (Fireboy's `aura`, which no clip draws in). */
+const rig: Rig = {
+  bones: [...fireboy.rig.bones, { name: 'hair', parent: 'head', ...TIE }],
+  slots: fireboy.rig.slots.map((slot) =>
+    slot.name === 'aura' ? { name: 'hair', bone: 'hair', symbol: 'hairFront', decor: true } : slot,
+  ),
+  symbols,
+};
+
+/** Her head as it stands in the idle pose, back to front. */
+const PORTRAIT = { hair: tails.hairFront![0]!, headFront: front, faceFront: faces.faceFront! };
+
+/** Square viewBox round the portrait, for the HUD icon. */
 function iconBox(): [number, number, number, number] {
-  const [x0, y0, x1, y1] = shapesBounds(headFront);
+  const [x0, y0, x1, y1] = shapesBounds([...PORTRAIT.hair, ...PORTRAIT.headFront]);
   const size = Math.max(x1 - x0, y1 - y0) + 0.6;
   return [(x0 + x1 - size) / 2, (y0 + y1 - size) / 2, size, size];
 }
 
-/**
- * Watergirl's art until her own drawing lands: the shared rig and clips in cool ash wood,
- * with water in place of fire under the same symbol names, so every clip places it the same way. Plain data.
- */
-const mannequin: FighterArt = {
+const box = iconBox();
+const costumeIcons = Object.fromEntries(
+  Object.entries(palettes).map(([name, palette]) => [
+    name,
+    symbolsToSvg(PORTRAIT, Object.keys(PORTRAIT), palette, box),
+  ]),
+);
+
+export const art: FighterArt = {
   height: fireboy.height,
   ledgeGrip: fireboy.ledgeGrip,
-  rig: { ...fireboy.rig, symbols },
-  clips,
+  rig,
+  clips: withHair(clips),
   palettes,
-  icon: symbolsToSvg(symbols, ['headFront', 'faceFront'], palettes.default, iconBox()),
+  icon: costumeIcons.default!,
+  costumeIcons,
   projectiles: {
     /** Tidal Wave, the Final Smash's wave: drawn at world scale, as big as its radius-16 hitboxes. */
     wave: {
@@ -60,8 +94,6 @@ const mannequin: FighterArt = {
         finalSmashAir: { frame: WAVE.frame, x: WAVE.x, y: WAVE.y, vx: WAVE.speed },
       },
     },
+    ...pumps,
   },
 };
-
-/** Her art in matches: the mannequin, with Water Stream's pumps (pumps.ts) among her props. */
-export const art: FighterArt = { ...mannequin, projectiles: { ...mannequin.projectiles, ...pumps } };

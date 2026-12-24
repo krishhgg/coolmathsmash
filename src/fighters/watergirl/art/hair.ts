@@ -1,0 +1,214 @@
+import type { Pose } from '../../../render/rig/author';
+import type { AnimClip, PathShape } from '../../../render/rig/types';
+
+/**
+ * Watergirl's ponytail: a stream of water poured back from her hair tie, drawn as ribbons along a curved spine with
+ * a wave running down it. It hangs from its own bone behind the rest of her, so it can trail her moves (withHair).
+ */
+
+type Knot = readonly [x: number, y: number, width: number];
+type Sample = { x: number; y: number; nx: number; ny: number; w: number; u: number };
+
+/** Drawings in one wave down the ponytail. */
+export const WAVES = 8;
+const SAMPLES = 22;
+
+const r = (v: number) => String(Math.round(v * 100) / 100);
+const mixed = (a: number, b: number, c: number, d: number, t: number) =>
+  0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+
+/** Points along a smooth curve through `knots`, each pushed sideways by a wave that grows towards the tip. */
+function spine(knots: readonly Knot[], phase: number, sway: number): Sample[] {
+  const at = (i: number) => knots[Math.min(Math.max(i, 0), knots.length - 1)]!;
+  const curve = (u: number): Knot => {
+    const s = u * (knots.length - 1);
+    const i = Math.min(Math.floor(s), knots.length - 2);
+    const on = (k: 0 | 1 | 2) => mixed(at(i - 1)[k], at(i)[k], at(i + 1)[k], at(i + 2)[k], s - i);
+    return [on(0), on(1), Math.max(0, on(2))];
+  };
+  return Array.from({ length: SAMPLES + 1 }, (_, i) => {
+    const u = i / SAMPLES;
+    const [x, y, w] = curve(u);
+    const [x0, y0] = curve(Math.max(0, u - 0.02));
+    const [x1, y1] = curve(Math.min(1, u + 0.02));
+    const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+    const [nx, ny] = [(y1 - y0) / len, -(x1 - x0) / len];
+    const push = sway * u ** 1.4 * Math.sin(2 * Math.PI * (phase - 0.8 * u));
+    return { x: x + nx * push, y: y + ny * push, nx, ny, w, u };
+  });
+}
+
+/** A band of the ribbon between two sides (-1 to 1 across its width), from `from` to `to` along it, tapered at both ends. */
+function band(line: Sample[], lo: number, hi: number, from = 0, to = 1): string {
+  const part = line.filter((s) => s.u >= from && s.u <= to);
+  const edge = (s: Sample, side: number) => {
+    const ends = from > 0 || to < 1 ? Math.sin((Math.PI * (s.u - from)) / (to - from)) : 1;
+    const mid = (lo + hi) / 2;
+    const off = (mid + (side - mid) * ends) * s.w;
+    return `${r(s.x + s.nx * off)} ${r(s.y + s.ny * off)}`;
+  };
+  return `M${[...part.map((s) => edge(s, hi)), ...part.reverse().map((s) => edge(s, lo))].join('L')}Z`;
+}
+
+const drop = (x: number, y: number, size: number): PathShape => ({
+  d: `M${r(x)} ${r(y - 1.5 * size)}L${r(x + 0.62 * size)} ${r(y - 0.35 * size)}L${r(x + 0.8 * size)} ${r(y + 0.2 * size)}L${r(x + 0.55 * size)} ${r(y + 0.68 * size)}L${r(x)} ${r(y + 0.86 * size)}L${r(x - 0.55 * size)} ${r(y + 0.68 * size)}L${r(x - 0.8 * size)} ${r(y + 0.2 * size)}L${r(x - 0.62 * size)} ${r(y - 0.35 * size)}Z`,
+  fill: 'hairHi',
+  stroke: { color: 'line', width: 0.17 },
+});
+
+/** The long lock and the short one behind it, in head space. */
+interface Tail {
+  long: readonly Knot[];
+  short: readonly Knot[];
+  sway: number;
+}
+
+const TAILS: Record<string, Tail> = {
+  hairFront: {
+    long: [
+      [-0.6, -5.1, 0.5],
+      [-1.35, -6.25, 0.85],
+      [-2.7, -6.2, 1.15],
+      [-3.6, -4.9, 1.1],
+      [-3.8, -3.2, 0.9],
+      [-3.75, -1.6, 0.6],
+      [-4.35, -0.35, 0],
+    ],
+    short: [
+      [-0.8, -5.2, 0.5],
+      [-2, -5.75, 0.9],
+      [-2.9, -4.7, 0.95],
+      [-3.35, -3.2, 0.7],
+      [-4.5, -2.3, 0],
+    ],
+    sway: 0.3,
+  },
+  hairSide: {
+    long: [
+      [-1.3, -5, 0.5],
+      [-2.5, -6, 0.9],
+      [-4, -5.8, 1.2],
+      [-5.2, -4.7, 1.15],
+      [-6, -3.3, 0.9],
+      [-6.9, -2.2, 0.5],
+      [-8.1, -1.9, 0],
+    ],
+    short: [
+      [-1.5, -5, 0.5],
+      [-3, -5.2, 0.9],
+      [-4.2, -4.1, 0.95],
+      [-4.8, -2.8, 0.65],
+      [-5.9, -1.7, 0],
+    ],
+    sway: 0.45,
+  },
+  hairDown: {
+    long: [
+      [-0.5, -5.1, 0.5],
+      [-0.65, -6.4, 0.85],
+      [-0.1, -7.7, 1],
+      [0.3, -9, 0.85],
+      [0.2, -10.2, 0.5],
+      [0.8, -11.2, 0],
+    ],
+    short: [
+      [-0.4, -5.1, 0.5],
+      [0.6, -6.2, 0.8],
+      [1.4, -7.2, 0.8],
+      [1.7, -8.4, 0.5],
+      [2.5, -9.2, 0],
+    ],
+    sway: 0.16,
+  },
+};
+
+/** The ponytail's bone, in head space: the hair tie. */
+export const TIE = { x: -1.2, y: -5.2 };
+
+function tail({ long, short, sway }: Tail, phase: number): PathShape[] {
+  const front = spine(long, phase, sway);
+  const back = spine(short, phase + 0.35, sway * 0.8);
+  const end = front[front.length - 1]!;
+  const fall = phase * 0.9;
+  return [
+    { d: band(back, -1, 1), fill: 'hairLo', stroke: { color: 'line', width: 0.24 } },
+    drop(end.x + 0.25, end.y + 0.55 + fall, 0.34 * (1 - 0.35 * phase)),
+    { d: band(front, -1, 1), fill: 'hair', stroke: { color: 'line', width: 0.24 } },
+    { d: band(front, -0.92, -0.35, 0.12, 0.86), fill: 'hairLo' },
+    { d: band(front, 0.18, 0.66, 0.14, 0.9), fill: 'hairHi' },
+    { d: band(front, 0.42, 0.7, 0.24, 0.52), fill: 'foam' },
+  ];
+}
+
+/** Each view's drawings round the head centre, one per step of the wave. */
+export const tails: Record<string, PathShape[][]> = Object.fromEntries(
+  Object.entries(TAILS).map(([name, shape]) => [
+    name,
+    Array.from({ length: WAVES }, (_, i) => tail(shape, i / WAVES)),
+  ]),
+);
+
+/** The ponytail drawn with each view of the head. */
+const VIEWS: Record<string, string> = {
+  headFront: 'hairFront',
+  headSide: 'hairSide',
+  headUp: 'hairFront',
+  headDown: 'hairDown',
+};
+
+type Swaps = Record<string, string | null>;
+const dressed = (swaps: Swaps | undefined): Swaps | undefined =>
+  swaps?.head ? { ...swaps, hair: VIEWS[swaps.head]! } : swaps;
+
+/**
+ * How far the ponytail lifts (degrees, above 0 is up) at frames of the clips that throw it about; frames between
+ * are tweened. It lags what she does: it drops as she leaves the ground, floats up as she falls and whips forward
+ * when she is hit.
+ */
+const LIFT: Record<string, readonly (readonly [frame: number, lift: number])[]> = {
+  run: [[0, 16]],
+  dash: [
+    [0, -10],
+    [10, 16],
+  ],
+};
+
+function lift(clip: string, frame: number): number {
+  const keys = LIFT[clip];
+  if (!keys) return 0;
+  const next = keys.findIndex(([f]) => f >= frame);
+  if (next < 0) return keys[keys.length - 1]![1];
+  if (next === 0) return keys[0]![1];
+  const [f0, a] = keys[next - 1]!;
+  const [f1, b] = keys[next]!;
+  return a + ((b - a) * (frame - f0)) / (f1 - f0);
+}
+
+/** Gravity's share: the ponytail keeps most of its own angle as she leans, up to `MAX` degrees. */
+const HANG = 0.6;
+const MAX = 32;
+
+function hangs(pose: Pose): number {
+  const lean = (pose.body?.rot ?? 0) + (pose.neck?.rot ?? 0) + (pose.head?.rot ?? 0);
+  return Math.min(MAX, Math.max(-MAX, -HANG * lean));
+}
+
+/** `clips` with her ponytail drawn to match each view of her head and swinging against her moves. */
+export function withHair(clips: Record<string, AnimClip>): Record<string, AnimClip> {
+  return Object.fromEntries(
+    Object.entries(clips).map(([name, clip]) => [
+      name,
+      {
+        ...clip,
+        ...(clip.swaps ? { swaps: dressed(clip.swaps) } : {}),
+        keys: clip.keys.map((k) => ({
+          ...k,
+          ...(k.swaps ? { swaps: dressed(k.swaps) } : {}),
+          ...(k.pose
+            ? { pose: { ...k.pose, hair: { rot: Math.round(hangs(k.pose) + lift(name, k.frame)) } } }
+            : {}),
+        })),
+      },
+    ]),
+  );
+}
