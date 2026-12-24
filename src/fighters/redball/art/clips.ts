@@ -16,7 +16,6 @@ import {
   GRIN,
   GRIT,
   GRIT_UP,
-  HAPPY,
   HOLD_ON,
   HURT,
   LICK_AIM,

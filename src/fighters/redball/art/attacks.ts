@@ -17,6 +17,7 @@ import {
   ROAR,
   ROAR_UP,
   SPIT,
+  STRAIN,
   TONGUE_IN,
   WHEE,
   along,
@@ -191,7 +192,8 @@ const CHARGE = 60;
 
 /**
  * A smash held on its charge frame (the engine plays `<move>Charge` one frame per frame charged): he strains in `pose`,
- * trembling harder as it fills, while the heat comes up through the rubber and he glows at the end.
+ * trembling harder as it fills, while the heat comes up through the rubber; near the end he
+ * can hardly hold it and glows.
  */
 function charging(
   pose: (tremble: number, build: number) => Pose,
@@ -206,7 +208,7 @@ function charging(
       const hot = f >= 52 || (f >= 40 && f % 8 < 3) || (f >= 20 && f % 12 < 2);
       return key(f, pose((i % 2 ? 1 : -1) * build, build), {
         ease: 'linear',
-        swaps: { heat: hot ? 'heat' : null },
+        swaps: { ...(f >= 36 ? STRAIN : {}), heat: hot ? 'heat' : null },
       });
     }),
   };
@@ -293,7 +295,7 @@ export const attacks = {
         ease: 'out',
       }),
       key(3, undefined, { swaps: { ...GRIT_UP, fx1: 'crown' } }),
-      key(4, mix(ground(0.74, 1.36, 0, 1.5), roll(-4), drag(0.35, 0.3), fx('fx1', 0, 0, 1.0)), {
+      key(4, mix(ground(0.74, 1.36, 0, 1.5), roll(-4), drag(0.35, 0.3), fx('fx1', 0, 0, 1.05)), {
         z: { fx1: 0.5 },
       }),
       key(7, mix(ground(0.8, 1.25, 0, 2.6), roll(-4), drag(0.1), fx('fx1', 0, 0, 1.45)), {

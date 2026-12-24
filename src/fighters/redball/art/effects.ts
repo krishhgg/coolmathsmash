@@ -1,5 +1,5 @@
 import type { ArtSymbol, Paint, PathShape } from '../../../render/rig/types';
-import { IN, R, fade, fill, line, tint } from './body';
+import { R, fade, fill, line, tint } from './body';
 import { arcPoints, blob, brush, crescent, ellipse, grown, shard, shifted, star, type Pt } from './draw';
 
 /**

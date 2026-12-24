@@ -137,7 +137,6 @@ export const FURY = face('eyesFurious', 'browFurious', 'mouthGrit');
 export const ROAR = face('eyesFurious', 'browFurious', 'mouthRoar');
 export const ROAR_UP = face('eyesDeterminedUp', 'browFurious', 'mouthRoar');
 export const SMILE = face('eyesOpen', 'browHappy', 'mouthSmile');
-export const HAPPY = face('eyesOpen', 'browHappy', 'mouthHappy');
 export const GRIN = face('eyesShut', 'browHappy', 'mouthHappy');
 export const WHEE = face('eyesUp', 'browHappy', 'mouthWhee');
 /** He won, and he knew he would. */

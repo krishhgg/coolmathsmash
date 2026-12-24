@@ -273,7 +273,6 @@ export const eyes: Record<string, ArtSymbol> = {
   ],
   eyesOpen: pairOf({ gaze: [0.45, 0.05], lash: 0.42 }),
   eyesUp: pairOf({ gaze: [0.4, -0.75], lash: 0.42, lower: (x) => CHEEK(x) + 0.1 }),
-  eyesDown: pairOf({ gaze: [0.4, 0.75], lash: 0.42 }),
   /** Shocked: the whites swell and the irises shrink to dots. */
   eyesWide: pairOf({
     gaze: [0.2, -0.05],
