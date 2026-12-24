@@ -1,7 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
-import { inked } from '../../../render/rig/shade';
 import { FORE_ARM } from './body';
-import { fill, glow, linear, modelled, placed, radial, ring, strips, taper, type Tone } from './light';
+import { fill, glow, linear, modelled, placed, radial, ring, strips, taper, type Tone, inked } from './light';
 import { ellipse, poly, smooth, type P } from './shapes';
 
 /**

@@ -154,10 +154,13 @@ function finishClip(name: string, clip: AnimClip): AnimClip {
   const turns: Record<string, Turn> = {};
   const keys: Key[] = [];
   let shown = '';
+  let held: NonNullable<Key['swaps']> = {};
+  let next = 0;
   for (let f = 0; f <= last; f++) {
     const world = worlds[f]!;
-    const authored = clip.keys.filter((k) => k.frame === f);
-    const held = clip.keys.filter((k) => k.frame <= f && k.swaps).at(-1)?.swaps ?? {};
+    const authored: Key[] = [];
+    for (; next < clip.keys.length && clip.keys[next]!.frame <= f; next++) authored.push(clip.keys[next]!);
+    held = authored.filter((k) => k.swaps).at(-1)?.swaps ?? held;
     // The limbs' light and the brows.
     const lit: Record<string, string | null> = {};
     for (const slot of LIMBS) {

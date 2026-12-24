@@ -156,8 +156,9 @@ function hullOf(name: string): Float64Array {
   if (known) return known;
   const symbol = rig.symbols[name];
   const pts: [number, number][] = [];
-  for (const { d } of Array.isArray(symbol) ? symbol : [])
-    for (const path of flattenPath(d))
+  // His outer edges are all ink, so the outlines alone hold every corner.
+  for (const { d, fill } of Array.isArray(symbol) ? symbol : [])
+    for (const path of typeof fill === 'string' && fill.endsWith('Line') ? flattenPath(d) : [])
       for (let i = 0; i < path.length; i += 2) pts.push([path[i]!, path[i + 1]!]);
   pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   const half = (points: [number, number][]) => {
