@@ -112,7 +112,17 @@ const sawLead = sing(
   [
     ...shift(openNotes, 0, -12).map((n) => ({ ...n, v: 0.86 })),
     ...shift(themeA1, 0, -12).map((n) => ({ ...n, v: 0.9 })),
-    ...harmony(themeA2, 'A', -2, 'minor').map((n) => ({ ...n, v: 0.86 })),
+    ...harmony(
+      themeA2.filter((n) => n.t < at(19)),
+      'A',
+      -2,
+      'minor',
+    ).map((n) => ({ ...n, v: 0.86 })),
+    ...shift(
+      themeA2.filter((n) => n.t >= at(19)),
+      0,
+      -12,
+    ).map((n) => ({ ...n, v: 0.86 })),
     ...themeB,
     ...shift(climaxMain, 0, -12).map((n) => ({ ...n, v: 0.94 })),
     ...harmony(climaxMain, 'B', -2, 'minor').map((n) => ({ ...n, v: 0.82 })),
