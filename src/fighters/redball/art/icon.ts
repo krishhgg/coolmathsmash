@@ -6,7 +6,8 @@ import { palettes } from './palettes';
 /**
  * Red Ball's portraits, one per costume, for the HUD, the stock icons and the select and results screens. The HUD draws
  * them with Pixi's SVG reader, which ignores `stop-opacity` and paints a see-through layer solid, so each such layer is
- * mixed here with the color it lies on.
+ * mixed here with the color it lies on. The reader also takes a path's second part for a hole in the first, so shapes
+ * drawn once for both eyes are split into one path an eye.
  */
 
 const LAYERS = [
@@ -79,9 +80,10 @@ function lidUnderIris(shapes: readonly PathShape[]): PathShape[] {
 
 function icon(palette: Palette, layers: readonly string[]): string {
   const drawn = layers.flatMap((name) => parts[name] as PathShape[]).filter((shape) => !isGlow(shape));
-  const shapes = lidUnderIris(drawn).map((shape) =>
-    shape.fill === undefined ? shape : { ...shape, fill: opaque(shape.fill, palette) },
-  );
+  const shapes = lidUnderIris(drawn).flatMap((shape) => {
+    const fill = shape.fill && opaque(shape.fill, palette);
+    return shape.d.split(/(?=M)/).map((d): PathShape => ({ ...shape, d, ...(fill ? { fill } : {}) }));
+  });
   return symbolsToSvg({ icon: shapes }, ['icon'], palette, BOX);
 }
 

@@ -132,7 +132,7 @@ function fang(x0: number, x1: number, long: number, up = false): string {
   );
 }
 export const evilGrin: PathShape[] = [
-  fill(blob(grown(spanPoints(SLOT, 13), 0.58)), tint('smearHi', 0.28)),
+  fill(blob(grown(spanPoints(SLOT, 13), 0.47)), tint('smearHi', 0.28)),
   fill(blob(grown(spanPoints(SLOT, 13), 0.34)), 'line'),
   fill(spanPath(SLOT, 13), {
     type: 'linear',
