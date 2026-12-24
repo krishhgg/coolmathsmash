@@ -78,12 +78,12 @@ export const BRO_DUCK = bro(8, 8, 30, 6, 10, -0.25);
 /** Thrown about: leaning back, far arm flung up, leg kicking out. */
 export const BRO_FLUNG = bro(-26, -18, -165, -40, -50, 0.2);
 /** Pointing the way with his near arm, `deg` of the world's degrees from straight down (90 is forwards). */
-export const broPoints = (deg = -98, lean = 4, head = 0): Pose => ({
+const broPoints = (deg = -98, lean = 4, head = 0): Pose => ({
   ...bro(lean, head, -20, 0, -4),
   broArmF: { rot: deg + 68, x: 0.1, y: -0.2, sy: 1.12 },
 });
 /** Hiding: both hands clapped over his eyes (with the `HIDING` draw order). */
-export const BRO_HIDE: Pose = {
+const BRO_HIDE: Pose = {
   ...bro(12, 10, 0, 0, 14),
   broArmF: { rot: 226, x: 0.1, y: -0.35, sy: 1.12 },
   broArmB: { rot: 216, x: 0.3, y: -0.35, sy: 1.12 },
@@ -114,6 +114,9 @@ const BREATHE = stand(
 /** The brother spots something up ahead and points; the big kid follows his finger. */
 const SPOTS = stand({ body: { y: -0.08 }, neck: { rot: -5 }, ...broPoints(-112, 2, -12) }, -9);
 const SPOTS_2 = stand({ body: { y: 0.02 }, neck: { rot: -8 }, ...broPoints(-120, 5, -9) }, -11);
+
+/** How wide the pair still is on the frame a turn flips them: never a sliver, so they keep their bulk. */
+export const TURNING = 0.56;
 
 /** Knees bent, head pulled down, the launcher held low and the brother ducking. */
 export const CROUCH = stand(
@@ -647,8 +650,8 @@ export const clips: Record<string, AnimClip> = {
     length: 8,
     keys: [
       key(0, mix(STAND, { body: { sx: -1 } }), { ease: 'in' }),
-      key(3, mix(STAND, { body: { sx: -0.2, sy: 1.03 } }), { ease: 'step', swaps: BLINK }),
-      key(4, mix(STAND, { body: { sx: 0.2, sy: 1.03 } }), { ease: 'out' }),
+      key(3, mix(STAND, { body: { sx: -TURNING, sy: 0.97 } }), { ease: 'step', swaps: BLINK }),
+      key(4, mix(STAND, { body: { sx: TURNING, sy: 0.97 } }), { ease: 'out' }),
       key(6, undefined, { swaps: {} }),
       key(8, STAND),
     ],
@@ -870,6 +873,7 @@ export const clips: Record<string, AnimClip> = {
         key(0, HANG, { ease: 'linear' }),
         key(6, pull(corner(6, LEDGE_ROLL.moveEnd, LEDGE_ROLL.distance), 1, 0, 0.5), { ease: 'linear' }),
         // The ball turns on to 630 by frame 34, so the last quarter turn as he uncurls is as quick as the roll.
+        // It rolls a third of a unit up, so the brim clears the floor between keys.
         ...spin(
           11.5,
           34,
@@ -877,7 +881,7 @@ export const clips: Record<string, AnimClip> = {
           630,
           (deg) =>
             mix(ball(deg), {
-              root: { y: corner(11.5 + ((deg - 120) * 22.5) / 510, LEDGE_ROLL.moveEnd, 0)[1] },
+              root: { y: round(corner(11.5 + ((deg - 120) * 22.5) / 510, LEDGE_ROLL.moveEnd, 0)[1] - 0.35) },
             }),
           30,
           {

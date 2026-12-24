@@ -17,7 +17,7 @@ export interface Eye {
 }
 
 /** A lid's edge: its height at the nose end and at the outer end (-1 the top of the eye, 1 the bottom), and its bow. */
-export type Lid = readonly [nose: number, outer: number, bow?: number];
+type Lid = readonly [nose: number, outer: number, bow?: number];
 
 export interface Look {
   /** Where he looks, in parts of the eye's radius. */

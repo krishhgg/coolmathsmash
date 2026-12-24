@@ -58,7 +58,7 @@ const shotBall = (deg: number): PathShape[] => [
 ];
 
 /** The rocket standing on its tail at the origin, nose up. */
-export const ROCKET_LEN = 7.3;
+const ROCKET_LEN = 7.3;
 const HULL = blob([
   [-0.5, -0.4],
   [-0.86, -1.3],

@@ -12,6 +12,7 @@ import {
   FALL,
   HOLD,
   SQUAT,
+  TURNING,
   STAND,
   air,
   bro,
@@ -477,7 +478,7 @@ const FAIR_KICK = aloft(
 );
 
 /**
- * Recoil Blast: they spin round to face backwards (the body flips through a thin frame, as in `turn`), fire behind
+ * Recoil Blast: they spin round to face backwards (the body flips at its narrowest, as in `turn`), fire behind
  * them, and turn back as the kick carries them forwards. `mirror` draws a pose authored facing right facing left.
  */
 function mirror(pose: Pose): Pose {
@@ -718,10 +719,10 @@ const TOSS_SPIN = brotherRocket(
   ),
   80,
 );
-/** Side on halfway through the turn, everything squeezed to a sliver of its width. */
+/** Halfway through the turn, everything squeezed to its narrowest. */
 const TOSS_TURN = mix(TOSS_SPIN, {
-  body: { sx: 0.3 },
-  rocket: { x: round(TOSS_SPIN.rocket!.x! * 0.3), sx: 0.7, sy: 0.24 },
+  body: { sx: TURNING },
+  rocket: { x: round(TOSS_SPIN.rocket!.x! * TURNING), sx: 0.7, sy: round(0.8 * TURNING) },
 });
 const TOSS_FLING_RIGHT = brotherRocket(
   grab(
@@ -1228,12 +1229,12 @@ export const attacks: Record<string, AnimClip> = {
     [[BAIR.frame, BAIR.frame]],
     [
       key(0, aloft(APEX), { ease: 'in' }),
-      key(3, aloft(mix(APEX, { body: { sx: 0.25 } })), {
+      key(3, aloft(mix(APEX, { body: { sx: TURNING } })), {
         ease: 'step',
         swaps: { face: 'faceBlink', broFace: 'broScared' },
       }),
-      // Squashed edge-on, the drawing flips with its limbs where they were, then turns into the aim.
-      key(4, mix(between(aloft(APEX), BAIR_AIM, 0.4), { body: { sx: -0.25 } }), {
+      // At its narrowest, the drawing flips with its limbs where they were, then turns into the aim.
+      key(4, mix(between(aloft(APEX), BAIR_AIM, 0.4), { body: { sx: -TURNING } }), {
         ease: 'out',
         swaps: { ...GRIT },
       }),
@@ -1241,11 +1242,11 @@ export const attacks: Record<string, AnimClip> = {
       key(BAIR.frame, BAIR_FIRE, { ease: 'out', swaps: { ...SHOUT, broFace: 'broCheer', ...POP } }),
       key(BAIR.frame + 3, BAIR_KICK, { ease: 'inOut', swaps: { ...SHOUT, broFace: 'broCheer' } }),
       key(20, BAIR_AIM, { ease: 'in', swaps: GRIT }),
-      key(24, mix(between(BAIR_AIM, aloft(APEX), 0.5), { body: { sx: -0.25 } }), {
+      key(24, mix(between(BAIR_AIM, aloft(APEX), 0.5), { body: { sx: -TURNING } }), {
         ease: 'step',
         swaps: { face: 'faceBlink', broFace: 'broBlink' },
       }),
-      key(25, aloft(mix(APEX, { body: { sx: 0.25 } })), { ease: 'out', swaps: {} }),
+      key(25, aloft(mix(APEX, { body: { sx: TURNING } })), { ease: 'out', swaps: {} }),
       key(29, aloft(APEX), { ease: 'inOut' }),
       key(37, aloft(FALL)),
     ],
@@ -1315,12 +1316,12 @@ export const attacks: Record<string, AnimClip> = {
     [[11, 12]],
     [
       key(0, mix(STAND, { body: { sx: -1 } }), { ease: 'in', swaps: { ...GRIT } }),
-      key(4, mix(STAND, { body: { sx: -0.25 } }), {
+      key(4, mix(STAND, { body: { sx: -TURNING } }), {
         ease: 'step',
         swaps: { face: 'faceBlink', broFace: 'broBlink' },
       }),
-      // Squashed edge-on, the drawing flips with its limbs where they were, then turns into the grab.
-      key(5, mix(between(STAND, GRAB_MISS, 0.4), { body: { sx: 0.25 } }), {
+      // At its narrowest, the drawing flips with its limbs where they were, then turns into the grab.
+      key(5, mix(between(STAND, GRAB_MISS, 0.4), { body: { sx: TURNING } }), {
         ease: 'out',
         swaps: { ...GRIT, ...OPEN },
       }),
@@ -1404,11 +1405,11 @@ export const attacks: Record<string, AnimClip> = {
         ease: 'linear',
         z: {},
       }),
-      key(31, mix(STAND, { body: { sx: -0.25 } }, place('fx2', -3.8, -12.0, 0.4)), {
+      key(31, mix(STAND, { body: { sx: -TURNING } }, place('fx2', -3.8, -12.0, 0.4)), {
         ease: 'step',
         swaps: { face: 'faceBlink', broFace: 'broBlink' },
       }),
-      key(32, mix(STAND, { body: { sx: 0.25 } }), { ease: 'out', swaps: { ...HAPPY } }),
+      key(32, mix(STAND, { body: { sx: TURNING } }), { ease: 'out', swaps: { ...HAPPY } }),
       key(36, undefined, { swaps: {} }),
       key(44, STAND),
     ],

@@ -333,7 +333,6 @@ export const broFaces: Record<string, () => PathShape[]> = {
   broUp: () => face(eyes({ look: [0.14, -0.34] }), brows(-2.12, -0.02, 0.04, 0.16), GAP()),
   /** Behind his goggles only the mouth shows. */
   broGoggled: () => face(WIDE()),
-  broGoggledOh: () => face(SCREAM()),
 };
 
 // ---------------------------------------------------------------------------------------------------------

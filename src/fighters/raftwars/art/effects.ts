@@ -374,7 +374,6 @@ const star = (): PathShape[] => [
   shadow(STAR, 'starLo', 0.24),
   fill(oval(-0.24, -0.26, 0.2, 0.13, -40), 'starHi'),
 ];
-const sweat = (): PathShape[] => drop(0, 0, 0.42, 90);
 
 /** The charge at the muzzle twinkling: a small glint, a wide burst, then rays round a dot. */
 const glint = (r: number, count: number, deg: number): PathShape[] => [
@@ -441,7 +440,6 @@ export const effects: Record<string, () => PathShape[]> = {
   fxPop: pop,
   fxSpark: spark,
   fxStar: star,
-  fxSweat: sweat,
   fxPowerA: () => glint(1.0, 4, -90),
   fxPowerB: () => glint(1.4, 8, -67.5),
   fxPowerC: rays,
