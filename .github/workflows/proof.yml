@@ -1,0 +1,69 @@
+name: Proof
+on:
+  push:
+    branches: ['capture/**']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  proof:
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: stills, base: c85548f68d7c1017b8f50696c5eabf9135e1bab7 }
+          - { job: gif, base: c85548f68d7c1017b8f50696c5eabf9135e1bab7 }
+          - { job: hash, base: affc0c162738bf8930df49dda7bd302fc6b57e52 }
+          - { job: load, base: c85548f68d7c1017b8f50696c5eabf9135e1bab7 }
+          - { job: perf, base: c85548f68d7c1017b8f50696c5eabf9135e1bab7 }
+          - { job: verify, base: c85548f68d7c1017b8f50696c5eabf9135e1bab7 }
+          - { job: check, base: c85548f68d7c1017b8f50696c5eabf9135e1bab7 }
+          - { job: profile, base: c85548f68d7c1017b8f50696c5eabf9135e1bab7 }
+          - { job: model, base: c85548f68d7c1017b8f50696c5eabf9135e1bab7 }
+          - { job: look, base: c85548f68d7c1017b8f50696c5eabf9135e1bab7 }
+
+    env:
+      FIGHTER: bloxorz
+      REPO: ${{ github.workspace }}/repo
+      BASE: ${{ github.workspace }}/base
+      WORK: ${{ github.workspace }}
+      OUT: ${{ github.workspace }}/out
+      STATES: "idle@0,run@4,jump@2,fsmash@19,usmash@14,dsmash@13,fair@12,hitstun@2,taunt@28,shield@10"
+      FOE: "papa-louie"
+      SEEDS: "23,11,5"
+      START: ""
+      CLIPS: ""
+      PALETTE: ""
+      STEP: ""
+      TESTS: "src/fighters/swingChecks.test.ts src/fighters/dodgeClips.test.ts src/fighters/bloxorz-lying"
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: kit }
+      - uses: actions/checkout@v4
+        with: { path: repo, ref: 128adcba5e61cec810a4f7f8488041dd09bc49a0 }
+      - uses: actions/checkout@v4
+        with: { path: base, ref: '${{ matrix.base }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: repo/.nvmrc, cache: npm, cache-dependency-path: repo/package-lock.json }
+      - run: |
+          (cd repo && npm ci) & (cd kit && npm init -y >/dev/null && npm i --no-audit --no-fund gifenc@1.0.3) & wait %1 && wait %2
+          if cmp -s repo/package-lock.json base/package-lock.json; then ln -s ../repo/node_modules base/node_modules; else (cd base && npm ci); fi
+      - run: cd repo && npx playwright install --with-deps chromium
+        if: matrix.job != 'check' && matrix.job != 'load'
+      - if: matrix.job != 'check' && matrix.job != 'load' && matrix.job != 'profile'
+        run: |
+          (cd repo && npx vite build --logLevel error --outDir ../dist-new) & a=$!; (cd base && npx vite build --logLevel error --outDir ../dist-base) & b=$!
+          wait $a && wait $b
+      - name: Run
+        shell: bash
+        run: |
+          mkdir -p out; f=kit/jobs/${{ matrix.job }}
+          if [ -f $f.sh ]; then bash $f.sh; else node $f.mjs; fi 2>&1 | tee out/${{ matrix.job }}.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'proof-${{ matrix.job }}', path: out, retention-days: 5 }
