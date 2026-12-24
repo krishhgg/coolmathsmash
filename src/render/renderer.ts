@@ -140,10 +140,6 @@ export class Renderer {
     app.stage.addChild(this.turned, this.hud, this.debug);
     this.debug.addChild(this.inputDisplay.container, this.eventLog.container);
     this.hud.addChild(this.tags.container, this.matchHud.hud.container);
-    // A browser that loses the WebGL context loses the textures stages cache their still art in.
-    app.renderer.runners.contextChange.add({
-      contextChange: () => [this.background, this.world].forEach(redrawCached),
-    });
   }
 
   static async create(parent: HTMLElement, quality: RenderQuality = 'full'): Promise<Renderer> {
@@ -159,7 +155,12 @@ export class Renderer {
     });
     parent.appendChild(app.canvas);
     drawIconsWith(app.renderer);
-    return new Renderer(app, quality);
+    const renderer = new Renderer(app, quality);
+    // A browser that loses the WebGL context loses the textures stages cache their still art in.
+    app.renderer.runners.contextChange.add({
+      contextChange: () => [renderer.background, renderer.world].forEach(redrawCached),
+    });
+    return renderer;
   }
 
   /** Starts or keeps a warmup queue for `ports`; replaces it when fighters or costumes change. */
