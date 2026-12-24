@@ -14,7 +14,7 @@ export const n = (v: number) => String(Math.round(v * 1000) / 1000);
 /** Ink width: the outline shows this far outside every part. */
 export const LINE = 0.32;
 /**
- * How much of a limb's outline is a filled shape, with the rest a stroke round it. His clips set him on the floor by
+ * How much of a limb's outline is a filled shape. The rest is a stroke (`limbLine`). His clips set him on the floor by
  * the shapes and leave strokes out (`poseBounds`), so a wider line has to be a stroke or it moves his feet.
  */
 const SOLID = 0.2;
@@ -167,16 +167,20 @@ const soft = (
 });
 
 /**
- * The outline of a limb segment, behind its fill. The stroke runs down both sides and round the near end only: the
- * next part covers the far end, and an open path has fewer corners, so Pixi still draws the limb in one call with
- * the parts next to it.
+ * The outline of a limb segment, behind its fill. The stroke runs down both sides and round the near end. The next part
+ * covers the far end at the elbow, knee and ankle, so it stops there. A `wrist` shows whenever the hand bends, so there
+ * the stroke goes all the way round. Its far end is one curve and not two, because with fewer corners Pixi still draws
+ * the limb in one call with the parts next to it.
  */
-const limbLine = (len: number, r0: number, r1: number, end = 1): PathShape[] => {
+const limbLine = (len: number, r0: number, r1: number, end = 1, wrist = false): PathShape[] => {
   const [a, b, k] = [n(r0 + SOLID), n(r1 + SOLID), n(K * (r0 + SOLID))];
+  const far = n(len + (4 / 3) * (r1 + SOLID));
   return [
     { d: tube(0, 0, len, r0 + SOLID, r1 + SOLID, end), fill: 'line' },
     {
-      d: `M${b} ${n(len)}L${a} 0C${a} -${k} ${k} -${a} 0 -${a}C-${k} -${a} -${a} -${k} -${a} 0L-${b} ${n(len)}`,
+      d:
+        `M${b} ${n(len)}L${a} 0C${a} -${k} ${k} -${a} 0 -${a}C-${k} -${a} -${a} -${k} -${a} 0L-${b} ${n(len)}` +
+        (wrist ? `C-${b} ${far} ${b} ${far} ${b} ${n(len)}Z` : ''),
       stroke: { color: 'line', width: (LINE - SOLID) * 2 },
     },
   ];
@@ -494,7 +498,7 @@ const ARM_R = 0.55;
 function sleevePart(len: number, r0: number, r1: number, cuff: boolean, shaded = SHAFT, end = 1) {
   const d = tube(0, 0, len, r0, r1, end);
   return {
-    line: limbLine(len, r0, r1, end),
+    line: limbLine(len, r0, r1, end, cuff),
     fill: [
       { d, fill: 'coat' },
       ...lit(d, 'coat', [r1 * 0.75, shaded, 62]),

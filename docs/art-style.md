@@ -91,7 +91,9 @@ If a large part still looks flat between its strips, fill it with a radial gradi
 towards the light and go from the base to `Lo`, as `soft` does in Papa Louie's `parts.ts`. To start from `Hi`, put the
 center outside the form, or the highlight drawn over it disappears. Put the last stop at offset 1 and make the radius
 large instead. In a match, a gradient that ends part way out comes out too solid. A helper that moves or scales shapes has
-to do the same to their gradients. `gradientFaults` in `src/render/rig/shadeChecks.ts` finds all of these in a test.
+to do the same to their gradients. In a test, `gradientFaults` in `src/render/rig/shadeChecks.ts` finds light from the
+wrong side, a hidden highlight, a last stop short of the end, and a gradient that leaves the form one color. It can't
+tell that a gradient is a little off its place, so look at the picture too.
 
 White cloth gets no highlight, because nothing is lighter than it. Give the rim only to the two or three largest forms.
 On every part it turns into noise at match size.
@@ -151,10 +153,12 @@ Every strip is another shape to fill on every frame, so spend them on large form
 may add at most 100,000 corners and 60 draw calls to a frame. Count them. Frame times vary more from run to run than the
 art changes them.
 
-A symbol with 200 corners or more gets a draw call of its own, and a smaller one is drawn together with its neighbors.
-So a small part that a fighter has many of, such as the outline of an arm or a leg, has to stay under 200. A stroke takes
-many more corners than a fill. On a limb, run it down both sides and round the near end only, where no other part covers
-it. Papa Louie's limb outlines went from 203 corners to 143 that way.
+Pixi cuts every curve into short straight lines, and each point where two of them meet is a corner. A symbol with 200
+corners or more gets a draw call of its own, and a smaller one is drawn together with its neighbors. So a small part
+that a fighter has many of, such as the outline of an arm or a leg, has to stay under 200. A stroke takes many more
+corners than a fill. A stroke all the way round one of Papa Louie's limbs took 203. Leave it out where the next part
+always covers the end, such as the elbow, the knee and the ankle, and he is at 143. A wrist shows when the hand bends,
+so there the stroke goes all the way round, with one curve for the end and not two. That takes 195.
 
 If you time it as well, compare two builds, not two moments: build both versions, serve each on its own port, and step
 the same seeded match in one browser, the builds taking turns every few frames, for at least 300 frames each. Elapsed

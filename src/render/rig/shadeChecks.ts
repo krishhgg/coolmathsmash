@@ -1,7 +1,12 @@
 import { flattenPath, shapesBounds, shapesContain } from './geometry';
-import type { Paint, Palette, PathShape } from './types';
+import type { LinearGradient, Palette, PathShape, RadialGradient } from './types';
 
 /** Checks on finished shading (shade.ts), shared by the tests of the helpers and of the fighters. */
+
+type Gradient = LinearGradient | RadialGradient;
+
+/** How much darker the far side of a form has to be than its lit side, as a share, before you can see a gradient. */
+const VISIBLE = 0.1;
 
 /**
  * The largest loop the path `strip` makes by crossing itself, in square units. Where a strip tapers to nothing its two
@@ -67,15 +72,25 @@ export function luminance(color: string): number {
 }
 
 /** How far along a gradient the point (x, y) is, from 0 where it starts to 1 where it ends. */
-function along(paint: Exclude<Paint, string>, x: number, y: number): number {
-  if (paint.type === 'radial') return Math.hypot(x - paint.cx, y - paint.cy) / paint.r;
+function along(paint: Gradient, x: number, y: number): number {
+  if (paint.type === 'radial') return Math.hypot(x - paint.cx, y - paint.cy) / Math.max(paint.r, 1e-6);
   const [dx, dy] = [paint.x1 - paint.x0, paint.y1 - paint.y0];
-  return ((x - paint.x0) * dx + (y - paint.y0) * dy) / (dx * dx + dy * dy);
+  return ((x - paint.x0) * dx + (y - paint.y0) * dy) / Math.max(dx * dx + dy * dy, 1e-6);
+}
+
+/** How bright a gradient is `t` of the way along, from its stops' own brightness. */
+function toneAt(stops: Gradient['stops'], tones: readonly number[], t: number): number {
+  const next = stops.findIndex(({ offset }) => offset > t);
+  if (next === 0) return tones[0]!;
+  if (next < 0) return tones.at(-1)!;
+  const [from, to] = [stops[next - 1]!.offset, stops[next]!.offset];
+  return tones[next - 1]! + ((t - from) / (to - from)) * (tones[next]! - tones[next - 1]!);
 }
 
 /**
  * What is wrong with the gradients that shade the forms in `shapes`, a line for each fault. The light has to come from
- * the upper left of the form, or from the lower right for a part that is held `upsideDown`.
+ * the upper left of the form, or from the lower right for a part that is held `upsideDown`. It can't tell that a
+ * gradient is a little off its place, so look at the picture too.
  */
 export function gradientFaults(
   shapes: readonly PathShape[],
@@ -88,27 +103,44 @@ export function gradientFaults(
     return [(x0 + x1) / 2, (y0 + y1) / 2] as const;
   };
   const toLight = upsideDown ? 1 : -1;
-  for (const shape of shapes) {
+  shapes.forEach((shape, index) => {
     const paint = shape.fill;
-    if (!paint || typeof paint === 'string') continue;
-    const [x, y] = middle(shape);
-    const [sx, sy] = paint.type === 'radial' ? [paint.cx, paint.cy] : [paint.x0, paint.y0];
-    if (toLight * (sx - x) <= 0 || toLight * (sy - y) <= 0) faults.push('its light is on the wrong side');
-    if (paint.type === 'linear' && (toLight * (paint.x1 - sx) >= 0 || toLight * (paint.y1 - sy) >= 0))
+    if (!paint || typeof paint === 'string') return;
+    const { stops } = paint;
+    if (paint.type === 'radial') {
+      const [x, y] = middle(shape);
+      if (toLight * (paint.cx - x) <= 0 || toLight * (paint.cy - y) <= 0)
+        faults.push('its light is on the wrong side');
+    } else if (toLight * (paint.x1 - paint.x0) >= 0 || toLight * (paint.y1 - paint.y0) >= 0)
       faults.push('it runs towards the light');
+    if (stops.some(({ offset }, i) => i > 0 && offset < stops[i - 1]!.offset))
+      faults.push('its stops are out of order');
     // In a match, a gradient whose last stop is short of the end comes out too solid.
-    if (paint.stops.at(-1)!.offset !== 1) faults.push('its last stop is short of the end');
+    if (stops.at(-1)!.offset !== 1) faults.push('its last stop is short of the end');
+    // Unless the light is inside the form, the points nearest to it and furthest from it are on the edge.
+    const reach = flattenPath(shape.d).flatMap((p) =>
+      p.flatMap((x, i) => (i % 2 ? [] : [along(paint, x, p[i + 1]!)])),
+    );
+    if (paint.type === 'radial' && shapesContain([shape], paint.cx, paint.cy)) reach.push(0);
     for (const [costume, palette] of Object.entries(palettes)) {
-      const tones = paint.stops.map(({ color }) => luminance(palette[color]!));
+      const tones = stops.map(({ color }) => luminance(palette[color] ?? color));
+      const [near, far] = [Math.min(...reach), Math.max(...reach)].map((t) => toneAt(stops, tones, t));
       if (tones.some((tone, i) => i > 0 && tone > tones[i - 1]!))
         faults.push(`it gets lighter away from the light in ${costume}`);
+      else if (near! - far! < VISIBLE * near!) faults.push(`it leaves the form one color in ${costume}`);
     }
     // A highlight in the color the light starts from only shows where the gradient is most of the way to the next one.
-    const [first, second] = paint.stops;
-    if (first!.color !== second!.color)
-      for (const other of shapes)
-        if (other.fill === first!.color && along(paint, ...middle(other)) < 0.55 * second!.offset)
-          faults.push(`it hides the ${first!.color} highlight over it`);
-  }
+    const lit = stops[0]!.color;
+    const next = stops.findIndex(({ color }) => color !== lit);
+    if (next < 0) return;
+    const [from, to] = [stops[next - 1]!.offset, stops[next]!.offset];
+    for (const other of shapes.slice(index + 1))
+      if (
+        other.fill === lit &&
+        shapesContain([shape], ...middle(other)) &&
+        along(paint, ...middle(other)) < from + 0.55 * (to - from)
+      )
+        faults.push(`it hides the ${lit} highlight over it`);
+  });
   return faults;
 }

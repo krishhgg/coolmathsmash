@@ -1,8 +1,10 @@
+import { GpuGraphicsContext, buildContextBatches } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { poseBounds, shapesBounds, slotsCovering } from '../../../render/rig/geometry';
 import { samplePose } from '../../../render/rig/sample';
 import { gradientFaults, luminance } from '../../../render/rig/shadeChecks';
 import { moveClipFrame } from '../../../render/rig/timing';
+import { symbolContext } from '../../../render/rig/view';
 import {
   AIR_DODGE_NEUTRAL,
   GETUP_ROLL,
@@ -260,6 +262,25 @@ describe('papa louie art', () => {
       expect(line[2] - limb[2], name).toBeCloseTo(0.2, 2);
       const extra = shapes(`${name}Line`).reduce((most, { stroke }) => Math.max(most, stroke?.width ?? 0), 0);
       expect(0.2 + extra / 2, name).toBeCloseTo(0.32, 2);
+    }
+  });
+
+  it('runs the line round the end of his sleeves, which shows when he bends a wrist', () => {
+    for (const name of ['foreArm', 'foreArmFront']) {
+      const sleeve = (art.rig.symbols[name] as PathShape[])[0]!;
+      const line = (art.rig.symbols[`${name}Line`] as PathShape[]).find(({ stroke }) => stroke)!;
+      const past = shapesBounds([line])[3] + line.stroke!.width / 2 - shapesBounds([sleeve])[3];
+      expect(past, name).toBeCloseTo(0.32, 2);
+      expect(line.d, name).toMatch(/Z$/);
+    }
+  });
+
+  it('keeps the outline of each limb small enough for Pixi to draw it together with its neighbors', () => {
+    for (const name of ['upperArm', 'foreArm', 'foreArmFront', 'thigh', 'shin']) {
+      const built = new GpuGraphicsContext();
+      buildContextBatches(symbolContext(art.rig.symbols, `${name}Line`, art.palettes.default!), built);
+      // Pixi gives a symbol its own draw call from 400 numbers, which is 200 corners.
+      expect(built.geometryData.vertices.length, name).toBeLessThan(400);
     }
   });
 
