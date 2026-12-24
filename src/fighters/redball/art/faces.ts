@@ -148,9 +148,9 @@ function pairOf(look: Look): PathShape[] {
   ];
 }
 
-/** A shut or squeezed eye: one bold stroke in the ink, over the dent. */
+/** A shut or squeezed eye: one bold stroke in the ink (a burning slit on the Evil Box). */
 const shut = (points: readonly Pt[], width = 0.52): PathShape =>
-  fill(brush(points, width, 0.28, 0.28), 'eyeLine');
+  fill(brush(points, width, 0.28, 0.28), 'lid');
 /** The creases round a squeezed eye. */
 const crease = (points: readonly Pt[], width = 0.24): PathShape =>
   fill(brush(points, width, 0.4, 0.4), 'groove');

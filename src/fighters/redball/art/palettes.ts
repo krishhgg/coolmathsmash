@@ -27,6 +27,8 @@ interface Rubber {
   mouthIn: string;
   eyeWhite?: string;
   eyeLo?: string;
+  /** The stroke of a shut eye: the ink, unless that wouldn't show on the body. */
+  lid?: string;
   pupil?: string;
   teeth?: string;
   toothLo?: string;
@@ -53,6 +55,7 @@ const ball = (c: Rubber): Palette => {
     eyeWhite: c.eyeWhite ?? '#fffaf4',
     eyeLo: c.eyeLo ?? '#a88fc4',
     eyeLine: c.line,
+    lid: c.lid ?? c.line,
     iris,
     irisLo,
     irisHi,
@@ -191,6 +194,7 @@ export const palettes: { default: Palette } & Record<string, Palette> = {
     iris: ['#c8280a', '#5a0c04', '#ff6a1e'],
     eyeWhite: '#ffb02a',
     eyeLo: '#d4500a',
+    lid: '#ffd458',
     pupil: '#160404',
     heat: ['#33303e', '#b8300e', '#ff7a1a', '#ffe48a'],
     mouthIn: '#3a0a06',
