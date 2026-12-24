@@ -18,6 +18,12 @@ const fire: Palette = {
   fxHot: '#ffa53a',
   fxCore: '#fff1a8',
   fxLine: '#8a2a0a',
+  fireEdge: '#d9220a',
+  fireGold: '#ffd04a',
+  waterDeep: '#1450cc',
+  waterBody: '#3f98ff',
+  waterSteam: '#f4fbff',
+  waterSteamLo: '#a9c4da',
 };
 
 /** Keep the costume names and order in sync with Watergirl for down special. */
@@ -39,6 +45,12 @@ export const palettes = {
     fxHot: '#ffe27a',
     fxCore: '#fffbe6',
     fxLine: '#7a5200',
+    fireEdge: '#ea9200',
+    fireGold: '#ffee9e',
+    waterDeep: '#e08600',
+    waterBody: '#ffc21a',
+    waterSteam: '#fffdf4',
+    waterSteamLo: '#dcc9a0',
   },
   ice: {
     ...fire,
@@ -57,6 +69,12 @@ export const palettes = {
     fxHot: '#a8e6ff',
     fxCore: '#f0fbff',
     fxLine: '#0f4a7a',
+    fireEdge: '#2a8fe0',
+    fireGold: '#ccf2ff',
+    waterDeep: '#2a9cd8',
+    waterBody: '#7cdcff',
+    waterSteam: '#f8feff',
+    waterSteamLo: '#a8cfe4',
   },
   crystal: {
     ...fire,
@@ -74,6 +92,12 @@ export const palettes = {
     fxHot: '#d494ff',
     fxCore: '#f6e8ff',
     fxLine: '#4a1080',
+    fireEdge: '#8420e0',
+    fireGold: '#e8bcff',
+    waterDeep: '#5f1fd0',
+    waterBody: '#a45cff',
+    waterSteam: '#fbf5ff',
+    waterSteamLo: '#c4b0e0',
   },
   twin: {
     ...fire,
@@ -92,5 +116,11 @@ export const palettes = {
     fxHot: '#7cc4ff',
     fxCore: '#eef8ff',
     fxLine: '#0d3570',
+    fireEdge: '#1a62e0',
+    fireGold: '#b4e2ff',
+    waterDeep: '#d9220a',
+    waterBody: '#ff6a1a',
+    waterSteam: '#f4fbff',
+    waterSteamLo: '#a9c4da',
   },
 } satisfies Record<string, Palette>;
