@@ -75,6 +75,8 @@ export const NO_BODY: Record<string, null> = Object.fromEntries(
  * front arm 16-19, head 20, face 21, fx 22-24.
  */
 export const HEAD_BEHIND = { head: 0.5, face: 0.6 };
+/** Swaps for the frames drawn with HEAD_BEHIND: the torso without the shadow the head casts on it from in front. */
+export const UNSHADED = { torso: 'torsoBare' };
 export const ARMS_IN_FRONT = {
   armBLine: 21.1,
   foreBLine: 21.2,

@@ -1,5 +1,5 @@
 import { art as fireboy } from '../../fireboy/art';
-import { JET_TIP } from '../../fireboy/art/parts';
+import { JET_TIP } from '../../fireboy/art/fire';
 import {
   AIR,
   ANGRY,

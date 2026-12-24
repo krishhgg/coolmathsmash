@@ -171,9 +171,9 @@ function tail({ long, short, sway, drip }: Tail, phase: number): PathShape[] {
     { d: band(back, -1, 1), fill: 'hairLo', stroke: { color: 'line', width: 0.24 } },
     drop(end.x + drip[0] * out, end.y + drip[1] * out, 0.34 * (1 - 0.35 * phase)),
     { d: band(front, -1, 1), fill: 'hair', stroke: { color: 'line', width: 0.24 } },
-    { d: band(front, -0.92, -0.35, 0.12, 0.86), fill: 'hairLo' },
-    { d: band(front, 0.18, 0.66, 0.14, 0.9), fill: 'hairHi' },
-    { d: band(front, 0.42, 0.7, 0.24, 0.52), fill: 'foam' },
+    { d: band(front, 0.35, 0.92, 0.12, 0.86), fill: 'hairLo' },
+    { d: band(front, -0.66, -0.18, 0.14, 0.9), fill: 'hairHi' },
+    { d: band(front, -0.7, -0.42, 0.24, 0.52), fill: 'foam' },
   ];
 }
 
