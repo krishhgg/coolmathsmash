@@ -148,12 +148,15 @@ const BELLY = circle(0, 0, BODY_R - LINE / 2);
 const SKULL = circle(0, 0, HEAD_R - LINE / 2);
 /** The ink ring round a disc: half as heavy towards the light as on the shaded side. */
 const ring = (disc: string): PathShape[] => [{ d: inked(disc, LINE * 0.5, LINE), fill: 'line' }];
-/** A disc of plumage under the shared light: base, shadow, highlight and rim (src/render/rig/shade.ts). */
-const lit = (disc: string, shade: number, under: PathShape[] = []): PathShape[] => [
+/**
+ * A disc of plumage under the shared light: base, shadow, highlight and rim (src/render/rig/shade.ts). `glint` is where
+ * the highlight sits, in degrees. The belly's sits lower than the head's, clear of the shadow the head drops on it.
+ */
+const lit = (disc: string, shade: number, glint = KEY_LIGHT, under: PathShape[] = []): PathShape[] => [
   { d: disc, fill: 'body' },
   { d: band(disc, { towards: SHADE_SIDE, width: shade, spread: 105 }), fill: 'bodyLo' },
   ...under,
-  { d: band(disc, { towards: KEY_LIGHT, width: 0.5, spread: 50, inset: 0.38 }), fill: 'bodyHi' },
+  { d: band(disc, { towards: glint, width: 0.5, spread: 50, inset: 0.38 }), fill: 'bodyHi' },
   { d: band(disc, { towards: RIM_SIDE, width: 0.2, spread: 48, inset: 0.1 }), fill: 'rim' },
 ];
 /** The shadow the head drops on the belly just below it, kept inside the belly. */
@@ -162,7 +165,7 @@ const NECK: PathShape = {
   fill: 'bodyLo',
 };
 export const bodyLine: PathShape[] = ring(BELLY);
-export const body: PathShape[] = lit(BELLY, 1.25, [NECK]);
+export const body: PathShape[] = lit(BELLY, 1.25, -178, [NECK]);
 export const headLine: PathShape[] = ring(SKULL);
 export const head: PathShape[] = lit(SKULL, 0.85);
 

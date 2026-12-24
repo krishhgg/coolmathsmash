@@ -16,7 +16,7 @@ const yellow: Palette = {
   beak: '#ffb300',
   beakLo: '#ec8a00',
   mouth: '#000000',
-  leg: '#4a2c00',
+  leg: '#b8701c',
   crest: '#262626',
   crown: '#ffe600',
   crownHi: '#ffffff',
@@ -44,7 +44,7 @@ export const palettes = {
   evil: {
     ...yellow,
     line: '#140c10',
-    leg: '#140c10',
+    leg: '#6a6272',
     body: '#4a4a4a',
     bodyLo: '#2f2b3a',
     bodyHi: '#8a8a92',
@@ -60,7 +60,7 @@ export const palettes = {
   red: {
     ...yellow,
     line: '#4a0612',
-    leg: '#4a0612',
+    leg: '#a8443a',
     body: '#ff1a00',
     bodyLo: '#c4002c',
     bodyHi: '#ff9a80',
@@ -70,7 +70,7 @@ export const palettes = {
   blue: {
     ...yellow,
     line: '#04204f',
-    leg: '#04204f',
+    leg: '#3f6fb8',
     body: '#0099ff',
     bodyLo: '#0a62d6',
     bodyHi: '#9adcff',
