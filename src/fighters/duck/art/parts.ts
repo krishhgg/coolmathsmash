@@ -147,17 +147,18 @@ export function place(points: P[], deg: number, tx: number, ty: number, s = 1): 
 const BELLY = circle(0, 0, BODY_R - LINE / 2);
 const SKULL = circle(0, 0, HEAD_R - LINE / 2);
 /** The ink ring round a disc: half as heavy towards the light as on the shaded side. */
-const ring = (disc: string): PathShape[] => [{ d: inked(disc, LINE * 0.5, LINE), fill: 'line' }];
+const ring = (disc: string): PathShape[] => [{ d: inked(disc, LINE * 0.5, LINE), fill: 'ring' }];
+type Streak = readonly [number, number, number];
 /**
- * A disc of plumage under the shared light: base, shadow, highlight and rim (src/render/rig/shade.ts). `glint` is where
- * the highlight sits, in degrees. The belly's sits lower than the head's, clear of the shadow the head drops on it.
+ * A disc of plumage under the shared light: base, shadow, highlight and rim (src/render/rig/shade.ts). `glint` and `rim`
+ * say where the highlight and the rim light sit and how thick they are: [middle, half width, thickness], the first two
+ * in degrees.
  */
-const lit = (disc: string, shade: number, glint = KEY_LIGHT, under: PathShape[] = []): PathShape[] => [
+const lit = (disc: string, shade: number, glint: Streak, rim: Streak): PathShape[] => [
   { d: disc, fill: 'body' },
   { d: band(disc, { towards: SHADE_SIDE, width: shade, spread: 105 }), fill: 'bodyLo' },
-  ...under,
-  { d: band(disc, { towards: glint, width: 0.5, spread: 50, inset: 0.38 }), fill: 'bodyHi' },
-  { d: band(disc, { towards: RIM_SIDE, width: 0.2, spread: 48, inset: 0.1 }), fill: 'rim' },
+  { d: band(disc, { towards: glint[0], width: glint[2], spread: glint[1], inset: 0.38 }), fill: 'bodyHi' },
+  { d: band(disc, { towards: rim[0], width: rim[2], spread: rim[1], inset: 0.1 }), fill: 'rim' },
 ];
 /** The shadow the head drops on the belly just below it, kept inside the belly. */
 const NECK: PathShape = {
@@ -165,11 +166,15 @@ const NECK: PathShape = {
   fill: 'bodyLo',
 };
 export const bodyLine: PathShape[] = ring(BELLY);
-export const body: PathShape[] = lit(BELLY, 1.25, -178, [NECK]);
-/** The belly for a head stretched away from it, where `body`'s neck shadow would stay behind (`neckShadow`). */
-export const bodyBare: PathShape[] = lit(BELLY, 1.25, -178);
+/**
+ * The belly for a head stretched away from it, where `body`'s neck shadow would stay behind (`neckShadow`). Its
+ * highlight sits on the back, clear of that shadow.
+ */
+export const bodyBare: PathShape[] = lit(BELLY, 1.25, [176, 42, 0.36], [RIM_SIDE, 48, 0.2]);
+export const body: PathShape[] = [...bodyBare.slice(0, 2), NECK, ...bodyBare.slice(2)];
 export const headLine: PathShape[] = ring(SKULL);
-export const head: PathShape[] = lit(SKULL, 0.85);
+/** The head's rim light stops where the belly starts, or it would cut the head off the chest. */
+export const head: PathShape[] = lit(SKULL, 0.85, [KEY_LIGHT, 50, 0.45], [5, 30, 0.2]);
 
 /** The eye, high on the front of the head: white, a crescent of iris and a big pupil against the front edge. */
 const EX = 1.0;
@@ -262,7 +267,7 @@ const brow: PathShape[] = [{ d: capsule(-0.15, -2.3, 1.95, -1.62, 0.34), fill: '
 function edge(points: P[], w: number): PathShape {
   return {
     d: points.map(([x, y], i) => `${i ? 'L' : 'M'}${n(x)} ${n(y)}`).join(''),
-    stroke: { color: 'line', width: w },
+    stroke: { color: 'ring', width: w },
   };
 }
 
@@ -279,7 +284,7 @@ const beakShut: PathShape[] = [
     ]),
     fill: 'beak',
   },
-  { d: 'M2.3 0.06L3.9 0.06L2.3 0.7Z', fill: 'beakLo' },
+  { d: 'M2.3 0.04L3.9 0.04L2.3 0.7Z', fill: 'beakLo' },
   edge(
     [
       [2.62, -0.72],
@@ -305,9 +310,9 @@ const beakShut: PathShape[] = [
 const beakOpen: PathShape[] = [
   { d: 'M2.45 -0.1L3.74 -0.36Q3.3 0.04 3.5 0.42L2.45 0.14Z', fill: 'mouth' },
   { d: 'M2.3 -0.86L2.62 -0.9C3.2 -0.93 3.62 -0.7 3.8 -0.38L2.42 -0.06Z', fill: 'beak' },
-  { d: 'M2.62 -0.9C3.2 -0.93 3.62 -0.7 3.8 -0.38L2.66 -0.12', stroke: { color: 'line', width: 0.28 } },
+  { d: 'M2.62 -0.9C3.2 -0.93 3.62 -0.7 3.8 -0.38L2.66 -0.12', stroke: { color: 'ring', width: 0.28 } },
   { d: 'M2.42 0.1L3.56 0.44C3.43 0.72 3.06 0.88 2.62 0.88L2.3 0.84Z', fill: 'beakLo' },
-  { d: 'M2.66 0.14L3.56 0.44C3.43 0.72 3.06 0.88 2.62 0.88', stroke: { color: 'line', width: 0.28 } },
+  { d: 'M2.66 0.14L3.56 0.44C3.43 0.72 3.06 0.88 2.62 0.88', stroke: { color: 'ring', width: 0.28 } },
 ];
 
 export const faces: Record<string, PathShape[]> = {
@@ -328,7 +333,7 @@ export const faces: Record<string, PathShape[]> = {
 export const WING = 3.78;
 
 /**
- * The open wing for wing attacks: a plain teardrop in body colour under a heavy ink contour, round at the shoulder
+ * The open wing for wing attacks: a teardrop in body colour, lit along its top edge, under a heavy even contour, round at the shoulder
  * (origin) and pointed at the tip back along -x, with a shallow notch under the tip.
  */
 const WING_SHAPE =
