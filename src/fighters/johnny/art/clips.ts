@@ -373,19 +373,19 @@ const LAND_RISE = hands(
   -1,
 );
 
-/** Jump take-off: the superhero launch, far fist thrust overhead, near fist at his hip, legs trailing. */
+/** Jump take-off: the superhero launch, far fist thrust overhead, near fist at his hip, far knee driven up. */
 const RISE = aloft(
   fist(
     fist(
       mix(AIR, {
         body: { rot: -6, sx: 0.95, sy: 1.06 },
         armB: { x: 0.7 },
-        thighF: { rot: 10 },
-        shinF: { rot: 30 },
-        thighB: { rot: -6 },
-        shinB: { rot: 24 },
-        footF: { rot: 40 },
-        footB: { rot: 30 },
+        thighF: { rot: 24 },
+        shinF: { rot: 26 },
+        thighB: { rot: -62 },
+        shinB: { rot: 74 },
+        footF: { rot: 34 },
+        footB: { rot: 12 },
       }),
       'B',
       [5.6, -17.4],
@@ -403,10 +403,10 @@ const APEX = aloft(
   hands(
     mix(AIR, {
       hip: { y: -0.3 },
-      thighF: { rot: -70 },
-      shinF: { rot: 95 },
-      thighB: { rot: -40 },
-      shinB: { rot: 85 },
+      thighF: { rot: 8 },
+      shinF: { rot: 58 },
+      thighB: { rot: -58 },
+      shinB: { rot: 78 },
       footF: { rot: 10 },
       footB: { rot: 10 },
     }),
