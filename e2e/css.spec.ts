@@ -455,29 +455,45 @@ test('mouse edits any player panel while P2 keys still cannot edit P1', async ({
     swatch: await activeSwatch(0),
     type: await page.locator('[data-key="panel:0:type"]').textContent(),
   };
-  // Move P2's hand down onto the panels row and across P1's buttons, pressing KeyJ on each P1 button reached.
+  // Move P2's hand across P1's panel controls, waiting two animation frames per key so App.tick drains each press.
+  const tick = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    );
   const hitP1Controls = new Set<string>();
   for (const key of [
     'ArrowDown',
     'ArrowDown',
     'ArrowDown',
-    'ArrowLeft',
-    'ArrowLeft',
-    'ArrowLeft',
     'ArrowDown',
-    'ArrowDown',
+    'ArrowLeft',
     'ArrowRight',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowUp',
+    'ArrowLeft',
   ]) {
     await page.keyboard.press(key);
+    await tick();
     const pointed = await page
       .locator('.css-panel')
       .first()
       .locator('[data-key^="panel:0:"].is-pointed')
       .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.key!));
-    for (const k of pointed) hitP1Controls.add(k);
-    if (pointed.length > 0) await page.keyboard.press('KeyJ');
+    if (pointed.length > 0) {
+      for (const k of pointed) hitP1Controls.add(k);
+      await page.keyboard.press('KeyJ');
+      await tick();
+    }
   }
-  expect(hitP1Controls.size).toBeGreaterThanOrEqual(3);
+  expect([...hitP1Controls].sort()).toEqual([
+    'panel:0:device',
+    'panel:0:next',
+    'panel:0:prev',
+    'panel:0:remove',
+    'panel:0:type',
+  ]);
   expect(await plates(page).allTextContents()).toEqual(p1Before.plates);
   expect(await page.locator('[data-key="panel:0:device"]').textContent()).toBe(p1Before.device);
   expect(await activeSwatch(0)).toBe(p1Before.swatch);
