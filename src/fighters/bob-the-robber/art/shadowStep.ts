@@ -1,7 +1,17 @@
 import type { Pose } from '../../../render/rig/author';
 import type { AnimClip } from '../../../render/rig/types';
 import { downB, downBHit } from '../specials';
-import { BATON_READY, crouchWith, lungeWith, reachF, stanceWith, strikeKey, swing, trail } from './attacks';
+import {
+  BATON_READY,
+  CLEAR,
+  crouchWith,
+  lungeWith,
+  reachF,
+  stanceWith,
+  strikeKey,
+  swing,
+  trail,
+} from './attacks';
 import {
   ANGRY,
   BATON,
@@ -66,11 +76,17 @@ const DUCK_ARMED = swing(DUCK(), [1.4, -4.4], 150, -1);
 
 /** Springing up out of the shadow, the baton cocked back over his shoulder. */
 const WIND = hands(
-  swing(stanceWith({ body: { rot: -12, x: -0.6 }, hip: { y: 0.2 }, neck: { rot: 6 } }), [-0.8, -9.8], -165),
-  [-0.4, -9.4],
+  reachF(
+    swing(stanceWith({ body: { rot: -10, x: -0.6 }, hip: { y: 0.2 }, ...CLEAR }), [3.4, -11.0], -140),
+    [3.4, -11.0],
+  ),
+  [-3.0, -4.8],
   null,
 );
-const TOP = swing(stanceWith({ body: { rot: 2, x: 0.4 } }), [1.6, -10.6], -80);
+const TOP = reachF(
+  swing(stanceWith({ body: { rot: 2, x: 0.4 }, ...CLEAR }), [3.9, -11.0], -80),
+  [3.9, -11.0],
+);
 
 /** The strike: lunging, the baton level at chest height; `push` carries the lunge on as it holds. */
 const STRIKE = (push = 0): Pose => {

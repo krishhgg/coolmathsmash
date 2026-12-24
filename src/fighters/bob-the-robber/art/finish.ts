@@ -86,6 +86,18 @@ function depth(symbol: string, m: Affine): number {
   return low + m.ty;
 }
 
+/** `m` with its own bone turned `deg` and scaled on top. */
+const turnedBy = (m: Affine, deg: number, sx = 1, sy = sx): Affine => {
+  const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))];
+  return {
+    ...m,
+    a: (m.a * c + m.c * s) * sx,
+    b: (m.b * c + m.d * s) * sx,
+    c: (m.c * c - m.a * s) * sy,
+    d: (m.d * c - m.b * s) * sy,
+  };
+};
+
 /** Drawings that bend out of the floor's way on their own, or never touch it. */
 const LOOSE = new Set(['feather', 'coin1', 'coin2']);
 
@@ -131,18 +143,26 @@ const WIND: [RegExp, { feather: number; scarf: number }][] = [
 const CALM = { feather: 0, scarf: -64 };
 
 /**
- * Turning round squashes him across. Under `front` of his width he shows his front, and his body and his head keep at
- * least this much of theirs, so he turns past the camera and never thins to a sliver. His head comes upright on the way, as his lean changes sides.
+ * Turning round takes him past the camera over a few frames, whatever its keys do in between: he keeps his full width
+ * until `frames` before the middle of the turn, shows his front within `front` of it, and narrows to no less than
+ * `body` of his width and `head` of his head's, so he never thins to a sliver. His head comes upright on the way.
  */
-const TURNING = { front: 0.62, body: 0.6, head: 0.86 };
+const TURNING = { frames: 2, front: 1.1, body: 0.6, head: 0.86 };
 /** The front view of what a slot of his head shows. */
 const frontOf = (symbol: string) => {
   const front = symbol.replace('3q', 'Front');
   return rig.symbols[front] ? front : 'faceFront';
 };
 
+/** What a costume puts on his head is drawn twice, from the side and from the front. */
+const HEADGEAR = [
+  ['gear', 'gearFront'],
+  ['pin', 'pinFront'],
+] as const;
+/** Under this much of its size, the sack is drawn without the fist round its neck, which would shrink with it. */
+const WHOLE_SACK = 0.95;
+
 const LIMBS = ['armB', 'foreB', 'armF', 'foreF', 'thighB', 'shinB', 'thighF', 'shinF'];
-const PALMS = ['palmB', 'palmF'];
 
 /** Coins thrown out of the sack by a hit: the clip, the frame, and which way each flies. */
 const SPILLS: Record<string, { frame: number; throws: [number, number][] }> = {
@@ -172,29 +192,34 @@ function bake(name: string, clip: Grounded): Key[] {
   const count = clip.length + 1;
   const wind = WIND.find(([is]) => is.test(name))?.[1] ?? CALM;
   const lifts: number[] = [];
-  /** Whether he turns round in it at all. */
-  const twoWays = clip.keys.some((k) => (k.pose?.body?.sx ?? 1) < 0);
+  /** The moments he is edge-on to the camera as he turns round, in frames. */
+  const edges: number[] = [];
+  const widths = Array.from({ length: count }, (_, f) => samplePose(art, 'it', f, f).local.body!.sx);
+  widths.forEach((w, f) => {
+    const next = widths[f + 1] ?? w;
+    if (w * next < 0) edges.push(f + w / (w - next));
+  });
   /** The front views shown on the frames he is edge-on. */
   const fronts: Record<number, Record<string, string>> = {};
   const poses = Array.from({ length: count }, (_, f) => {
     // A loop's last key is its first again.
     const pose = samplePose(art, 'it', f, f);
     const { body, head } = pose.local;
-    const wide = Math.abs(body!.sx);
-    if (wide < TURNING.head && twoWays) {
-      const kept = Math.max(wide, TURNING.body);
-      body!.sx = body!.sx < 0 ? -kept : kept;
-      head!.sx *= TURNING.head / kept;
+    const near = Math.min(...edges.map((e) => Math.abs(e - f)), TURNING.frames);
+    if (edges.length) {
+      const wide = TURNING.body + (1 - TURNING.body) * (near / TURNING.frames) ** 2;
+      body!.sx = body!.sx < 0 ? -wide : wide;
+      head!.sx *= Math.max(wide, TURNING.head) / wide;
       pose.world = worldTransforms(rig, pose.local);
-      if (wide < TURNING.front) {
-        const { c, d } = pose.world.head!;
-        const tilt = Math.atan2(-c, d) / rad(1);
-        head!.rot -= Math.sign(body!.sx) * tilt * (1 - wide / TURNING.front);
-        pose.world = worldTransforms(rig, pose.local);
-        fronts[f] = {};
-        for (const slot of ['head', 'face', 'hat'])
-          if (pose.symbols[slot]) pose.symbols[slot] = fronts[f][slot] = frontOf(pose.symbols[slot]);
-      }
+    }
+    if (near < TURNING.front) {
+      const { c, d } = pose.world.head!;
+      const tilt = Math.atan2(-c, d) / rad(1);
+      head!.rot -= Math.sign(body!.sx) * tilt * (1 - near / TURNING.front);
+      pose.world = worldTransforms(rig, pose.local);
+      fronts[f] = {};
+      for (const slot of ['head', 'face', 'hat'])
+        if (pose.symbols[slot]) pose.symbols[slot] = fronts[f][slot] = frontOf(pose.symbols[slot]);
     }
     const deep = floor ? lowest(pose, floor.decals) : 0;
     lifts[f] = floor?.settle ? deep : Math.max(0, deep);
@@ -231,6 +256,8 @@ function bake(name: string, clip: Grounded): Key[] {
 
     const set: Record<string, BonePose> = {};
     const swaps: Record<string, string | null> = { ...fronts[f] };
+    const seenFrom = pose.symbols.head === 'headFront' ? 0 : 1;
+    for (const views of HEADGEAR) swaps[views[seenFrom]] = null;
 
     // The cap: it rides up when his head drops away from under it, and lags his turns.
     const hat = pose.world.hat!;
@@ -242,13 +269,26 @@ function bake(name: string, clip: Grounded): Key[] {
     const loose =
       onFloor && worn
         ? [1, 0.7, 0.4, 0.2].find((k) => {
-            const [c, s] = [Math.cos(rad(slide.at * k)), Math.sin(rad(slide.at * k))];
             const up = Math.min(0.06, rise.at) * k;
-            const m = { ...hat, b: hat.b * c + hat.d * s, d: hat.d * c - hat.b * s, ty: hat.ty + hat.d * up };
-            return depth(worn, m) < 0.05;
+            return depth(worn, turnedBy({ ...hat, ty: hat.ty + hat.d * up }, slide.at * k)) < 0.05;
           })
         : 1;
     set.hat = { y: Math.min(0.06, rise.at) * (loose ?? 0), rot: slide.at * (loose ?? 0) };
+    if (onFloor && worn) {
+      // The explorer's brim is wider than the cap: it tips up and folds where the floor is in its way.
+      const m = turnedBy({ ...hat, ty: hat.ty + hat.d * set.hat.y! }, set.hat.rot!);
+      const fold = (t: number, side: number) => ({ rot: 14 * t * side, sx: 1 - 0.4 * t, sy: 1 - 0.3 * t });
+      const folds = Array.from({ length: 21 }, (_, k) => k / 20);
+      const least = (side: number) => {
+        const t = folds.find((t) => {
+          const { rot, sx, sy } = fold(t, side);
+          return depth('explorerBrim', turnedBy(m, rot, sx, sy)) < 0.05;
+        });
+        return t ?? 1;
+      };
+      const [back, fore] = [least(1), least(-1)];
+      if (back || fore) set.brim = back <= fore ? fold(back, 1) : fold(fore, -1);
+    }
 
     // The feather: its quill swings about the fold, and the bend above it whips after the quill.
     const quill = pose.world.feather!;
@@ -273,11 +313,8 @@ function bake(name: string, clip: Grounded): Key[] {
     );
     if (onFloor) {
       // Folded away from the floor the way that turns it least from where it was.
-      const deep = (deg: number, k: number, long = 1) => {
-        const [c, s] = [Math.cos(rad(deg)) * long, Math.sin(rad(deg)) * long];
-        const m = quill;
-        return depth(`feather${k}`, { ...m, b: m.b * c + m.d * s, d: m.d * c - m.b * s }) - 0.05;
-      };
+      const deep = (deg: number, k: number, long = 1) =>
+        depth(`feather${k}`, turnedBy(quill, deg, long)) - 0.05;
       if (deep(lean, bend) > 0) {
         const tries = Array.from({ length: 41 }, (_, k) => (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 6);
         const free = tries
@@ -293,13 +330,31 @@ function bake(name: string, clip: Grounded): Key[] {
     } else if (i) lean = swung(lean);
     bent = lean;
     set.feather = { rot: lean, ...(long < 1 && { sx: long, sy: long }) };
-    swaps.feather = `feather${bend}`;
+    if (pose.symbols.feather) swaps.feather = `feather${bend}`;
 
     // The scarf's tail hangs from the knot at his nape whatever his body does.
     const torso = pose.world.torso!;
     pull(tail, wind.scarf, clamp(-ax * 5 + ay * 9, 16), 0.12, 0.2, 60);
     const level = short(tail.at - heading(torso) * (flips(torso) ? -1 : 1));
-    set.scarf = { rot: short(level - (REST.scarf!.rot ?? 0)) };
+    let hung = short(level - (REST.scarf!.rot ?? 0));
+    let full = 1;
+    if (onFloor) {
+      // Laid along the floor where it would hang through it, and pulled up short under him.
+      const knot = pose.world.scarf!;
+      const deep = (deg: number, k = 1) =>
+        Math.max(...[0, 1, 2, 3].map((n) => depth(`scarfTail${n}`, turnedBy(knot, deg, k)))) - 0.05;
+      if (deep(hung) > 0) {
+        const tries = Array.from({ length: 61 }, (_, k) => (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 6);
+        const free = (k: number) => tries.map((t) => hung + t).find((t) => deep(t, k) <= 0);
+        for (full of [1, 0.8, 0.6, 0.45, 0.3, 0.15]) {
+          const at = free(full);
+          if (at === undefined) continue;
+          hung = at;
+          break;
+        }
+      }
+    }
+    set.scarf = { rot: hung, ...(full < 1 && { sx: full, sy: full }) };
 
     // Shade falls to the lower right, on a limb's +x side. A hand keeps its thumb up, or forward if it hangs.
     let flip = false;
@@ -314,16 +369,24 @@ function bake(name: string, clip: Grounded): Key[] {
       if (now < 0) set[bone] = { ...set[bone], ...(axis === 'x' ? { sx: -1 } : { sy: -1 }) };
     };
     for (const bone of LIMBS) face(bone, 'x', [0.62, 0.79], 0.2);
-    for (const bone of PALMS) face(bone, 'x', [0.45, -0.9], 0.25);
-    face('baton', 'y', [0.62, 0.79], 0.12);
-    face('gun', 'y', [0, 1], 0.1);
+    /** The same for a hand or what it holds, while it shows: hidden, it would only hold up the frames round it. */
+    const held = (slot: string, ...how: [string, 'x' | 'y', Pt, number]) => {
+      if (pose.symbols[slot]) face(...how);
+      else delete turnedOver[how[0]];
+    };
+    if (pose.symbols.sack && Math.abs(pose.local.sackH!.sx) < WHOLE_SACK) {
+      pose.symbols.sack = 'swag0';
+      pose.symbols.handB = swaps.handB = 'fist';
+    }
+    held('handB', 'palmB', 'x', [0.45, -0.9], 0.25);
+    held('handF', 'palmF', 'x', [0.45, -0.9], 0.25);
+    held('baton', 'baton', 'y', [0.62, 0.79], 0.12);
+    held('gun', 'gun', 'y', [0, 1], 0.1);
 
     // The sack is drawn lit from eight sides, and the one that fits the way it hangs is shown.
-    for (const [slot, prefix] of [
-      ['sack', 'sack'],
-      ['sackBack', 'swag'],
-    ] as const)
+    for (const slot of ['sack', 'sackBack'])
       if (pose.symbols[slot]) {
+        const prefix = pose.symbols[slot].slice(0, 4);
         const turnOf = inside(pose.world[SLOT[slot]!.bone]!, KEY_LIGHT) - KEY_LIGHT;
         const k = Math.round((turnOf / 360) * SACK_TURNS);
         swaps[slot] = `${prefix}${((k % SACK_TURNS) + SACK_TURNS) % SACK_TURNS}`;
@@ -384,7 +447,7 @@ function bake(name: string, clip: Grounded): Key[] {
       const now = pose.fxS;
       const whole = !!now && Math.abs(now.sx ?? 1) >= Math.abs(stroke.at.sx ?? 1) * 0.95;
       const striking =
-        !clip.active || clip.active[0]![0] > 99 || clip.active.some(([a, b]) => f >= a - 2 && f <= b);
+        !clip.active || name === 'finalSmashCinematic' || clip.active.some(([a, b]) => f >= a - 2 && f <= b);
       if (swing && striking && f - stroke.from < 4) {
         if (whole) stroke.at = now;
       } else stroke.gone++;

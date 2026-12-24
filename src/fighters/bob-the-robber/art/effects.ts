@@ -17,7 +17,7 @@ import {
 } from './shapes';
 
 /**
- * Bob's effects, on the free fx bones: the stroke a swing leaves behind, the twirl, sparks, stars, coins' glints, dust,
+ * Bob's effects, on the free fx bones: the stroke a swing leaves behind, the twirl, sparks, stars,
  * the shadow he hides in and everything Lights Out draws. Colors are palette keys.
  */
 
@@ -88,28 +88,52 @@ const fading = (sweep: number, k: number): PathShape[] =>
       ]
     : [stroke('smearEdge', -sweep * 0.44, 8, 0.05, 1.03), stroke('smear', -sweep * 0.3, -2, 0.026, 0.95)];
 
-/** The stick turning too fast to see: a faint disc with three strokes chasing round it, one of three drawings. */
+/** The streak a straight poke leaves along the stick (it runs back along -x from its point at the origin): `k` 0 to 2. */
+const poke = (k: number): PathShape[] => {
+  const lane = (y: number, from: number, to: number, width: number, color: string) =>
+    fill(
+      sides(
+        [
+          [from, y],
+          [(from + to * 2) / 3, y - width / 2],
+          [to, y],
+        ],
+        [[(from + to * 2) / 3, y + width / 2]],
+      ),
+      ramp(
+        [from, y],
+        [to, y],
+        [
+          [0, color, 0],
+          [0.5, color, 0.8],
+          [1, color, 1],
+        ],
+      ),
+    );
+  const [thin, back] = [[1, 0.6, 0.3][k]!, [0, 0.7, 1.4][k]!];
+  return [
+    lane(-0.78, -4.6 + back, 0.1, 0.42 * thin, 'smearEdge'),
+    lane(0.78, -4.0 + back, -0.3, 0.42 * thin, 'smearEdge'),
+    lane(-0.78, -3.4 + back, -0.2, 0.2 * thin, 'smear'),
+    lane(0.78, -2.9 + back, -0.6, 0.2 * thin, 'smear'),
+  ];
+};
+
+/**
+ * The stick turning too fast to see: two broad strokes and a thin one chasing round an empty middle, each with a white
+ * heart, one of three drawings. It turns clockwise, or back the other way.
+ */
 const twirl =
   (way: 1 | -1) =>
-  (k: number): PathShape[] => {
-    const turn = way * k * 40;
-    return [
-      fill(
-        ellipse(0, 0, 1.02, 1.02),
-        glow(0, 0, 1.02, [
-          [0, 'smearEdge', 0.02],
-          [0.62, 'smearEdge', 0.16],
-          [0.94, 'smearEdge', 0.3],
-          [1, 'smearEdge', 0],
-        ]),
-      ),
-      ...[0, 120, 240].map((a) =>
-        fill(swoosh(turn + a - way * 92, turn + a, 0.2, 1.0), sheer('smearEdge', 0.85)),
-      ),
-      ...[0, 120, 240].map((a) => fill(swoosh(turn + a - way * 58, turn + a - way * 3, 0.1, 0.98), 'smear')),
-      ...[60, 240].map((a) => fill(swoosh(turn + a - way * 74, turn + a, 0.07, 0.62), sheer('smear', 0.7))),
-    ];
-  };
+  (k: number): PathShape[] =>
+    [0, 180].flatMap((a) => {
+      const at = (behind: number) => way * (k * 60 - behind) + a;
+      return [
+        stroke('smearEdge', at(128), at(0), 0.3, 1.02),
+        stroke('smear', at(102), at(4), 0.15, 0.98),
+        stroke('smearEdge', at(77), at(16), 0.05, 0.6),
+      ];
+    });
 
 export const smears: Sketches = {
   smear90: () => smear(90),
@@ -118,6 +142,9 @@ export const smears: Sketches = {
   smear150: () => smear(140),
   smear150Out0: () => fading(140, 0),
   smear150Out1: () => fading(140, 1),
+  poke: () => poke(0),
+  pokeOut0: () => poke(1),
+  pokeOut1: () => poke(2),
   ...cycle('twirl', 3, 30, twirl(1)),
   ...cycle('twirlBack', 3, 30, twirl(-1)),
 };
@@ -159,47 +186,8 @@ const starRing = (k: number): PathShape[] =>
     .sort((a, b) => Math.sin(a) - Math.sin(b))
     .flatMap((a) => star(2.7 * Math.cos(a), 0.72 * Math.sin(a), 0.62 + 0.16 * Math.sin(a), 14 * Math.cos(a)));
 
-/** Dust off the floor: three puffs lit from the upper left, resting on y = 0. */
-const dust = (): PathShape[] => [
-  fill(
-    blob([
-      [-1.6, -0.04],
-      [-1.78, -0.42],
-      [-1.42, -0.7],
-      [-1.2, -1.02],
-      [-0.78, -0.98],
-      [-0.42, -1.4],
-      [0.1, -1.26],
-      [0.3, -0.92],
-      [0.78, -1.06],
-      [1.06, -0.66],
-      [1.46, -0.52],
-      [1.36, -0.04],
-      [0, 0],
-    ]),
-    'dustLo',
-  ),
-  fill(
-    blob([
-      [-1.48, -0.18],
-      [-1.52, -0.46],
-      [-1.2, -0.62],
-      [-1.02, -0.9],
-      [-0.7, -0.84],
-      [-0.4, -1.22],
-      [0.0, -1.1],
-      [0.04, -0.74],
-      [-0.46, -0.6],
-      [-0.7, -0.3],
-      [-1.1, -0.34],
-    ]),
-    'dust',
-  ),
-];
-
 export const sparks: Sketches = {
   spark,
-  dust,
   ...cycle('stars', 6, 12, starRing),
 };
 

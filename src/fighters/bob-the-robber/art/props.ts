@@ -105,6 +105,22 @@ export const baton = (): PathShape[] => [
   ),
 ];
 
+/** The length the baton's bone keeps while the stick points at the viewer. */
+export const FORESHORTENING = 0.3;
+/** The same stick pointed at the viewer as it sweeps past: short, its tip swelling towards us. */
+export const batonShort = (): PathShape[] => [
+  ...model(capsule(-0.7, 0, 1.9, 0, 0.36, 0.56), {
+    base: 'baton',
+    lo: 'batonLo',
+    ink: [0.15, 0.22],
+    shade: 0.2,
+    samples: 18,
+  }),
+  fill(ellipse(1.98, 0, 0.44, 0.5), 'batonLo'),
+  fill(ellipse(2.0, -0.04, 0.34, 0.4), 'baton'),
+  fill(ellipse(1.92, -0.16, 0.14, 0.12), 'batonHi'),
+];
+
 // The loot sack (it hangs from its tied neck at the origin, down +y) ----------------------------------------------
 
 export const SACK_BOTTOM = 4.45;
@@ -151,8 +167,7 @@ const dollar = (dx: number, dy: number, color: string): PathShape[] => {
 };
 
 /**
- * The sack lit from `turn` degrees round from the key light, so its shading can stay put while it swings. `full` draws
- * the mouth pulled open by a hard swing, with a coin on its way out.
+ * The sack lit from `turn` degrees round from the key light, so its shading can stay put while it swings.
  */
 export function sack(turn: number): PathShape[] {
   const bag = blob(BAG);

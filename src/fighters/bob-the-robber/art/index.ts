@@ -8,9 +8,14 @@ import { MUZZLE, SHOTS, STUN_GUN } from '../entities';
 
 /** What each costume wears over the default drawings. */
 const costumeSwaps: Record<string, Record<string, string | null>> = {
-  spy: { gear: 'goggles', torso: 'spyVest' },
-  black: { pin: 'moonPin', wrap: 'scarfWrap', scarf: 'scarfTail' },
-  explorer: { gear: 'explorerHat', torso: 'explorerJacket' },
+  spy: { gear: 'goggles', gearFront: 'gogglesFront', torso: 'spyVest' },
+  black: { pin: 'moonPin', pinFront: 'moonPinFront', wrap: 'scarfWrap', scarf: 'scarfTail' },
+  explorer: {
+    brim: 'explorerBrim',
+    gear: 'explorerHat',
+    gearFront: 'explorerHatFront',
+    torso: 'explorerJacket',
+  },
 };
 
 /** Each costume's portrait, drawn when a menu or the HUD first asks for it, so the game doesn't wait for them as it loads. */

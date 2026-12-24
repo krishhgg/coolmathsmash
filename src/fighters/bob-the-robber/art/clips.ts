@@ -19,6 +19,7 @@ import {
   READY,
   SACK,
   SIDE,
+  SPREAD,
   STAND,
   TUCK,
   WIDE,
@@ -391,15 +392,18 @@ const SHIELD = hands(
 );
 
 /**
- * Ducked under the spot dodge, facing the camera, hips at `hip`, squashed to `squash` and the hands over his head:
- * upright, with the feet planted again under the squash.
+ * Ducked under the spot dodge, facing the camera, hips at `hip`, squashed to `squash` and his palms on his cheeks in
+ * alarm: upright, with the feet planted again under the squash.
  */
-const DUCKED = (hip: number, squash: number, back: Pt, front: Pt): Pose =>
-  hands(
-    feet(mix(CROUCH, { hip: { y: hip }, body: { sy: squash, rot: 0 } }), floor(-1.5), floor(1.6), true),
-    back,
-    front,
+const DUCKED = (hip: number, squash: number, back: Pt, front: Pt): Pose => {
+  const low = feet(
+    mix(CROUCH, { hip: { y: hip }, body: { sy: squash, rot: 0 } }),
+    floor(-1.5),
+    floor(1.6),
+    true,
   );
+  return limp(hands(hands(low, back, null, -1), null, front, 1), 192, 168);
+};
 
 /** A tucked flip: hips up under the chin, knees forward and wrists wrapped around the shins. */
 const BALL = (() => {
@@ -802,13 +806,13 @@ export const clips: Record<string, Grounded> = {
   fall: {
     length: 40,
     loop: true,
-    swaps: { ...SIDE, face: 'face3qWide' },
+    swaps: { ...SIDE, ...SPREAD, face: 'face3qWide' },
     keys: [key(0, FALL, { z: ARMS_OVER_HEAD }), key(20, FALL_2)],
   },
   helpless: {
     length: 32,
     loop: true,
-    swaps: FRONT_DAZED,
+    swaps: { ...FRONT_DAZED, ...SPREAD },
     keys: [
       key(0, mix(FALL, { neck: { rot: 8 } }), { z: ARMS_OVER_HEAD }),
       key(16, mix(FALL_2, { neck: { rot: -8 } })),
@@ -817,7 +821,7 @@ export const clips: Record<string, Grounded> = {
   land: {
     length: 4,
     swaps: SIDE,
-    keys: [key(0, mix(SQUAT, { body: { sx: 1.06, sy: 0.98 } }), { ease: 'out' }), key(4, READY)],
+    keys: [key(0, mix(SQUAT, { body: { sx: 1.06, sy: 0.9 } }), { ease: 'out' }), key(4, READY)],
   },
   shield: {
     length: 6,
@@ -838,12 +842,12 @@ export const clips: Record<string, Grounded> = {
       [
         // Evenly down: eased, his forearms would turn 83 degrees in the first frame.
         key(0, READY, { ease: 'linear' }),
-        key(3, DUCKED(1.26, 0.86, [-0.6, -10.41], [1.4, -10.81]), {
+        key(3, DUCKED(1.26, 0.86, [-3.0, -6.3], [3.0, -6.3]), {
           ease: 'out',
           swaps: { ...FRONT_WIDE, handB: 'handOpen' },
           z: ARMS_OVER_HEAD,
         }),
-        key(18, DUCKED(1.12, 0.88, [-0.6, -10.21], [1.4, -10.61]), { ease: 'inOut' }),
+        key(18, DUCKED(1.12, 0.88, [-3.0, -6.6], [3.0, -6.6]), { ease: 'inOut' }),
         key(21, undefined, { swaps: {}, z: {} }),
         key(25, READY),
       ],
@@ -1032,7 +1036,7 @@ export const clips: Record<string, Grounded> = {
   },
   hitstun: {
     length: 20,
-    swaps: HURT,
+    swaps: { ...HURT, ...SPREAD },
     keys: [
       key(0, HIT, { ease: 'out' }),
       key(6, mix(HIT, { body: { rot: -28 } })),
@@ -1042,7 +1046,7 @@ export const clips: Record<string, Grounded> = {
   tumble: {
     length: 32,
     loop: true,
-    swaps: { ...HURT, face: 'face3qHurt' },
+    swaps: { ...HURT, ...SPREAD },
     keys: [
       key(0, TUMBLE, { ease: 'linear' }),
       key(16, mix(TUMBLE, { body: { rot: 180 }, armF: { rot: -120 }, thighF: { rot: -95 } }), {
@@ -1051,12 +1055,19 @@ export const clips: Record<string, Grounded> = {
       key(32, mix(TUMBLE, { body: { rot: 360 } })),
     ],
   },
-  down: {
-    length: 40,
-    loop: true,
-    swaps: HURT,
-    keys: [key(0, DOWN), key(20, mix(DOWN, { armF: { rot: 0 }, hat: { rot: 20, x: -0.3 } })), key(40, DOWN)],
-  },
+  down: floorContact(
+    {
+      length: 40,
+      loop: true,
+      swaps: HURT,
+      keys: [
+        key(0, DOWN),
+        key(20, mix(DOWN, { armF: { rot: 0 }, hat: { rot: 20, x: -0.3 } })),
+        key(40, DOWN),
+      ],
+    },
+    false,
+  ),
   getupStand: floorContact({
     length: 29,
     swaps: HURT,

@@ -1,5 +1,5 @@
 import type { PathShape } from '../../../render/rig/types';
-import { blob, crease, ellipse, fill, glow, model, sheer, sides, taper, type P } from './shapes';
+import { blob, crease, ellipse, fill, glow, model, sides, taper, type P } from './shapes';
 
 /**
  * Bob's head and his faces (head space: the middle of the face is the origin). The mask does the acting. Its eye holes
@@ -355,19 +355,13 @@ const open =
   (view: View): PathShape[] =>
     pair(view, (spot, inner) => eye(spot, inner, look));
 
-/** Closed in a blink or, bowed the other way, in a laugh. */
-const closed =
-  (happy: boolean) =>
-  (view: View): PathShape[] =>
-    pair(view, (spot, inner) => {
-      const { x, y, rx } = spot;
-      const s = happy ? -1 : 1;
-      const arc: P[] = [-1, -0.5, 0, 0.5, 1].map((t) => [
-        x + rx * 0.86 * t,
-        y + 0.12 + s * 0.36 * (1 - t * t) - s * 0.1,
-      ]);
-      return shut(spot, inner, happy ? [-0.16, -0.2] : [0, 0], [fill(taper(arc, 0.32, 0.5, 0.2), 'line')]);
-    });
+/** Closed in a blink. */
+const closed = (view: View): PathShape[] =>
+  pair(view, (spot, inner) => {
+    const { x, y, rx } = spot;
+    const arc: P[] = [-1, -0.5, 0, 0.5, 1].map((t) => [x + rx * 0.86 * t, y + 0.02 + 0.36 * (1 - t * t)]);
+    return shut(spot, inner, [0, 0], [fill(taper(arc, 0.32, 0.5, 0.2), 'line')]);
+  });
 
 /** Screwed shut: each eye a > or a < with the folds beside it. */
 const clenched = (view: View): PathShape[] =>
@@ -462,8 +456,7 @@ const LOOKS = {
     size: 1.04,
   }),
   wide: open({ lid: [-0.1, -0.1], look: [0.14, 0], brow: [-0.26, -0.34], iris: 0.66, size: 1.08 }),
-  blink: closed(false),
-  happy: closed(true),
+  blink: closed,
   hurt: clenched,
   dazed: rolling,
   sneak: open({ lid: [0.34, 0.4], look: [-0.42, 0.08], low: 0.2, brow: [0.04, 0.14] }),
@@ -534,22 +527,6 @@ const MOUTHS: Record<string, (at: Move) => PathShape[]> = {
       ]),
       0.13,
       'skinDp',
-    ),
-  ],
-  flat: (at) => [
-    fill(
-      taper(
-        at([
-          [0.0, 2.02],
-          [0.6, 1.9],
-          [1.3, 2.04],
-          [2.0, 1.86],
-        ]),
-        0.26,
-        0.5,
-        0.2,
-      ),
-      'line',
     ),
   ],
   /** All his teeth, one corner higher. */
@@ -771,62 +748,6 @@ const MOUTHS: Record<string, (at: Move) => PathShape[]> = {
       ),
     ]);
   },
-  /** Laughing at the job he has just pulled. */
-  laugh: (at) => {
-    const top = at([
-      [-0.62, 1.38],
-      [0.4, 1.62],
-      [1.6, 1.54],
-      [2.66, 1.04],
-    ]);
-    const low = at([
-      [2.48, 1.86],
-      [1.8, 2.52],
-      [0.9, 2.72],
-      [0.0, 2.44],
-      [-0.5, 1.88],
-    ]);
-    return [
-      ...lips(sides(top, low), [
-        fill(
-          sides(
-            top,
-            at([
-              [2.54, 1.48],
-              [1.6, 1.96],
-              [0.4, 2.02],
-              [-0.5, 1.72],
-            ]),
-          ),
-          'eye',
-        ),
-        fill(
-          blob(
-            at([
-              [0.2, 2.42],
-              [0.8, 2.22],
-              [1.5, 2.2],
-              [1.9, 2.34],
-              [1.4, 2.58],
-              [0.8, 2.64],
-            ]),
-          ),
-          'tongue',
-        ),
-        crease(
-          at([
-            [0.84, 2.32],
-            [1.2, 2.36],
-            [1.54, 2.3],
-          ]),
-          0.1,
-          'tongueHi',
-        ),
-      ]),
-      cheek(at, 2.7, 1.04),
-      cheek(at, -0.68, 1.36, -1),
-    ];
-  },
   gasp: (at) =>
     lips(
       blob(
@@ -935,18 +856,10 @@ const face = (view: View, look: keyof typeof LOOKS, mouth: string): PathShape[] 
   ...MOUTHS[mouth]!(MOVES[view]),
 ];
 
-/** Two warm patches where a laugh or a shout reddens his cheeks. */
-const flushed = (view: View): PathShape[] =>
-  (view === '3q' ? [-1.42, 2.72] : [-2.1, 2.1]).map((x) =>
-    fill(ellipse(x, 1.42, 0.52, 0.34), sheer('blush', 0.55)),
-  );
-
 export const faces: Record<string, () => PathShape[]> = {
   faceFront: () => face('front', 'sly', 'smirk'),
   faceFrontBlink: () => face('front', 'blink', 'smirk'),
   faceFrontGrin: () => face('front', 'cocky', 'grin'),
-  faceFrontHurt: () => face('front', 'hurt', 'yelp'),
-  faceFrontStrain: () => face('front', 'hurt', 'grit'),
   faceFrontDazed: () => face('front', 'dazed', 'woozy'),
   faceFrontWide: () => face('front', 'wide', 'gasp'),
   faceFrontAngry: () => face('front', 'angry', 'grit'),
@@ -955,14 +868,10 @@ export const faces: Record<string, () => PathShape[]> = {
   face3qBlink: () => face('3q', 'blink', 'smirk'),
   face3qGlance: () => face('3q', 'glance', 'smirk'),
   face3qAngry: () => face('3q', 'angry', 'grit'),
-  face3qFocus: () => face('3q', 'angry', 'flat'),
   face3qShout: () => face('3q', 'fierce', 'shout'),
   face3qGrin: () => face('3q', 'cocky', 'grin'),
-  face3qLaugh: () => [...flushed('3q'), ...face('3q', 'happy', 'laugh')],
   face3qHurt: () => face('3q', 'hurt', 'yelp'),
-  face3qStrain: () => face('3q', 'hurt', 'grit'),
   face3qWide: () => face('3q', 'wide', 'gasp'),
-  face3qDazed: () => face('3q', 'dazed', 'woozy'),
   face3qShush: () => face('3q', 'sneak', 'shush'),
   /** Only his eyes, glowing in the dark: drawn over the shadow he hides in (Shadow Step). */
   face3qShadow: () => glowing('3q', true),

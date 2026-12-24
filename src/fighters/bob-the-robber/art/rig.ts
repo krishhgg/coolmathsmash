@@ -33,6 +33,7 @@ export const rig: Rig = {
     { name: 'head', parent: 'neck', x: 0, y: HEAD_Y - HIP_Y + 3.6, sx: HEAD_SCALE, sy: HEAD_SCALE },
     { name: 'face', parent: 'head', x: 0, y: 0 },
     { name: 'hat', parent: 'head', x: 0, y: 0 },
+    { name: 'brim', parent: 'hat', x: 0, y: 0 },
     // The quill, tucked in the fold of the cap at the back.
     { name: 'feather', parent: 'hat', x: -2.35, y: -2.4, rot: -40 },
     { name: 'scarf', parent: 'torso', x: -1.5, y: -3.4, rot: -24 },
@@ -88,7 +89,10 @@ export const rig: Rig = {
     { name: 'feather', bone: 'feather', symbol: 'feather3' },
     { name: 'hat', bone: 'hat', symbol: 'hat3q' },
     { name: 'pin', bone: 'hat', symbol: null },
+    { name: 'pinFront', bone: 'hat', symbol: null },
+    { name: 'brim', bone: 'brim', symbol: null },
     { name: 'gear', bone: 'hat', symbol: null },
+    { name: 'gearFront', bone: 'hat', symbol: null },
     { name: 'dark', bone: 'fxDark', symbol: null, decor: true },
     { name: 'coin1', bone: 'coin1', symbol: null },
     { name: 'coin2', bone: 'coin2', symbol: null },

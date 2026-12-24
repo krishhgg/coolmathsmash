@@ -180,9 +180,6 @@ export const FRONT = {
   footF: 'shoeFront',
 };
 export const FRONT_BLINK = { ...FRONT, face: 'faceFrontBlink' };
-export const FRONT_GRIN = { ...FRONT, face: 'faceFrontGrin' };
-export const FRONT_HURT = { ...FRONT, face: 'faceFrontHurt' };
-export const FRONT_STRAIN = { ...FRONT, face: 'faceFrontStrain' };
 export const FRONT_DAZED = { ...FRONT, face: 'faceFrontDazed' };
 export const FRONT_WIDE = { ...FRONT, face: 'faceFrontWide' };
 /** Three-quarter view towards his facing, as in the official art. */
@@ -196,8 +193,8 @@ export const WIDE = { ...SIDE, face: 'face3qWide' };
 
 /** The night-stick out of his belt and in his front fist. */
 export const BATON = { baton: 'baton', handF: null };
-export const FISTS = { handF: 'fist', handB: 'fist' };
-export const FIST_B = { handB: 'fist' };
+/** Hands thrown open in a fall or a fright. */
+export const SPREAD = { handF: 'handSpread', handB: 'handSpread' };
 /** The loot sack in his back fist. */
 export const SACK = { sack: 'sack0', handB: null };
 /** The loot sack slung over his shoulder. */
@@ -207,7 +204,7 @@ const index = (slot: string) => rig.slots.findIndex((s) => s.name === slot);
 /** Draw orders: the front arm (and what it holds) over the head, the back arm in front of the body, and so on. */
 const above = (slot: string, names: string[]) =>
   Object.fromEntries(names.map((name, i) => [name, index(slot) + 0.05 + i * 0.01]));
-export const FRONT_ARM_OVER_HEAD = above('gear', [
+export const FRONT_ARM_OVER_HEAD = above('gearFront', [
   'armFLine',
   'foreFLine',
   'armF',
@@ -218,24 +215,15 @@ export const FRONT_ARM_OVER_HEAD = above('gear', [
 ]);
 export const BACK_ARM_IN_FRONT = above('torso', ['armBLine', 'foreBLine', 'armB', 'foreB', 'sack', 'handB']);
 export const ARMS_OVER_HEAD = {
-  ...above('gear', ['armBLine', 'foreBLine', 'armB', 'foreB', 'sack', 'handB']),
-  ...above('handB', []),
+  ...above('gearFront', ['armBLine', 'foreBLine', 'armB', 'foreB', 'sack', 'handB']),
   ...Object.fromEntries(
     ['armFLine', 'foreFLine', 'armF', 'foreF', 'baton', 'gun', 'handF'].map((n, i) => [
       n,
-      index('gear') + 0.2 + i * 0.01,
+      index('gearFront') + 0.2 + i * 0.01,
     ]),
   ),
 };
 export const SACK_IN_FRONT = above('fx3', ['sack']);
-export const HEAD_BEHIND = {
-  head: index('fxBack') + 0.2,
-  face: index('fxBack') + 0.21,
-  feather: index('fxBack') + 0.22,
-  hat: index('fxBack') + 0.23,
-  pin: index('fxBack') + 0.24,
-  gear: index('fxBack') + 0.25,
-};
 
 /** Standing at ease, facing the camera, arms hanging just off the shirt. */
 export const STAND: Pose = feet({}, floor(-1.05), floor(1.05), true);
@@ -252,12 +240,12 @@ export const BREATHE: Pose = feet(
 export const limp = (pose: Pose, front = -48, back = 28): Pose =>
   aim(aim(pose, 'handF', front), 'handB', back);
 
-/** The fighting stance: side-on, knees bent, weight forward, fists up. */
+/** The fighting stance: side-on, knees bent, weight forward, hands loose. */
 export const READY: Pose = limp(
   hands(
     feet({ body: { rot: 5 }, hip: { y: 0.26 }, neck: { rot: -4 } }, floor(-1.8), floor(1.7), false),
-    [-3.05, -4.35],
-    [2.65, -4.8],
+    [-2.97, -4.35],
+    [2.69, -4.85],
     -1,
   ),
 );

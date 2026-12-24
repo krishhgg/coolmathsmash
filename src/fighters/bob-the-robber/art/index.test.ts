@@ -199,6 +199,38 @@ describe('bob the robber art', () => {
     }
   });
 
+  it('turns the headgear with his head, showing one view of it at a time', () => {
+    for (const [clip, frame, front] of [
+      ['idle', 0, false],
+      ['respawn', 0, true],
+      ['dizzy', 0, true],
+      ['turn', 3, true],
+      ['turn', 8, false],
+    ] as const)
+      for (const [costume, side, straight] of [
+        ['spy', 'goggles', 'gogglesFront'],
+        ['explorer', 'explorerHat', 'explorerHatFront'],
+      ] as const) {
+        const { gear, gearFront } = samplePose(art, clip, frame, frame, costume).symbols;
+        expect([gear, gearFront], `${costume} ${clip}@${frame}`).toEqual(
+          front ? [null, straight] : [side, null],
+        );
+      }
+  });
+
+  it('keeps every costume off the floor where he rolls or lies down', () => {
+    for (const [name, to] of [
+      ['down', 0],
+      ['getupStand', 27],
+      ['techRoll', 39],
+    ] as const)
+      for (const costume of ['spy', 'black', 'explorer'])
+        for (let frame = 0; frame <= to; frame += 3) {
+          const pose = samplePose(art, name, frame, frame, costume);
+          expect(poseBounds(art, pose)[3], `${costume} ${name}@${frame}`).toBeLessThanOrEqual(0.14);
+        }
+  });
+
   it('draws a sole across the bottom of both shoe views', () => {
     for (const name of ['shoe', 'shoeFront']) {
       const sole = (art.rig.symbols[name] as PathShape[]).filter((shape) => shape.fill === 'sole');

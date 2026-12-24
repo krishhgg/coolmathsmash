@@ -1,9 +1,10 @@
+import { transformPath } from '../../../render/rig/geometry';
 import type { ArtSymbol, PathShape } from '../../../render/rig/types';
 import * as body from './body';
 import { lightsOut, shadows, smears, sparks, type Sketches } from './effects';
 import { faces } from './head';
 import * as hands from './hands';
-import { BENDS, explorerHat, feather, goggles, hat3q, hatFront, moonPin } from './hat';
+import { BENDS, explorerBrim, explorerHat, feather, goggles, hat3q, hatFront, moonPin } from './hat';
 import { head3q, headFront } from './head';
 import * as props from './props';
 
@@ -32,9 +33,14 @@ const sketches: Sketches = {
   hatFront,
   hat3q,
   ...each(BENDS.length, 'feather', (k) => feather(BENDS[k]!)),
-  goggles,
-  explorerHat,
-  moonPin,
+  // Turned with his head, or straight on.
+  goggles: () => goggles(0.84),
+  gogglesFront: () => goggles(0),
+  explorerBrim,
+  explorerHat: () => explorerHat(0.75),
+  explorerHatFront: () => explorerHat(0),
+  moonPin: () => moonPin(2.0),
+  moonPinFront: () => moonPin(1.4),
   ...faces,
   torso: body.torso,
   spyVest: body.spyVest,
@@ -56,6 +62,12 @@ const sketches: Sketches = {
   point: hands.point,
   // What he holds is drawn with the hand that holds it, so the fingers stay wrapped round it at any angle.
   baton: () => [...props.baton(), ...hands.grip()],
+  // Drawn long, for a bone that shortens it to its own size.
+  batonShort: () =>
+    [...props.batonShort(), ...hands.grip()].map((s) => ({
+      ...s,
+      d: transformPath(s.d, { a: 1 / props.FORESHORTENING, b: 0, c: 0, d: 1, tx: 0, ty: 0 }),
+    })),
   ...each(SACK_TURNS, 'sack', (k) => [...props.sack((k * 360) / SACK_TURNS), ...hands.gripDown()]),
   /** Slung over his shoulder, with no hand on it. */
   ...each(SACK_TURNS, 'swag', (k) => props.sack((k * 360) / SACK_TURNS)),

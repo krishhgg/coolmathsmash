@@ -365,8 +365,12 @@ const BACKSWING = swing(
 );
 /** On the way into the backswing: the baton up over his head. */
 const RAISE = swing(
-  feet({ body: { rot: 4 }, hip: { y: 0.8 }, neck: { rot: -6 } }, floor(-2.0), floor(2.0)),
-  [0.6, -10.6],
+  feet(
+    { body: { rot: 4 }, hip: { y: 0.8 }, neck: { rot: -8, x: -0.7 }, armF: { x: 0.7, y: -0.3 } },
+    floor(-2.0),
+    floor(2.0),
+  ),
+  [3.4, -10.4],
   -100,
 );
 /** The launch: up and through at 60 degrees, the baton's tip high in front. */
@@ -504,8 +508,8 @@ function cinematic(): AnimClip {
     key(400, mix(swing(STANCE, [2.4, -6.2], -40), stars(10)), { ease: 'in', swaps: { ...SPOT, ...ANGRY } }),
     key(410, mix(RAISE, stars(11)), { ease: 'inOut' }),
     key(launch - 4, mix(BACKSWING, stars(12)), { ease: 'in', z: {} }),
-    // Lights on: the launch.
-    key(launch, mix(trail(UPPERCUT, true, 0.4, LAUNCH_SWEEP), spark([9.0, -10.4], 2.2, -30)), {
+    // Lights on: the launch. The stars go out where they are, over the foe.
+    key(launch, mix(trail(UPPERCUT, true, 0.4, LAUNCH_SWEEP), spark([9.0, -10.4], 2.2, -30), stars(12)), {
       ease: 'out',
       swaps: FINISH,
     }),

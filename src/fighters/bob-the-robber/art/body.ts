@@ -6,7 +6,6 @@ import {
   fill,
   model,
   onBarrel,
-  sheer,
   sides,
   taper,
   wrap,
@@ -39,13 +38,13 @@ const TRUNK: Barrel = {
     [-2.3, -2.26, 2.3],
     [-1.6, -2.32, 2.58],
     [-1.0, -2.4, 2.76],
-    [-0.5, -2.34, 2.66],
-    [-0.12, -2.14, 2.36],
+    [-0.86, -2.36, 2.68],
+    [-0.56, -2.18, 2.42],
   ],
   bow: 0.46,
 };
-/** Where the shirt ends. */
-const HEM = -0.12;
+/** Where the shirt ends: high enough to show his trousers, so his legs read when he is small on screen. */
+const HEM = -0.56;
 const trunk = sides(
   Array.from({ length: 9 }, (_, i) => onBarrel({ ...TRUNK, bow: 0.1 }, i / 8, -4.0)),
   TRUNK.edges.map(([y]) => onBarrel(TRUNK, 1, y)),
@@ -152,13 +151,13 @@ const chinShade = (): PathShape =>
         [-1.9, -3.16],
       ],
     ),
-    sheer('shirtDp', 0.5),
+    'shirtDp',
   );
 
 /** The cool light along his back edge, just inside the outline. */
 const trunkRim = (): PathShape =>
   crease(
-    [-2.7, -2.1, -1.5, -1.0, -0.5].map((y) => onBarrel(TRUNK, 0.97, y)),
+    [-2.7, -2.1, -1.6, -1.1, -0.76].map((y) => onBarrel(TRUNK, 0.97, y)),
     0.17,
     'rim',
     0.6,
@@ -171,14 +170,14 @@ const shirt = (): PathShape[] => [
   fill(wrap(TRUNK, -3.9, HEM, shadeFrom, 1), 'shirtLo'),
   fill(wrap(TRUNK, -2.4, HEM, deepFrom, 1), 'shirtDp'),
   ...hoop(-2.86, -2.2, 'stripe', 'stripeLo', 'stripeHi'),
-  ...hoop(-1.62, -0.94, 'stripe', 'stripeLo', 'stripeHi'),
+  ...hoop(-1.66, -1.04, 'stripe', 'stripeLo', 'stripeHi'),
   chinShade(),
   // Folds where the cloth bunches over the hem, and one that pulls from the armpit.
   crease(
     [
-      [-2.0, -0.62],
-      [-1.2, -0.3],
-      [-0.3, -0.16],
+      [-1.96, -0.78],
+      [-1.2, -0.52],
+      [-0.4, -0.42],
     ],
     0.13,
     'shirtLo',
@@ -196,18 +195,13 @@ const shirt = (): PathShape[] => [
   ),
 ];
 
-/** The striped shirt, with a ribbed hem that hugs his hips. */
-export const torso = (): PathShape[] => [
-  ...shirt(),
-  ...hoop(-0.4, HEM, 'stripe', 'stripeLo', 'stripeHi'),
-  trunkRim(),
-  ...collar('stripe', 'stripeLo'),
-];
+/** The striped shirt. It ends on a white band, so its hem stands off his trousers. */
+export const torso = (): PathShape[] => [...shirt(), trunkRim(), ...collar('stripe', 'stripeLo')];
 
 /** The spy's shirt: the same cut in dark cloth under a harness with a pouch and a radio. */
 export const spyVest = (): PathShape[] => [
   ...shirt(),
-  ...hoop(-0.4, HEM, 'gear', 'gearLo', 'gearHi'),
+  ...hoop(-0.86, HEM, 'gear', 'gearLo', 'gearHi'),
   trunkRim(),
   // The harness: a strap over each shoulder and one round his chest.
   ...[
@@ -223,7 +217,15 @@ export const spyVest = (): PathShape[] => [
       [1.56, -1.5],
       [1.5, -0.4],
     ],
-  ].map((run) => fill(taper(run as unknown as P[], 0.62, 0.5, 0.9), 'gear')),
+  ].flatMap((run) =>
+    model(taper(run as unknown as P[], 0.62, 0.5, 0.9), {
+      base: 'gear',
+      hi: 'gearHi',
+      ink: [0.1, 0.16],
+      light: 0.16,
+      samples: 14,
+    }),
+  ),
   fill(wrap(TRUNK, -2.0, -1.5), 'gear'),
   fill(wrap(TRUNK, -2.0, -1.5, shadeFrom, 1), 'gearLo'),
   fill(wrap(TRUNK, -1.96, -1.84, 0.1, 0.6), 'gearHi'),
@@ -252,7 +254,7 @@ export const spyVest = (): PathShape[] => [
   ...collar('gear', 'gearLo'),
 ];
 
-/** The black outfit's shirt, with a scarf wound round the neck. */
+/** The black outfit's scarf, wound round his neck over the shirt. */
 export const scarfWrap = (): PathShape[] => [
   ...model(
     sides(
@@ -376,16 +378,16 @@ export const explorerJacket = (): PathShape[] => [
     'strap',
   ),
   // The belt.
-  fill(wrap(TRUNK, -0.66, HEM), 'line'),
-  fill(wrap(TRUNK, -0.58, -0.2), 'strap'),
-  fill(wrap(TRUNK, -0.58, -0.2, shadeFrom, 1), 'strapLo'),
+  fill(wrap(TRUNK, -1.08, HEM), 'line'),
+  fill(wrap(TRUNK, -1.0, -0.64), 'strap'),
+  fill(wrap(TRUNK, -1.0, -0.64, shadeFrom, 1), 'strapLo'),
   ...model(
     blob(
       [
-        [-0.42, -0.36],
-        [0.5, -0.36],
-        [0.5, 0.34],
-        [-0.42, 0.34],
+        [-0.42, -0.78],
+        [0.5, -0.78],
+        [0.5, -0.08],
+        [-0.42, -0.08],
       ],
       0.3,
     ),
@@ -445,8 +447,8 @@ export const explorerJacket = (): PathShape[] => [
 export const hips = (): PathShape[] => [
   ...model(
     blob([
-      [-2.0, -0.6],
-      [2.16, -0.6],
+      [-1.96, -1.0],
+      [2.12, -1.0],
       [2.16, 0.02],
       [1.5, 0.5],
       [0.12, 0.62],
@@ -457,7 +459,7 @@ export const hips = (): PathShape[] => [
       base: 'leg',
       lo: 'legLo',
       ink: [0.18, 0.3],
-      shade: 0.7,
+      shade: 0.44,
       samples: 18,
     },
   ),
@@ -631,19 +633,19 @@ export const thigh = () =>
     ],
   ]);
 const shinTube = () =>
-  trouser(SHIN - 0.22, 0.84, 0.8, [
+  trouser(SHIN - 0.3, 0.82, 0.62, [
     [
-      [-0.76, 0.1],
+      [-0.72, 0.1],
       [-0.2, 0.34],
       [0.3, 0.3],
     ],
     [
-      [0.78, 0.5],
-      [0.3, 0.7],
-      [-0.1, 0.66],
+      [0.64, 0.46],
+      [0.26, 0.62],
+      [-0.1, 0.58],
     ],
   ]);
-/** The trousers bunch over the shoe in a turn-up. */
+/** The trousers bunch over the shoe in a turn-up, short enough to stay above the sole at any bend of the ankle. */
 export const shin = (): Part => {
   const tube = shinTube();
   return {
@@ -653,14 +655,14 @@ export const shin = (): Part => {
       ...model(
         sides(
           [
-            [-0.92, 0.7],
-            [0, 0.86],
-            [0.92, 0.7],
+            [-0.76, 0.54],
+            [0, 0.68],
+            [0.76, 0.54],
           ],
           [
-            [0.98, 1.16],
-            [0, 1.36],
-            [-0.98, 1.16],
+            [0.82, 0.92],
+            [0, 1.08],
+            [-0.82, 0.92],
           ],
         ),
         { base: 'leg', lo: 'legLo', hi: 'legHi', ink: [0.13, 0.2], shade: 0.36, samples: 12 },
@@ -685,8 +687,8 @@ export const shoe = (): PathShape[] => [
         [1.64, 0.02],
         [1.88, 0.3],
         [1.88, 0.6],
-        [1.3, 0.72],
-        [-0.6, 0.72],
+        [1.3, 0.65],
+        [-0.6, 0.65],
       ],
       0.95,
     ),
@@ -732,9 +734,9 @@ export const shoe = (): PathShape[] => [
       [
         [2.06, 0.7],
         [1.8, 0.84],
-        [1.4, ANKLE],
-        [0.4, ANKLE + 0.02],
-        [-0.56, ANKLE],
+        [1.4, ANKLE - 0.03],
+        [0.4, ANKLE - 0.01],
+        [-0.56, ANKLE - 0.03],
         [-0.98, 0.74],
       ],
     ),
@@ -767,9 +769,9 @@ export const shoeFront = (): PathShape[] => [
       [0, -0.6],
       [0.76, -0.34],
       [0.96, 0.3],
-      [0.9, 0.7],
-      [0, 0.76],
-      [-0.9, 0.7],
+      [0.9, 0.62],
+      [0, 0.67],
+      [-0.9, 0.62],
     ]),
     {
       base: 'shoe',
@@ -789,9 +791,9 @@ export const shoeFront = (): PathShape[] => [
       ],
       [
         [1.12, 0.84],
-        [0.6, 0.92],
-        [0, ANKLE + 0.03],
-        [-0.6, 0.92],
+        [0.6, ANKLE - 0.02],
+        [0, ANKLE],
+        [-0.6, ANKLE - 0.02],
         [-1.1, 0.84],
       ],
     ),

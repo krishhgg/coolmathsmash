@@ -227,7 +227,8 @@ const lens = (x: number, y: number, r: number): PathShape[] => [
   fill(ellipse(x - r * 0.22, y - r * 0.24, r * 0.2, r * 0.15, -30), 'lensHi'),
 ];
 
-export const goggles = (): PathShape[] => [
+/** The headset, its lenses hanging from a bridge at `x`. */
+export const goggles = (x: number): PathShape[] => [
   // The strap round the cap, buckled at the side.
   ...model(
     sides(
@@ -279,12 +280,12 @@ export const goggles = (): PathShape[] => [
   ...model(
     blob(
       [
-        [-0.9, -3.7],
-        [0.7, -3.96],
-        [2.5, -3.7],
-        [2.74, -2.9],
-        [0.8, -2.62],
-        [-1.1, -2.9],
+        [x - 1.74, -3.7],
+        [x - 0.14, -3.96],
+        [x + 1.66, -3.7],
+        [x + 1.9, -2.9],
+        [x - 0.04, -2.62],
+        [x - 1.94, -2.9],
       ],
       0.7,
     ),
@@ -298,15 +299,15 @@ export const goggles = (): PathShape[] => [
       samples: 24,
     },
   ),
-  ...lens(0.84, -4.02, 0.56),
-  ...lens(-0.32, -2.96, 0.72),
-  ...lens(1.98, -2.96, 0.7),
+  ...lens(x, -3.86, 0.54),
+  ...lens(x - 1.16, -2.96, 0.72),
+  ...lens(x + 1.14, -2.96, 0.7),
 ];
 
 // The explorer's hat ------------------------------------------------------------------------------------------
 
-export const explorerHat = (): PathShape[] => [
-  // The brim, turned up at the back.
+/** The brim, turned up at the back. It is a part of its own, so it can fold as he rolls over it. */
+export const explorerBrim = (): PathShape[] => [
   ...model(
     blob([
       [-5.0, -2.02],
@@ -333,19 +334,23 @@ export const explorerHat = (): PathShape[] => [
     ]),
     'hat',
   ),
+];
+
+/** The crown, its lamp at `x`. */
+export const explorerHat = (x: number): PathShape[] => [
   // A dented crown.
   ...model(
     blob([
       [-3.1, -2.0],
       [-3.24, -3.1],
-      [-2.8, -4.0],
-      [-1.76, -4.62],
-      [-0.6, -4.56],
-      [0.3, -4.3],
-      [1.1, -4.56],
-      [2.2, -4.5],
-      [3.0, -3.84],
-      [3.26, -2.9],
+      [-2.72, -3.8],
+      [-1.6, -4.26],
+      [-0.6, -4.34],
+      [0.3, -4.12],
+      [0.96, -4.34],
+      [1.84, -4.1],
+      [2.72, -3.44],
+      [3.24, -2.8],
       [3.14, -2.0],
       [0, -1.86],
     ]),
@@ -365,8 +370,8 @@ export const explorerHat = (): PathShape[] => [
   fill(
     taper(
       [
-        [0.34, -4.3],
-        [0.1, -3.8],
+        [0.34, -4.2],
+        [0.1, -3.76],
         [0.34, -3.1],
       ],
       0.36,
@@ -392,9 +397,9 @@ export const explorerHat = (): PathShape[] => [
         [-3.14, -2.06],
       ],
     ),
-    { base: 'hatRib', lo: 'line', ink: [0.12, 0.18], shade: 0.3, samples: 24 },
+    { base: 'hatBand', lo: 'line', ink: [0.12, 0.18], shade: 0.3, samples: 24 },
   ),
-  ...model(ellipse(0.75, -2.44, 1.0, 0.94), {
+  ...model(ellipse(x, -2.44, 1.0, 0.94), {
     base: 'metal',
     lo: 'metalLo',
     hi: 'metalHi',
@@ -403,13 +408,13 @@ export const explorerHat = (): PathShape[] => [
     light: 0.16,
     samples: 22,
   }),
-  fill(ellipse(0.78, -2.42, 0.7, 0.66), 'goldLo'),
-  fill(ellipse(0.74, -2.46, 0.6, 0.56), 'gold'),
-  fill(ellipse(0.6, -2.6, 0.32, 0.28), 'goldHi'),
+  fill(ellipse(x + 0.03, -2.42, 0.7, 0.66), 'goldLo'),
+  fill(ellipse(x - 0.01, -2.46, 0.6, 0.56), 'gold'),
+  fill(ellipse(x - 0.15, -2.6, 0.32, 0.28), 'goldHi'),
 ];
 
-/** The black costume's pin on the fold of the cap: a silver crescent moon. */
-export const moonPin = (): PathShape[] => [
+/** The black costume's pin on the fold of the cap: a silver crescent moon at `x`. */
+export const moonPin = (x: number): PathShape[] => [
   ...model(
     blob(
       place(
@@ -424,7 +429,7 @@ export const moonPin = (): PathShape[] => [
           [-0.12, -0.34],
         ],
         18,
-        2.0,
+        x,
         -2.26,
       ),
       0.9,
