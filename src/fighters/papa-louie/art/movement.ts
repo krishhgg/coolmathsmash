@@ -32,7 +32,7 @@ import {
   type Pose,
   type Pt,
 } from './poses';
-import { UNDER_PEEL, swung } from './attacks';
+import { ARM_BEHIND, UNDER_PEEL, swung } from './attacks';
 import { rig } from './rig';
 import { lazy, play } from './timeline';
 
@@ -1232,7 +1232,7 @@ const raw: Record<string, AnimClip> = {
     loop: true,
     swaps: CHUTE,
     keys: [
-      key(0, glide(-1)),
+      key(0, glide(-1), { z: ARM_BEHIND }),
       key(24, glide(1)),
       key(36, undefined, { swaps: { ...CHUTE, ...BLINK } }),
       key(40, undefined, { swaps: {} }),

@@ -12,7 +12,12 @@ const K = 0.5523;
 export const n = (v: number) => String(Math.round(v * 1000) / 1000);
 
 /** Ink width: the outline shows this far outside every part. */
-export const LINE = 0.2;
+export const LINE = 0.28;
+/**
+ * How much of a limb's outline is a filled shape, with the rest a stroke round it. His clips set him on the floor by
+ * the shapes and leave strokes out (`poseBounds`), so a wider line has to be a stroke or it moves his feet.
+ */
+const SOLID = 0.2;
 
 export function ellipse(x: number, y: number, rx: number, ry: number): string {
   return [
@@ -24,13 +29,14 @@ export function ellipse(x: number, y: number, rx: number, ry: number): string {
   ].join('');
 }
 
-/** Closed capsule from (x, y0) radius r0 to (x, y1) radius r1. */
-export function tube(x: number, y0: number, y1: number, r0: number, r1: number): string {
+/** Closed capsule from (x, y0) radius r0 to (x, y1) radius r1. Its far end is round, or flatter with `end` under 1. */
+export function tube(x: number, y0: number, y1: number, r0: number, r1: number, end = 1): string {
+  const [k, far] = [n(y1 + K * r1 * end), n(y1 + r1 * end)];
   return [
     `M${n(x + r0)} ${n(y0)}`,
     `L${n(x + r1)} ${n(y1)}`,
-    `C${n(x + r1)} ${n(y1 + K * r1)} ${n(x + K * r1)} ${n(y1 + r1)} ${n(x)} ${n(y1 + r1)}`,
-    `C${n(x - K * r1)} ${n(y1 + r1)} ${n(x - r1)} ${n(y1 + K * r1)} ${n(x - r1)} ${n(y1)}`,
+    `C${n(x + r1)} ${k} ${n(x + K * r1)} ${far} ${n(x)} ${far}`,
+    `C${n(x - K * r1)} ${far} ${n(x - r1)} ${k} ${n(x - r1)} ${n(y1)}`,
     `L${n(x - r0)} ${n(y0)}`,
     `C${n(x - r0)} ${n(y0 - K * r0)} ${n(x - K * r0)} ${n(y0 - r0)} ${n(x)} ${n(y0 - r0)}`,
     `C${n(x + K * r0)} ${n(y0 - r0)} ${n(x + r0)} ${n(y0 - K * r0)} ${n(x + r0)} ${n(y0)}Z`,
@@ -120,6 +126,37 @@ export const shadow = (width: number): Strip => [width, SHADE_SIDE, 100];
 /** A highlight on the left edge only, for a part whose top edge joins the one above it. */
 const fromLeft = (width: number): Strip => [width, -160, 45];
 
+/**
+ * A flat part's color as soft light: `key` as far as `hold` of the way out from (x, y), then on to its shadow color at
+ * `reach`. With `bright` it starts from the part's highlight color.
+ */
+const soft = (
+  key: string,
+  [x, y]: readonly [number, number],
+  reach: number,
+  hold = 0.4,
+  bright = false,
+): Paint => ({
+  type: 'radial',
+  cx: x,
+  cy: y,
+  r: reach,
+  stops: [
+    { offset: 0, color: bright ? `${key}Hi` : key },
+    { offset: hold, color: key },
+    { offset: 1, color: `${key}Lo` },
+  ],
+});
+
+/** The outline of a limb segment, behind its fill. */
+const limbLine = (len: number, r0: number, r1: number, end = 1): PathShape[] => [
+  {
+    d: tube(0, 0, len, r0 + SOLID, r1 + SOLID, end),
+    fill: 'line',
+    stroke: { color: 'line', width: (LINE - SOLID) * 2 },
+  },
+];
+
 const line = (d: string, color = 'line', width = 0.12): PathShape => ({ d, stroke: { color, width } });
 
 /** A shape with its own outline on top of whatever it overlaps (a nose on a face). */
@@ -141,7 +178,7 @@ const SHAFT = 14;
 /** A blue trouser segment from the origin down +y, as an outline symbol and a fill symbol (no seam at the knee). */
 function legPart(len: number, r0: number, r1: number) {
   return {
-    line: [{ d: tube(0, 0, len, r0 + LINE, r1 + LINE), fill: 'line' }],
+    line: limbLine(len, r0, r1),
     fill: [
       { d: tube(0, 0, len, r0, r1), fill: 'pants' },
       ...lit(tube(0, 0, len, r0, r1), 'pants', [r1 * 0.7, SHAFT, 62]),
@@ -176,7 +213,7 @@ const COAT =
 /** The white chef's coat: the hips at the origin, the shoulders 5 up, the round belly forward (+x). */
 export const torso = resize(
   inked(
-    [[COAT, 'coat']],
+    [[COAT, soft('coat', [-1.1, -4.4], 7)]],
     [
       ...lit(COAT, 'coat', shadow(1.15)),
       { d: strip(COAT, [0.14, 12, 46], 0.4), fill: 'coatRim' },
@@ -198,7 +235,7 @@ const APRON =
 /** The red apron tied round his middle, with the bow's tail flying behind. Origin at the hips. */
 export const apron = inked(
   [
-    [APRON, 'apron'],
+    [APRON, soft('apron', [-1.3, -0.5], 5, 0.35)],
     ['M-2.11 -0.59C-2.85 -0.55 -3.18 -0.02 -3.16 0.48C-2.74 0.13 -2.39 0.19 -2.08 -0.14Z', 'apron'],
   ],
   [
@@ -248,7 +285,7 @@ const SKULL =
  * nose or ears drawn, just the dot eyes, high arched brows and the moustache doing all the work.
  */
 export const head = inked(
-  [[SKULL, 'skin']],
+  [[SKULL, soft('skin', [-0.55, -0.9], 3.3, 0.45, true)]],
   [
     ...lit(SKULL, 'skin', shadow(0.5)),
     { d: strip(SKULL, [0.1, 16, 42], 0.4), fill: 'rim' },
@@ -356,8 +393,8 @@ const TOQUE_PUFF =
 export const hat = resize(
   inked(
     [
-      [TOQUE_BAND, 'hat'],
-      [TOQUE_PUFF, 'hat'],
+      [TOQUE_BAND, soft('hat', [-1.6, -1.5], 3.8)],
+      [TOQUE_PUFF, soft('hat', [-2.2, -3], 5)],
     ],
     [
       ...lit(TOQUE_BAND, 'hat', shadow(0.7)),
@@ -375,7 +412,7 @@ const CHUTE =
   'M-3.2 0.2C-3.6 -1.8 -1.8 -3.4 0 -3.4C1.8 -3.4 3.6 -1.8 3.2 0.2C2.3 -0.3 1.6 0.3 1 -0.1C0.4 0.35 -0.4 0.35 -1 -0.1C-1.6 0.3 -2.3 -0.3 -3.2 0.2Z';
 /** The toque held overhead and puffed out like a parachute: his glide in When Pizzas Attack!. */
 export const hatChute = inked(
-  [[CHUTE, 'hat']],
+  [[CHUTE, soft('hat', [-1.6, -2.6], 6.5)]],
   [
     ...lit(CHUTE, 'hat', shadow(0.8)),
     line('M-1 -0.1C-0.9 -1.2 -0.6 -2.2 -0.1 -3.3', 'hatLo', 0.12),
@@ -388,7 +425,7 @@ const CAP_PEAK = 'M0.08 -0.27C1 -1.08 2.48 -0.9 3.05 -0.35C3.51 0.1 2.46 0.49 1.
 export const cap = moved(
   inked(
     [
-      [CAP_CROWN, 'hat'],
+      [CAP_CROWN, soft('hat', [-0.6, -1.4], 4)],
       [CAP_PEAK, 'scarf'],
     ],
     [
@@ -408,7 +445,7 @@ const TRICORNE =
   'M-2.7 -0.8C-1.96 -1.13 -1.53 -2.38 -0.91 -2.47C-0.44 -2.52 -0.15 -2.04 0.14 -2.03C0.63 -2.16 0.94 -2.55 1.47 -2.21C1.91 -1.94 2.08 -1.21 2.76 -0.91C2.41 0.12 1.07 0.5 0 0.42C-0.95 0.44 -2.43 0.17 -2.7 -0.8Z';
 export const captainHat = moved(
   inked(
-    [[TRICORNE, 'hat']],
+    [[TRICORNE, soft('hat', [-1.4, -1.7], 5)]],
     [
       ...lit(TRICORNE, 'hat', shadow(0.6), [0.16, KEY_LIGHT, 50]),
       line('M-2.33 -0.68C-1.77 0.02 -0.66 0.23 0 0.15C0.85 0.24 1.92 -0.11 2.4 -0.8', 'button', 0.22),
@@ -425,18 +462,26 @@ export const UPPER_ARM = 1.9;
 export const FORE_ARM = 1.55;
 const ARM_R = 0.55;
 
-/** A white sleeve segment down +y, as an outline symbol and a fill symbol. `shaded` is the side its shadow is on. */
-function sleevePart(len: number, r0: number, r1: number, cuff: boolean, shaded = SHAFT) {
+/**
+ * A white sleeve segment down +y, as an outline symbol and a fill symbol. `shaded` is the side its shadow is on and
+ * `end` how round its far end is.
+ */
+function sleevePart(len: number, r0: number, r1: number, cuff: boolean, shaded = SHAFT, end = 1) {
+  const d = tube(0, 0, len, r0, r1, end);
   return {
-    line: [{ d: tube(0, 0, len, r0 + LINE, r1 + LINE), fill: 'line' }],
+    line: limbLine(len, r0, r1, end),
     fill: [
-      { d: tube(0, 0, len, r0, r1), fill: 'coat' },
-      ...lit(tube(0, 0, len, r0, r1), 'coat', [r1 * 0.75, shaded, 62]),
+      { d, fill: 'coat' },
+      ...lit(d, 'coat', [r1 * 0.75, shaded, 62]),
       ...(cuff ? [{ d: tube(0, len - 0.2, len, r1 + 0.02, r1 + 0.04), fill: 'coatLo' }] : []),
     ],
   } satisfies { line: PathShape[]; fill: PathShape[] };
 }
-export const upperArm = sleevePart(UPPER_ARM, ARM_R, ARM_R * 0.92, false);
+/**
+ * His arm stretches up to four times its length to reach, and a round elbow would stretch into a black loop. The round
+ * end of the forearm lies over the same joint, so this end is nearly flat.
+ */
+export const upperArm = sleevePart(UPPER_ARM, ARM_R, ARM_R * 0.92, false, SHAFT, 0.28);
 export const foreArm = sleevePart(FORE_ARM, ARM_R * 0.92, ARM_R * 0.85, true);
 /** The front one mostly points forward or up, holding the paddle, so its lower right side is the other one. */
 export const foreArmFront = sleevePart(FORE_ARM, ARM_R * 0.92, ARM_R * 0.85, true, 180);
@@ -480,7 +525,18 @@ export const paddle = inked(
     ['M-0.32 2.7L0.32 2.7L1 3.45L-1 3.45Z', 'wood'],
     [
       'M-0.95 3.3C-1.65 3.35 -2.1 3.65 -2.1 4.35L-2.1 7.4C-2.1 8.2 -1.6 8.6 -0.9 8.6L0.9 8.6C1.6 8.6 2.1 8.2 2.1 7.4L2.1 4.35C2.1 3.65 1.65 3.35 0.95 3.3Z',
-      'wood',
+      {
+        type: 'linear',
+        x0: 2.1,
+        y0: 7.6,
+        x1: -1.2,
+        y1: 4.6,
+        stops: [
+          { offset: 0, color: 'woodHi' },
+          { offset: 0.65, color: 'wood' },
+          { offset: 1, color: 'wood' },
+        ],
+      },
     ],
   ],
   [

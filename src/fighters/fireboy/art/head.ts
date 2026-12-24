@@ -1,8 +1,8 @@
 import { KEY_LIGHT, RIM_SIDE, SHADE_SIDE, band } from '../../../render/rig/shade';
-import type { PathShape } from '../../../render/rig/types';
+import type { Paint, PathShape } from '../../../render/rig/types';
 import { ellipse } from './parts';
 
-export const ink = (d: string, fill: string, width = 0.2): PathShape => ({
+export const ink = (d: string, fill: Paint, width = 0.2): PathShape => ({
   d,
   fill,
   stroke: { color: 'line', width },
@@ -55,7 +55,19 @@ function flame(view: View, sway: number, lift: number): PathShape[] {
       `C${p(4.06, -4.49)} 3.22 -2.22 3.5 0`,
       `C3.6 1.81 1.89 3.41 0 3.41 C${p(-2.03, 3.41)} ${p(-3.5, 1.95)} ${p(-3.5, 0)}Z`,
     ].join(''),
-    'fire',
+    // Hottest at the brow. The ball and the tips cool towards their edges.
+    {
+      type: 'radial',
+      cx: view === 'side' ? 0.15 : -0.35,
+      cy: -1.9,
+      r: 6.6,
+      stops: [
+        { offset: 0, color: 'fireMid' },
+        { offset: 0.5, color: 'fire' },
+        { offset: 0.72, color: 'fire' },
+        { offset: 1, color: 'fireLo' },
+      ],
+    },
     0.24,
   );
   const strip = (towards: number, width: number, spread: number, inset: number, fill: string): PathShape => ({
