@@ -1,6 +1,6 @@
 import { shapesBounds } from '../../../render/rig/geometry';
 import { symbolsToSvg } from '../../../render/rig/svg';
-import type { AnimClip, ArtSymbol, FighterArt, PathShape } from '../../../render/rig/types';
+import type { ArtSymbol, FighterArt, PathShape } from '../../../render/rig/types';
 import { STOMP, WAVE } from '../finalSmashData';
 import { LEDGE_GRIP, clips } from './clips';
 import { lazily } from './lazy';
@@ -70,7 +70,7 @@ const icons = lazily(
 export const art: FighterArt = {
   height: 11,
   rig,
-  clips: clips as Record<string, AnimClip>,
+  clips,
   palettes,
   costumeSwaps,
   icon: icons.default!,

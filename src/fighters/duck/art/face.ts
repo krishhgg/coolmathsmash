@@ -68,10 +68,9 @@ function eye({
   ];
   // The lids: plumage from the brow down to the lash line, cutting off whatever of the iris is under it.
   const arc = (p: Pt, q: Pt, over: boolean): Pt[] => {
-    let [a0, a1] = [p, q].map((e) => (Math.atan2((e[1] - y) / ry, (e[0] - x) / rx) * 180) / Math.PI) as [
-      number,
-      number,
-    ];
+    const turn = (e: Pt) => (Math.atan2((e[1] - y) / ry, (e[0] - x) / rx) * 180) / Math.PI;
+    const a0 = turn(p);
+    let a1 = turn(q);
     if (over && a1 < a0) a1 += 360;
     if (!over && a1 > a0) a1 -= 360;
     return Array.from({ length: 6 }, (_, i) => onEye(a0 + ((a1 - a0) * i) / 5, 0.03));

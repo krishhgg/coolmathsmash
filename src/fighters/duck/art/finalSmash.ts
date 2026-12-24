@@ -147,7 +147,8 @@ const S = 3;
 function evolvedStomp(inAir: boolean): AnimClip {
   const { stance, roar, haul, stamp, follow, hunch, still } = poses(inAir);
   // Water and dust only where there is a floor to throw them up from.
-  const wet = (first: string, second: string | null) => (inAir ? {} : { fx1: first, fx2: second });
+  const wet = (first: string, second: string): Record<string, string> =>
+    inAir ? {} : { fx1: first, fx2: second };
   const IMPACT = { ...ROAR, ...wet('fxSplash', 'fxPuff') };
   const AFTER = { ...EVOLVED, ...wet('fxSplashEnd', 'fxPuff') };
   const growth: [number, number][] = [

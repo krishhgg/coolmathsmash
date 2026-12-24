@@ -207,7 +207,7 @@ export function line(a: Pt, c: Pt, b: Pt, w: number, ends = 0.2): string {
   const two: Node[] = [];
   for (const t of [0, 0.25, 0.5, 0.75, 1]) {
     const [dx, dy] = [0, 1].map(
-      (j) => 2 * (1 - t) * (c[j as 0]! - a[j as 0]!) + 2 * t * (b[j as 0]! - c[j as 0]!),
+      (j) => 2 * (1 - t) * (c[j as 0] - a[j as 0]) + 2 * t * (b[j as 0] - c[j as 0]),
     ) as [number, number];
     const l = Math.hypot(dx, dy) || 1;
     const h = (w / 2) * (ends + (1 - ends) * Math.sin(Math.PI * t));

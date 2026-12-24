@@ -18,7 +18,7 @@ import {
   type Pt,
 } from './draw';
 import { drop } from './effects';
-import { DOWN, HEAD, WEBBED } from './parts';
+import { HEAD, WEBBED } from './parts';
 
 /**
  * Evolved Stomp's drawings (src/fighters/duck/finalSmash.ts): the same duckling grown up. He is his own rig three times
