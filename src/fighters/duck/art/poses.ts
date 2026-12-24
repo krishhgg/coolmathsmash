@@ -200,6 +200,9 @@ export const NECK_REACH = 1.3;
  * picks the belly's drawing itself, or hides it, stay as they are.
  */
 export function neckShadow(clip: AnimClip): AnimClip {
+  // Most clips never stretch him that far. Between two keys a movement can overshoot by at most a tenth.
+  const far = Math.max(...clip.keys.map((k) => Math.hypot(k.pose?.head?.x ?? 0, k.pose?.head?.y ?? 0)));
+  if (far * 1.2 <= NECK_REACH) return clip;
   const art = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
   const keys: Key[] = [];
   const rest = [...clip.keys];
