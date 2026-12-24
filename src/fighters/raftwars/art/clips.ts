@@ -271,12 +271,12 @@ function stride(
 const RUN: Pose[] = [
   // A heel lands, takes their weight as the foot passes under them, and the toe pushes off again. Then both feet fly.
   stride(0.85, 1, 0.1, bro(6, 0, -130, 0, 6), [-2.3, 1.7, 62], [2.35, 0, -14], 2),
-  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [-0.9, 1.9, 48], [0.3, 0, 0], 8),
-  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [1.7, 1.7, 8], [-1.9, 0, 40], 0),
+  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [0, 2.4, 60], [0.3, 0, 0], 8),
+  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [2.6, 2.1, 30], [-1.9, 0, 40], 0),
   stride(-0.15, 1.03, -0.3, bro(-5, -9, -152, 0, -14, 0.25), [2.6, 1.2, -6], [-2.5, 1.2, 62], -4),
   stride(0.85, 1, 0.1, bro(6, 0, -130, 0, 6), [2.8, 0, -14], [-2.2, 1.7, 62], 2),
-  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [0.8, 0, 0], [-0.8, 1.9, 48], 8),
-  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [-1.6, 0, 40], [1.5, 1.7, 8], 0),
+  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [0.8, 0, 0], [-0.3, 2.1, 60], 8),
+  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [-1.6, 0, 40], [2.0, 2.1, 30], 0),
   stride(-0.15, 1.03, -0.3, bro(-5, -9, -152, 0, -14, 0.25), [-2.4, 1.2, 62], [2.2, 1.2, -6], -4),
 ];
 
@@ -603,7 +603,7 @@ export const clips: Record<string, AnimClip> = {
         0,
         mix(step({ body: { rot: 16, y: 0.6 }, ...bro(14, 8, -60, 0, 30) }, [-1.6, 0, 20], [1.0, 0, 0], 6), {
           goggles: { y: 0.5 },
-          fx1: fx(-2.4, -0.8, 0.9),
+          fx1: fx(-2.4, -1.05, 0.9),
         }),
         {
           ease: 'out',
@@ -627,7 +627,7 @@ export const clips: Record<string, AnimClip> = {
             [-0.2, 0],
             [2.8, 0],
           ),
-          { fx1: fx(3.2, -0.7, 0.8) },
+          { fx1: fx(3.2, -0.9, 0.8) },
         ),
         {
           ease: 'out',
@@ -782,8 +782,8 @@ export const clips: Record<string, AnimClip> = {
     length: 27,
     swaps: { face: 'faceSmile', broFace: 'broHurt', ...WAVE },
     keys: [
-      key(0, STAND, { ease: 'out', z: HIDING }),
-      key(3, DUCK, { ease: 'inOut' }),
+      key(0, STAND, { ease: 'linear', z: HIDING }),
+      key(5, DUCK, { ease: 'inOut' }),
       key(17, DUCK),
       key(20, undefined, { swaps: { ...SMILE, broFace: 'broAwe' }, z: {} }),
       key(27, STAND),
@@ -871,12 +871,14 @@ export const clips: Record<string, AnimClip> = {
         key(6, pull(corner(6, LEDGE_ROLL.moveEnd, LEDGE_ROLL.distance), 1, 0, 0.5), { ease: 'linear' }),
         // The ball turns on to 630 by frame 34, so the last quarter turn as he uncurls is as quick as the roll.
         ...spin(
-          10,
+          11.5,
           34,
           120,
           630,
           (deg) =>
-            mix(ball(deg), { root: { y: corner(10 + ((deg - 120) * 24) / 510, LEDGE_ROLL.moveEnd, 0)[1] } }),
+            mix(ball(deg), {
+              root: { y: corner(11.5 + ((deg - 120) * 22.5) / 510, LEDGE_ROLL.moveEnd, 0)[1] },
+            }),
           30,
           {
             ...BLINK,

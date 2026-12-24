@@ -324,7 +324,7 @@ const FLIGHT: [number, number, number][] = [
   [3.0, 0, 1.25],
   [7.0, 0.3, 1.15],
   [10.0, 1.0, 1.0],
-  [12.5, 2.0, 0.8],
+  [12.5, 1.6, 0.8],
 ];
 const PUFFS: [number, number, number][][] = [
   [],

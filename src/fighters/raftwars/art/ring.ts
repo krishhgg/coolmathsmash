@@ -88,7 +88,7 @@ function print(pattern: Pattern, from: number, to: number): PathShape[] {
             [x + dx, y + dy],
           ],
           0.17,
-          ['ringStripe', 'hat', 'lens', 'sandal'][i % 4]!,
+          ['ringStripe', 'hat', 'lens', 'sandal'][i % 4],
           [1, 1],
         );
       });

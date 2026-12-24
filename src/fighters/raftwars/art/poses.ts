@@ -255,10 +255,12 @@ export function between(a: Pose, b: Pose, t: number): Pose {
 }
 
 /**
- * Ground clips whose tweens between planted poses would dip a sneaker, a knee or the ring into the floor: lifted out of
- * it frame by frame (life.ts).
+ * Clips whose tweens would dip a sneaker, a knee, the ring or a hat below the kids' feet: lifted clear frame by frame
+ * (life.ts). Most stand on the floor; the tumble and the neutral air spin just above it.
  */
-export const GROUNDED = new Set([
+export const LIFTED = new Set([
+  'tumble',
+  'nair',
   'idle',
   'walk',
   'run',

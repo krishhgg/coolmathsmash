@@ -310,7 +310,7 @@ const kneel = (extra: Pose): Pose =>
     ),
   );
 const DTILT_AIM = shoot(kneel({}), 2, [DTILT_AT[0] - 0.4, DTILT_AT[1]]);
-const DTILT_FIRE = mix(shoot(kneel({ body: { rot: 10 } }), -6, DTILT_AT), popSize(1.35));
+const DTILT_FIRE = mix(shoot(kneel({ body: { rot: 10 } }), -6, DTILT_AT), popSize(1.25));
 const DTILT_KICK = shoot(kneel({ body: { rot: 6, x: -0.3 }, ...bro(-8, -10, -120, 0, -10) }), -14, [
   DTILT_AT[0] - 1.2,
   DTILT_AT[1] - 0.3,
@@ -874,15 +874,19 @@ const RIDE_LIGHT = ride(0, { body: { rot: 0, y: -2.6 }, neck: { rot: 8 }, ...bro
 const RIDE_A = ride(15);
 const RIDE_B = ride(15, { body: { y: -2.0 }, neck: { rot: -14 }, ...bro(-2, -12, -170, -20, -40) });
 const BLAST = aloft(
-  air(
-    {
-      body: { rot: -24, y: -1.0 },
-      neck: { rot: -16 },
-      hat: { y: -1.6, rot: -30 },
-      ...BRO_FLUNG,
-    },
-    100,
-    -0.4,
+  hands(
+    air(
+      {
+        body: { rot: -24, y: -1.0 },
+        neck: { rot: -16 },
+        hat: { y: -1.6, rot: -30 },
+        ...BRO_FLUNG,
+      },
+      100,
+      -0.4,
+    ),
+    [3.6, -9.6],
+    [2.2, -5.4],
   ),
 );
 
@@ -1195,9 +1199,9 @@ export const attacks: Record<string, AnimClip> = {
     [[8, 8]],
     [
       key(0, aloft(APEX), { ease: 'linear' }),
-      key(1, aloft(between(aloft(APEX), nairSpin(0), 0.5)), { ease: 'linear' }),
-      key(2, nairSpin(0), { ease: 'linear', swaps: { ...SHOUT, broFace: 'broScared' } }),
-      ...[60, 120, 180, 240, 300].map((deg, i) => key(3 + i, nairSpin(deg), { ease: 'linear' })),
+      key(1, aloft(between(aloft(APEX), nairSpin(24), 0.5)), { ease: 'linear' }),
+      key(2, nairSpin(24), { ease: 'linear', swaps: { ...SHOUT, broFace: 'broScared' } }),
+      ...[80, 136, 192, 248, 304].map((deg, i) => key(3 + i, nairSpin(deg), { ease: 'linear' })),
       key(8, NAIR_FIRE, {
         ease: 'out',
         swaps: { ...SHOUT, broFace: 'broCheer', ...POP, fx1: 'fxPop', fx2: 'fxPop', fxBack: 'fxPop' },
@@ -1378,7 +1382,7 @@ export const attacks: Record<string, AnimClip> = {
         swaps: { ...GRIT, rocket: 'rocket', fx2: 'fxSpark' },
         z: ROCKET_FRONT,
       }),
-      key(10, mix(TOSS_HOLD, flameAt(TOSS_HOLD, 0.5, 'fx3')), {
+      key(10, mix(TOSS_HOLD, flameAt(TOSS_HOLD, 0.5, 'fx3'), place('fx2', ...nozzle(TOSS_HOLD), 0.8)), {
         ease: 'in',
         swaps: { ...SHOUT, broFace: 'broCheer', rocket: 'rocket', fxBack: 'fxFlame' },
       }),

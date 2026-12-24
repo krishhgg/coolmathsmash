@@ -2,7 +2,7 @@ import { samplePose, toLocal, type Affine, type BoneTransform } from '../../../r
 import type { Pose } from '../../../render/rig/author';
 import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
 import { FORE_ARM } from './parts';
-import { GROUNDED, lowestDrawn } from './poses';
+import { LIFTED, lowestDrawn } from './poses';
 import { rig } from './rig';
 
 /**
@@ -104,6 +104,9 @@ const on = (m: Affine, [x, y]: Pt): Pt => [m.a * x + m.c * y + m.tx, m.b * x + m
 /** The most a posed part may sit from its rest and still ride its spring: past this a move is using it. */
 const LOOSE = 0.7;
 
+/** Clips that already turn as fast as the eye can follow, so nothing swings on top. */
+const STIFF = new Set(['nair']);
+
 /** Where one spring's end is, and its speed. */
 interface End {
   at: [number, number];
@@ -175,8 +178,8 @@ export function alive(name: string, clip: AnimClip): AnimClip {
   );
   const wind = WIND[name] ?? [0, 0];
   const ends: End[] = [];
-  const swayAt = (f: number, blow: number) =>
-    sway(samples[f]!.world, samples[f]!.local, ends, [wind[0] * blow, wind[1] * blow]);
+  const swayAt = (f: number, blow: number): Pose =>
+    STIFF.has(name) ? {} : sway(samples[f]!.world, samples[f]!.local, ends, [wind[0] * blow, wind[1] * blow]);
   // A loop's springs run round twice first, so its last frame leads into its first.
   if (loop) for (let f = 0; f < length * 2; f++) swayAt(f % length, 1);
   const offsets = samples.map((_, f) =>
@@ -199,7 +202,7 @@ export function alive(name: string, clip: AnimClip): AnimClip {
         sy: p.sy * (o.sy ?? 1),
       };
     }
-    if (GROUNDED.has(name)) {
+    if (LIFTED.has(name)) {
       const sunk = lowestDrawn(local, sample.symbols);
       if (sunk > 0) local.body = { ...local.body!, y: local.body!.y - sunk };
     }
