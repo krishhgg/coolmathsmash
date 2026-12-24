@@ -1,0 +1,62 @@
+name: Proof
+on:
+  push:
+    branches: ['capture/**']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  proof:
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: check, base: 425bbfe87ac1d8552863da04eb268106d0f31168 }
+          - { job: hash, base: affc0c162738bf8930df49dda7bd302fc6b57e52 }
+          - { job: stills, base: 425bbfe87ac1d8552863da04eb268106d0f31168 }
+
+    env:
+      FIGHTER: runner
+      REPO: ${{ github.workspace }}/repo
+      BASE: ${{ github.workspace }}/base
+      WORK: ${{ github.workspace }}
+      OUT: ${{ github.workspace }}/out
+      STATES: "idle@0,run@1,jump@6,fsmash@13,usmash@12,dsmash@13,nair@13,ledgeAttack@24,hitstun@4,taunt@28"
+      FOE: ""
+      SEEDS: ""
+      START: ""
+      CLIPS: ""
+      PALETTE: ""
+      STEP: ""
+      TESTS: ""
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: kit }
+      - uses: actions/checkout@v4
+        with: { path: repo, ref: a4578380985834aa1104999e701d94556545e068 }
+      - uses: actions/checkout@v4
+        with: { path: base, ref: '${{ matrix.base }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: repo/.nvmrc, cache: npm, cache-dependency-path: repo/package-lock.json }
+      - run: |
+          (cd repo && npm ci) & (cd kit && npm init -y >/dev/null && npm i --no-audit --no-fund gifenc@1.0.3) & wait %1 && wait %2
+          if cmp -s repo/package-lock.json base/package-lock.json; then ln -s ../repo/node_modules base/node_modules; else (cd base && npm ci); fi
+      - run: cd repo && npx playwright install --with-deps chromium
+        if: matrix.job != 'check' && matrix.job != 'load'
+      - if: matrix.job != 'check' && matrix.job != 'load' && matrix.job != 'profile'
+        run: |
+          (cd repo && npx vite build --logLevel error --outDir ../dist-new) & a=$!; (cd base && npx vite build --logLevel error --outDir ../dist-base) & b=$!
+          wait $a && wait $b
+      - name: Run
+        shell: bash
+        run: |
+          mkdir -p out; f=kit/jobs/${{ matrix.job }}
+          if [ -f $f.sh ]; then bash $f.sh; else node $f.mjs; fi 2>&1 | tee out/${{ matrix.job }}.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'proof-${{ matrix.job }}', path: out, retention-days: 5 }
