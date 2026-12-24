@@ -1,5 +1,6 @@
 import { getFighter } from '../../fighters/registry';
 import { flattenPath } from '../../render/rig/geometry';
+import { scopeSvgIds } from '../../render/rig/svg';
 import { DEVICES, deviceLabel, keyboardIndex, type DeviceId } from '../../session/devices';
 import { costumeColors, fighterCostumes, fighterIcon, rosterTiles } from '../../session/roster';
 import { INFINITE_STOCKS } from '../../sim/constants';
@@ -205,13 +206,14 @@ export function framePortraitSvg(markup: string): string {
   return framed;
 }
 
-function portrait(fighter: string | null, className: string, costume?: string): HTMLElement {
+function portrait(fighter: string | null, className: string, costume?: string, scope?: string): HTMLElement {
   if (fighter === RANDOM) return h('span', { class: `${className} is-random` }, '?');
   const icon = fighter ? fighterIcon(fighter, costume) : undefined;
+  const framed = framePortraitSvg(icon ?? SILHOUETTE_SVG);
   return h(
     'span',
     { class: className, data: { fighter: fighter ?? '' } },
-    svg(framePortraitSvg(icon ?? SILHOUETTE_SVG)),
+    svg(scope ? scopeSvgIds(framed, scope) : framed),
   );
 }
 
@@ -282,7 +284,7 @@ export function characterSelectScreen(flow: Flow): Screen {
         data: { nav: '', key: t.id ? `tile:${t.id}` : `locked:${n}` },
         style: `--name-size: ${Math.min(shape.tileW * 0.13, (shape.tileW - 14) / (t.name.length * 0.6))}px`,
       },
-      portrait(t.id, 'css-tile-art'),
+      portrait(t.id, 'css-tile-art', undefined, `tile-${n}`),
       h('span', { class: 'css-tile-name' }, t.name),
     ),
   );
@@ -498,11 +500,17 @@ export function characterSelectScreen(flow: Flow): Screen {
                 'aria-label': 'Choose for CPU',
                 data: { nav: '', key: `panel:${i}:token` },
               },
-              portrait(s.fighter, 'css-panel-portrait', s.costume),
+              portrait(s.fighter, 'css-panel-portrait', s.costume, `panel-${i}`),
             ),
             h('span', { class: 'css-token-hint', 'aria-hidden': 'true' }, 'Choose for CPU'),
           ]
-        : [h('div', { class: 'css-panel-art' }, portrait(s.fighter, 'css-panel-portrait', s.costume))]),
+        : [
+            h(
+              'div',
+              { class: 'css-panel-art' },
+              portrait(s.fighter, 'css-panel-portrait', s.costume, `panel-${i}`),
+            ),
+          ]),
       h(
         'div',
         { class: 'css-panel-top' },

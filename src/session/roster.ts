@@ -1,4 +1,5 @@
 import { allFighters, getFighter } from '../fighters/registry';
+import { scopeSvgIds } from '../render/rig/svg';
 import { STAGES } from '../stages/registry';
 
 /** The parts of a fighter's art the menus use; the full type lives with the rig renderer. */
@@ -80,8 +81,9 @@ export function stageIds(): string[] {
 export function fighterIcon(id: string, costume = 'default'): string | undefined {
   const drawing = art(id);
   const variant = drawing?.costumeIcons?.[costume];
-  if (typeof variant === 'string') return variant;
-  return typeof drawing?.icon === 'string' ? drawing.icon : undefined;
+  const raw =
+    typeof variant === 'string' ? variant : typeof drawing?.icon === 'string' ? drawing.icon : undefined;
+  return raw ? scopeSvgIds(raw, `f-${id}-${costume}`) : undefined;
 }
 
 /** Costume (palette) keys, `default` first; fighters without art have just `default`. */

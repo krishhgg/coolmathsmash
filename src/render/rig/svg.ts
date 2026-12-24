@@ -7,6 +7,39 @@ export function resolveColor(ref: string, palette: Palette): string {
 }
 
 const r = (v: number) => String(Math.round(v * 1000) / 1000);
+const DEF_ID = /(?<=[\s<])id=(["'])([^"']+)\1/g;
+const REF_URL = /\burl\(\s*(["']?)#([^)"'\s]+)\1\s*\)/g;
+const REF_HREF = /\b((?:xlink:)?href)=(["'])#([^"']+)\2/g;
+
+function hashSvg(text: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x050c5d1f;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Prefixes every `id` defined in an SVG and every internal `#id` reference to it with `prefix`, so inline SVGs
+ * placed in the same document do not resolve each other's gradients, filters, or clip paths.
+ */
+export function scopeSvgIds(markup: string, prefix: string): string {
+  const safe = prefix.replace(/[^a-zA-Z0-9_-]/g, '-');
+  const defined = new Set<string>();
+  for (const m of markup.matchAll(DEF_ID)) defined.add(m[2]!);
+  if (defined.size === 0) return markup;
+  return markup
+    .replace(DEF_ID, (_, q: string, id: string) => `id=${q}${safe}-${id}${q}`)
+    .replace(REF_URL, (full, q: string, id: string) =>
+      defined.has(id) ? `url(${q}#${safe}-${id}${q})` : full,
+    )
+    .replace(REF_HREF, (full, attr: string, q: string, id: string) =>
+      defined.has(id) ? `${attr}=${q}#${safe}-${id}${q}` : full,
+    );
+}
 
 /**
  * Standalone SVG markup for symbols drawn on top of each other (first is backmost), e.g. a head icon. Movie-clip
@@ -48,5 +81,6 @@ export function symbolsToSvg(
       return Array.isArray(sym) ? sym.map(path).join('') : '';
     })
     .join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.map(r).join(' ')}"><defs>${defs.join('')}</defs>${body}</svg>`;
+  const raw = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.map(r).join(' ')}"><defs>${defs.join('')}</defs>${body}</svg>`;
+  return defs.length > 0 ? scopeSvgIds(raw, `s${hashSvg(raw)}`) : raw;
 }
