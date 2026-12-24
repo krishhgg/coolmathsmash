@@ -87,6 +87,14 @@ Papa Louie's, as widths for the shadow, highlight and rim. 0 leaves a strip out.
 | Neckerchief | 0.3               | 0.1       | 0    |
 | Small props | 0.15 to 0.25      | 0 to 0.1  | 0    |
 
+If a large part still looks flat between its strips, fill it with a radial gradient in place of its base color. Center it
+towards the light and go from the base to `Lo`, as `soft` does in Papa Louie's `parts.ts`. To start from `Hi`, put the
+center outside the form, or the highlight drawn over it disappears. Put the last stop at offset 1 and make the radius
+large instead. In a match, a gradient that ends part way out comes out too solid. A helper that moves or scales shapes has
+to do the same to their gradients. In a test, `gradientFaults` in `src/render/rig/shadeChecks.ts` finds light from the
+wrong side, a hidden highlight, a last stop short of the end, and a gradient that leaves the form one color. It can't
+tell that a gradient is a little off its place, so look at the picture too.
+
 White cloth gets no highlight, because nothing is lighter than it. Give the rim only to the two or three largest forms.
 On every part it turns into noise at match size.
 
@@ -131,7 +139,8 @@ parts never separate, one symbol is enough.
 
 - Don't move a bone, a clip key or a hit frame to suit the shading.
 - An outline drawn as a fill counts in `poseBounds`, and a `stroke` does not add its width. Changing one to the other can
-  move a fighter off the floor in the tests. Keep whichever the part uses.
+  move a fighter off the floor in the tests. Keep whichever the part uses. To make a filled outline wider, add a
+  stroke along its edge that is twice the difference wide, as `limbLine` in Papa Louie's `parts.ts` does.
 - Some clips work out where the floor is from the drawn parts, as Snail Bob's `motion.ts` does. There, shading that passes
   a form by a hundredth of a unit moves him. Compare every frame's pose and `poseBounds` before and after.
 - Coverage tests count filled paths. Shading inside a form can't break them, but shrinking a form can.
@@ -143,6 +152,13 @@ parts never separate, one symbol is enough.
 Every strip is another shape to fill on every frame, so spend them on large forms. Four copies of a fighter on Battlefield
 may add at most 100,000 corners and 60 draw calls to a frame. Count them. Frame times vary more from run to run than the
 art changes them.
+
+Pixi cuts every curve into short straight lines, and each point where two of them meet is a corner. A symbol with 200
+corners or more gets a draw call of its own, and a smaller one is drawn together with its neighbors. So a small part
+that a fighter has many of, such as the outline of an arm or a leg, has to stay under 200. A stroke takes many more
+corners than a fill. A stroke all the way round one of Papa Louie's limbs took 203. Leave it out where the next part
+always covers the end, such as the elbow, the knee and the ankle, and he is at 143. A wrist shows when the hand bends,
+so there the stroke goes all the way round, with one curve for the end and not two. That takes 195.
 
 If you time it as well, compare two builds, not two moments: build both versions, serve each on its own port, and step
 the same seeded match in one browser, the builds taking turns every few frames, for at least 300 frames each. Elapsed
@@ -167,8 +183,8 @@ to be `true` before taking a picture.
    on the shaded side, or a wide bright rim, makes it look lit from the wrong side.
 3. Every clip has been looked at facing both ways, enlarged and at match size.
 4. The portrait, the HUD icon and the stock icon have been checked. They come from the same symbols. See-through
-   gradient stops show in all of them. End a radial gradient at alpha 0, because Pixi first fills the whole shape with
-   its last color.
+   gradient stops show in all of them. End a see-through radial gradient at alpha 0, because Pixi first fills the whole
+   shape with its last color.
 5. Match-state hashes are the same before and after.
 6. The corners and draw calls have been counted before and after, as above.
 
@@ -189,5 +205,9 @@ to be `true` before taking a picture.
 - **A strip on a small round form.** On an eye or a short, uneven blob, the inner edge of a strip comes out wavy when the
   fighter is drawn large. Fill the form with its shadow color and draw the lit part over it as a smooth shape of its own.
   Snail Bob's shell, head and eyes do that in his `parts.ts`. It also takes fewer points than a strip.
+- **A round end on a limb that stretches.** A bone that stretches to reach also stretches the outline round both ends of
+  the limb, which turns into a black loop at each joint. If the next part's round end lies over the far joint, draw that
+  end nearly flat, as `upperArm` in Papa Louie's `parts.ts` does. The shoulder has to stay round, so while the arm reaches
+  far overhead put it behind the body with `z`, as `ARM_BEHIND` in Papa Louie's `attacks.ts` does.
 - **Capturing from the dev server.** On a busy machine the page is still loading and the picture is blank, and it serves
   edits made since. Capture each version from its own build.
