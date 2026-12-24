@@ -41,7 +41,7 @@ export const boxDropClips: Record<string, AnimClip> = {
         },
       ),
       key(release + 3, mix(TUCK, { body: { y: 0.9, rot: -15 } }), { swaps: HURT, ease: 'out' }),
-      key(release + 10, mix(READY, { body: { y: 0.7, rot: 8 } }), { swaps: {} }),
+      key(release + 10, mix(READY, { body: { y: 0.6, rot: 8 } }), { swaps: {} }),
       key(groundedFaf - 1, READY),
     ],
   },

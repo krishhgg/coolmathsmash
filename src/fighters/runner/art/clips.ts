@@ -1,10 +1,9 @@
 import { pointOf, type Pose } from '../../../render/rig/author';
-import { poseBounds } from '../../../render/rig/geometry';
-import { samplePose } from '../../../render/rig/sample';
 import { retimeClip } from '../../../render/rig/timing';
-import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
+import type { AnimClip, Key } from '../../../render/rig/types';
 import { LEDGE_CATCH_FRAMES, LEDGE_ROLL } from '../../../sim/constants';
-import { FORE_ARM, UPPER_ARM } from './parts';
+import { FORE_ARM, UPPER_ARM } from './body';
+import { Frames } from './frames';
 import {
   ANGRY,
   AWAY,
@@ -17,6 +16,7 @@ import {
   FRONT_HAPPY,
   HAPPY,
   HURT,
+  SCARED,
   P,
   SHOUT,
   STAND,
@@ -138,7 +138,8 @@ export function runPose(t: number, lean = 31): Pose {
       [5.0 + 1.8 * swing, -5.55 - 3.15 * swing],
       [-3.85 + 2.0 * swing, -5.45 + 3.25 * swing],
     ],
-    ant: [42 + 10 * bob, 38 + 9 * bob],
+    ant: [44 + 10 * bob, 66 + 9 * bob],
+    look: [0.05, -0.45, -17],
   });
 }
 
@@ -159,14 +160,8 @@ const BRAKE_SKID = P({
   ],
   ant: [-32, -26],
 });
-const runningArms = { armFLine: 19.1, foreFLine: 19.2 };
 function runCycle(length: number): Key[] {
-  return Array.from({ length }, (_, i) =>
-    key(i, runPose(i / length), {
-      ease: 'linear',
-      ...(i === 0 ? { z: runningArms } : {}),
-    }),
-  );
+  return Array.from({ length }, (_, i) => key(i, runPose(i / length), { ease: 'linear' }));
 }
 
 /** Upright with the corner of the ledge in her hands (the engine's hang point; see LEDGE_GRIP). */
@@ -206,7 +201,7 @@ function hang(hx: number, hy: number, drop: number, extra: Pose = {}): Pose {
       rot: 8,
       raw: {
         ...HIGH_SHOULDERS,
-        face: { x: -2.65, y: 0.45 },
+        face: { x: -2.05, y: 0.3, rot: -8 },
         thighB: { rot: -12 },
         shinB: { rot: 16 },
         thighF: { rot: 6 },
@@ -231,16 +226,7 @@ export function pull(frame: number, moveEnd: number, progress: number): Pose {
 }
 
 /** How far the lowest drawn part of `pose` reaches below the floor (negative: how far above it). */
-function sink(pose: Pose): number {
-  const probe: FighterArt = {
-    rig,
-    clips: { probe: { length: 0, keys: [key(0, pose)] } },
-    palettes: { default: {} },
-    height: 0,
-    icon: '',
-  };
-  return poseBounds(probe, samplePose(probe, 'probe', 0, 0))[3];
-}
+const sink = (pose: Pose): number => new Frames({ length: 0, keys: [key(0, pose)] }).lowest(0);
 
 /** `pose` with the body raised or lowered until its lowest drawn part rests on the floor. */
 function onFloor(pose: Pose): Pose {
@@ -343,25 +329,13 @@ const DOWN = onFloor(
   }),
 );
 
-/** The map from Run 3's title art, held up in front of her face while she looks for the way. */
-const MAP_UP: Pose = { fx1: { x: 0.2, y: -5.0 } };
+/** The map from Run 3's title art, held open in front of her while she peers over it for the way. */
+const MAP_UP: Pose = { fx1: { x: 0.2, y: -3.7 } };
 
 export const clips: Record<string, AnimClip> = {
   idle: {
     length: 60,
     loop: true,
-    swaps: {
-      body: 'idleBody',
-      face: 'faceIdle',
-      armBLine: null,
-      foreBLine: null,
-      armB: null,
-      foreB: null,
-      armFLine: null,
-      foreFLine: null,
-      armF: null,
-      foreF: null,
-    },
     keys: [
       key(0, ants(STAND, 0, 0)),
       key(
@@ -381,8 +355,10 @@ export const clips: Record<string, AnimClip> = {
           ant: [-5, 5],
         }),
       ),
-      key(44, undefined, { swaps: { face: 'faceIdleBlink' } }),
-      key(48, undefined, { swaps: {} }),
+      key(43, undefined, { swaps: { face: 'faceHalf' } }),
+      key(44, undefined, { swaps: BLINK }),
+      key(47, undefined, { swaps: { face: 'faceHalf' } }),
+      key(49, undefined, { swaps: {} }),
     ],
   },
   walk: gait(28, [
@@ -724,7 +700,7 @@ export const clips: Record<string, AnimClip> = {
   helpless: {
     length: 20,
     loop: true,
-    swaps: HURT,
+    swaps: SCARED,
     keys: [
       key(
         0,
@@ -1127,9 +1103,9 @@ export const clips: Record<string, AnimClip> = {
           ],
           arms: [
             [6.4, -6.6],
-            [5.4, -5.6],
+            [5.8, -5.2],
           ],
-          raw: { armB: { sy: 1.3 }, armF: { sy: 1.6 } },
+          raw: { armB: { x: 1.2, y: 0.6, sy: 1.6 }, armF: { x: 6.9, y: 1.7, sy: 1.6 } },
           ant: [6, 4],
         }),
         { z: FAR_ARM_IN_FRONT },
@@ -1146,9 +1122,9 @@ export const clips: Record<string, AnimClip> = {
           ],
           arms: [
             [6.4, -6.4],
-            [5.4, -5.4],
+            [5.8, -5.0],
           ],
-          raw: { armB: { sy: 1.3 }, armF: { sy: 1.6 } },
+          raw: { armB: { x: 1.2, y: 0.6, sy: 1.6 }, armF: { x: 6.9, y: 1.7, sy: 1.6 } },
           ant: [2, 8],
         }),
       ),
@@ -1157,7 +1133,7 @@ export const clips: Record<string, AnimClip> = {
   grabbed: {
     length: 30,
     loop: true,
-    swaps: HURT,
+    swaps: SCARED,
     keys: [
       key(
         0,

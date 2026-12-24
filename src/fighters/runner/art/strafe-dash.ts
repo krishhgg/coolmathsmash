@@ -125,7 +125,7 @@ const AIR_STOP = P({
 
 const GHOSTS = { fxBack: 'afterimages' };
 const FAINT = { fxBack: 'afterimagesFaint' };
-const STREAKS = { fx1: 'streak', fx2: 'streak' };
+const STREAKS = { smear1: 'streak', smear2: 'streak' };
 
 /** The burst's keys, on `pose`: the first stride, the burst held through the trail, the trail still out on `end`. */
 function burst(pose: Pose, stop: Pose, stopSwaps: Record<string, string | null>): Key[] {
