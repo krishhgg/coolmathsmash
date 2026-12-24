@@ -60,11 +60,12 @@ function swing(pose: Pose, side: 'B' | 'F', deg: number, reach = 4.3, bend: 1 | 
 function breath(sink: number, head: number, back: Pt, front: Pt): Pose {
   const lag = head - sink;
   const body = {
-    hip: { y: 0.25 + 0.32 * sink },
-    body: { rot: 2 + 1.4 * sink },
-    neck: { y: 0.3 * lag, rot: 2.4 * head - 1.4 * lag },
+    hip: { x: -0.2 - 0.08 * sink, y: 0.25 + 0.3 * sink },
+    body: { rot: -2 + 1.2 * sink },
+    torso: { rot: -3 + 1.5 * sink, sy: 1 - 0.012 * sink },
+    neck: { y: 0.3 * lag, rot: 4 + 1.6 * head - 1.4 * lag },
   };
-  return hands(mix(feet(body, [3.0, 0], [-2.4, 0]), IDLE_FEET), back, front, -1, 1);
+  return hands(mix(feet(body, [3.2, 0], [-2.4, 0]), IDLE_FEET), back, front, -1, -1);
 }
 
 /** Thigh roots pulled in under the hips for strides, as he does when he walks and runs side-on. */
@@ -577,10 +578,10 @@ export const clips: Record<string, AnimClip> = {
     loop: true,
     swaps: { ...GRIT, ...GUARD },
     keys: [
-      key(0, breath(0, 0.1, [5.7, -9.0], [-3.7, -8.9]), { ease: 'in' }),
-      key(12, breath(0.55, 0.25, [5.85, -8.8], [-3.95, -8.65]), { ease: 'out' }),
-      key(28, breath(1, 0.85, [5.55, -8.6], [-3.85, -8.35]), { ease: 'in' }),
-      key(40, breath(0.45, 0.75, [5.45, -8.85], [-3.55, -8.6]), { ease: 'out' }),
+      key(0, breath(0, 0.1, [6.6, -9.3], [-3.1, -5.9]), { ease: 'in' }),
+      key(12, breath(0.55, 0.25, [6.75, -9.0], [-3.15, -5.75]), { ease: 'out' }),
+      key(28, breath(1, 0.85, [6.45, -8.7], [-3.15, -5.6]), { ease: 'in' }),
+      key(40, breath(0.45, 0.75, [6.3, -9.1], [-3.1, -5.75]), { ease: 'out' }),
     ],
   },
   walk: {

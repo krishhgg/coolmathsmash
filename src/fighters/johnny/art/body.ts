@@ -239,7 +239,7 @@ export function torso(shadow: boolean): PathShape[] {
       'suitLo',
     ),
     ring(d, INK, 'suitLine', 72),
-    ...strips(d, SUIT, { rim: 0.2, samples: 64 }),
+    ...strips(d, SUIT, { rim: 0.16, samples: 64 }),
     ...belt(),
   ];
 }
@@ -511,7 +511,21 @@ export function palm(k = PALM_SCALE) {
     ),
     fill(d, skin.base),
     ...strips(d, skin, { shade: 0.6, turn, samples: 28 }),
-    fill(ellipse(0.5 * k, H - 0.16 * k, 0.34 * k, 0.44 * k), skin.light),
+    fill(
+      smooth(
+        hand(
+          [
+            [0.28, -0.5],
+            [0.66, -0.38],
+            [0.74, 0.08],
+            [0.5, 0.2],
+            [0.26, -0.1],
+          ],
+          k,
+        ),
+      ),
+      skin.light,
+    ),
     fill(
       taper(
         hand(

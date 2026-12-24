@@ -3,19 +3,8 @@ import { torso } from './body';
 import { BURST_LOOP, burstSymbols } from './burst';
 import { coinSymbols } from './coins';
 import { CURL_AT, HAIR_AT, faces, hair, head } from './head';
-import {
-  FORE_ARM,
-  SHIN,
-  THIGH,
-  UPPER_ARM,
-  impact,
-  laserBolt,
-  limbs,
-  megaLaserBolt,
-  muzzleFlash,
-  smear,
-  swoosh,
-} from './parts';
+import { FORE_ARM, SHIN, THIGH, UPPER_ARM, limbs } from './parts';
+import { strikeFx, strikeLoops } from './strikeFx';
 import { upgradeFxLoops, upgradeFxSymbols } from './upgradeFx';
 
 /** Outline slots for both segments of a limb, then their fills, so joints have no seam. */
@@ -92,14 +81,8 @@ export const rig: Rig = {
     curl: hair.curl,
     torso: torso(true),
     ...limbs,
-    impact,
-    smear,
-    swoosh,
-    muzzleFlash,
-    ...laserBolt,
-    laserBolt: { loop: ['laserBolt0', 'laserBolt1'], fps: 30 },
-    ...megaLaserBolt,
-    megaBolt: { loop: ['megaBolt0', 'megaBolt1'], fps: 30 },
+    ...strikeFx,
+    ...strikeLoops,
     ...burstSymbols,
     laserBurst: BURST_LOOP,
     ...coinSymbols,
