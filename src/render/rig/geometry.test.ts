@@ -5,7 +5,6 @@ import {
   poseBounds,
   sampleCubic,
   sampleQuadratic,
-  simplifySpan,
   simplifySubpath,
   slotsCovering,
   transformPath,
@@ -120,7 +119,7 @@ describe('poseBounds', () => {
   });
 });
 
-describe('pointToSegmentSq and simplifySpan', () => {
+describe('pointToSegmentSq and simplifySubpath', () => {
   it('measures distance to the finite segment, not the infinite line', () => {
     expect(pointToSegmentSq(3, 0, 0, 0, 1, 0)).toBeCloseTo(4, 10);
     expect(pointToSegmentSq(-2, 0, 0, 0, 1, 0)).toBeCloseTo(4, 10);
@@ -130,25 +129,67 @@ describe('pointToSegmentSq and simplifySpan', () => {
 
   it('keeps a hairpin tip instead of dropping collinear points beyond the segment', () => {
     const hairpin = [0, 0, 2, 0, 0.001, 0];
-    expect(simplifySpan(hairpin, 0.05)).toEqual(hairpin);
+    expect(simplifySubpath([{ pts: hairpin, curved: true }], 0.05)[0]).toEqual(hairpin);
   });
 
   it('collapses collinear intermediate samples into one step', () => {
     const pts: number[] = [];
     for (let i = 0; i <= 50; i++) pts.push(i, 0);
-    expect(simplifySpan(pts, 0.01)).toEqual([0, 0, 50, 0]);
+    expect(simplifySubpath([{ pts, curved: true }], 0.01)[0]).toEqual([0, 0, 50, 0]);
   });
 
-  it('samples cubic and quadratic curves within tolerance', () => {
+  it('samples cubic and quadratic curves within tolerance and handles non-positive tolerance', () => {
+    const maxDist = (samples: readonly number[], poly: readonly number[]) => {
+      let worst = 0;
+      for (let p = 0; p < samples.length; p += 2) {
+        let best = Infinity;
+        for (let i = 0; i + 3 < poly.length; i += 2) {
+          best = Math.min(
+            best,
+            pointToSegmentSq(
+              samples[p]!,
+              samples[p + 1]!,
+              poly[i]!,
+              poly[i + 1]!,
+              poly[i + 2]!,
+              poly[i + 3]!,
+            ),
+          );
+        }
+        if (best > worst) worst = best;
+      }
+      return Math.sqrt(worst);
+    };
+
     const cubic = [0, 0];
     sampleCubic(cubic, 0, 0, 1, 3, 3, -3, 4, 0, 0.005);
     expect(cubic.slice(-2)).toEqual([4, 0]);
-    expect(cubic.length).toBeGreaterThan(6);
+    const denseC: number[] = [];
+    for (let i = 0; i <= 200; i++) {
+      const t = i / 200;
+      const u = 1 - t;
+      denseC.push(
+        3 * u * u * t * 1 + 3 * u * t * t * 3 + t * t * t * 4,
+        3 * u * u * t * 3 + 3 * u * t * t * -3,
+      );
+    }
+    expect(maxDist(denseC, cubic)).toBeLessThanOrEqual(0.005);
 
     const quad = [0, 0];
     sampleQuadratic(quad, 0, 0, 1, 2, 2, 0, 0.005);
     expect(quad.slice(-2)).toEqual([2, 0]);
-    expect(quad.length).toBeGreaterThan(6);
+    const denseQ: number[] = [];
+    for (let i = 0; i <= 200; i++) {
+      const t = i / 200;
+      const u = 1 - t;
+      denseQ.push(2 * u * t * 1 + t * t * 2, 2 * u * t * 2);
+    }
+    expect(maxDist(denseQ, quad)).toBeLessThanOrEqual(0.005);
+
+    const degenerate = [0, 0];
+    sampleCubic(degenerate, 0, 0, 1, 2, 3, 2, 4, 0, 0);
+    sampleQuadratic(degenerate, 4, 0, 5, 2, 6, 0, NaN);
+    expect(degenerate).toEqual([0, 0, 4, 0, 6, 0]);
   });
 
   it('prevents a simplified chord from crossing the opposite edge of a narrow crescent', () => {

@@ -131,23 +131,21 @@ export function smoothCurves(path: GraphicsPath, scale: number): GraphicsPath {
 }
 
 /**
- * Flattens the curves of `path` and of paths added to it into straight steps within CURVE_ERROR screen pixels at
- * `scale` pixels per unit, without introducing self-crossings in tapered strips.
+ * Flattens the curves of `path` into straight steps within CURVE_ERROR screen pixels at `scale` pixels per unit,
+ * without introducing self-crossings in tapered strips.
  */
 function flattenCurves(path: GraphicsPath, scale: number): GraphicsPath {
   let hasCurves = false;
-  for (const { action, data } of path.instructions) {
+  for (const { action } of path.instructions) {
     if (action === 'bezierCurveTo' || action === 'quadraticCurveTo') {
       hasCurves = true;
-    } else if (action === 'addPath') {
-      const m = data[1] as Matrix | undefined;
-      const subScale = m ? scale * Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)) : scale;
-      flattenCurves(data[0] as GraphicsPath, subScale);
+      break;
     }
   }
   if (!hasCurves) return path;
 
-  const tol = CURVE_ERROR / Math.max(scale, 1e-6);
+  const safeScale = Number.isFinite(scale) ? Math.min(Math.max(scale, 1e-6), 1e6) : MAX_ZOOM;
+  const tol = CURVE_ERROR / safeScale;
   const sampleTol = tol * SAMPLE_SHARE;
   const mergeTol = tol * (1 - SAMPLE_SHARE);
   const src = path.instructions.slice();
@@ -157,6 +155,7 @@ function flattenCurves(path: GraphicsPath, scale: number): GraphicsPath {
   let curY = 0;
   let startX = 0;
   let startY = 0;
+  let needMove = true;
   let spans: SubpathSpan[] = [];
   let run: number[] | null = null;
   let prevTx = 0;
@@ -179,6 +178,10 @@ function flattenCurves(path: GraphicsPath, scale: number): GraphicsPath {
       spans.push({ pts: [curX, curY, startX, startY], curved: false });
     }
     const simplified = anyCurved ? simplifySubpath(spans, mergeTol) : spans.map((s) => s.pts);
+    if (needMove) {
+      path.moveTo(simplified[0]![0]!, simplified[0]![1]!);
+      needMove = false;
+    }
     for (let s = 0; s < origCount; s++) {
       const pts = simplified[s]!;
       for (let i = 2; i < pts.length; i += 2) {
@@ -246,14 +249,17 @@ function flattenCurves(path: GraphicsPath, scale: number): GraphicsPath {
       path.instructions.push(inst);
       curX = startX = data[0] as number;
       curY = startY = data[1] as number;
+      needMove = false;
     } else if (action === 'closePath') {
       flushSubpath(true);
       path.instructions.push(inst);
       curX = startX;
       curY = startY;
+      needMove = true;
     } else {
       flushSubpath(false);
       path.instructions.push(inst);
+      needMove = false;
       if (action === 'arcToSvg') {
         curX = data[5] as number;
         curY = data[6] as number;

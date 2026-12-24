@@ -187,6 +187,32 @@ describe('curve flattening', () => {
     expect((open.shapePath.shapePrimitives[0]!.shape as Polygon).closePath).toBe(false);
   });
 
+  it('preserves tiny closed loops, curves after closePath, and non-finite scales', () => {
+    // Tiny closed circle, open loop, and near-closed loop must keep interior vertices (no dropped stroke or NaN).
+    const tinyCircle = rigPath(round(0.008), MAX_ZOOM).shapePath.shapePrimitives;
+    expect(tinyCircle.length).toBe(1);
+    expect((tinyCircle[0]!.shape as Polygon).points.length).toBeGreaterThanOrEqual(6);
+
+    const openLoop = rigPath('M0 0C0.005 0.005 -0.005 0.005 0 0', MAX_ZOOM).shapePath.shapePrimitives;
+    expect(openLoop.length).toBe(1);
+    expect((openLoop[0]!.shape as Polygon).points.length).toBeGreaterThanOrEqual(6);
+
+    const nearClosed = rigPath('M0 0C0.00005 0.005 0.00005 0.005 0.00005 0Z', MAX_ZOOM).shapePath
+      .shapePrimitives;
+    expect(nearClosed.length).toBe(1);
+    expect((nearClosed[0]!.shape as Polygon).points.length).toBeGreaterThanOrEqual(6);
+
+    // Curve immediately following closePath starts at the prior subpath's start (1, 2), not its end (5, 2).
+    const chained = rigPath('M1 2C2 4 4 4 5 2ZC2 0 4 0 5 2Z', MAX_ZOOM).shapePath.shapePrimitives;
+    expect(chained.length).toBe(2);
+    const secondPts = (chained[1]!.shape as Polygon).points;
+    expect(secondPts.slice(0, 2)).toEqual([1, 2]);
+
+    // Non-finite scale falls back cleanly to MAX_ZOOM instead of collapsing or hanging.
+    expect(rigPath(round(3), NaN).instructions).toEqual(rigPath(round(3), MAX_ZOOM).instructions);
+    expect(rigPath(round(3), Infinity).instructions).toEqual(rigPath(round(3), MAX_ZOOM).instructions);
+  });
+
   it('keeps every step within tolerance for a circle, a sharp notch, a very short curve and an S curve', () => {
     const R = 3;
     const circleSegs: CubicSeg[] = [

@@ -376,6 +376,8 @@ export function sampleCubic(
   const limitSq = (16 / 9) * tol * tol;
   if (
     depth >= 12 ||
+    !(tol > 0) ||
+    !Number.isFinite(tol) ||
     (pointToSegmentSq(x1, y1, x0, y0, x3, y3) <= limitSq &&
       pointToSegmentSq(x2, y2, x0, y0, x3, y3) <= limitSq)
   ) {
@@ -434,7 +436,12 @@ export function sampleQuadratic(
   depth = 0,
 ): void {
   // Max deviation from [P0, P2] is at most (1/2) * dist(P1, [P0, P2]).
-  if (depth >= 12 || pointToSegmentSq(x1, y1, x0, y0, x2, y2) <= 4 * tol * tol) {
+  if (
+    depth >= 12 ||
+    !(tol > 0) ||
+    !Number.isFinite(tol) ||
+    pointToSegmentSq(x1, y1, x0, y0, x2, y2) <= 4 * tol * tol
+  ) {
     out.push(x2, y2);
     return;
   }
@@ -491,51 +498,104 @@ function spanFits(pts: readonly number[], i: number, j: number, tolSq: number): 
   return true;
 }
 
-/**
- * Replaces a polyline (x, y pairs) with straight steps, each as long as it can be while every skipped point
- * stays within `tol` of the step's segment. Keeps the first and last points unchanged.
- */
-export function simplifySpan(pts: readonly number[], tol: number): number[] {
-  const n = pts.length / 2;
-  if (n <= 2) return pts.slice();
-  const tolSq = tol * tol;
-  const out = [pts[0]!, pts[1]!];
-  const last = n - 1;
-  let i = 0;
-  while (i < last) {
-    let lo = i + 1;
-    let hi = Math.min(last, i + 4);
-    while (lo < hi && spanFits(pts, i, lo + 1, tolSq)) lo++;
-    if (lo === hi && lo < last) {
-      let step = 4;
-      while (lo < last) {
-        const next = Math.min(last, lo + step);
-        if (spanFits(pts, i, next, tolSq)) {
-          lo = next;
-          step *= 2;
-        } else {
-          hi = next;
-          break;
-        }
-      }
-      if (lo < last) {
-        while (lo + 1 < hi) {
-          const mid = (lo + hi) >> 1;
-          if (spanFits(pts, i, mid, tolSq)) lo = mid;
-          else hi = mid;
-        }
+/** Farthest index `lo` in [i + 1, last] whose chord from `i` keeps every skipped point within `tolSq`. */
+function farthestFit(pts: readonly number[], i: number, last: number, tolSq: number): number {
+  let lo = i + 1;
+  let hi = Math.min(last, i + 4);
+  while (lo < hi && spanFits(pts, i, lo + 1, tolSq)) lo++;
+  if (lo === hi && lo < last) {
+    let step = 4;
+    while (lo < last) {
+      const next = Math.min(last, lo + step);
+      if (spanFits(pts, i, next, tolSq)) {
+        lo = next;
+        step *= 2;
+      } else {
+        hi = next;
+        break;
       }
     }
-    out.push(pts[2 * lo]!, pts[2 * lo + 1]!);
-    i = lo;
+    if (lo < last) {
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (spanFits(pts, i, mid, tolSq)) lo = mid;
+        else hi = mid;
+      }
+    }
   }
-  return out;
+  return lo;
 }
 
 /** One contiguous polyline span within a subpath. Curved spans simplify; straight spans stay pinned. */
 export interface SubpathSpan {
   pts: number[];
   curved: boolean;
+}
+
+const BLOCK_EDGES = 32;
+
+interface PolyIndex {
+  pts: readonly number[];
+  /** Overall [minX, maxX, minY, maxY] across all vertices in `pts`. */
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  /** Per-block [minX, maxX, minY, maxY] covering vertex indices [b * BLOCK_EDGES, min(last, (b + 1) * BLOCK_EDGES)]. */
+  blocks: number[];
+}
+
+function buildPolyIndex(pts: readonly number[]): PolyIndex {
+  const n = pts.length / 2;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const blocks: number[] = [];
+  for (let start = 0; start < n; start += BLOCK_EDGES) {
+    const end = Math.min(n - 1, start + BLOCK_EDGES);
+    let bMinX = Infinity;
+    let bMaxX = -Infinity;
+    let bMinY = Infinity;
+    let bMaxY = -Infinity;
+    for (let k = start; k <= end; k++) {
+      const x = pts[2 * k]!;
+      const y = pts[2 * k + 1]!;
+      if (x < bMinX) bMinX = x;
+      if (x > bMaxX) bMaxX = x;
+      if (y < bMinY) bMinY = y;
+      if (y > bMaxY) bMaxY = y;
+    }
+    blocks.push(bMinX, bMaxX, bMinY, bMaxY);
+    if (bMinX < minX) minX = bMinX;
+    if (bMaxX > maxX) maxX = bMaxX;
+    if (bMinY < minY) minY = bMinY;
+    if (bMaxY > maxY) maxY = bMaxY;
+  }
+  return { pts, minX, maxX, minY, maxY, blocks };
+}
+
+function appendOutBlock(idx: PolyIndex, x: number, y: number, prevX: number, prevY: number): void {
+  if (x < idx.minX) idx.minX = x;
+  if (x > idx.maxX) idx.maxX = x;
+  if (y < idx.minY) idx.minY = y;
+  if (y > idx.maxY) idx.maxY = y;
+  const edgeIndex = idx.pts.length / 2 - 2;
+  const b = Math.floor(edgeIndex / BLOCK_EDGES);
+  const off = b * 4;
+  if (off >= idx.blocks.length) {
+    idx.blocks.push(
+      prevX < x ? prevX : x,
+      prevX > x ? prevX : x,
+      prevY < y ? prevY : y,
+      prevY > y ? prevY : y,
+    );
+  } else {
+    if (x < idx.blocks[off]!) idx.blocks[off] = x;
+    if (x > idx.blocks[off + 1]!) idx.blocks[off + 1] = x;
+    if (y < idx.blocks[off + 2]!) idx.blocks[off + 2] = y;
+    if (y > idx.blocks[off + 3]!) idx.blocks[off + 3] = y;
+  }
 }
 
 function orient(ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number {
@@ -631,6 +691,44 @@ function rangeSafe(
   return true;
 }
 
+/** Block-culled wrapper around `rangeSafe` over vertex indices [from, to] of `idx`. */
+function indexSafe(
+  pts: readonly number[],
+  i: number,
+  j: number,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  idx: PolyIndex,
+  from: number,
+  to: number,
+): boolean {
+  if (from > to) return true;
+  const eps = 1e-9;
+  const loX = minX - eps;
+  const hiX = maxX + eps;
+  const loY = minY - eps;
+  const hiY = maxY + eps;
+  if (idx.maxX < loX || idx.minX > hiX || idx.maxY < loY || idx.minY > hiY) return true;
+  const firstBlock = Math.floor(from / BLOCK_EDGES);
+  const lastBlock = Math.min(idx.blocks.length / 4 - 1, Math.floor(to / BLOCK_EDGES));
+  for (let b = firstBlock; b <= lastBlock; b++) {
+    const off = b * 4;
+    if (
+      idx.blocks[off + 1]! < loX ||
+      idx.blocks[off]! > hiX ||
+      idx.blocks[off + 3]! < loY ||
+      idx.blocks[off + 2]! > hiY
+    )
+      continue;
+    const bFrom = Math.max(from, b * BLOCK_EDGES);
+    const bTo = Math.min(to, (b + 1) * BLOCK_EDGES);
+    if (!rangeSafe(pts, i, j, minX, maxX, minY, maxY, idx.pts, bFrom, bTo)) return false;
+  }
+  return true;
+}
+
 /**
  * Simplifies every curved span in a subpath within `tol` while rejecting any step that would cross another
  * edge of the subpath or swallow another vertex into its pocket. Keeps straight spans and span endpoints fixed.
@@ -638,20 +736,37 @@ function rangeSafe(
 export function simplifySubpath(spans: readonly SubpathSpan[], tol: number): number[][] {
   const tolSq = tol * tol;
   const live = spans.map((s) => s.pts);
+  const indices = live.map(buildPolyIndex);
+  const singleCurveLoop = spans.length === 1 || (spans.length === 2 && spans[0]!.curved !== spans[1]!.curved);
+
   for (let si = 0; si < spans.length; si++) {
     if (!spans[si]!.curved) continue;
     const pts = live[si]!;
     const n = pts.length / 2;
     if (n <= 2) continue;
     const last = n - 1;
+    const srcIdx = indices[si]!;
     const out = [pts[0]!, pts[1]!];
+    const outIdx: PolyIndex = {
+      pts: out,
+      minX: pts[0]!,
+      maxX: pts[0]!,
+      minY: pts[1]!,
+      maxY: pts[1]!,
+      blocks: [],
+    };
 
-    const ok = (i: number, j: number): boolean => {
-      if (!spanFits(pts, i, j, tolSq)) return false;
+    const chordSafe = (i: number, j: number): boolean => {
       const ax = pts[2 * i]!;
       const ay = pts[2 * i + 1]!;
       const bx = pts[2 * j]!;
       const by = pts[2 * j + 1]!;
+      // Never collapse a closed or near-closed single-curve loop into <= 2 points (drops strokes or emits NaN).
+      if (i === 0 && singleCurveLoop) {
+        const dx = bx - ax;
+        const dy = by - ay;
+        if (dx * dx + dy * dy <= 1e-8) return false;
+      }
       let minX = ax < bx ? ax : bx;
       let maxX = ax > bx ? ax : bx;
       let minY = ay < by ? ay : by;
@@ -664,15 +779,15 @@ export function simplifySubpath(spans: readonly SubpathSpan[], tol: number): num
         if (y < minY) minY = y;
         else if (y > maxY) maxY = y;
       }
-      for (let o = 0; o < live.length; o++) {
+      for (let o = 0; o < indices.length; o++) {
         if (o === si) continue;
-        const other = live[o]!;
-        if (!rangeSafe(pts, i, j, minX, maxX, minY, maxY, other, 0, other.length / 2 - 1)) return false;
+        const other = indices[o]!;
+        if (!indexSafe(pts, i, j, minX, maxX, minY, maxY, other, 0, other.pts.length / 2 - 1)) return false;
       }
-      if (out.length >= 4 && !rangeSafe(pts, i, j, minX, maxX, minY, maxY, out, 0, out.length / 2 - 1)) {
+      if (out.length >= 4 && !indexSafe(pts, i, j, minX, maxX, minY, maxY, outIdx, 0, out.length / 2 - 1)) {
         return false;
       }
-      if (j < last && !rangeSafe(pts, i, j, minX, maxX, minY, maxY, pts, j, last)) {
+      if (j < last && !indexSafe(pts, i, j, minX, maxX, minY, maxY, srcIdx, j, last)) {
         return false;
       }
       return true;
@@ -680,33 +795,27 @@ export function simplifySubpath(spans: readonly SubpathSpan[], tol: number): num
 
     let i = 0;
     while (i < last) {
-      let lo = i + 1;
-      let hi = Math.min(last, i + 4);
-      while (lo < hi && ok(i, lo + 1)) lo++;
-      if (lo === hi && lo < last) {
-        let step = 4;
-        while (lo < last) {
-          const next = Math.min(last, lo + step);
-          if (ok(i, next)) {
-            lo = next;
-            step *= 2;
-          } else {
-            hi = next;
-            break;
-          }
+      let lo = farthestFit(pts, i, last, tolSq);
+      if (lo > i + 1 && !chordSafe(i, lo)) {
+        let low = i + 1;
+        let high = lo;
+        while (low + 1 < high) {
+          const mid = (low + high) >> 1;
+          if (spanFits(pts, i, mid, tolSq) && chordSafe(i, mid)) low = mid;
+          else high = mid;
         }
-        if (lo < last) {
-          while (lo + 1 < hi) {
-            const mid = (lo + hi) >> 1;
-            if (ok(i, mid)) lo = mid;
-            else hi = mid;
-          }
-        }
+        lo = low;
       }
-      out.push(pts[2 * lo]!, pts[2 * lo + 1]!);
+      const prevX = out[out.length - 2]!;
+      const prevY = out[out.length - 1]!;
+      const nx = pts[2 * lo]!;
+      const ny = pts[2 * lo + 1]!;
+      out.push(nx, ny);
+      appendOutBlock(outIdx, nx, ny, prevX, prevY);
       i = lo;
     }
     live[si] = out;
+    indices[si] = outIdx;
   }
   return live;
 }
