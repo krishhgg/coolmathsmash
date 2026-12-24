@@ -46,6 +46,11 @@
   animation: winner-in 600ms cubic-bezier(0.2, 1.2, 0.35, 1) both;
 }
 
+/* Keeps her ponytail off the end of her name. */
+.winner-art[data-fighter='watergirl'] {
+  right: -64px;
+}
+
 .winner-art::before {
   content: '';
   position: absolute;
@@ -370,8 +375,8 @@
   margin-top: 2%;
 }
 
-/* The usual portrait crop cuts off Fireboy's smile below the flame. */
-.card-art[data-fighter='fireboy'] svg {
+/* The usual portrait crop cuts off the twins' smiles, which sit low. */
+.card-art:is([data-fighter='fireboy'], [data-fighter='watergirl']) svg {
   height: 100%;
   margin-top: 0;
 }

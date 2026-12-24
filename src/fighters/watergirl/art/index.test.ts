@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { flattenPath, poseBounds, slotsCovering } from '../../../render/rig/geometry';
 import { resolveSymbol, samplePose } from '../../../render/rig/sample';
 import type { PathShape } from '../../../render/rig/types';
+import { SINK } from '../../../render/rig/swingChecks';
 import { moveClipFrame } from '../../../render/rig/timing';
 import {
   AIR_DODGE_NEUTRAL,
@@ -13,6 +14,7 @@ import {
   TECH_IN_PLACE,
   TECH_ROLL,
 } from '../../../sim/constants';
+import { art as fireboy } from '../../fireboy/art';
 import { getFighter } from '../../registry';
 import { WAVE, WAVE_BOXES } from '../finalSmashData';
 import { moves } from '../moves';
@@ -122,16 +124,58 @@ describe('watergirl art', () => {
     expect(x1 - x0).toBeLessThan(9);
   });
 
-  it('has costumes with the same colour keys and an icon', () => {
+  it('pours a wave down the ponytail on the match clock in every view', () => {
+    for (const hair of ['hairFront', 'hairSide', 'hairFloat', 'hairDown']) {
+      const names = Array.from({ length: 40 }, (_, i) => resolveSymbol(art.rig.symbols, hair, i)!);
+      expect(new Set(names).size, hair).toBe(8);
+      expect(resolveSymbol(art.rig.symbols, hair, 40), hair).toBe(names[0]);
+      const outlines = [...new Set(names)].map((n) => (art.rig.symbols[n] as PathShape[])[0]!.d);
+      expect(new Set(outlines).size, hair).toBe(8);
+    }
+  });
+
+  it('turns the ponytail with her head on every frame of every clip, and blows it up as she falls', () => {
+    const drawn = (symbol: string | null) => symbol?.replace(/\d+$/, '');
+    const views: Record<string, string> = {
+      headFront: 'hairFront',
+      headSide: 'hairSide',
+      headUp: 'hairFront',
+      headDown: 'hairDown',
+    };
+    for (const [name, clip] of Object.entries(art.clips))
+      for (let f = 0; f <= clip.length; f++) {
+        const { head, hair } = samplePose(art, name, f, f).symbols;
+        const falling = (name === 'fall' || name === 'helpless') && head === 'headFront';
+        expect(drawn(hair!), `${name}@${f}`).toBe(falling ? 'hairFloat' : views[head!]);
+      }
+  });
+
+  it('keeps her head and every step of the ponytail above the floor on knockdown, get-ups and rolls', () => {
+    const slots = art.rig.slots.filter((s) => ['hair', 'head'].includes(s.name));
+    const head = { ...art, rig: { ...art.rig, slots } };
+    const clips = ['down', 'getupStand', 'getupAttack', 'getupRoll', 'getupRollBack', 'techInPlace'];
+    for (const clip of [...clips, 'techRoll', 'techRollBack', 'rollForward', 'rollBack'])
+      for (let f = 0; f <= art.clips[clip]!.length; f += 0.25)
+        for (let clock = 0; clock < 40; clock += 5) {
+          const pose = samplePose(art, clip, f, clock);
+          expect(poseBounds(head, pose)[3], `${clip}@${f} ${pose.symbols.hair}`).toBeLessThan(SINK);
+        }
+  });
+
+  it("wears Fireboy's costumes under the same names, each with a portrait in its own colours", () => {
     const keys = Object.keys(art.palettes.default).sort();
-    expect(Object.keys(art.palettes).length).toBeGreaterThanOrEqual(2);
-    for (const palette of Object.values(art.palettes)) {
+    expect(Object.keys(art.palettes)).toEqual(Object.keys(fireboy.palettes));
+    expect(art.icon).toBe(art.costumeIcons?.default);
+    for (const [name, palette] of Object.entries(art.palettes)) {
       expect(Object.keys(palette).sort()).toEqual(keys);
       for (const c of Object.values(palette)) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+      const icon = art.costumeIcons?.[name];
+      expect(icon).toMatch(/^<svg [^>]*viewBox="[-\d. ]+"/);
+      for (const colour of ['water', 'hair', 'foam', 'iris']) expect(icon, name).toContain(palette[colour]);
+      expect(icon, name).not.toContain('#ff00ff');
     }
-    expect(art.icon).toMatch(/^<svg [^>]*viewBox="[-\d. ]+"/);
-    expect(art.icon.length).toBeGreaterThan(1000);
   });
+
   it("draws Tidal Wave's wave on its boxes: on every frame it is out, facing both ways, its front and top within 1.5 units of theirs", () => {
     const prop = art.projectiles!.wave!;
     /** A unit and a half: the foam stands half a unit out, and the lip rocks by 0.3 between drawings. */

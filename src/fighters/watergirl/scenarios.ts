@@ -4,7 +4,7 @@ import { WAVE } from './finalSmashData';
 /**
  * Watergirl's capture states (docs/hill-climb.md). She is only reached by Fireboy's swap in play, but the harness
  * can start a match with her, so she gets the standard set against Fireboy, plus Water Stream and Tidal Wave. Like his, the
- * references are Smash Ultimate's presentation frames only while the rig wears the placeholder mannequin (KRI-29).
+ * references are Smash Ultimate's presentation frames.
  */
 export const scenarios: FighterScenarios = {
   fighter: 'watergirl',
