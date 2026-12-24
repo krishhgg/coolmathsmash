@@ -174,7 +174,7 @@ const THICK = 0.25;
  * front run up over the ones behind, and pulling the cord long opens them out. `slack` waves the whole cord, by units.
  */
 export function cord(turns: number, slack = 0, waves = 2): PathShape[] {
-  const per = 12;
+  const per = 10;
   const steps = turns * per;
   const reach = 0.42;
   const middle = (t: number) => (slack ? slack * Math.sin(Math.PI * t) * Math.sin(TAU * waves * t) : 0);
@@ -207,7 +207,7 @@ export function cord(turns: number, slack = 0, waves = 2): PathShape[] {
     fill(strip(0, steps, THICK + 0.24), 'line'),
     fill(strip(0, steps, THICK), 'cordLo'),
     // The rising half of each turn is the strand in front.
-    fill(each(6, 12, THICK), 'cord'),
-    fill(each(7, 12, 0.07, -0.09), 'cordHi'),
+    fill(each(5, 10, THICK), 'cord'),
+    fill(each(6, 10, 0.07, -0.09), 'cordHi'),
   ];
 }
