@@ -1,55 +1,32 @@
 import type { PathShape, Rig, Slot } from '../../../render/rig/types';
 import {
   ANKLE,
+  ANTENNA,
   ANTENNA_BASES,
   FORE_ARM,
   SHIN,
   THIGH,
   UPPER_ARM,
-  afterimages,
-  afterimagesFaint,
   antenna,
+  antennaTip,
   body,
-  cane,
-  colander,
-  contact,
-  crate,
-  crateReady,
-  crest,
-  dust,
-  ear,
-  faces,
-  idleBody,
+  bodyBack,
+  bodyFront,
   limbs,
-  map,
-  streak,
-  swoosh,
-  tile,
-  tunnel,
-  tunnelFaint,
+  tipGlow,
   type Part,
-} from './parts';
+} from './body';
+import { cane, colander, crest, earLow, earTop, scales, sneakers } from './costume';
+import { afterimages, afterimagesFaint, contact, dust, streak, swoosh } from './effects';
+import { faces } from './face';
+import { crate, crateReady, map, tile, tunnel, tunnelFaint } from './props';
 
-/** A leg: the outlines of thigh, shin and foot behind all three fills, so the leg is one shape with no seams. */
-function legSlots(thigh: string, shin: string, foot: string, far: boolean): Slot[] {
-  const sym = (s: string) => (far ? `${s}Far` : s);
+/** A limb's three pieces with all their outlines behind all their fills, so it reads as one shape with no seams. */
+function limbSlots(names: [string, string, string], symbols: [string, string, string], far: boolean): Slot[] {
+  const sym = (i: number) => (far ? `${symbols[i]}Far` : symbols[i]!);
   return [
-    { name: `${thigh}Line`, bone: thigh, symbol: `${sym('thigh')}Line` },
-    { name: `${shin}Line`, bone: shin, symbol: `${sym('shin')}Line` },
-    { name: `${foot}Line`, bone: foot, symbol: `${sym('foot')}Line` },
-    { name: thigh, bone: thigh, symbol: sym('thigh') },
-    { name: shin, bone: shin, symbol: sym('shin') },
-    { name: foot, bone: foot, symbol: sym('foot') },
-  ];
-}
-
-/** Outline slots for both segments of a limb, then their fills, so the joint has no seam. */
-function limbSlots(upper: string, lower: string, upperSym: string, lowerSym: string): Slot[] {
-  return [
-    { name: `${upper}Line`, bone: upper, symbol: `${upperSym}Line` },
-    { name: `${lower}Line`, bone: lower, symbol: `${lowerSym}Line` },
-    { name: upper, bone: upper, symbol: upperSym },
-    { name: lower, bone: lower, symbol: lowerSym },
+    ...names.map((bone, i) => ({ name: `${bone}Line`, bone, symbol: `${sym(i)}Line` })),
+    ...names.map((bone, i) => ({ name: bone, bone, symbol: sym(i) })),
   ];
 }
 
@@ -90,10 +67,20 @@ export const rig: Rig = {
       y: ANTENNA_BASES.front[1],
       rot: ANTENNA_BASES.front[2],
     },
+    { name: 'antB2', parent: 'antB', x: 0, y: -ANTENNA.low, rot: -12 },
+    { name: 'glowB', parent: 'antB2', x: 0, y: -ANTENNA.high },
+    { name: 'antF2', parent: 'antF', x: 0, y: -ANTENNA.low, rot: 12 },
+    { name: 'glowF', parent: 'antF2', x: 0, y: -ANTENNA.high },
+    /** What the costumes wear on her crown: motion.ts pushes them down over her when she goes over on her head. */
+    { name: 'crest', parent: 'body', x: 0, y: 0 },
+    { name: 'hat', parent: 'body', x: 0, y: 0 },
     { name: 'armB', parent: 'body', x: 3.15, y: 0.8, rot: -42, localScale: true },
     { name: 'foreB', parent: 'armB', x: 0, y: UPPER_ARM, rot: -10, localScale: true },
+    { name: 'handB', parent: 'foreB', x: 0, y: FORE_ARM },
+    { name: 'cane', parent: 'foreB', x: 0, y: FORE_ARM },
     { name: 'armF', parent: 'body', x: -3.3, y: 0.95, rot: 42, localScale: true },
     { name: 'foreF', parent: 'armF', x: 0, y: UPPER_ARM, rot: 10, localScale: true },
+    { name: 'handF', parent: 'foreF', x: 0, y: FORE_ARM },
     { name: 'hip', parent: 'body', x: 0, y: 2.75 },
     { name: 'thighB', parent: 'hip', x: 1.15, y: 0, localScale: true },
     { name: 'shinB', parent: 'thighB', x: 0, y: THIGH, localScale: true },
@@ -107,17 +94,25 @@ export const rig: Rig = {
   ],
   slots: [
     { name: 'fxBack', bone: 'fx3', symbol: null },
+    { name: 'glowB', bone: 'glowB', symbol: 'tipGlow', decor: true },
+    { name: 'antB2', bone: 'antB2', symbol: 'antennaTip' },
     { name: 'antB', bone: 'antB', symbol: 'antenna' },
-    ...limbSlots('armB', 'foreB', 'upperArmFar', 'handFar'),
-    { name: 'cane', bone: 'foreB', symbol: null },
-    ...legSlots('thighB', 'shinB', 'footB', true),
-    ...legSlots('thighF', 'shinF', 'footF', false),
+    ...limbSlots(['armB', 'foreB', 'handB'], ['upperArm', 'foreArm', 'hand'], true),
+    { name: 'cane', bone: 'cane', symbol: null },
+    /** Smears stream out from behind the limb that strikes. */
+    { name: 'smear1', bone: 'fx1', symbol: null },
+    { name: 'smear2', bone: 'fx2', symbol: null },
+    ...limbSlots(['thighB', 'shinB', 'footB'], ['thigh', 'shin', 'foot'], true),
+    ...limbSlots(['thighF', 'shinF', 'footF'], ['thigh', 'shin', 'foot'], false),
+    { name: 'glowF', bone: 'glowF', symbol: 'tipGlow', decor: true },
+    { name: 'antF2', bone: 'antF2', symbol: 'antennaTip' },
     { name: 'antF', bone: 'antF', symbol: 'antenna' },
+    { name: 'crest', bone: 'crest', symbol: null },
     { name: 'body', bone: 'body', symbol: 'body' },
-    { name: 'crest', bone: 'body', symbol: null },
+    { name: 'marks', bone: 'body', symbol: null },
     { name: 'face', bone: 'face', symbol: 'face' },
-    { name: 'hat', bone: 'body', symbol: null },
-    ...limbSlots('armF', 'foreF', 'upperArm', 'hand'),
+    { name: 'hat', bone: 'hat', symbol: null },
+    ...limbSlots(['armF', 'foreF', 'handF'], ['upperArm', 'foreArm', 'hand'], false),
     { name: 'fx1', bone: 'fx1', symbol: null },
     { name: 'fx2', bone: 'fx2', symbol: null },
     /** Tunnel Flip's tunnel: under every fighter, so the ones inside it draw over it (Slot.under). */
@@ -127,9 +122,14 @@ export const rig: Rig = {
     afterimages,
     afterimagesFaint,
     body,
-    idleBody,
+    bodyFront,
+    bodyBack,
     antenna,
-    ear,
+    antennaTip,
+    tipGlow,
+    earLow,
+    earTop,
+    scales,
     crest,
     colander,
     contact,
@@ -145,6 +145,7 @@ export const rig: Rig = {
     tunnelFaint,
     ...faces,
     ...partSymbols(limbs),
+    ...partSymbols(sneakers),
   },
 };
 

@@ -153,7 +153,8 @@ const hop = (side: 1 | -1): Pose =>
 
 /** Swap sets: each key's swaps name everything shown from then on. */
 const TILES = { ...SHOUT, fx1: 'tile', fx2: 'tile' };
-const TUNNEL = { ...SHOUT, fxUnder: 'tunnel' };
+/** The tunnel's own glow drowns out the lights on her antennae. */
+const TUNNEL = { ...SHOUT, fxUnder: 'tunnel', glowB: null, glowF: null };
 const TUNNEL_FADE = { ...HAPPY, fxUnder: 'tunnelFaint' };
 const BACK_FADE = { ...SHOUT, fxUnder: 'tunnelFaint' };
 

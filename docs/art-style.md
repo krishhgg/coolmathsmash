@@ -72,16 +72,16 @@ Lines inside the silhouette, such as the eye's edge, are 0.2.
 
 Papa Louie's, as widths for the shadow, highlight and rim. 0 leaves a strip out.
 
-| Part        | Shadow            | Highlight         | Rim  |
-| ----------- | ----------------- | ----------------- | ---- |
-| Coat        | 1.15              | 0                 | 0.14 |
-| Head        | 0.5               | 0                 | 0.1  |
-| Hat puff    | 0.62              | 0                 | 0.13 |
-| Apron       | 0.45              | 0.16              | 0    |
-| Sleeve      | 0.75 of the wrist | 0                 | 0    |
-| Trouser leg | 0.7 of the ankle  | 0.22 of the ankle | 0    |
-| Neckerchief | 0.3               | 0.1               | 0    |
-| Small props | 0.15 to 0.25      | 0 to 0.1          | 0    |
+| Part        | Shadow            | Highlight | Rim  |
+| ----------- | ----------------- | --------- | ---- |
+| Coat        | 1.15              | 0         | 0.14 |
+| Head        | 0.5               | 0         | 0.1  |
+| Hat puff    | 0.62              | 0         | 0    |
+| Apron       | 0.45              | 0.16      | 0    |
+| Sleeve      | 0.75 of the wrist | 0         | 0    |
+| Trouser leg | 0.7 of the ankle  | 0         | 0    |
+| Neckerchief | 0.3               | 0.1       | 0    |
+| Small props | 0.15 to 0.25      | 0 to 0.1  | 0    |
 
 White cloth gets no highlight, because nothing is lighter than it. Give the rim only to the two or three largest forms.
 On every part it turns into noise at match size.
@@ -89,7 +89,8 @@ On every part it turns into noise at match size.
 ## Colors
 
 Give each material a base, a `Lo`, a `Hi` and, once per palette, a `rim`. Use palette keys, never literal colors, so
-every costume shades itself. All palettes of a fighter must have the same keys.
+every costume shades itself. All palettes of a fighter must have the same keys. The first two colors that aren't black
+or white are the costume's swatch on the character select screen, so add new keys further down.
 
 - **Shadow.** Shift the hue as well as the brightness. The Duck's yellow `#ffe812` goes to orange `#f5a800`, his red
   costume goes to crimson and his blue one to a deeper blue.
@@ -153,7 +154,8 @@ to be `true` before taking a picture.
 
 1. The fighter's `art/index.test.ts`, `src/fighters/swingChecks.test.ts` and `src/render/rig/svg.test.ts` pass
    unchanged.
-2. Every costume has been looked at, not only the default.
+2. Every costume has been looked at, not only the default. Look at the darkest one first. A light outline that is heavier
+   on the shaded side, or a rim brighter than the highlight, makes it look lit from the wrong side.
 3. Every clip has been looked at facing both ways, enlarged and at match size.
 4. The portrait, the HUD icon and the stock icon have been checked. They come from the same symbols. See-through
    gradient stops show in all of them. End a radial gradient at alpha 0, because Pixi first fills the whole shape with
@@ -165,6 +167,9 @@ to be `true` before taking a picture.
 
 - **Contact shadow over a highlight.** The Duck's neck shadow cut his belly highlight with a hard edge. The belly's
   highlight now sits lower, clear of the shadow. `glint` in his `parts.ts` sets its angle.
+- **Rim light where two parts join.** The rim on the Duck's head ran across his chest and cut the head off the belly. It
+  now stops where the belly starts. Put a rim only on an edge with nothing else of the
+  fighter behind it.
 - **The old shading left on the lit side.** Papa Louie's round hat, his cap and several props had hand-drawn shadows on the
   left, and the new light made that obvious. Look for old `Lo` shapes and replace them, don't add to them.
 - **Light everywhere at once.** A highlight, a rim and a crease on one small part turn to mud at match size. If a part

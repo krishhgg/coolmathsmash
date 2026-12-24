@@ -1,3 +1,4 @@
+import { circle, crescent } from '../../fireboy/art/effects';
 import { ellipse } from '../../fireboy/art/parts';
 import type { ArtSymbol, PathShape, PropArt, PropPreview } from '../../../render/rig/types';
 import { PUMP, entities } from '../entities';
@@ -63,23 +64,31 @@ function glint(cx: number, r: number, a0: number, a1: number, w: number): string
 }
 
 /** A drop of radius `r` at (x, y), in R, with a short pointed tail towards -x, as thrown off the pump. */
-function drop(x: number, y: number, r: number): PathShape {
+function drop(x: number, y: number, r: number): PathShape[] {
   const p = (dx: number, dy: number) => `${n((x + dx * r) * R)} ${n((y + dy * r) * R)}`;
-  return {
-    d: [
-      `M${p(0, -1)}`,
-      `C${p(K, -1)} ${p(1, -K)} ${p(1, 0)}`,
-      `C${p(1, K)} ${p(K, 1)} ${p(0, 1)}`,
-      `C${p(-0.8, 1)} ${p(-1.6, 0.3)} ${p(-2.2, 0)}`,
-      `C${p(-1.6, -0.3)} ${p(-0.8, -1)} ${p(0, -1)}Z`,
-    ].join(''),
-    fill: 'fx',
-    stroke: { color: 'fxLine', width: 0.3 },
-  };
+  return [
+    {
+      d: [
+        `M${p(0, -1)}`,
+        `C${p(K, -1)} ${p(1, -K)} ${p(1, 0)}`,
+        `C${p(1, K)} ${p(K, 1)} ${p(0, 1)}`,
+        `C${p(-0.8, 1)} ${p(-1.6, 0.3)} ${p(-2.2, 0)}`,
+        `C${p(-1.6, -0.3)} ${p(-0.8, -1)} ${p(0, -1)}Z`,
+      ].join(''),
+      fill: 'fx',
+      stroke: { color: 'fxLine', width: 0.3 },
+    },
+    { d: circle((x - 0.1 * r) * R, (y - 0.3 * r) * R, r * 0.42 * R), fill: 'fxCore' },
+  ];
 }
 
-/** The white glint on the head's upper front, and a fleck of light below it. */
+/** The head's shading: the shadow and rim of its far side, the white glint on its upper front and a fleck below it. */
 const SHINE: PathShape[] = [
+  // The far side's shadow, with light bent round inside its edge, and bubbles.
+  { d: crescent(0, 0, R * 0.95, -18, 138, R * 0.3), fill: 'waterDeep' },
+  { d: crescent(0, 0, R * 0.86, 8, 108, R * 0.11), fill: 'waterRim' },
+  { d: circle(-R * 0.12, R * 0.34, R * 0.09), fill: 'fxHot' },
+  { d: circle(-R * 0.5, R * 0.16, R * 0.06), fill: 'fxHot' },
   { d: glint(0, R * 0.74, -100, -28, 0.55), fill: 'fxCore' },
   { d: ellipse(R * 0.66, -R * 0.02, 0.3, 0.3), fill: 'fxCore' },
 ];
@@ -100,9 +109,9 @@ const WOBBLES: Wobble[] = [
 
 function pumpDrawing({ head, tip, crest, t }: Wobble): PathShape[] {
   return [
-    drop(-1.05 - t, -1.08, 0.15),
-    drop(-1.45 - t, 1.02, 0.12),
-    drop(tip[0] - 0.3 - t, tip[1] - 0.12, 0.11),
+    ...drop(-1.05 - t, -1.08, 0.15),
+    ...drop(-1.45 - t, 1.02, 0.12),
+    ...drop(tip[0] - 0.3 - t, tip[1] - 0.12, 0.11),
     { d: slug(head, tip, crest), fill: 'fx', stroke: { color: 'fxLine', width: 0.45 } },
     { d: sheen(head, tip), fill: 'fxHot' },
     ...SHINE,
@@ -133,9 +142,11 @@ function spoutDrawing(): PathShape[] {
     `C${p(-0.25, -0.3)} ${p(0.1, -0.24)} ${p(0.45, -0.22)}Z`,
   ].join('');
   return [
-    drop(0.55, -0.74, 0.09),
-    drop(0.6, 0.72, 0.08),
+    ...drop(0.55, -0.74, 0.09),
+    ...drop(0.6, 0.72, 0.08),
     { d: body, fill: 'fx', stroke: { color: 'fxLine', width: 0.45 } },
+    { d: crescent(x * R, 0, r * 0.93 * R, -10, 140, r * 0.3 * R), fill: 'waterDeep' },
+    { d: crescent(x * R, 0, r * 0.84 * R, 12, 108, r * 0.11 * R), fill: 'waterRim' },
     { d: sheen, fill: 'fxHot' },
     { d: glint(x * R, r * 0.74 * R, -100, -25, 0.4), fill: 'fxCore' },
     { d: ellipse((x + r * 0.66) * R, -0.02 * R, 0.26, 0.26), fill: 'fxCore' },
@@ -165,10 +176,10 @@ function burstDrawing(): PathShape[] {
     `C${p(-0.35, -0.3)} ${p(0.1, -0.34)} ${p(0.7, -0.36)}Z`,
   ].join('');
   return [
-    drop(-0.4, -1.12, 0.12),
-    drop(-1.55, -0.36, 0.1),
-    drop(-1.55, 0.52, 0.1),
-    drop(-1, 1.08, 0.12),
+    ...drop(-0.4, -1.12, 0.12),
+    ...drop(-1.55, -0.36, 0.1),
+    ...drop(-1.55, 0.52, 0.1),
+    ...drop(-1, 1.08, 0.12),
     { d: body, fill: 'fx', stroke: { color: 'fxLine', width: 0.45 } },
     { d: sheen, fill: 'fxHot' },
     ...SHINE,

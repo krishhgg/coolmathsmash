@@ -82,6 +82,41 @@ describe('poseBounds', () => {
   it('still leaves decorations out of hit tests', () => {
     expect(slotsCovering(art, samplePose(art, 'brake', 0, 0), 0, 1)).toEqual([]);
   });
+
+  it('measures a turned and stretched drawing of several shapes as all of its points would', () => {
+    // A round form with shading inside it, a piece apart from it, and a line.
+    const shapes = [
+      { d: 'M-2 0C-2 -3 2 -3 2 0C2 1 -2 1 -2 0Z', fill: '#000000' },
+      { d: 'M-1 0C-1 -1 1 -1 1 0Z', fill: '#ffffff' },
+      { d: 'M3 -1L4 -1L3.5 -4Z', fill: '#000000' },
+      { d: 'M-3 1L0 2', stroke: { color: '#000000', width: 1 } },
+    ];
+    for (const rot of [0, 33, 90, 200, 315]) {
+      const turned: FighterArt = {
+        height: 2,
+        icon: '',
+        palettes: { default: {} },
+        rig: {
+          bones: [{ name: 'root', x: 1, y: -2, rot, sx: 1.5, sy: 0.5 }],
+          slots: [{ name: 'body', bone: 'root', symbol: 'form' }],
+          symbols: { form: shapes },
+        },
+        clips: { idle: { length: 0, keys: [{ frame: 0 }] } },
+      };
+      const pose = samplePose(turned, 'idle', 0, 0);
+      const m = pose.world.root!;
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (const { d } of shapes)
+        for (const poly of flattenPath(d, 4))
+          for (let i = 0; i < poly.length; i += 2) {
+            xs.push(m.a * poly[i]! + m.c * poly[i + 1]! + m.tx);
+            ys.push(m.b * poly[i]! + m.d * poly[i + 1]! + m.ty);
+          }
+      const want = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      poseBounds(turned, pose).forEach((v, i) => expect(v, `turned ${rot}`).toBeCloseTo(want[i]!, 9));
+    }
+  });
 });
 
 describe('pointToSegmentSq and simplifySpan', () => {

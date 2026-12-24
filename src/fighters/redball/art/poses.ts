@@ -6,6 +6,9 @@ import { rig } from './rig';
 /**
  * Authoring vocabulary for Red Ball's clips. Rig space: y down, his bottom at the origin, facing right; rot > 0
  * is clockwise, so a positive `spin` rolls him forwards.
+ *
+ * He is rubber full of air, so his volume never changes: every squash and stretch below takes a shape (`sx` wide by `sy`
+ * tall) and keeps only its proportions, scaled so that the two multiply to 1. `puffed` is the one exception.
  */
 
 export type Pt = readonly [number, number];
@@ -22,17 +25,42 @@ export function mix(...poses: Pose[]): Pose {
   return out;
 }
 
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
+/** `sx` by `sy` at constant volume. */
+const even = (sx: number, sy: number): [number, number] => {
+  const k = Math.sqrt(sx / sy);
+  return [round3(k), round3(1 / k)];
+};
+
 /** Squash (sx > 1, sy < 1) or stretch about the floor under him, his bottom planted; `x` slides, `lift` hops. */
-export const ground = (sx = 1, sy = 1, x = 0, lift = 0): Pose => ({ base: { sx, sy, x, y: -lift } });
+export function ground(sx = 1, sy = 1, x = 0, lift = 0): Pose {
+  const [w, h] = even(sx, sy);
+  return { base: { sx: w, sy: h, x, y: -lift } };
+}
 
 /** Squash or stretch about his centre, for the air; `x` and `y` move the ball off the base. */
-export const body = (sx = 1, sy = 1, x = 0, y = 0): Pose => ({ core: { sx, sy, x, y } });
+export function body(sx = 1, sy = 1, x = 0, y = 0): Pose {
+  const [w, h] = even(sx, sy);
+  return { core: { sx: w, sy: h, x, y } };
+}
 
 /**
  * `body` on the floor: a stretch about his centre would push his bottom through the floor, so a stretched ball
  * (sy > 1) is lifted by as much and stays standing on it. A squash still lifts his bottom off the floor, as `body`.
  */
-export const stood = (sx = 1, sy = 1, x = 0): Pose => body(sx, sy, x, -Math.max(0, sy - 1) * R);
+export function stood(sx = 1, sy = 1, x = 0): Pose {
+  const h = even(sx, sy)[1];
+  return body(sx, sy, x, -Math.max(0, h - 1) * R);
+}
+
+/** Stretched `k` times along the line at `deg` (rig space, 0 = forwards, 90 = down), moved by `x` and `y`. */
+export const along = (deg: number, k: number, x = 0, y = 0): Pose => ({
+  aim: { rot: deg, sx: round3(k), sy: round3(1 / k), x, y },
+  core: { rot: -deg },
+});
+
+/** Pumped up bigger than he is, standing on the floor: about to spit. */
+export const puffed = (k: number, x = 0): Pose => ({ core: { sx: k, sy: k, x, y: -(k - 1) * R } });
 
 /** Turns the face: rolling, spinning and leaning (degrees, > 0 rolls forwards). */
 export const roll = (deg: number): Pose => ({ spin: { rot: deg } });
@@ -40,15 +68,19 @@ export const roll = (deg: number): Pose => ({ spin: { rot: deg } });
 /** Slides the face across the ball (turning towards or away), `sx` < 1 foreshortens it. */
 export const look = (x: number, y = 0, sx = 1, sy = 1): Pose => ({ face: { x, y, sx, sy } });
 
-type Fx = 'fx1' | 'fx2' | 'fx3' | 'fx4';
+/** Lets the features lag behind the ball: the brow and the mouth moved up (< 0) or down, the eyes swollen or pinched. */
+export const drag = (brow: number, mouth = 0, eyes = 1): Pose => ({
+  brow: { y: brow },
+  mouth: { y: mouth },
+  eyes: { sy: eyes, y: (1 - eyes) * -0.6 },
+});
+
+type Fx = 'fx1' | 'fx2' | 'fx3' | 'fx4' | 'smear';
 
 /** Effect bone pose: the bone's symbol at rig point (x, y), scaled by `s` (`sy` apart), turned by `rot`. */
 export const fx = (bone: Fx, x: number, y: number, s = 1, rot = 0, sy = s): Pose => ({
   [bone]: { x, y, rot, sx: s, sy },
 });
-
-/** Degrees the face turns per unit rolled along the floor: a ball of radius 5.25 rolls without slipping. */
-export const DEG_PER_UNIT = 180 / (Math.PI * 5.25);
 
 /**
  * Sticks the tongue out of `pose`'s mouth to rig point `to`, so the round tip's centre lands on it. Works out the
@@ -85,6 +117,9 @@ export function lickAt(pose: Pose, to: Pt): Pose {
 /** A tongue pulled back into the mouth (still drawn, tiny). */
 export const TONGUE_IN: Pose = { tongue: { sx: 0.12 } };
 
+/** Pressed flat onto the floor: the body with a foot, for a deep squash. */
+export const BUN = { ballLine: 'bunLine', ballFill: 'bunFill', ballShade: 'bunShade' };
+
 const face = (eyes: string, brow: string | null, mouth: string | null) => ({ eyes, brow, mouth });
 /** His signature look: brow down, eyes on the opponent, sideways smirk. */
 export const DETERMINED = face('eyesDetermined', 'browAngry', 'mouthSmirk');
@@ -93,25 +128,36 @@ export const DETERMINED_DOWN = face('eyesDeterminedDown', 'browAngry', 'mouthSmi
 export const GRIT = face('eyesDetermined', 'browAngry', 'mouthGrit');
 export const GRIT_UP = face('eyesDeterminedUp', 'browAngry', 'mouthGrit');
 export const GRIT_DOWN = face('eyesDeterminedDown', 'browAngry', 'mouthGrit');
-export const SHOUT = face('eyesDetermined', 'browAngry', 'mouthOpen');
-export const SMILE = face('eyesOpen', null, 'mouthSmile');
-export const HAPPY = face('eyesUp', null, 'mouthHappy');
-export const GRIN = face('eyesShut', null, 'mouthHappy');
-export const WHEE = face('eyesUp', null, 'mouthGrin');
+/** Winding up something big. */
+export const FURY = face('eyesFurious', 'browFurious', 'mouthGrit');
+/** The hit itself. */
+export const ROAR = face('eyesFurious', 'browFurious', 'mouthRoar');
+export const ROAR_UP = face('eyesDeterminedUp', 'browFurious', 'mouthRoar');
+export const SMILE = face('eyesOpen', 'browHappy', 'mouthSmile');
+export const GRIN = face('eyesShut', 'browHappy', 'mouthHappy');
+export const WHEE = face('eyesUp', 'browHappy', 'mouthWhee');
+/** He won, and he knew he would. */
+export const WINNER = face('eyesWink', 'browCocky', 'mouthGrin');
+export const COCKY = face('eyesOpen', 'browCocky', 'mouthGrin');
 export const HURT = face('eyesHurt', 'browWorried', 'mouthHurt');
 export const SHOCK = face('eyesWide', 'browRaised', 'mouthOpen');
-export const DIZZY = face('eyesDizzy', null, 'mouthFrown');
+export const DIZZY = face('eyesDizzy', 'browWorried', 'mouthFrown');
+export const DAZED = face('eyesDazed', 'browWorried', 'mouthFrown');
 export const WORRY = face('eyesOpen', 'browWorried', 'mouthFrown');
-export const FLINCH = face('eyesHurt', 'browWorried', 'mouthGrit');
-export const STRAIN = face('eyesUp', 'browWorried', null);
-export const SPIT = face('eyesShut', 'browAngry', 'mouthSpit');
+export const FLINCH = face('eyesHurt', 'browAngry', 'mouthStrain');
+/** Pulling with everything he has. */
+export const STRAIN = face('eyesStrain', 'browAngry', 'mouthStrain');
+/** Hanging by his teeth: the bite is his mouth. */
+export const HOLD_ON = face('eyesUp', 'browWorried', null);
+export const PUFF = face('eyesHurt', 'browAngry', 'mouthPuffed');
+export const SPIT = face('eyesHurt', 'browAngry', 'mouthSpit');
 export const BLINK = { eyes: 'eyesBlink' };
 
 const TONGUE_OUT = { tongue: 'tongue', tongueTip: 'tongueTip' };
 /** Tongue out, eyes on the target. */
 export const LICK_AIM = { ...face('eyesDetermined', 'browAngry', 'mouthLick'), ...TONGUE_OUT };
 /** Tongue out, eyes shut with glee. */
-export const LICK = { ...face('eyesShut', null, 'mouthLick'), ...TONGUE_OUT };
+export const LICK = { ...face('eyesShut', 'browHappy', 'mouthLick'), ...TONGUE_OUT };
 /** Mouth open, tongue back in. */
 export const MOUTH_OPEN = {
   ...face('eyesDetermined', 'browAngry', 'mouthLick'),

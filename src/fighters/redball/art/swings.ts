@@ -15,7 +15,6 @@ export const FLOOR_FX: Record<string, string> = {
 
 /** Clips where he rolls, flips or spins: his face rides round the ball with them. */
 const SPINNING = [
-  'taunt',
   'fsmash',
   'neutralB',
   'chargeRoll1',
@@ -31,11 +30,10 @@ export const swingChecks: SwingChecks = {
   ground: [],
   air: [],
   decals: Object.keys(FLOOR_FX),
-  spins: [
-    {
-      bone: 'face',
-      why: 'he is a ball: rolling, flipping and spinning turn his face round with him (the spin bone)',
-      clips: SPINNING,
-    },
-  ],
+  // The seam rides on the spin bone, and the eyes, brow and mouth each have a bone on the face so they can lag.
+  spins: ['spin', 'eyes', 'brow', 'mouth'].map((bone) => ({
+    bone,
+    why: 'he is a ball: rolling, flipping and spinning turn his face round with him (the spin bone)',
+    clips: SPINNING,
+  })),
 };

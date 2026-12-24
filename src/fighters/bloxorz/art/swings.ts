@@ -10,6 +10,7 @@ export const FLOOR_FX: Record<string, string> = {
   skid: 'Sparks struck where the block grinds along the floor, centred on the contact line.',
   spark: "Sparks where the block's corner scrapes the floor, centred on the contact.",
   ring: 'A shock ring lying flat on the floor in perspective, like a shadow.',
+  crack: 'The floor split under a slam, lying flat on it in perspective.',
   levelTile:
     "The Final Smash cut scene's level: its tiles flip up out of the stage on their hinges and fall away into it.",
 };
@@ -32,5 +33,10 @@ export const swingChecks: SwingChecks = {
       why: 'Tips end over end, changing form at each balance point, where the other form draws the rest of the tip.',
       clips: TIPS,
     },
+    ...['sockA', 'sockB', 'seam'].map((bone) => ({
+      bone,
+      why: 'Turns with the block as it tips end over end, so it changes form with it.',
+      clips: TIPS,
+    })),
   ],
 };
