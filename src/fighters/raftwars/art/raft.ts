@@ -137,7 +137,7 @@ const WING = blob([
 const duckRaft = (): PathShape[] => [
   ...shaded(TAIL, DUCK, { ink: [0.24, 0.36], shade: 0.5, light: 0.16 }),
   ...shaded(HEAD, DUCK, { ink: [0.26, 0.42], shade: 0.95, light: 0.4 }),
-  // Three curls of vinyl on top of its head.
+  // Two curls of vinyl on top of its head.
   pen(
     [
       [8.0, -9.2],

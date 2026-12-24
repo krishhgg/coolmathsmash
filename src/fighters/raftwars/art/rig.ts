@@ -182,8 +182,9 @@ const RINGS: Record<string, Pattern> = {
 const symbols = rig.symbols as Record<string, PathShape[]>;
 for (const [name, draw] of Object.entries(figure)) lazy(symbols, name, () => lean(draw()));
 for (const [suffix, pattern] of Object.entries(RINGS)) {
-  lazy(symbols, `ringBack${suffix}`, () => lean(ringSymbols(pattern).back));
-  lazy(symbols, `ringFront${suffix}`, () => lean(ringSymbols(pattern).front));
+  const rings = lazily({ both: () => ringSymbols(pattern) });
+  lazy(symbols, `ringBack${suffix}`, () => lean(rings.both!.back));
+  lazy(symbols, `ringFront${suffix}`, () => lean(rings.both!.front));
 }
 /** The clips draw some effects at up to this many times their own size. */
 const EFFECT_SIZE = 2;
@@ -193,4 +194,3 @@ for (const [name, draw] of Object.entries(raftDrawings)) lazy(symbols, name, dra
 /** Lengths the IK helpers need: hand points are this far down the forearm, ankles this far down the shin. */
 export const HAND = FORE_ARM;
 export const FOOT = SHIN;
-export { BRO_ARM };

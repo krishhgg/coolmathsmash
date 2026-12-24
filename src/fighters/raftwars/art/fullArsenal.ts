@@ -90,7 +90,7 @@ function poses(legs: Legs) {
 const GLASS = { fx2: 'spyglass', fx1: null, flash: null };
 const SPOTTING = { ...GRIT, broFace: 'broFace', ...GLASS };
 const GLINTING = { ...SPOTTING, fx1: 'fxPower' };
-const FIRING = { ...SHOUT, broFace: 'broShout', ...GLASS, flash: 'fxPop' };
+const FIRING = { ...SHOUT, ...GLASS, flash: 'fxPop' };
 const LOADING = { ...GRIT, broFace: 'broShout', ...GLASS };
 
 function arsenalClip(legs: Legs): AnimClip {

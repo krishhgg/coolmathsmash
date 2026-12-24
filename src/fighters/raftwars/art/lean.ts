@@ -75,7 +75,7 @@ export function lean(shapes: PathShape[], size = 1): PathShape[] {
       ? []
       : flattenPath(shape.d, 12)
           .map((loop) => straight(loop, TOLERANCE / size))
-          .filter((loop) => loop.length >= 6 && area(loop) > SPECK / size),
+          .filter((loop) => loop.length >= 6 && area(loop) > SPECK / size ** 2),
   }));
   return drawn.flatMap(({ shape, loops }, i) => {
     if (shape.stroke) return [shape];
@@ -83,7 +83,10 @@ export function lean(shapes: PathShape[], size = 1): PathShape[] {
     const covered = drawn
       .slice(i + 1)
       .some(
-        (s) => s.loops.length === 1 && typeof s.shape.fill === 'string' && inside(loops[0]!, s.loops[0]!),
+        (s) =>
+          s.loops.length === 1 &&
+          typeof s.shape.fill === 'string' &&
+          loops.every((loop) => inside(loop, s.loops[0]!)),
       );
     if (covered) return [];
     const d = loops

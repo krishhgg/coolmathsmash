@@ -1,15 +1,15 @@
 import { samplePose, toLocal, type Affine, type BoneTransform } from '../../../render/rig/sample';
 import type { Pose } from '../../../render/rig/author';
 import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
-import { FORE_ARM } from './parts';
-import { LIFTED, lowestDrawn } from './poses';
+import { FORE_ARM, GRIP_FRONT, GRIP_REAR } from './parts';
+import { DIPS, keepGrip, lowestDrawn } from './poses';
 import { rig } from './rig';
 
 /**
  * What the clips don't key: the little brother's hair, the bucket hat, the swim ring and the brother himself all trail
  * behind the big kid on springs, so they sway, bounce and settle a beat after him in every clip. `alive` works a clip
- * out frame by frame, adds the springs, lifts a frame that would dip into the floor, and closes the far hand's fingers
- * round the launcher only while that hand is on it.
+ * out frame by frame, adds the springs, lifts a frame that would dip into the floor, keeps each hand on the launcher
+ * from one key that holds it to the next, and closes the far hand's fingers round it only while that hand is on it.
  */
 
 type Pt = readonly [number, number];
@@ -187,6 +187,20 @@ export function alive(name: string, clip: AnimClip): AnimClip {
   );
   if (loop) offsets[length] = offsets[0]!;
 
+  /** Whether the hand is on the launcher at both of the posed keys round a frame, and so all the way between them. */
+  const posedAt = clip.keys.filter((k) => k.pose).map((k) => k.frame);
+  const gripping = (side: 'B' | 'F', grip: Pt) => {
+    const at = (f: number) => {
+      const { world } = samples[Math.min(length, Math.round(f))]!;
+      const [hand, held] = [on(world[`fore${side}`]!, [0, FORE_ARM]), on(world.gun!, grip)];
+      return Math.hypot(hand[0] - held[0], hand[1] - held[1]) < 0.4;
+    };
+    return (frame: number) =>
+      at(posedAt.findLast((f) => f <= frame) ?? posedAt[0]!) &&
+      at(posedAt.find((f) => f >= frame) ?? posedAt.at(-1)!);
+  };
+  const grips = { B: gripping('B', GRIP_FRONT), F: gripping('F', GRIP_REAR) };
+
   let swaps: Key['swaps'];
   let held = true;
   let step = false;
@@ -202,7 +216,7 @@ export function alive(name: string, clip: AnimClip): AnimClip {
         sy: p.sy * (o.sy ?? 1),
       };
     }
-    if (LIFTED.has(name)) {
+    if (name !== DIPS) {
       const sunk = lowestDrawn(local, sample.symbols);
       if (sunk > 0) local.body = { ...local.body!, y: local.body!.y - sunk };
     }
@@ -217,14 +231,12 @@ export function alive(name: string, clip: AnimClip): AnimClip {
     const posed = authored.filter((k) => k.pose).at(-1);
     if (posed) step = posed.ease === 'step';
     if (swapped) swaps = swapped;
-    const [hx, hy] = on(sample.world.foreB!, [0, FORE_ARM]);
-    const { tx, ty } = sample.world.fingers!;
-    const holds = Math.hypot(hx - tx, hy - ty) < 0.4 && !sample.symbols.foreB?.startsWith('mitten');
+    const holds = grips.B(frame) && !sample.symbols.foreB?.startsWith('mitten');
     const changed = holds !== held;
     held = holds;
     return {
       frame,
-      pose,
+      pose: keepGrip(pose, holds, grips.F(frame)),
       ease: step ? 'step' : 'linear',
       ...((swapped || changed) && { swaps: holds ? { ...swaps } : { ...swaps, fingers: null } }),
       ...(z && { z }),

@@ -174,7 +174,6 @@ export const rocket = (): PathShape[] => {
       0.18,
       'trimHi',
     ),
-    fill(inked(fin(1), 0.0, 0.0), 'trim'),
     ...shaded(
       blob([
         [-0.16, -1.9],

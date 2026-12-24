@@ -2,6 +2,7 @@ import { pointOf, reach, type Pose } from '../../../render/rig/author';
 import { flattenPath } from '../../../render/rig/geometry';
 import { worldTransforms, type Affine, type BoneTransform } from '../../../render/rig/sample';
 import type { BonePose, Key, Rig } from '../../../render/rig/types';
+import { hats } from './badges';
 import { shoes } from './big';
 import { GRIP_FRONT, GRIP_REAR, MUZZLE } from './parts';
 import { FOOT, HAND, rig } from './rig';
@@ -81,9 +82,12 @@ function hull(name: string): number[] {
   const sym = rig.symbols[name];
   const pts: [number, number][] = [];
   if (Array.isArray(sym))
-    for (const shape of sym)
+    for (const shape of sym) {
+      // A lamp's glow fades to nothing, so it has no edge to land on.
+      if (typeof shape.fill === 'object') continue;
       for (const flat of flattenPath(shape.d, 4))
         for (let i = 0; i < flat.length; i += 2) pts.push([flat[i]!, flat[i + 1]!]);
+    }
   pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   const half = (points: [number, number][]) => {
     const out: [number, number][] = [];
@@ -126,15 +130,22 @@ function lowestIn(world: Record<string, Affine>, symbols: Record<string, string 
   return low;
 }
 
-/** The lowest point the kids draw (rig y, down positive), from their bones and the drawings they show. */
-export const lowestDrawn = (
+const HATS = Object.keys(hats);
+/**
+ * The lowest point the kids draw (rig y, down positive), from their bones and the drawings they show, whichever
+ * costume's hat the big kid has on: a head torch reaches further than a plain brim.
+ */
+export function lowestDrawn(
   local: Record<string, BoneTransform>,
   symbols: Record<string, string | null>,
-): number => lowestIn(worldTransforms(rig, local), symbols);
+): number {
+  const world = worldTransforms(rig, local);
+  return Math.max(lowestIn(world, symbols), ...HATS.map((hat) => lowestIn(world, { hat })));
+}
 
 const REST = Object.fromEntries(rig.slots.map((s) => [s.name, s.symbol]));
 /** The lowest drawn point of `pose` (rig y, down positive), in the rig's own drawings. */
-export const lowest = (pose: Pose): number => lowestIn(worldOf(pose), REST);
+const lowest = (pose: Pose): number => lowestIn(worldOf(pose), REST);
 
 /**
  * Lifts an airborne drawing (through `body`) until nothing hangs below the rig root, the floor they land on, so the
@@ -158,7 +169,7 @@ export function sole(pose: Pose, side: 'B' | 'F', deg: number): Pose {
 }
 
 /** Puts one ankle on a rig point with its sole at `deg`; `bend` 1 puts the knee forward. */
-export function leg(pose: Pose, side: 'B' | 'F', ankle: Pt, deg = 0, bend: 1 | -1 = 1): Pose {
+function leg(pose: Pose, side: 'B' | 'F', ankle: Pt, deg = 0, bend: 1 | -1 = 1): Pose {
   return sole(reach(chain(`shin${side}`), pose, `thigh${side}`, `shin${side}`, FOOT, ankle, bend), side, deg);
 }
 
@@ -172,7 +183,7 @@ const SHOE_PTS: [number, number][] = shoes
   );
 
 /** How far the sneaker's lowest point hangs below the ankle with its sole turned `deg` degrees toes-down. */
-export function drop(deg: number): number {
+function drop(deg: number): number {
   const t = deg / DEG;
   return Math.max(...SHOE_PTS.map(([x, y]) => x * Math.sin(t) + y * Math.cos(t)));
 }
@@ -214,6 +225,37 @@ export function aim(pose: Pose, deg: number, dx = 0, dy = 0, bendB: 1 | -1 = -1,
   const torso = rotOf(pose, 'torso');
   const p = mix(pose, { gun: { rot: round(deg - torso), x: dx, y: dy } });
   return grip(p, bendB, bendF);
+}
+
+/**
+ * `pose` with a hand that is on the launcher kept there: `far` on its handle, `near` on its trigger. Between two keys
+ * the arm turns and the launcher slides, so on their own they drift apart. Elbows keep the way they bend.
+ */
+export function keepGrip(pose: Pose, far: boolean, near: boolean): Pose {
+  let p = pose;
+  for (const [on, arm, fore, point] of [
+    [far, 'armB', 'foreB', GRIP_FRONT],
+    [near, 'armF', 'foreF', GRIP_REAR],
+  ] as const) {
+    if (!on) continue;
+    const [a, f] = [p[arm]?.rot ?? 0, p[fore]?.rot ?? 0];
+    // The launcher and the arms ride on the body, so where the body is and which way it faces make no difference.
+    const still = { ...p, root: {}, body: {} };
+    const held = reach(
+      chain(fore),
+      still,
+      arm,
+      fore,
+      HAND,
+      at(still, 'gun', ...point),
+      nearest(f, 0) < 0 ? -1 : 1,
+    );
+    p = mix(p, {
+      [arm]: { rot: nearest(held[arm]!.rot!, a) },
+      [fore]: { rot: nearest(held[fore]!.rot!, f) },
+    });
+  }
+  return p;
 }
 
 /** Rig point of the launcher's muzzle in `pose`. */
@@ -278,46 +320,10 @@ export function between(a: Pose, b: Pose, t: number): Pose {
 }
 
 /**
- * Clips whose tweens would dip a sneaker, a knee, the ring or a hat below the kids' feet: lifted clear frame by frame
- * (life.ts). Most stand on the floor; the tumble and the neutral air spin just above it.
+ * The one clip left alone when a tween dips a sneaker, a knee, the ring or a hat below the kids' feet: the down air
+ * points the launcher straight down past them. Every other frame is lifted clear (life.ts).
  */
-export const LIFTED = new Set([
-  'tumble',
-  'nair',
-  'idle',
-  'walk',
-  'run',
-  'dash',
-  'land',
-  'crouch',
-  'jumpSquat',
-  'shield',
-  'spotDodge',
-  'rollForward',
-  'rollBack',
-  'getupStand',
-  'getupRoll',
-  'getupRollBack',
-  'grabHold',
-  'techRoll',
-  'techRollBack',
-  'jab',
-  'dtilt',
-  'dashAttack',
-  'fsmash',
-  'usmash',
-  'dsmash',
-  'getupAttack',
-  'pivotGrab',
-  'dashGrab',
-  'pummel',
-  'uthrow',
-  'fthrow',
-  'bthrow',
-  'dthrow',
-  'runBrake',
-  'down',
-]);
+export const DIPS = 'dair';
 
 /** Draw orders that move `slots` (in order) just above slot `over`; slot i draws at z = i. */
 export function above(over: string, slots: string[]): Record<string, number> {
@@ -330,7 +336,7 @@ export function above(over: string, slots: string[]): Record<string, number> {
  * teeth the other is having the time of his life.
  */
 export const GRIN = { face: 'face', broFace: 'broFace' };
-export const BLINK = { face: 'faceBlink', broFace: 'broBlink' };
+export const BLINK = { face: 'faceBlink', broFace: 'broFace' };
 export const SMILE = { face: 'faceSmile', broFace: 'broFace' };
 export const HAPPY = { face: 'faceHappy', broFace: 'broShout' };
 export const SHOUT = { face: 'faceShout', broFace: 'broAwe' };

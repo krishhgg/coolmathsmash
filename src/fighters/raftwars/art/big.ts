@@ -511,7 +511,7 @@ export const hat = (): PathShape[] => [
       [
         [x - 0.24, y - s * 0.6],
         [x, y],
-        [x + 0.24, y + s * 0.6 * 1],
+        [x + 0.24, y + s * 0.6],
       ],
       0.1,
       'hatLo',

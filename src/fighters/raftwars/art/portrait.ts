@@ -1,4 +1,4 @@
-import { shapesBounds } from '../../../render/rig/geometry';
+import { shapesBounds, transformPath } from '../../../render/rig/geometry';
 import { symbolsToSvg } from '../../../render/rig/svg';
 import type { Palette, PathShape } from '../../../render/rig/types';
 import { figure } from './rig';
@@ -8,16 +8,12 @@ import { figure } from './rig';
 /** Where the little brother's head goes, in the older one's head space, and its size. */
 const BRO = { x: -2.2, y: 1.42, s: 0.9, deg: -6 };
 
-const num = (v: number) => String(Math.round(v * 1000) / 1000);
 const [COS, SIN] = [Math.cos((BRO.deg * Math.PI) / 180) * BRO.s, Math.sin((BRO.deg * Math.PI) / 180) * BRO.s];
 /** One of the little brother's drawings, moved to its place in the portrait. */
 const beside = (name: string): PathShape[] =>
   figure[name]!().map((shape) => ({
     ...shape,
-    d: shape.d.replace(
-      /(-?[\d.]+(?:e-?\d+)?)[ ,]+(-?[\d.]+(?:e-?\d+)?)/g,
-      (_, x: string, y: string) => `${num(BRO.x + +x * COS - +y * SIN)} ${num(BRO.y + +x * SIN + +y * COS)}`,
-    ),
+    d: transformPath(shape.d, { a: COS, b: SIN, c: -SIN, d: COS, tx: BRO.x, ty: BRO.y }),
   }));
 
 const drawings = (hat: string): Record<string, PathShape[]> => ({

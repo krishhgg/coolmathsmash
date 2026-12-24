@@ -254,14 +254,28 @@ export const GOGGLES_DOWN: Pose = { goggles: { x: 0.1, y: 1.12 } };
  * goggles down, riding it like a rollercoaster.
  */
 type Foot = [x: number, lift: number, sole: number];
+/** A foot in the air, by its leg's angles: a knee folded this tight has no one spot for the ankle to aim at. */
+interface Swing {
+  thigh: number;
+  shin: number;
+  sole: number;
+}
+const legTo = (pose: Pose, side: 'B' | 'F', foot: Foot | Swing): Pose =>
+  Array.isArray(foot)
+    ? plant(pose, side, ...foot)
+    : sole(
+        mix(pose, { [`thigh${side}`]: { rot: foot.thigh }, [`shin${side}`]: { rot: foot.shin } }),
+        side,
+        foot.sole,
+      );
 /** One moment of the stride: how low they ride, the ring's bounce, the brother, and each sneaker. */
 function stride(
   low: number,
   squash: number,
   bounce: number,
   rider: Pose,
-  back: Foot,
-  front: Foot,
+  back: Foot | Swing,
+  front: Foot | Swing,
   gun: number,
 ): Pose {
   const pose = mix(
@@ -269,17 +283,17 @@ function stride(
     GOGGLES_DOWN,
     rider,
   );
-  return aim(plant(plant(pose, 'B', ...back), 'F', ...front), gun);
+  return aim(legTo(legTo(pose, 'B', back), 'F', front), gun);
 }
 const RUN: Pose[] = [
   // A heel lands, takes their weight as the foot passes under them, and the toe pushes off again. Then both feet fly.
   stride(0.85, 1, 0.1, bro(6, 0, -130, 0, 6), [-2.3, 1.7, 62], [2.35, 0, -14], 2),
-  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [0, 2.4, 60], [0.3, 0, 0], 8),
-  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [2.6, 2.1, 30], [-1.9, 0, 40], 0),
+  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), { thigh: -15, shin: 120, sole: 70 }, [0.3, 0, 0], 8),
+  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), { thigh: -96, shin: 112, sole: 24 }, [-1.9, 0, 40], 0),
   stride(-0.15, 1.03, -0.3, bro(-5, -9, -152, 0, -14, 0.25), [2.6, 1.2, -6], [-2.5, 1.2, 62], -4),
   stride(0.85, 1, 0.1, bro(6, 0, -130, 0, 6), [2.8, 0, -14], [-2.2, 1.7, 62], 2),
-  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [0.8, 0, 0], [-0.3, 2.1, 60], 8),
-  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [-1.6, 0, 40], [2.0, 2.1, 30], 0),
+  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [0.8, 0, 0], { thigh: -20, shin: 122, sole: 70 }, 8),
+  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [-1.6, 0, 40], { thigh: -90, shin: 108, sole: 24 }, 0),
   stride(-0.15, 1.03, -0.3, bro(-5, -9, -152, 0, -14, 0.25), [-2.4, 1.2, 62], [2.2, 1.2, -6], -4),
 ];
 
@@ -413,7 +427,6 @@ function corner(frame: number, moveEnd: number, distance: number): [number, numb
   return [GX - (GX + distance) * u, GY * (1 - Math.min(1, 1.6 * u))];
 }
 
-/** The corner `frame` frames into a ledge jump, which rises to a unit above the floor over the jump's rise. */
 /**
  * A pose drawn `clear` above the stage `frame` frames into a getup, while the engine still lifts the origin.
  */
@@ -424,6 +437,7 @@ function onLip(pose: Pose, frame: number, moveEnd: number, clear = 0.5): Pose {
 /** Knees up and launcher raised: springing off the lip. */
 const TUCK = aloft(air({ body: { rot: -6 }, ...BRO_CHEER }, -30, 1));
 
+/** The corner `frame` frames into a ledge jump, which rises to a unit above the floor over the jump's rise. */
 function jumpCorner(frame: number): [number, number] {
   const u = smooth(Math.min(1, frame / LEDGE_JUMP.rise));
   return [GX - (GX + stats.width / 2) * u, GY + (1 - GY) * u];
@@ -670,7 +684,7 @@ export const clips: Record<string, AnimClip> = {
     length: 30,
     swaps: HAPPY,
     keys: shortTurns([
-      ...spin(0, 16, 0, 280, (deg) => aloft(ball(deg), 0.3)),
+      ...spin(0, 18, 0, 320, (deg) => aloft(ball(deg), 0.3)),
       key(22, aloft(mix(APEX, { body: { rot: 360 } })), { swaps: {} }),
       key(30, aloft(mix(APEX, { body: { rot: 360 } }))),
     ]),
@@ -685,7 +699,7 @@ export const clips: Record<string, AnimClip> = {
   helpless: {
     length: 32,
     loop: true,
-    swaps: { ...SCARED, broFace: 'broScared', ...OPEN_B, ...WAVE },
+    swaps: { ...SCARED, ...OPEN_B, ...WAVE },
     keys: [
       key(0, holdHat({ body: { rot: -8 }, neck: { rot: 4 }, gun: { rot: 70 }, ...BRO_HIDE }, [-3.6, -6.6]), {
         z: HIDING,
@@ -814,7 +828,7 @@ export const clips: Record<string, AnimClip> = {
   },
   airDodge: {
     length: 49,
-    swaps: BLINK,
+    swaps: { ...BLINK, broFace: 'broAwe' },
     keys: [
       key(0, aloft(APEX), { ease: 'out' }),
       key(2, aloft(air({ body: { rot: -10 } }, -10, 0.6), 0.15), { ease: 'linear' }),
@@ -873,7 +887,6 @@ export const clips: Record<string, AnimClip> = {
         key(0, HANG, { ease: 'linear' }),
         key(6, pull(corner(6, LEDGE_ROLL.moveEnd, LEDGE_ROLL.distance), 1, 0, 0.5), { ease: 'linear' }),
         // The ball turns on to 630 by frame 34, so the last quarter turn as he uncurls is as quick as the roll.
-        // It rolls a third of a unit up, so the brim clears the floor between keys.
         ...spin(
           11.5,
           34,
@@ -881,7 +894,7 @@ export const clips: Record<string, AnimClip> = {
           630,
           (deg) =>
             mix(ball(deg), {
-              root: { y: round(corner(11.5 + ((deg - 120) * 22.5) / 510, LEDGE_ROLL.moveEnd, 0)[1] - 0.35) },
+              root: { y: corner(11.5 + ((deg - 120) * 22.5) / 510, LEDGE_ROLL.moveEnd, 0)[1] },
             }),
           30,
           {
@@ -1076,6 +1089,3 @@ clips.getupRollBack = retimeClip(clips.rollBack, 35, [
 ]);
 /** Grab release over GRAB.releaseLag frames (src/sim/actions/grab.ts): the 30-frame clip ends on frame 29. */
 clips.grabRelease = retimeClip(clips.grabRelease!, GRAB.releaseLag);
-
-/** Angles of the pose helpers, for the tests. */
-export const authored = { STAND, HANG, rotOf, grip };
