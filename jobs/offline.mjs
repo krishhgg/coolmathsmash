@@ -1,0 +1,34 @@
+// Builds the hand-in ZIP, unzips it, and plays the HTML from disk with the network off, using real clicks and keys.
+import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+const { REPO, OUT } = process.env;
+const { chromium } = createRequire(`${REPO}/package.json`)('@playwright/test');
+execSync('npm run build:offline', { cwd: REPO, stdio: 'inherit' });
+fs.cpSync(`${REPO}/dist-offline`, `${OUT}/dist-offline`, { recursive: true });
+execSync(`mkdir -p /tmp/unzipped && unzip -o -q ${OUT}/dist-offline/Coolmath-Smash.zip -d /tmp/unzipped && ls -la /tmp/unzipped && sha256sum ${OUT}/dist-offline/*`, { stdio: 'inherit' });
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, offline: true });
+const p = await ctx.newPage(); const bad = [];
+p.on('pageerror', (e) => bad.push(`page error: ${e.message}`));
+p.on('console', (m) => { if (m.type() === 'error') bad.push(`console: ${m.text()}`); });
+p.on('request', (r) => { if (/^https?:/.test(r.url())) bad.push(`asked the network for ${r.url()}`); });
+const shot = (n) => p.screenshot({ path: `${OUT}/offline-${n}.png` });
+const see = (s, t = 60000) => p.locator(s).first().waitFor({ state: 'visible', timeout: t });
+await p.goto('file:///tmp/unzipped/Coolmath-Smash.html?quality=full'); await see('.title-screen'); await shot('1-title');
+await p.keyboard.press('Enter', { delay: 80 }); await see('.main-menu'); await p.waitForTimeout(600);
+await p.keyboard.press('Enter', { delay: 80 }); await see('.css-screen'); await p.waitForTimeout(600);
+await p.locator('[data-key="tile:johnny"]').click(); await p.waitForTimeout(500);
+if (!(await p.locator('.css-ready').isVisible())) await p.locator('[data-key="tile:bob-the-robber"]').click();
+await see('.css-ready'); await shot('2-characters');
+await p.keyboard.press('Enter', { delay: 80 }); await see('.ss-screen'); await p.waitForTimeout(600); await shot('3-stages');
+await p.locator('.ss-tile[data-stage="battlefield"]').click(); await see('.match-screen');
+const clock = () => p.locator('.match-clock').textContent();
+const start = await clock(); let now = start;
+for (let i = 0; i < 120 && now === start; i++) { await p.waitForTimeout(500); now = await clock(); }
+await p.keyboard.down('KeyD'); await p.waitForTimeout(900); await p.keyboard.up('KeyD');
+await p.keyboard.press('KeyF', { delay: 120 }); await p.waitForTimeout(300); await shot('4-match');
+console.log(`clock ${start} -> ${await clock()}`); if (now === start) bad.push('the match clock never moved');
+await p.keyboard.press('Escape', { delay: 250 }); await see('.pause-layer'); await shot('5-pause');
+await b.close();
+console.log(bad.length ? bad.join('\n') : 'offline game plays from the unzipped file with the network off, no errors'); process.exit(bad.length ? 1 : 0);
