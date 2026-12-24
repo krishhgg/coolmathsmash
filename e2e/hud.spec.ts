@@ -34,6 +34,76 @@ test('the match shows the damage HUD, so the hud scenarios capture', async ({ pa
   expect(errors).toEqual([]);
 });
 
+test('an icon whose gradients fade to nothing stays see-through where they do', async ({ page }) => {
+  await page.goto('/lab.html?scene=hud&players=2');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  // Two squares side by side: one fades from left to right, the other from its middle to its edge.
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs>
+<linearGradient id="a" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+<radialGradient id="b" gradientUnits="userSpaceOnUse" cx="150" cy="50" r="50"><stop offset="0" stop-color="#ff0000" stop-opacity="1"/><stop offset="1" stop-color="#ff0000" stop-opacity="0"/></radialGradient></defs>
+<path d="M0 0L100 0L100 100L0 100Z" fill="url(#a)" fill-rule="evenodd"/><path d="M100 0L200 0L200 100L100 100Z" fill="url(#b)" fill-rule="evenodd"/></svg>`;
+  const alpha = (await page.evaluate(
+    (icon) =>
+      window.__lab!.call('iconAlpha', icon, 200, [
+        [5, 50],
+        [50, 50],
+        [95, 50],
+        [150, 50],
+        [175, 50],
+        [195, 50],
+        [50, 150],
+      ]),
+    svg,
+  )) as number[];
+  const [left, half, right, middle, between, edge, empty] = alpha as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  expect(left).toBeGreaterThan(225);
+  expect(half).toBeGreaterThan(110);
+  expect(half).toBeLessThan(145);
+  expect(right).toBeLessThan(30);
+  expect(middle).toBeGreaterThan(235);
+  expect(between).toBeGreaterThan(110);
+  expect(between).toBeLessThan(145);
+  expect(edge).toBeLessThan(40);
+  expect(empty).toBe(0);
+});
+
+test('icons come back after the browser loses the WebGL context', async ({ page }) => {
+  await page.goto('/lab.html?scene=hud&players=2');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M0 0L32 0L32 64L0 64Z" fill="#ff0000"/></svg>`;
+  const alpha = () =>
+    page.evaluate(
+      (svg) =>
+        window.__lab!.call('iconAlpha', svg, 64, [
+          [16, 32],
+          [48, 32],
+        ]),
+      icon,
+    );
+  expect(await alpha()).toEqual([255, 0]);
+  await page.evaluate(async () => {
+    const canvas = document.querySelector('canvas')!;
+    const lose = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+    const lost = new Promise((done) => canvas.addEventListener('webglcontextlost', done, { once: true }));
+    lose.loseContext();
+    await lost;
+    // The browser lets a page ask for the context back only after its lost event is over.
+    await new Promise((done) => setTimeout(done));
+    const back = new Promise((done) => canvas.addEventListener('webglcontextrestored', done, { once: true }));
+    lose.restoreContext();
+    await back;
+  });
+  expect(await alpha()).toEqual([255, 0]);
+});
+
 test("every fighter's card icon is centred in and fits the portrait and stock boxes", async ({ page }) => {
   await page.goto('/lab.html?scene=hud&players=2');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');

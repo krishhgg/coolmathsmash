@@ -1,6 +1,16 @@
-import { GraphicsContext, GraphicsPath, type FillInstruction, type Polygon } from 'pixi.js';
+import {
+  DOMAdapter,
+  FillGradient,
+  GraphicsContext,
+  GraphicsPath,
+  type FillInstruction,
+  type Polygon,
+} from 'pixi.js';
 import { describe, expect, it } from 'vitest';
-import { smoothIcon } from './icon';
+import { allFighters } from '../../fighters/registry';
+import { fighterCostumes, fighterIcon } from '../../session/roster';
+import { symbolsToSvg } from '../rig/svg';
+import { markStops, restoreStops, smoothIcon, wholeLines } from './icon';
 
 const K = 0.5523;
 /** A circle of radius `R` as four curves. */
@@ -21,7 +31,7 @@ function deepestCut(path: GraphicsPath, r: number): number {
 }
 
 describe('smoothIcon', () => {
-  /** A head with a hole and an outline, built with the calls Pixi's SVG reader makes. */
+  /** A head with a hole and an outline that has one too, built with the calls Pixi's SVG reader makes. */
   const head = () =>
     new GraphicsContext()
       .path(new GraphicsPath(round(3), true))
@@ -30,7 +40,9 @@ describe('smoothIcon', () => {
       .cut()
       .beginPath()
       .path(new GraphicsPath(round(3)))
-      .stroke({ color: '#000000', width: 0.4 });
+      .stroke({ color: '#000000', width: 0.4 })
+      .path(new GraphicsPath(round(1)))
+      .cut();
 
   it("keeps a portrait's fills, holes and outlines within a third of a pixel of round", () => {
     // A 7.2 unit view box on the 84.6 pixel portrait. Pixi alone cuts the head by two thirds of a pixel there.
@@ -41,6 +53,7 @@ describe('smoothIcon', () => {
     expect(deepestCut(fill.data.path, 3) * scale).toBeLessThan(1 / 3);
     expect(deepestCut(fill.data.hole!, 1) * scale).toBeLessThan(1 / 3);
     expect(deepestCut(line.data.path, 3) * scale).toBeLessThan(1 / 3);
+    expect(deepestCut(line.data.hole!, 1) * scale).toBeLessThan(1 / 3);
     const plain = head().instructions[0] as FillInstruction;
     expect(deepestCut(plain.data.path, 3) * scale).toBeGreaterThan(0.6);
   });
@@ -53,5 +66,94 @@ describe('smoothIcon', () => {
       return (path.shapePath.shapePrimitives[0]!.shape as Polygon).points.length;
     };
     expect(points(24)).toBeLessThan(points(84.6));
+  });
+});
+
+describe('wholeLines', () => {
+  it("drops the fill rule from every line in the cast's portraits and keeps it on every fill", () => {
+    const paths = Object.keys(allFighters())
+      .flatMap((id) => fighterCostumes(id).map((costume) => fighterIcon(id, costume) ?? ''))
+      .flatMap((svg) => [...wholeLines(svg).matchAll(/<path\b[^>]*>/g)].map((m) => m[0]));
+    const lines = paths.filter((p) => p.includes(' fill="none"'));
+    const fills = paths.filter((p) => !p.includes(' fill="none"') && p.includes(' fill="'));
+    expect(lines.length).toBeGreaterThan(20);
+    expect(lines.filter((p) => p.includes('fill-rule'))).toEqual([]);
+    expect(fills.filter((p) => !p.includes('fill-rule="evenodd"'))).toEqual([]);
+  });
+});
+
+describe('restoreStops', () => {
+  it('gives a gradient that fades to nothing its opacity back and paints its texture again', () => {
+    const glow = {
+      type: 'radial' as const,
+      cx: 0,
+      cy: 0,
+      r: 2,
+      stops: [
+        { offset: 0, color: 'glow' },
+        { offset: 0.5, color: '#ffffff', alpha: 0.4 },
+        { offset: 1, color: 'glow', alpha: 0 },
+      ],
+    };
+    const svg = symbolsToSvg(
+      { glow: [{ d: round(2), fill: glow }] },
+      ['glow'],
+      { glow: '#ff8800' },
+      [-2, -2, 4, 4],
+    );
+    const { marked, colors } = markStops(svg);
+    expect(colors).toEqual(['#ff8800ff', '#ffffff66', '#ff880000']);
+    const read = [...marked.matchAll(/offset="([^"]*)" stop-color="([^"]*)"/g)];
+    expect(read).toHaveLength(3);
+
+    // Node has no canvas for a gradient's texture, so a stand-in notes the colors each one is painted with.
+    const painted: string[][] = [];
+    const adapter = DOMAdapter.get();
+    const context2d = {
+      createRadialGradient: () => {
+        const stops: string[] = [];
+        painted.push(stops);
+        return { addColorStop: (_: number, color: string) => stops.push(color) };
+      },
+      fillRect: () => {},
+      translate: () => {},
+      rotate: () => {},
+      scale: () => {},
+    };
+    DOMAdapter.set({
+      ...adapter,
+      createCanvas: (width = 1, height = 1) =>
+        ({ width, height, getContext: () => context2d }) as unknown as ReturnType<
+          typeof adapter.createCanvas
+        >,
+    });
+    try {
+      // As Pixi's SVG reader builds it: one gradient, here on two shapes, from the stops' colors alone.
+      const gradient = new FillGradient({
+        type: 'radial',
+        center: { x: 0, y: 0 },
+        outerRadius: 2,
+        textureSpace: 'global',
+        colorStops: read.map((m) => ({ offset: Number(m[1]), color: m[2]! })),
+      });
+      const context = new GraphicsContext()
+        .path(new GraphicsPath(round(2)))
+        .fill({ fill: gradient })
+        .path(new GraphicsPath(round(1)))
+        .fill({ fill: gradient });
+      restoreStops(context, colors);
+      expect(gradient.colorStops.map((s) => s.color)).toEqual(colors);
+      expect(painted).toHaveLength(2);
+      expect(painted[1]).toEqual(colors);
+      for (const step of context.instructions as FillInstruction[])
+        expect(step.data.style.texture).toBe(gradient.texture);
+    } finally {
+      DOMAdapter.set(adapter);
+    }
+  });
+
+  it('leaves an icon without see-through stops as it is', () => {
+    const svg = '<svg><stop offset="0" stop-color="#ff0000"/></svg>';
+    expect(markStops(svg)).toEqual({ marked: svg, colors: [] });
   });
 });

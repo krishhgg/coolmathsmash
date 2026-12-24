@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import '../../fighters/registry';
+import { allFighters } from '../../fighters/registry';
 import { fighterCostumes, fighterIcon, selectableFighterIds } from '../../session/roster';
 import { evenOdd } from './geometry';
 import { scopeSvgIds, symbolsToSvg } from './svg';
@@ -130,7 +130,11 @@ describe('symbolsToSvg gradient ids', () => {
 
 describe('symbolsToSvg paths', () => {
   const paths = (markup: string) =>
-    Array.from(markup.matchAll(/<path d="([^"]+)" fill="([^"]+)"/g), (m) => ({ d: m[1]!, fill: m[2]! }));
+    Array.from(markup.matchAll(/<path d="([^"]+)" fill="([^"]+)"([^>]*)/g), (m) => ({
+      d: m[1]!,
+      fill: m[2]!,
+      line: m[3]!.includes('stroke="#112233" stroke-width="0.1"'),
+    }));
   const draw = (d: string) =>
     symbolsToSvg(
       { part: [{ d, fill: 'ink', stroke: { color: 'ink', width: 0.1 } }] },
@@ -144,15 +148,22 @@ describe('symbolsToSvg paths', () => {
 
   it('gives each separate piece of a fill its own element, with its holes, and strokes them last', () => {
     expect(paths(draw(left + right + hole))).toEqual([
-      { d: left, fill: '#112233' },
-      { d: right + hole, fill: '#112233' },
-      { d: left + right + hole, fill: 'none' },
+      { d: left, fill: '#112233', line: false },
+      { d: right + hole, fill: '#112233', line: false },
+      { d: left + right + hole, fill: 'none', line: true },
     ]);
-    expect(paths(draw(right + hole))).toEqual([{ d: right + hole, fill: '#112233' }]);
+    expect(paths(draw(left))).toEqual([{ d: left, fill: '#112233', line: true }]);
+  });
+
+  it('strokes a fill that has a hole separately, because Pixi would cut the hole out of the stroke only', () => {
+    expect(paths(draw(right + hole))).toEqual([
+      { d: right + hole, fill: '#112233', line: false },
+      { d: right + hole, fill: 'none', line: true },
+    ]);
   });
 
   it("leaves no fighter's portrait with separate pieces in one fill, which the match HUD would cut out", () => {
-    const joined = selectableFighterIds().flatMap((id) =>
+    const joined = Object.keys(allFighters()).flatMap((id) =>
       fighterCostumes(id).flatMap((costume) =>
         paths(fighterIcon(id, costume) ?? '')
           .filter(({ d, fill }) => fill !== 'none' && evenOdd(d).length > 1)
