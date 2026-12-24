@@ -1,4 +1,5 @@
 import type { Paint, PathShape } from '../../../render/rig/types';
+import { glint } from './props';
 import { ellipse, poly, star, type P } from './shapes';
 
 /**
@@ -34,19 +35,18 @@ function zigzag(r: number, jag: number, count: number, deg: number): P[] {
   });
 }
 
-function spark(angle: number, dist: number, size: number): PathShape {
-  const a = (angle * Math.PI) / 180;
-  const [x, y] = [Math.cos(a) * dist, Math.sin(a) * dist];
-  return {
-    d: poly([
-      [x, y - size],
-      [x + size * 0.45, y],
-      [x, y + size],
-      [x - size * 0.45, y],
-    ]),
-    fill: 'coin',
-    stroke: { color: 'coinLo', width: 0.08 },
-  };
+/** A bolt of lightning along the ring: a jagged sliver from `deg` round to `deg + span`, `r` from the middle. */
+function arc(r: number, deg: number, span: number, width: number): string {
+  const [out, back]: [P[], P[]] = [[], []];
+  const steps = 7;
+  for (let i = 0; i <= steps; i++) {
+    const a = ((deg + (span * i) / steps) * Math.PI) / 180;
+    const w = (width / 2) * Math.sin((Math.PI * i) / steps);
+    const jag = (i % 2 ? 1 : -1) * R * 0.022;
+    out.push([Math.cos(a) * (r + jag + w), Math.sin(a) * (r + jag + w)]);
+    back.unshift([Math.cos(a) * (r + jag - w), Math.sin(a) * (r + jag - w)]);
+  }
+  return poly([...out, ...back]);
 }
 
 /** A flat see-through fill: the same colour and `alpha` from the centre out to `r` (flat fills are opaque). */
@@ -86,14 +86,19 @@ function burst({ star: reach, ring, turn, glow }: (typeof DRAWINGS)[number]): Pa
     {
       d: poly(zigzag(R * 1.0, R * 0.025, 36, crackle)) + poly(zigzag(R * ring, R * 0.02, 36, crackle + 5)),
       fill: 'laser',
-      stroke: { color: 'laserLine', width: 0.16 },
+      stroke: { color: 'laserLo', width: 0.3 },
     },
     {
       d:
-        poly(zigzag(R * (ring + 0.07), R * 0.012, 36, crackle + 2.5)) +
-        poly(zigzag(R * (ring + 0.04), 0, 36, 0)),
+        poly(zigzag(R * (ring + 0.085), R * 0.014, 36, crackle + 2.5)) +
+        poly(zigzag(R * (ring + 0.035), R * 0.008, 36, crackle + 5)),
       fill: 'laserHi',
     },
+    // Lightning crawling round inside the ring.
+    ...[0, 120, 240].flatMap((a) => [
+      { d: arc(R * (ring - 0.06), a + turn * 3, 64, 0.6), fill: 'laserLo' },
+      { d: arc(R * (ring - 0.06), a + turn * 3 + 4, 56, 0.3), fill: 'laserHi' },
+    ]),
     // The star: an inked outline over a see-through fill, so the fighters it holds show through.
     {
       d: star(0, 0, tip, tip * 0.5, 10, turn - 90),
@@ -108,12 +113,15 @@ function burst({ star: reach, ring, turn, glow }: (typeof DRAWINGS)[number]): Pa
           { offset: 1, color: 'laser', alpha: 0.55 },
         ],
       },
-      stroke: { color: 'laserLine', width: 0.14 },
+      stroke: { color: 'laser', width: 0.2 },
     },
     { d: star(0, 0, tip * 0.62, tip * 0.34, 10, turn - 72), fill: tint('laserHi', 0.2, tip * 0.62) },
-    ...[0, 60, 120, 180, 240, 300].map((a, i) =>
-      spark(a + turn * 2, R * (ring + 1) * 0.5, 0.6 + 0.15 * (i % 2)),
-    ),
+    ...[0, 60, 120, 180, 240, 300].flatMap((deg, i) => {
+      const a = ((deg + turn * 2) * Math.PI) / 180;
+      const [x, y] = [Math.cos(a) * R * 0.93, Math.sin(a) * R * 0.93];
+      const size = 0.95 - 0.25 * (i % 2);
+      return [glint(x, y, size, 'coinLo'), glint(x, y, size * 0.72, 'coinHi')];
+    }),
   ];
 }
 

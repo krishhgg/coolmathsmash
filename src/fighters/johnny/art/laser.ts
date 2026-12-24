@@ -1,7 +1,7 @@
 import { pointOf, type Pose } from '../../../render/rig/author';
 import type { AnimClip, BonePose } from '../../../render/rig/types';
 import { MUZZLE, MUZZLE_LEAD } from '../entities';
-import { AIR_GUARD } from './attacks';
+import { AIR_GUARD, AIR_READY } from './attacks';
 import { GUN_MUZZLE, UPPER_ARM } from './parts';
 import {
   FIST_B,
@@ -34,8 +34,8 @@ const DEG = 180 / Math.PI;
 const ARM_F_REST = rig.bones.find((b) => b.name === 'armF')!.rot ?? 0;
 
 /** The muzzle tip in rig space when he fires, standing and in the air: `MUZZLE_LEAD` behind the laser's spawn. */
-export const MUZZLE_TIP: Pt = [MUZZLE.x - MUZZLE_LEAD, -MUZZLE.y];
-export const AIR_MUZZLE_TIP: Pt = [MUZZLE.x - MUZZLE_LEAD, -MUZZLE.airY];
+const MUZZLE_TIP: Pt = [MUZZLE.x - MUZZLE_LEAD, -MUZZLE.y];
+const AIR_MUZZLE_TIP: Pt = [MUZZLE.x - MUZZLE_LEAD, -MUZZLE.airY];
 
 /** World rotation of `bone` in `pose`, degrees. */
 function rotOf(pose: Pose, bone: string): number {
@@ -97,7 +97,6 @@ const RECOIL = aim(stanceWith(BASE, { body: { rot: 2 } }), [MUZZLE_TIP[0] - 0.5,
 const LOWER = hold(stanceWith(BASE, { body: { rot: 1 } }), [0.95, -5.4], 45);
 
 // --- In the air: legs loose and lifted clear of the floor he may land on, so the aim rides higher. -------------
-const AIR_READY = aloft(AIR_GUARD);
 const AIR_BASE = aloft(fist(mix(AIR_GUARD, { body: { rot: 4 }, armF: { x: 1.3 } }), 'B', [3.6, -7.4]));
 const AIR_AIM = aim(AIR_BASE, AIR_MUZZLE_TIP);
 const AIR_DRAW = between(AIR_READY, AIR_AIM, 0.35);
@@ -180,7 +179,7 @@ function bigKick(base: Pose, tip: Pt): Pose {
 const bigRecoil = (base: Pose, tip: Pt): Pose =>
   aim(mix(base, { body: { rot: -1 } }), [tip[0] - 1.0, tip[1] - 0.9], -16);
 
-/** One upgraded shot: aim on 3, fire on `shot`, kick, settle back on the aim by `settle` and hold it to `hold`. */
+/** One upgraded shot: aim on 3, fire on `shot`, kick, settle back on the aim by `settle` and hold it to `holdTo`. */
 function bigShotKeys(shot: number, settle: number, holdTo: number, base: Pose, tip: Pt, aimed: Pose) {
   return [
     key(3, aimed, { ease: 'linear' }),

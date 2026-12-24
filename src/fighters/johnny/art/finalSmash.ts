@@ -9,6 +9,7 @@ import {
   FIST_B,
   FRONT_LEG_IN_FRONT,
   GRIT,
+  HEAD_IN_FRONT,
   SHOUT,
   SMIRK,
   STANCE,
@@ -48,7 +49,7 @@ const SMALL_JETS = { jetB: 'bootJetSmall', jetF: 'bootJetSmall' };
 const AURA = { fxAura: 'upgradeAura' };
 const GUN = { foreF: 'gun', foreFLine: 'gunLine' };
 
-/** The aura on his middle, scaled `s` (1: AURA_RADIUS). */
+/** The aura on his middle, scaled `s` (1: 10 units to its outer edge). */
 const aura = (s: number, at: Pt = [0, -9]): Pose => ({ fx4: { x: at[0], y: at[1], sx: s, sy: s } });
 
 /** A key whose swaps and pose take over on `frame`, tweening on with `ease`. */
@@ -112,7 +113,7 @@ const TOUCHDOWN = fist(
 const BRAKE = fist(
   fist(feet({ body: { rot: -12, x: -0.8 }, hip: { y: 1.1 } }, [5.0, 0], [-1.6, 0]), 'B', [6.2, -9.0]),
   'F',
-  [1.0, -10.0],
+  [1.4, -8.0],
   1,
   1,
 );
@@ -139,7 +140,11 @@ function dashClip(): AnimClip {
       { ...GRIT, ...FISTS, ...JETS },
       'in',
     ),
-    at(dash.from - 1, FLIGHT_FX(0), { ...SHOUT, ...FISTS, ...JETS, fxBack: 'smear' }, 'linear'),
+    // His face leads past the arm he flies behind.
+    {
+      ...at(dash.from - 1, FLIGHT_FX(0), { ...SHOUT, ...FISTS, ...JETS, fxBack: 'smear' }, 'linear'),
+      z: HEAD_IN_FRONT,
+    },
   );
   for (let f = dash.from + 3, i = 0; f < dash.to; f += 4, i++)
     keys.push(key(f, FLIGHT_FX(i % 2 ? 2 : -2), { ease: 'inOut' }));
@@ -154,7 +159,7 @@ function dashClip(): AnimClip {
       'linear',
     ),
     key(dash.to + 3, TOUCHDOWN, { ease: 'out' }),
-    key(dash.to + 5, BRAKE, { ease: 'out' }),
+    key(dash.to + 5, BRAKE, { ease: 'out', z: {} }),
     at(dash.to + 9, BRAKE, { ...GRIT, ...FISTS }, 'inOut'),
     key(length, STANCE, { swaps: {} }),
   );
@@ -199,7 +204,7 @@ const HOVER = 2.6;
  */
 function hover(bob: number, lean = 4): Pose {
   const up = HOVER + bob;
-  return feet({ body: { rot: lean, x: 0.4, y: -up }, hip: { y: 0.8 } }, [3.0, -up], [-2.4, -up]);
+  return feet({ body: { rot: lean, x: 0.4, y: -up }, hip: { y: 0.8 } }, [3.0, -up], [-2.4, -up], 1);
 }
 /** The gun drawn, its muzzle on `tip` and tilted `tilt`, the far fist cocked at his chest. */
 const gunAt = (base: Pose, tip: Pt, tilt = 0): Pose => fist(aim(base, tip, tilt), 'B', [3.8, -9.0]);
