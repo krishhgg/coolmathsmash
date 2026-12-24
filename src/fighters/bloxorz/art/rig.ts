@@ -14,7 +14,8 @@ const PLACED = [
   'sockA',
   'sockB',
   'seam',
-  'seamSide',
+  'seamRight',
+  'seamLeft',
   'halo',
   'haloB',
   'emberA',
@@ -45,7 +46,7 @@ const under = { under: true };
  * sides, what the light catches on their fronts, their lit sockets and carved lines, and what a costume wears.
  *
  * The light inside has its own bones:
- * `emberA` and `emberB` for the ember floating level in them, `seam` and `seamSide` for the glow between the cubes,
+ * `emberA` and `emberB` for the ember floating level in them, `seam` for the glow between the cubes, `seamRight` and `seamLeft` for where it runs back along either side,
  * `halo` and `rays` for the light it throws. `fx1`-`fx8` place effects in rig space, `smear` the trail of a fast corner,
  * and `lt0`-`lt11` the Final Smash's level tiles, which draw behind everything else. The `Under` slots draw
  * the whole block, light and all, under every fighter (Slot.under) while its Final Smash lies toppled on the one it
@@ -83,7 +84,8 @@ export const rig: Rig = {
     hidden('linesB', 'sockB'),
     hidden('litA', 'sockA'),
     hidden('litB', 'sockB'),
-    hidden('seamSide'),
+    hidden('seamRight'),
+    hidden('seamLeft'),
     hidden('seam'),
     hidden('halo', 'halo', decor),
     hidden('haloB', 'haloB', decor),

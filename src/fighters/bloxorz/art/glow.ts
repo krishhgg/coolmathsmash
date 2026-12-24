@@ -227,20 +227,21 @@ export function seamRun(deg: number): { rot: number; sx: number; sy: number } {
   };
 }
 
-/** How far out from the middle the steel rods stand. */
-export const RODS = 4.1;
+/** Half the core's width, and how far out from its middle the steel rods stand. */
+export const CORE_W = 4.9;
+const RODS = 4.1;
 /**
  * What holds the two cubes together when a blow parts them: a column of light between two steel rods, one unit tall
  * and centred, stretched to the gap.
  */
 const CORE: PathShape[] = [
   {
-    d: poly(box(-4.9, -0.5, 4.9, 0.5)),
+    d: poly(box(-CORE_W, -0.5, CORE_W, 0.5)),
     fill: {
       type: 'linear',
-      x0: -4.9,
+      x0: -CORE_W,
       y0: 0,
-      x1: 4.9,
+      x1: CORE_W,
       y1: 0,
       stops: [
         { offset: 0, color: 'glow', alpha: 0.35 },

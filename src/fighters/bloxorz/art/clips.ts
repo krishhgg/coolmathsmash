@@ -332,7 +332,7 @@ export function actionClips(form: Form): Record<string, AnimClip> {
       ]);
       return {
         block: f < 8 ? ground(F, tilt, { lift }) : settle(F, f - 8),
-        light: light('fierce', 2),
+        light: light('fierce', 2, { at: 0 }),
         fx: {
           ...landing(0, F.hw, f - 8, 0.8),
           dustB: f < 8 ? puff(-F.hw, 0, f, -1, 0.7) : puff(-F.hw, 0, f - 8, -1, 0.8),

@@ -10,6 +10,7 @@ import { rig } from './rig';
 import { iconSymbols } from './symbols';
 import { WEAR_SLOTS, WEAR_UNDER, WORN } from './wear';
 
+/** The icon's drawings, back to front. What a costume wears goes under the light, as it does in a match. */
 const ICON_LAYERS = ['tile', 'bevel', 'face', 'light'];
 
 /**
@@ -32,7 +33,12 @@ function iconBox(): [number, number, number, number] {
 const costumeIcons = Object.fromEntries(
   Object.entries(palettes).map(([name, colors]) => [
     name,
-    symbolsToSvg(iconSymbols, [...ICON_LAYERS, ...(WORN[name] ? [WORN[name]] : [])], colors, iconBox()),
+    symbolsToSvg(
+      iconSymbols,
+      ICON_LAYERS.flatMap((layer) => (layer === 'light' && WORN[name] ? [WORN[name], layer] : [layer])),
+      colors,
+      iconBox(),
+    ),
   ]),
 );
 const icon = costumeIcons.default!;

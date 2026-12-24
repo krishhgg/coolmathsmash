@@ -17,7 +17,7 @@ import {
   wideFront,
   type Pt,
 } from './geom';
-import { RAY, RODS, emberName, seamRun, type Ember, type Power } from './glow';
+import { CORE_W, RAY, emberName, seamRun, type Ember, type Power } from './glow';
 import { lazy } from './lazy';
 import { SLOT_Z, rig } from './rig';
 import { symbols } from './symbols';
@@ -454,9 +454,9 @@ function smear(now: Place, past: (back: number) => Place, eye: 0 | 1 | null): ((
     Math.hypot(a.x - b.x, a.y - b.y) + (Math.abs(a.deg - b.deg) * Math.PI * Math.hypot(HALF_W, HALF_H)) / 180;
   const [ends, starts] = [seats(now), seats(past(REACH))];
   if (Math.max(swung(ends[0], starts[0]), swung(ends[1], starts[1])) < FAST * REACH * 0.5) return null;
-  // A block that has come to rest leaves no trail, however fast it got there.
+  // A cube that has come to rest leaves no trail, however fast it got there.
   const before = seats(past(1));
-  if (Math.max(swung(ends[0], before[0]), swung(ends[1], before[1])) < 0.1) return null;
+  const still = ends.map((end, i) => swung(end, before[i]!) < 0.5);
   const path = Array.from({ length: steps + 1 }, (_, i) => (i ? past((REACH * i) / steps) : now));
   const cubes = path.map(seats);
   /**
@@ -472,6 +472,7 @@ function smear(now: Place, past: (back: number) => Place, eye: 0 | 1 | null): ((
     const step = (i: number): Pt => [pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]];
     // A swing's path never bends by more than 40 degrees from one step to the next.
     const bends = (a: Pt, b: Pt) => dot(a, b) < 0.77 * Math.hypot(...a) * Math.hypot(...b);
+    if (still[cube]) return pts.slice(0, 1);
     const back = pts.findIndex((_, i) => i > 1 && bends(step(i), step(i - 1)));
     return back < 0 ? pts : pts.slice(0, back);
   };
@@ -486,7 +487,7 @@ function smear(now: Place, past: (back: number) => Place, eye: 0 | 1 | null): ((
   const lengths = trails.map(length);
   const longest = Math.max(...lengths);
   if (longest < FAST * REACH) return null;
-  return () => smearShapes(path, trails, lengths, eye === null ? null : track(eye, EYES[eye]));
+  return () => smearShapes(path, trails, lengths, eye === null || still[eye] ? null : track(eye, EYES[eye]));
 }
 
 /** The ribbons along the longest of `trails`, tapering back along `path`, and the ember's along `eye`. */
@@ -644,16 +645,19 @@ function bakeKeys(
     pose.block = { x: p.ox, y: p.oy, rot: p.base };
     // The sides of a block that turns fast are drawn at wider steps, and so is the light on the front at any speed.
     const step = rate(f) >= FAST_TURN ? wide : (v: number) => Math.round(v / ANGLE_STEP) * ANGLE_STEP;
-    /** Puts each cube's own drawings in their slots, the one further back last: its sides, its face and its relief. */
+    /**
+     * Puts each cube's own drawings in their slots, the one further back last: its sides, its face and its relief, then
+     * what a costume wears on it and its lit lines and socket, so none of them shows through the other cube.
+     */
     const part = (slots: [string, string][], headLast: boolean) => {
       const layers = [head, foot].map((seat, i) => {
         const [bevel, face] = slots[i]!;
         swaps[bevel] = angleName('cubeBevel', step(seat.deg + 180 * i));
         swaps[face] = i ? 'footFace' : 'headFace';
-        return [bevel, face, i ? 'reliefB' : 'reliefA'];
+        return [bevel, face, ...['relief', 'wear', 'lines', 'lit'].map((slot) => slot + 'AB'[i])];
       });
       if (!headLast) layers.reverse();
-      [...layers[1]!, 'core', ...layers[0]!].forEach((slot, n) => (z[slot] = SLOT_Z.bevel! + 0.1 * n));
+      [...layers[1]!, 'core', ...layers[0]!].forEach((slot, n) => (z[slot] = SLOT_Z.bevel! + 0.05 * n));
     };
     swaps.reliefA = angleName('cubeRelief', wideFront(head.deg, step(head.deg)));
     swaps.reliefB = angleName('cubeRelief', wideFront(foot.deg + 180, step(foot.deg + 180)));
@@ -684,18 +688,21 @@ function bakeKeys(
         [low ? ['bevelA', 'mateFace'] : ['bevel', 'face'], ['bevelB', low ? 'face' : 'mateFace']],
         headLast,
       );
-      // The core stands square on the collar of the cube that draws first, whose end shows. It runs on under the other
-      // one as far as its rods need to when the two are tilted.
+      // The core stands square on the collar of the cube that draws first, whose end shows, and runs on under the other's
+      // as far as it has to when the two are tilted. Knocked sideways, it narrows to what both collars still cover.
       const from = headLast ? foot : head;
-      const up = turn([0, headLast ? -1 : 1], from.deg);
-      const span = dot([head.x - foot.x, head.y - foot.y], up) * (headLast ? 1 : -1);
-      if (span > 0.05 && p.gap > 0) {
-        const tilt = ((foot.deg - head.deg) * Math.PI) / 180;
-        const more = RODS * Math.abs(Math.tan(tilt));
+      const to = headLast ? head : foot;
+      const [across, along] = turn([to.x - from.x, to.y - from.y], -from.deg);
+      const span = headLast ? -along : along;
+      const narrow = Math.min(1, (COLLAR_W + 0.1 - Math.abs(across) / 2) / CORE_W);
+      if (span > 0.05 && p.gap > 0 && narrow > 0.3) {
+        const more = CORE_W * Math.abs(Math.tan(((to.deg - from.deg) * Math.PI) / 180));
+        const [x, y] = turn([across / 2, ((headLast ? -1 : 1) * (span + more)) / 2], from.deg);
         pose.core = {
-          x: (head.x + foot.x + up[0] * more) / 2,
-          y: (head.y + foot.y + up[1] * more) / 2,
+          x: from.x + x,
+          y: from.y + y,
           rot: on('core', from.deg),
+          sx: narrow,
           sy: span + more + 0.3,
         };
         swaps.core = 'core';
@@ -712,30 +719,31 @@ function bakeKeys(
     for (const slot of under ? WEAR_SLOTS : WEAR_UNDER) swaps[slot] = null;
     const kindle = (id: 'A' | 'B', seat: Seat, l: Light, amount: number) => {
       const i = id === 'A' ? 0 : 1;
-      if (amount < 0.05 || !l.power) return;
-      swaps[`lit${id}`] = `lit${l.power}`;
-      if (l.power > 1) swaps[`lines${id}`] = `lines${l.power}`;
-      if (!l.ember) return;
       const [ex, ey] = turn(EYES[i], seat.deg);
       const [lx, ly] = l.look ?? [0.25, 0];
       const spot = { x: seat.x + ex, y: seat.y + ey };
       const lean = level(seat.deg);
+      // Placed even while it is out, so it goes out in its socket when a clip plays between two frames.
       pose[`ember${id}`] = {
         x: spot.x + lx,
         y: spot.y + ly,
         rot: lean,
         ...uniform((l.size ?? 1) * (0.4 + 0.6 * amount)),
       };
+      if (amount < 0.05 || !l.power) return;
+      swaps[`lit${id}`] = `lit${l.power}`;
+      if (l.power > 1) swaps[`lines${id}`] = `lines${l.power}`;
+      if (!l.ember) return;
       swaps[`ember${id}`] = emberName(l.ember);
       // The pool of light stops at the floor, and so do the rays.
       const room = Math.max(2.5, -spot.y);
       const halo = Math.min(room, (l.halo ?? [0, 4.6, 6, 7.5, 9.5][l.power]!) * amount);
-      if (halo > 0.3 && amount > 0.5) {
+      if (halo > 0.3 && amount >= 0.5) {
         const bone = cubes && i ? 'haloB' : 'halo';
         pose[bone] = { ...spot, ...uniform(halo) };
         swaps[bone] = 'halo';
       }
-      if (l.rays && amount > 0.5) {
+      if (l.rays && amount >= 0.5) {
         pose.rays = { ...spot, rot: lean, ...uniform(Math.min(l.rays, room / RAY)) };
         swaps.rays = 'rays';
       }
@@ -750,27 +758,36 @@ function bakeKeys(
       const shear = joined ? 0 : Math.abs(dot([head.x - foot.x, head.y - foot.y], turn([1, 0], deg)));
       const overlap = 1 - shear / 10;
       const shut = Math.min(1, 1 - (p.gap - 0.3) / 1.7);
-      if (shut > 0.05 && overlap > 0.1) {
-        // As the ember crosses, the seam lights up round it.
-        const crossing = share > 0.05 && share < 0.95;
-        const power = Math.min(4, glow.power + (crossing ? 2 : 0)) as Power;
-        const at: Pt = joined ? [cx, cy] : [(head.x + foot.x) / 2, (head.y + foot.y) / 2];
-        pose.seam = { x: at[0], y: at[1], rot: on('seam', deg), sx: overlap, sy: shut };
-        swaps.seam = `seam${power}`;
-        const reach = shut * (1 - shear);
-        if (reach > 0.05) {
-          const side = dot(turn([1, 0], deg), DEPTH) > 0 ? 1 : -1;
-          const [ex, ey] = turn([side * COLLAR_W, 0], deg);
-          const run = seamRun(step(deg));
-          pose.seamSide = {
-            x: at[0] + ex,
-            y: at[1] + ey,
-            rot: run.rot + deg - step(deg),
-            sx: run.sx * reach,
-            sy: run.sy * reach,
-          };
-          swaps.seamSide = `seamSide${power}`;
-        }
+      const shows = shut > 0.05 && overlap > 0.1;
+      // As the ember crosses, the seam lights up round it.
+      const crossing = share > 0.05 && share < 0.95;
+      const power = Math.min(4, glow.power + (crossing ? 2 : 0)) as Power;
+      const at: Pt = joined ? [cx, cy] : [(head.x + foot.x) / 2, (head.y + foot.y) / 2];
+      pose.seam = {
+        x: at[0],
+        y: at[1],
+        rot: on('seam', deg),
+        sx: Math.max(0.1, overlap),
+        sy: Math.max(0.05, shut),
+      };
+      if (shows) swaps.seam = `seam${power}`;
+      // It runs back along whichever side is in view, each on its own bone, so it never slides across from one to the other.
+      const reach = Math.max(0.05, shut * (1 - shear));
+      const run = seamRun(step(deg));
+      for (const [bone, side] of [
+        ['seamRight', 1],
+        ['seamLeft', -1],
+      ] as const) {
+        const [ex, ey] = turn([side * COLLAR_W, 0], deg);
+        const seen = dot(turn([side, 0], deg), DEPTH) > 0;
+        pose[bone] = {
+          x: at[0] + ex,
+          y: at[1] + ey,
+          rot: run.rot + deg - step(deg),
+          sx: run.sx * reach,
+          sy: seen ? run.sy * reach : 0.01,
+        };
+        if (shows && seen && reach > 0.05) swaps[bone] = `seamSide${power}`;
       }
     }
 
