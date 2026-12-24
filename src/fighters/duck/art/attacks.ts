@@ -1972,6 +1972,32 @@ export const attacks: Record<string, Take> = {
           { ease: 'linear' },
         ),
         key(
+          62,
+          mix(
+            wings(
+              trail(
+                strike({
+                  lean: 10,
+                  shift: 0.45,
+                  drop: 1.3,
+                  squash: [1.18, 0.79],
+                  head: [3.0, -5.0],
+                  aim: 0,
+                  feet: null,
+                }),
+                -1.7,
+                0.1,
+                48,
+              ),
+              [190, 1.03],
+              [203, 1.0],
+            ),
+            front(10.3, 1.4, 0.4),
+            front2(-4.5, 0.6, 0.33),
+          ),
+          { ease: 'linear' },
+        ),
+        key(
           64,
           mix(
             wings(mix(CROUCH, { body: { rot: 8 } }), [186, 1.0], [198, 1.0]),
@@ -2100,9 +2126,40 @@ export const attacks: Record<string, Take> = {
           ),
           { ease: 'linear', swaps: { ...STRAIN, ...WINGS } },
         ),
+        // He hops up onto his feet, legs folded behind him until he is off the floor.
         key(
-          75,
-          wings(tucked({ body: { rot: -24, sx: 1.06, sy: 0.96 }, head: { rot: 4 } }), [204, 1], [226, 0.95]),
+          73,
+          mix(
+            wings(
+              trail(
+                strike({
+                  lean: 10,
+                  shift: 0.4,
+                  drop: 0.2,
+                  squash: [1.08, 0.92],
+                  head: [2.9, -5.9],
+                  aim: -2,
+                  feet: null,
+                }),
+                -1.3,
+                0.2,
+                105,
+              ),
+              [200, 1.03],
+              [218, 1],
+            ),
+            front(10.1, 1.2, 0.4),
+            front2(-4.3, 0.6, 0.3),
+          ),
+          { ease: 'linear' },
+        ),
+        key(
+          76,
+          wings(
+            tucked({ body: { rot: -24, sx: 1.06, sy: 0.96, y: -0.45 }, head: { rot: 4 } }),
+            [204, 1],
+            [226, 0.95],
+          ),
           {
             ease: 'out',
             swaps: { ...BLINK, ...WINGS },
