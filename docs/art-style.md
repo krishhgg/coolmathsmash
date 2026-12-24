@@ -155,7 +155,9 @@ to be `true` before taking a picture.
    unchanged.
 2. Every costume has been looked at, not only the default.
 3. Every clip has been looked at facing both ways, enlarged and at match size.
-4. The portrait, the HUD icon and the stock icon have been checked. They come from the same symbols.
+4. The portrait, the HUD icon and the stock icon have been checked. They come from the same symbols. See-through
+   gradient stops show in all of them. End a radial gradient at alpha 0, because Pixi first fills the whole shape with
+   its last color.
 5. Match-state hashes are the same before and after.
 6. The frame cost has been measured before and after, as above.
 
