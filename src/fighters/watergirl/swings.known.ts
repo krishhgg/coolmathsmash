@@ -8,7 +8,6 @@ export const knownFailures: readonly string[] = [
   'dash',
   'dashAttack',
   'dashGrab',
-  'down',
   'downB',
   'dsmash',
   'dthrow',

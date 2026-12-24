@@ -370,8 +370,8 @@
   margin-top: 2%;
 }
 
-/* The usual portrait crop cuts off Fireboy's smile below the flame. */
-.card-art[data-fighter='fireboy'] svg {
+/* The usual portrait crop cuts off the twins' smiles, which sit low. */
+.card-art:is([data-fighter='fireboy'], [data-fighter='watergirl']) svg {
   height: 100%;
   margin-top: 0;
 }

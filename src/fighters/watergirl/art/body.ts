@@ -36,13 +36,10 @@ function arm(hand: number): Part {
   };
 }
 
-const SOLE = SHIN - LINE;
-/** A boot with its toe forward and its sole at the end of the shin. */
-const boot = (out: number) =>
-  smooth(
-    `M${-0.29 - out} 0.3 L${0.29 + out} 0.3 L${0.3 + out} 0.5 C${0.5 + out} 0.55 ${0.52 + out} ${SOLE + out} ${0.34 + out} ${SOLE + out} L${-0.26 - out} ${SOLE + out} C${-0.36 - out} ${SOLE + out} ${-0.36 - out} 0.6 ${-0.29 - out} 0.3Z`,
-  );
-const shin = limb(SOLE - LEG, LEG * 0.95, LEG * 0.9);
+/** A round boot: any more toe would dig into the floor as the shin tilts. */
+const BOOT = { y: SHIN - LEG - 0.03 - LINE, r: LEG + 0.04 };
+const boot = (out: number) => tube(0, BOOT.y - 0.22, BOOT.y, BOOT.r - 0.05 + out, BOOT.r + out);
+const shin = limb(BOOT.y, LEG * 0.95, LEG * 0.9);
 
 /** The hem's scallops, from the right hip back to the left, `y` below the hip. */
 const hem = (y: number) =>
@@ -52,8 +49,8 @@ const DRESS = `M0.5 -1.45 C0.5 -0.95 0.62 -0.6 1.22 0.05 ${hem(0.08)} C-0.62 -0.
 export const body: Record<string, Part> = {
   thigh: limb(THIGH, LEG, LEG * 0.95),
   shin: {
-    line: [...shin.line, { d: boot(LINE), fill: 'line' }],
-    fill: [...shin.fill, { d: boot(0), fill: 'hair' }, solid(ellipse(-0.1, 0.56, 0.09, 0.14), 'hairHi')],
+    line: [...shin.line, solid(boot(LINE), 'line')],
+    fill: [...shin.fill, solid(boot(0), 'hair'), solid(ellipse(-0.11, BOOT.y - 0.12, 0.08, 0.16), 'hairHi')],
   },
   upperArm: limb(UPPER_ARM, ARM, ARM * 0.95),
   foreArm: arm(0.22),

@@ -222,6 +222,12 @@ const LIFT: Record<string, readonly (readonly [frame: number, lift: number])[]> 
     [6, 38],
     [20, 8],
   ],
+  /** Flung up over her as she pushes off her back. */
+  getupAttack: [
+    [0, 0],
+    [12, 58],
+    [17, 0],
+  ],
   taunt: [
     [0, 0],
     [8, -12],
