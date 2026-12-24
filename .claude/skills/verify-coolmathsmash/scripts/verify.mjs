@@ -672,6 +672,7 @@ async function readItemSnapshot(page) {
         jumpsUsed: p1.jumpsUsed,
         action: p1.action,
         move: p1.move,
+        hitstun: p1.hitstun,
         stocks: p1.stocks,
       },
       planet: planet
@@ -723,6 +724,7 @@ async function advanceLiveTick(page, timeoutMs = 15_000) {
               jumpsUsed: p1.jumpsUsed,
               action: p1.action,
               move: p1.move,
+              hitstun: p1.hitstun,
               stocks: p1.stocks,
             },
             planet: planet
@@ -1249,12 +1251,20 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
   await pressMenuKey(page, 'Enter');
   await page.locator('.ss-screen').waitFor({ state: 'visible', timeout: 15_000 });
 
-  // Enable Items On and pick Coolmath Battlefield.
+  // Enable Items On, set Time to No Limit so a late RNG spawn never hits the clock, and pick Battlefield.
   await page.locator('.ss-rule[data-rule="items"]').hover();
   await pressMenuKey(page, 'ArrowRight');
   assert(
     (await page.locator('.ss-rule[data-rule="items"] .ss-rule-value').textContent())?.trim() === 'On',
     'Expected Items rule to toggle On',
+  );
+  await page.locator('.ss-rule[data-rule="minutes"]').hover();
+  for (let i = 0; i < 3; i++) {
+    await pressMenuKey(page, 'ArrowRight');
+  }
+  assert(
+    (await page.locator('.ss-rule[data-rule="minutes"] .ss-rule-value').textContent())?.trim() === 'No Limit',
+    'Expected Time rule to cycle to No Limit',
   );
   await page.locator('.ss-tile[data-stage="battlefield"]').click();
   await page.locator('.match-screen').waitFor({ state: 'visible', timeout: 20_000 });
@@ -1277,40 +1287,6 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
     30_000,
     'CPU acting in live match',
   );
-  const s1 = await shot(page, outDir, 'cpu-01-live.png');
-  steps.push({ step: 'cpu-live', ok: true, shot: s1 });
-
-  // Hold the sim to advance past the 900-frame item lockout until a Coolmath Planet spawns naturally, then
-  // steer Fireboy with real keys across frame-gated live ticks to break that planet without retrying.
-  const spawned = await page.evaluate(() => {
-    const h = window.__smash;
-    h.setManual(true);
-    const hasPlanet = () => h.getState().entities.find((e) => e.kind === 'item/coolmath-planet');
-    let planet = hasPlanet();
-    let stepped = 0;
-    while (!planet && stepped < 22_000) {
-      h.step(30);
-      stepped += 30;
-      planet = hasPlanet();
-    }
-    if (!planet) return null;
-    // Wait until the planet decays naturally to <= 4 HP (so any Fireboy aerial breaks it in one hit, even a
-    // late nair) while over the stage, leaving 180 to 240 frames before the 1320-frame lifetime expires.
-    while (
-      planet &&
-      (planet.hp > 4 || Math.abs(planet.pos.x) > 68 || planet.pos.y > 75) &&
-      planet.age < 1140
-    ) {
-      h.step(planet.hp <= 6 ? 10 : 30);
-      planet = hasPlanet();
-    }
-    return planet
-      ? { id: planet.id, hp: planet.hp, age: planet.age, pos: planet.pos, frame: h.frame() }
-      : null;
-  });
-  assert(spawned !== null, 'Coolmath Planet did not spawn with Items On within 22000 simulated frames');
-  await page.evaluate(() => window.__smash.render());
-  const s2 = await shot(page, outDir, 'cpu-02-planet-spawned.png');
 
   const held = new Set();
   const setKey = async (code, down) => {
@@ -1329,13 +1305,54 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
     }
   };
 
-  let broke = false;
-  let failReason = '';
-  let lastPlanet = spawned ? { hp: spawned.hp, age: spawned.age } : null;
   try {
+    // Freeze before taking cpu-01-live.png so the CPU does not close in and hit AFK Fireboy during capture.
+    await page.evaluate(() => {
+      window.__smash.setManual(true);
+      return window.__smash.render();
+    });
+    const s1 = await shot(page, outDir, 'cpu-01-live.png');
+    steps.push({ step: 'cpu-live', ok: true, shot: s1 });
+
+    // Hold the sim to advance past the 900-frame item lockout until a Coolmath Planet spawns naturally, then
+    // steer Fireboy with real keys across frame-gated live ticks to break that planet without retrying.
+    const spawned = await page.evaluate(() => {
+      const h = window.__smash;
+      h.setManual(true);
+      const hasPlanet = () => h.getState().entities.find((e) => e.kind === 'item/coolmath-planet');
+      let planet = hasPlanet();
+      let stepped = 0;
+      while (!planet && stepped < 45_000) {
+        h.step(30);
+        stepped += 30;
+        planet = hasPlanet();
+      }
+      if (!planet) return null;
+      // Wait until the planet decays naturally to <= 4 HP (so Fireboy's nair, 5% to 8%, breaks it in one hit)
+      // while over the stage, capped at age 1140 so 180 to 240 frames remain before the 1320-frame expiry.
+      while (
+        planet &&
+        (planet.hp > 4 || Math.abs(planet.pos.x) > 68 || planet.pos.y > 75) &&
+        planet.age < 1140
+      ) {
+        const chunk = Math.min(planet.hp <= 6 ? 10 : 30, 1140 - planet.age);
+        h.step(chunk);
+        planet = hasPlanet();
+      }
+      return planet
+        ? { id: planet.id, hp: planet.hp, age: planet.age, pos: planet.pos, frame: h.frame() }
+        : null;
+    });
+    assert(spawned !== null, 'Coolmath Planet did not spawn with Items On within 45000 simulated frames');
+    await page.evaluate(() => window.__smash.render());
+    const s2 = await shot(page, outDir, 'cpu-02-planet-spawned.png');
+
+    let broke = false;
+    let failReason = '';
+    let lastPlanet = { hp: spawned.hp, age: spawned.age };
     let snap = await readItemSnapshot(page);
-    const deadline = Date.now() + 30_000;
-    while (Date.now() < deadline) {
+    const breakDeadline = Date.now() + 30_000;
+    while (Date.now() < breakDeadline) {
       if (snap.ready) {
         broke = true;
         break;
@@ -1343,10 +1360,10 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
       if (!snap.planet) {
         if (snap.cpuReady) {
           failReason = 'CPU broke the planet before Player 1';
-        } else if (lastPlanet && lastPlanet.age >= 1300) {
+        } else if (lastPlanet.age >= 1300) {
           failReason = `planet expired at hp=${lastPlanet.hp}`;
         } else {
-          failReason = `planet left play at age=${lastPlanet?.age ?? '?'} hp=${lastPlanet?.hp ?? '?'} without granting Final Smash`;
+          failReason = `planet left play at age=${lastPlanet.age} hp=${lastPlanet.hp} without granting Final Smash`;
         }
         break;
       }
@@ -1355,16 +1372,16 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
       const { p1, planet } = snap;
       const dx = planet.x - p1.x;
       const dy = planet.y - (p1.y + 7.5);
-      const distNow = Math.hypot(dx, dy);
-      // Predict 3 frames ahead (nair startup is 3 frames) so nair starts as Fireboy enters hit range.
+      // Predict 3 frames ahead (nair startup is 3 frames; early hitbox 6.5 + planet radius 5 = 11.5).
       const fx3 = p1.x + p1.vx * 3;
       const fy3 = p1.y + 7.5 + p1.vy * 3 - (p1.grounded ? 0 : 0.5 * 0.09 * 9);
       const px3 = planet.x + planet.vx * 3;
       const py3 = planet.y + planet.vy * 3;
       const distNext = Math.hypot(px3 - fx3, py3 - fy3);
 
-      const inHitstun = p1.action === 'hitstun' || p1.action === 'tumble';
+      const inHitstun = p1.action === 'hitstun' || (p1.action === 'tumble' && p1.hitstun > 0);
       const onLedge = p1.action === 'ledgeCatch' || p1.action === 'ledgeHang';
+      const inLedgeAction = p1.action.startsWith('ledge');
       const offstage = !p1.grounded && Math.abs(p1.x) > 76;
 
       let wantLeft = false;
@@ -1377,31 +1394,33 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
         wantJump = !held.has('KeyH');
         wantLeft = p1.x > 0;
         wantRight = p1.x < 0;
-      } else if (offstage) {
-        wantLeft = p1.x > 0;
-        wantRight = p1.x < 0;
-        if (p1.y < 12 && p1.jumpsUsed < 2 && !inHitstun && !held.has('KeyH')) {
-          wantJump = true;
-        }
       } else if (
         !p1.grounded &&
         p1.move === null &&
         !inHitstun &&
+        !inLedgeAction &&
+        (!offstage || p1.y > 0) &&
         !held.has('KeyF') &&
-        (distNow <= 13 || distNext <= 12)
+        distNext <= 11.5
       ) {
         // Release directional keys and hold KeyF for a live tick so nair (frames 3 to 27) connects cleanly.
         wantAttack = true;
+      } else if (offstage) {
+        wantLeft = p1.x > 0;
+        wantRight = p1.x < 0;
+        if (p1.y < 12 && p1.jumpsUsed < 2 && !inHitstun && !inLedgeAction && !held.has('KeyH')) {
+          wantJump = true;
+        }
       } else if (
         p1.grounded &&
         p1.onPlatform &&
         p1.action !== 'jumpSquat' &&
         p1.action !== 'land' &&
         p1.move === null &&
-        planet.y < p1.y - 3 &&
+        dy <= -6 &&
         !held.has('KeyS')
       ) {
-        // Planet is below the current platform: flick Down to drop through.
+        // Planet is at or below the jump threshold on this platform: flick Down to drop through.
         wantDown = true;
       } else {
         // Steer horizontally toward the planet while keeping grounded movement inside Battlefield's deck.
@@ -1420,7 +1439,7 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
           if (!held.has('KeyH') && Math.abs(dx) < 34 && dy > -6) {
             wantJump = true;
           }
-        } else if (!p1.grounded && p1.move === null && !inHitstun) {
+        } else if (!p1.grounded && p1.move === null && !inHitstun && !inLedgeAction) {
           if (!held.has('KeyH') && p1.jumpsUsed < 2 && Math.abs(dx) < 36 && dy > 10 && p1.vy <= 0.35) {
             wantJump = true;
           }
@@ -1435,54 +1454,49 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
 
       snap = await advanceLiveTick(page);
     }
-    if (!broke && !failReason) {
-      failReason = `timed out with planet at hp=${lastPlanet?.hp ?? '?'} age=${lastPlanet?.age ?? '?'}`;
-    }
-  } finally {
     await releaseAll();
-  }
+    if (!broke) {
+      if (!failReason) {
+        failReason = `timed out with planet at hp=${lastPlanet.hp} age=${lastPlanet.age}`;
+      }
+      throw new Error(`Failed to break the Coolmath Planet with real Fireboy inputs (${failReason})`);
+    }
 
-  if (!broke) {
-    await page.evaluate(() => window.__smash.setManual(false)).catch(() => {});
-    throw new Error(`Failed to break the Coolmath Planet with real Fireboy inputs (${failReason})`);
-  }
+    // Capture the rainbow Final Smash glow while frozen on the breaking tick.
+    await page.evaluate(() => window.__smash.render());
+    const s3 = await shot(page, outDir, 'cpu-03-final-ready.png');
 
-  // Capture the rainbow Final Smash glow while frozen on the breaking tick.
-  await page.evaluate(() => window.__smash.render());
-  const s3 = await shot(page, outDir, 'cpu-03-final-ready.png');
-
-  // Press neutral Special (KeyG) with no direction held across frame-gated live ticks to unleash Final Smash.
-  let finalMove = null;
-  try {
-    const deadline = Date.now() + 20_000;
+    // Press neutral Special (KeyG) with no direction held across frame-gated live ticks to unleash Final Smash.
+    let finalMove = null;
+    const finalDeadline = Date.now() + 20_000;
     let tapOn = true;
-    while (Date.now() < deadline) {
+    while (Date.now() < finalDeadline) {
       await setKey('KeyG', tapOn);
       tapOn = !tapOn;
-      const snap = await advanceLiveTick(page);
-      if (snap.p1.move === 'finalSmash' || snap.p1.move === 'finalSmashAir') {
-        finalMove = snap.p1.move;
+      const tick = await advanceLiveTick(page);
+      if (tick.p1.move === 'finalSmash' || tick.p1.move === 'finalSmashAir') {
+        finalMove = tick.p1.move;
         break;
       }
-      if (!snap.ready) {
+      if (!tick.ready) {
         throw new Error(
-          `Lost Final Smash charge before activating (action=${snap.p1.action}, stocks=${snap.p1.stocks})`,
+          `Lost Final Smash charge before activating (action=${tick.p1.action}, stocks=${tick.p1.stocks})`,
         );
       }
     }
+    await releaseAll();
+    if (!finalMove) {
+      throw new Error('Timed out waiting for Fireboy to activate Final Smash via neutral KeyG');
+    }
+    await page.evaluate(() => window.__smash.render());
+    const s4 = await shot(page, outDir, 'cpu-04-final-smash.png');
+    steps.push({ step: 'planet-and-final-smash', ok: true, shots: [s2, s3, s4] });
+    console.log('  PASS  cpu-items-final-smash');
+    return steps;
   } finally {
     await releaseAll();
-  }
-  if (!finalMove) {
     await page.evaluate(() => window.__smash.setManual(false)).catch(() => {});
-    throw new Error('Timed out waiting for Fireboy to activate Final Smash via neutral KeyG');
   }
-  await page.evaluate(() => window.__smash.render());
-  const s4 = await shot(page, outDir, 'cpu-04-final-smash.png');
-  await page.evaluate(() => window.__smash.setManual(false));
-  steps.push({ step: 'planet-and-final-smash', ok: true, shots: [s2, s3, s4] });
-  console.log('  PASS  cpu-items-final-smash');
-  return steps;
 }
 
 async function runPauseOptionsControls(page, baseUrl, outDir, quality) {
@@ -1733,13 +1747,20 @@ async function cmdDrive(opts) {
         assert(errors.length === 0, `Runtime browser errors: ${errors.join('; ')}`);
         results.push({ scenario: name, ok: true, ms: Date.now() - s0, steps });
       } catch (err) {
-        const failShot = join(scenarioOut, `FAIL-${name}.png`);
+        let failShot = null;
         if (page) {
-          await page.screenshot({ path: failShot, animations: 'disabled', timeout: 30_000 }).catch(() => {});
+          const shotPath = join(scenarioOut, `FAIL-${name}.png`);
+          const captured = await page
+            .screenshot({ path: shotPath, animations: 'disabled', timeout: 30_000 })
+            .then(
+              () => true,
+              () => false,
+            );
+          if (captured) failShot = shotPath;
         }
         const msg = errors.length ? `${err.message} (browser errors: ${errors.join('; ')})` : err.message;
         const ms = Date.now() - s0;
-        results.push({ scenario: name, ok: false, ms, error: msg, failShot });
+        results.push({ scenario: name, ok: false, ms, error: msg, ...(failShot && { failShot }) });
         failures.push({ scenario: name, error: msg });
         console.error(`  FAIL  ${name} (${ms} ms): ${msg}`);
       } finally {
