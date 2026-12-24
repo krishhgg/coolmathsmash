@@ -1,5 +1,6 @@
 import type { Pose } from '../../../render/rig/author';
-import { continuous, floorContact } from '../../../render/rig/keys';
+import { flattenPath } from '../../../render/rig/geometry';
+import { continuous } from '../../../render/rig/keys';
 import { ease } from '../../../render/rig/sample';
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
 import { FACE } from './face';
@@ -108,6 +109,13 @@ const place = ([x, y, rot = 0, s = 1]: Put, rest = 0): BonePose => ({
   sy: s,
 });
 
+/** How far a hat or a pin leans with him: all the way in a lean, but in a roll it stays on top as he turns under it. */
+function hatTurn(tilt: number): number {
+  const t = tilt - 360 * Math.round(tilt / 360);
+  const lean = 24;
+  return Math.abs(t) <= lean ? t : (Math.sign(t) * lean * (180 - Math.abs(t))) / (180 - lean);
+}
+
 /** A full pose of the ball. */
 export function ball(b: Ball = {}): Pose {
   const sx = b.sx ?? 1;
@@ -120,6 +128,8 @@ export function ball(b: Ball = {}): Pose {
     body: { x: round(cx), y: round(cy + CENTRE), rot: tilt, sx, sy },
     grab: aim(b.grab ?? { from: [cx, cy], to: [cx + 0.6, cy] }),
   };
+  const upright = hatTurn(tilt) - tilt;
+  if (Math.abs(upright) > 0.01) pose.hat = { rot: round(upright) };
   if (tilt || puff !== 1) {
     const glow = 1 + (puff - 1) * 0.6;
     pose.light = { rot: -tilt, sx: glow, sy: glow };
@@ -161,16 +171,107 @@ export function key(frame: number, pose?: Pose, extra: Omit<Key, 'frame' | 'pose
 export const smooth = (keys: Key[]): Key[] =>
   continuous(rig, keys, { onScreen: true, keep: ['body', 'fur'] });
 
-/** The parts that decide where the floor is: the rest is inside the fur, or placed in rig space. */
-const RESTS = new Set(['fur', 'hat']);
+type Prop = 'x' | 'y' | 'rot' | 'sx' | 'sy';
+const REST: Record<Prop, number> = { x: 0, y: 0, rot: 0, sx: 1, sy: 1 };
+
+/** The pose `frame` holds between two posed keys, as the sampler tweens it, without the bones that sit at rest. */
+function tween(a: Key, b: Key, frame: number): Pose {
+  const t = ease(a.ease ?? 'inOut', (frame - a.frame) / (b.frame - a.frame));
+  const pose: Pose = {};
+  for (const bone of new Set([...Object.keys(a.pose!), ...Object.keys(b.pose!)])) {
+    const [p, q] = [a.pose![bone] ?? {}, b.pose![bone] ?? {}];
+    const out: BonePose = {};
+    for (const k of Object.keys(REST) as Prop[]) {
+      const [u, v] = [p[k] ?? REST[k], q[k] ?? REST[k]];
+      const now = round(u + (v - u) * t);
+      if (now !== REST[k]) out[k] = now;
+    }
+    if (Object.keys(out).length) pose[bone] = out;
+  }
+  return pose;
+}
+
+/** The points of each fur drawing that can touch the floor: its convex hull. */
+const HULLS = new Map<string, Pt[]>();
+function hull(name: string): Pt[] {
+  const known = HULLS.get(name);
+  if (known) return known;
+  const symbol = rig.symbols[name]!;
+  const points = Array.isArray(symbol)
+    ? flattenPath(symbol[0]!.d, 4).flatMap((p) =>
+        Array.from({ length: p.length / 2 }, (_, i): Pt => [p[i * 2]!, p[i * 2 + 1]!]),
+      )
+    : symbol.loop.flatMap(hull);
+  points.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const half = (from: Pt[]) => {
+    const out: Pt[] = [];
+    for (const p of from) {
+      for (let [o, q] = [out.at(-2), out.at(-1)]; o && q; [o, q] = [out.at(-2), out.at(-1)]) {
+        if ((q[0] - o[0]) * (p[1] - o[1]) - (q[1] - o[1]) * (p[0] - o[0]) > 0) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  const around = [...half(points), ...half(points.reverse())];
+  HULLS.set(name, around);
+  return around;
+}
+
+/** How far below the floor his fur reaches in a pose: 0 when it is clear of it. */
+function sunk(pose: Pose, fur: string): number {
+  const { y = 0, rot = 0, sx = 1, sy = 1 } = pose.body ?? {};
+  const { rot: spin = 0, sx: fx = 1, sy: fy = 1 } = pose.fur ?? {};
+  const [c, k] = [Math.cos(rot / DEG), Math.sin(rot / DEG)];
+  const [cf, kf] = [Math.cos(spin / DEG), Math.sin(spin / DEG)];
+  let low = 0;
+  for (const [px, py] of hull(fur)) {
+    const [u, v] = [cf * px * fx - kf * py * fy, kf * px * fx + cf * py * fy];
+    low = Math.max(low, k * sx * u + c * sy * v + y - CENTRE + (pose.root?.y ?? 0));
+  }
+  return low;
+}
 
 /**
- * `clip` baked on whole frames with the ball lifted on any frame where a tuft of fur would dip below the floor, so
- * it rests on its lowest tuft. `bone` is what is lifted: the ball (`body`), or everything (`root`) when effects are
- * placed round it.
+ * `clip` with the ball lifted wherever a tuft of fur would dip below the floor, so it rests on its lowest tuft. The
+ * tweens that dip are baked on whole frames, and the rest are left alone. `bone` is what is lifted: the ball (`body`),
+ * or everything (`root`) when effects are placed round it.
  */
-export const onFloor = (clip: AnimClip, bone: 'body' | 'root' = 'body'): AnimClip =>
-  floorContact(rig, clip, { bone, skip: (slot) => !RESTS.has(slot) });
+export function onFloor(clip: AnimClip, bone: 'body' | 'root' = 'body'): AnimClip {
+  const posed = clip.keys.filter((k) => k.pose);
+  const furAt = (frame: number) => {
+    const swaps = clip.keys.filter((k) => k.swaps && k.frame <= frame).at(-1)?.swaps;
+    return swaps?.fur ?? clip.swaps?.fur ?? 'fur';
+  };
+  const lifted = (frame: number, pose: Pose): Pose => {
+    const dy = sunk(pose, furAt(frame));
+    return dy > 0.01 ? { ...pose, [bone]: { ...pose[bone], y: round((pose[bone]?.y ?? 0) - dy) } } : pose;
+  };
+  const baked: Key[] = [];
+  const poses = new Map<Key, Pose>();
+  const straight = new Set<Key>();
+  posed.forEach((a, i) => {
+    poses.set(a, lifted(a.frame, a.pose!));
+    const b = posed[i + 1];
+    if (!b || a.ease === 'step') return;
+    const between: Key[] = [];
+    let dips = poses.get(a) !== a.pose || lifted(b.frame, b.pose!) !== b.pose;
+    for (let frame = a.frame + 1; frame < b.frame; frame++) {
+      const pose = tween(a, b, frame);
+      const rested = lifted(frame, pose);
+      dips ||= rested !== pose;
+      between.push({ frame, pose: rested, ease: 'linear' });
+    }
+    if (!dips) return;
+    straight.add(a);
+    baked.push(...between);
+  });
+  const keys = clip.keys.map((k): Key =>
+    k.pose ? { ...k, pose: poses.get(k)!, ...(straight.has(k) && { ease: 'linear' }) } : k,
+  );
+  return { ...clip, keys: [...keys, ...baked].sort((p, q) => p.frame - q.frame) };
+}
 
 /** The top of his head in a posed key, which his loose hair hangs from. */
 function crown(k: Key): [number, number] {
@@ -216,7 +317,7 @@ const cordFor = (length: number) => (length > 26 ? 'line' : length > 8 ? 'lineMi
 /** `clip` with every plain cord swapped for the one that suits its length on that key and up to the next. */
 export function fitCord(clip: AnimClip): AnimClip {
   const posed = clip.keys.filter((k) => k.pose);
-  const length = (k: Key | undefined) => (k?.pose?.grab?.sx ?? 0) as number;
+  const length = (k: Key | undefined) => k?.pose?.grab?.sx ?? 0;
   let swaps: Key['swaps'];
   return {
     ...clip,
@@ -245,22 +346,11 @@ export function turnFace(clip: AnimClip): AnimClip {
   posed.forEach((a, i) => {
     const b = posed[i + 1];
     if (!b || a.ease === 'step' || side(a) === side(b) || b.frame - a.frame < 2) return;
-    const gap = b.frame - a.frame;
     const part = (frame: number, sx: number, how: Key['ease']): Key => {
-      const t = ease(a.ease ?? 'inOut', (frame - a.frame) / gap);
-      const pose: Pose = {};
-      for (const bone of new Set([...Object.keys(a.pose!), ...Object.keys(b.pose!)])) {
-        const [p, q] = [a.pose![bone] ?? {}, b.pose![bone] ?? {}];
-        const at = (k: 'x' | 'y' | 'rot' | 'sx' | 'sy', rest: number) => {
-          const [u, v] = [p[k] ?? rest, q[k] ?? rest];
-          return u + (v - u) * t;
-        };
-        pose[bone] = { x: at('x', 0), y: at('y', 0), rot: at('rot', 0), sx: at('sx', 1), sy: at('sy', 1) };
-      }
-      pose.face = { ...pose.face, x: -FACE[0], sx };
-      return { frame, pose, ease: how };
+      const pose = tween(a, b, frame);
+      return { frame, pose: { ...pose, face: { ...pose.face, x: -FACE[0], sx } }, ease: how };
     };
-    const middle = a.frame + Math.floor(gap / 2);
+    const middle = a.frame + Math.floor((b.frame - a.frame) / 2);
     const turned = [part(middle, side(a) * EDGE, 'step')];
     if (middle + 1 < b.frame) turned.push(part(middle + 1, side(b) * EDGE, 'linear'));
     keys.splice(keys.indexOf(b), 0, ...turned);

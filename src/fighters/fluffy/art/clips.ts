@@ -224,7 +224,7 @@ export const LOCOMOTION: Record<string, AnimClip> = {
           hair: -14,
         }),
       ),
-      key(14, ball(STAND), { swaps: {} }),
+      key(14, ball({ ...STAND, ...PLANTED }), { swaps: {} }),
     ],
   },
   /** His face slides round the ball to the new side and the fur follows. */

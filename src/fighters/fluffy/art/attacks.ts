@@ -83,6 +83,8 @@ function whip(o: {
   strike?: Ball;
   coilDir?: number;
   recover?: number;
+  /** A whip along the floor: it turns at one speed, and the fist only shows once it is out in front. */
+  low?: boolean;
   /** The smear behind the claw on the first hit frame. */
   smear: string;
   size: number;
@@ -104,7 +106,10 @@ function whip(o: {
     swaps: FOCUS,
     keys: [
       key(0, ball(STAND), { ease: 'out' }),
-      key(Math.max(1, a0 - 3), ball(with_(windup, back)), { ease: 'in', swaps: { ...FIERCE, ...GRAB } }),
+      key(Math.max(1, a0 - 3), ball(with_(windup, back)), {
+        ease: o.low ? 'linear' : 'in',
+        swaps: { ...FIERCE, ...GRAB, ...(o.low && { pawB: null }) },
+      }),
       key(a0 - 1, ball(with_({ ...strike, fx3: smear(mid.to[0], mid.to[1]) }, mid)), {
         ease: 'out',
         swaps: { ...YELL, ...GRAB, ...RUN_FUR, fxBack: o.smear },
@@ -429,7 +434,7 @@ export const ATTACKS: Record<string, AnimClip> = {
       [8, 10],
       [11, 12],
     ],
-    swaps: { ...FOCUS, ...GRAB },
+    swaps: FOCUS,
     keys: [
       key(0, ball(STAND), { ease: 'out', swaps: FOCUS }),
       key(3, ball(with_({ ...SQUAT, look: [0.4, -0.5] }, coil(SQUAT, -10, 6))), {
@@ -519,11 +524,12 @@ export const ATTACKS: Record<string, AnimClip> = {
   dtilt: whip({
     length: 26,
     active: [6, 8],
-    line: along(P(8, 1.9), P(26, 1.9), 6),
+    line: along(P(8, 1.6), P(26, 1.6), 6),
     windup: { ...SQUAT, sx: 1.28, sy: 0.72, x: -0.6, look: [0.5, 0.3] },
     strike: { sx: 1.36, sy: 0.7, x: 1, tilt: 5, face: { x: 0.6, y: 0.4 }, look: [0.55, 0.35] },
     // Coiled back and up, so the line comes over the top and down to the floor instead of through it.
-    coilDir: -170,
+    coilDir: -150,
+    low: true,
     recover: 18,
     smear: 'skimSmear',
     size: 1,
@@ -566,7 +572,7 @@ export const ATTACKS: Record<string, AnimClip> = {
   fsmash: {
     length: 61,
     active: [[16, 18]],
-    swaps: { ...FOCUS, ...GRAB },
+    swaps: FOCUS,
     keys: [
       key(0, ball(STAND), { ease: 'out', swaps: FOCUS }),
       key(
@@ -698,7 +704,9 @@ export const ATTACKS: Record<string, AnimClip> = {
       ),
       key(
         34,
-        ball(with_({ x: 0.5, sx: 1.18, sy: 0.84, tilt: 5, hair: 20 }, { from: P(2, 5), to: P(12, 4) })),
+        ball(
+          with_({ x: 0.5, sx: 1.18, sy: 0.84, tilt: 5, hair: 20, ...DUG }, { from: P(2, 5), to: P(12, 4) }),
+        ),
         {
           ease: 'inOut',
           swaps: { ...HALF, ...WHIP, mouth: 'mouthSet' },
@@ -721,7 +729,7 @@ export const ATTACKS: Record<string, AnimClip> = {
       [15, 16],
       [17, 18],
     ],
-    swaps: { ...EFFORT, ...GRAB },
+    swaps: EFFORT,
     keys: [
       key(0, ball(STAND), { ease: 'out', swaps: FOCUS }),
       key(
@@ -928,7 +936,7 @@ export const ATTACKS: Record<string, AnimClip> = {
       key(7, ball(with_({ sx: 1.28, sy: 0.74 }, coil({ sx: 1.28, sy: 0.74 }, 175, 1.2))), { ease: 'linear' }),
       key(
         8,
-        ball(with_({ sx: 1.2, sy: 0.8, face: { x: 0.9, sx: 0.6 } }, { from: P(0, 2.4), to: P(3, 2.4) })),
+        ball(with_({ sx: 1.2, sy: 0.8, face: { x: 0.9, sx: 0.6 } }, { from: P(0, 2.1), to: P(3, 2.1) })),
         {
           ease: 'linear',
           z: { grabLine: OVER_FACE, tip: OVER_FACE + 0.1 },
@@ -937,7 +945,7 @@ export const ATTACKS: Record<string, AnimClip> = {
       key(
         9,
         ball(
-          with_({ sx: 1.26, sy: 0.78, tilt: 7, fx3: at(16, -2.4, 0.9) }, { from: P(1, 2.4), to: P(16, 2.4) }),
+          with_({ sx: 1.26, sy: 0.78, tilt: 7, fx3: at(16, -2.1, 0.9) }, { from: P(1, 2.1), to: P(16, 2.1) }),
         ),
         {
           ease: 'linear',
@@ -949,8 +957,8 @@ export const ATTACKS: Record<string, AnimClip> = {
         10,
         ball(
           with_(
-            { sx: 1.32, sy: 0.74, tilt: 7, look: [0.5, 0.3], fx3: at(24, -2.4, 1.1) },
-            along(P(7, 2.4), P(24, 2.4), 6),
+            { sx: 1.32, sy: 0.74, tilt: 7, look: [0.5, 0.3], fx3: at(24, -2.1, 1.1) },
+            along(P(7, 2.1), P(24, 2.1), 6),
           ),
         ),
         {
@@ -961,8 +969,8 @@ export const ATTACKS: Record<string, AnimClip> = {
         11,
         ball(
           with_(
-            { sx: 1.26, sy: 0.78, tilt: 7, look: [0.5, 0.3], fx3: at(24, -2.4, 1) },
-            along(P(7, 2.4), P(24, 2.4), 6),
+            { sx: 1.26, sy: 0.78, tilt: 7, look: [0.5, 0.3], fx3: at(24, -2.1, 1) },
+            along(P(7, 2.1), P(24, 2.1), 6),
           ),
         ),
         {
@@ -971,7 +979,7 @@ export const ATTACKS: Record<string, AnimClip> = {
       ),
       key(
         13,
-        ball(with_({ sx: 1.18, sy: 0.84, face: { x: -0.9, sx: 0.6 } }, { from: P(0, 2.4), to: P(3, 2.4) })),
+        ball(with_({ sx: 1.18, sy: 0.84, face: { x: -0.9, sx: 0.6 } }, { from: P(0, 2.1), to: P(3, 2.1) })),
         {
           ease: 'step',
           swaps: { ...YELL, grabLine: 'line', tip: 'tip', ...PUFF },
@@ -982,8 +990,8 @@ export const ATTACKS: Record<string, AnimClip> = {
         14,
         ball(
           with_(
-            { sx: 1.26, sy: 0.78, tilt: -7, face: LOOK_BACK, fx3: { ...at(-16, -2.4, 0.9), sx: -0.9 } },
-            { from: P(0, 2.4), to: P(-16, 2.4), near: 180 },
+            { sx: 1.26, sy: 0.78, tilt: -7, face: LOOK_BACK, fx3: { ...at(-16, -2.1, 0.9), sx: -0.9 } },
+            { from: P(0, 2.1), to: P(-16, 2.1), near: 180 },
           ),
         ),
         {
@@ -1002,9 +1010,9 @@ export const ATTACKS: Record<string, AnimClip> = {
               tilt: -7,
               face: LOOK_BACK,
               look: [0.5, 0.3],
-              fx3: { ...at(-24, -2.4, 1.1), sx: -1.1 },
+              fx3: { ...at(-24, -2.1, 1.1), sx: -1.1 },
             },
-            along(P(-7, 2.4), P(-24, 2.4), 6, 180),
+            along(P(-7, 2.1), P(-24, 2.1), 6, 180),
           ),
         ),
         {
@@ -1021,9 +1029,9 @@ export const ATTACKS: Record<string, AnimClip> = {
               tilt: -7,
               face: LOOK_BACK,
               look: [0.5, 0.3],
-              fx3: { ...at(-24, -2.4, 1), sx: -1 },
+              fx3: { ...at(-24, -2.1, 1), sx: -1 },
             },
-            along(P(-7, 2.4), P(-24, 2.4), 6, 180),
+            along(P(-7, 2.1), P(-24, 2.1), 6, 180),
           ),
         ),
         {
