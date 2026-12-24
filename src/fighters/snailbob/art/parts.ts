@@ -44,45 +44,95 @@ const SHELL = blob([
   [-3.15, -3.95],
 ]);
 
-/** The part of the dome the light reaches. The rest of it is in shadow, low on the right. */
-const LIT = blob([
-  [-0.7, -4.8],
-  [1.5, -4.28],
-  [2.7, -2.6],
-  [2.85, 0.1],
-  [1.85, 2.3],
-  [-0.6, 3.55],
-  [-3.15, 3.8],
-  [-4.5, 1.7],
-  [-4.45, -1.5],
-  [-3.08, -3.86],
-]);
-
-const shellPaint: Paint = {
-  type: 'radial',
-  cx: -1.9,
-  cy: -2.9,
-  r: 8.6,
-  stops: [
-    { offset: 0, color: 'shellHi' },
-    { offset: 0.45, color: 'shell' },
-    { offset: 1, color: 'shellLo' },
-  ],
-};
-
-/** The shell dome: a tall rounded cap, flatter where it rests on the body, shaded darker at the front and below. */
-export const shell: PathShape[] = [
+/**
+ * The dome with the light on `lit`, brightest round (cx, cy), and the rest of it in shadow. Its outline is heavier
+ * towards the angle `shade`, inwards from the stroke.
+ */
+const dome = (lit: string, cx: number, cy: number, shade: number): PathShape[] => [
   fill(SHELL, 'shellLo'),
-  fill(LIT, shellPaint),
+  fill(lit, {
+    type: 'radial',
+    cx,
+    cy,
+    r: 8.6,
+    stops: [
+      { offset: 0, color: 'shellHi' },
+      { offset: 0.45, color: 'shell' },
+      { offset: 1, color: 'shellLo' },
+    ],
+  }),
   ink(SHELL, EDGE),
-  // The outline is heavier on the shaded side, inwards from the stroke.
-  fill(band(SHELL, { towards: SHADE_SIDE, width: 0.24, spread: 100, inset: 0.08, samples: 36 }), 'line'),
+  fill(band(SHELL, { towards: shade, width: 0.24, spread: 100, inset: 0.08, samples: 36 }), 'line'),
 ];
 
+/** The shell dome: a tall rounded cap, flatter where it rests on the body, in shadow low on the right. */
+export const shell = dome(
+  blob([
+    [-0.7, -4.8],
+    [1.5, -4.28],
+    [2.7, -2.6],
+    [2.85, 0.1],
+    [1.85, 2.3],
+    [-0.6, 3.55],
+    [-3.15, 3.8],
+    [-4.5, 1.7],
+    [-4.45, -1.5],
+    [-3.08, -3.86],
+  ]),
+  -1.9,
+  -2.9,
+  SHADE_SIDE,
+);
 /** The glossy highlight, on its own slot so spins can hide it. */
 export const gloss: PathShape[] = [
   fill(ellipse(-2.05, -3.45, 1.4, 0.48, -34), 'gloss'),
   fill(ellipse(-3.6, -2.05, 0.3, 0.24, -62), 'gloss'),
+];
+
+/** The same for a shell turned on its back edge, as he hangs from a ledge: still lit from the upper left there. */
+export const shellHung = dome(
+  blob([
+    [-0.7, -4.8],
+    [1.85, -4.26],
+    [3.5, -2.45],
+    [4.05, 0.4],
+    [3.45, 3.35],
+    [0.5, 4.1],
+    [-1.7, 3.0],
+    [-3.05, 1.0],
+    [-3.3, -1.4],
+    [-2.5, -3.6],
+  ]),
+  2.1,
+  -2.6,
+  SHADE_SIDE + 90,
+);
+export const glossHung: PathShape[] = [
+  fill(ellipse(1.8, -3.3, 1.4, 0.48, 32), 'gloss'),
+  fill(ellipse(3.35, -1.75, 0.3, 0.24, 62), 'gloss'),
+];
+
+/** And for a shell upside down, as he plunges on it. */
+export const shellOver = dome(
+  blob([
+    [-0.3, -3.75],
+    [1.9, -4.2],
+    [3.5, -2.45],
+    [4.05, 0.4],
+    [3.45, 3.35],
+    [0.3, 4.1],
+    [-2.9, 3.8],
+    [-3.3, 1.7],
+    [-3.1, -0.7],
+    [-2.0, -2.7],
+  ]),
+  2.4,
+  1.4,
+  SHADE_SIDE + 180,
+);
+export const glossOver: PathShape[] = [
+  fill(ellipse(3.35, -0.3, 1.3, 0.42, 86), 'gloss'),
+  fill(ellipse(3.1, -2.3, 0.3, 0.24, 58), 'gloss'),
 ];
 
 /**

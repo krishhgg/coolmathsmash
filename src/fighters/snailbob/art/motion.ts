@@ -6,8 +6,8 @@ import { rig } from './rig';
 
 /**
  * What happens to a clip after it is keyed: his weight kept on the floor, his shell and eyestalks trailing the rest of
- * him, and dust that opens and thins out. All but the dust bake a key on every frame, so clips.ts runs them on a clip
- * the first time it plays.
+ * him, the light held on the upper left of his shell, and dust that opens and thins out. Most of these bake a key on
+ * every frame, so clips.ts runs them on a clip the first time it plays.
  */
 
 const asArt = (clip: AnimClip): FighterArt => ({
@@ -195,6 +195,44 @@ export function trailing(
     for (const [bone, by] of Object.entries(lag[f]!)) out[bone] = { ...out[bone], rot: out[bone]!.rot! + by };
     return out;
   });
+}
+
+/** His shell as drawn, turned back on its edge and upside down, each lit from the upper left of the screen. */
+const UPRIGHT: Key['swaps'] = {};
+const HUNG: Key['swaps'] = { shell: 'shellHung', gloss: 'glossHung' };
+const OVER: Key['swaps'] = { shell: 'shellOver', gloss: 'glossOver' };
+/** Tipped forward, which he only is for a frame or two as a roll ends: no gloss yet, as in the roll. */
+const TIPPED: Key['swaps'] = { gloss: null };
+/**
+ * Swaps in the drawing of the shell whose light fits the way it is turned, so the light stays where it is while he
+ * hangs or plunges. A spin hides the gloss, and its shell keeps one drawing. No pose changes.
+ */
+export function lit(clip: AnimClip): AnimClip {
+  const art = asArt(clip);
+  const lightAt = (f: number) => {
+    const pose = samplePose(art, 'c', f, f);
+    const { c, d } = pose.world.shell!;
+    const turn = (Math.atan2(-c * facing(pose), d) * 180) / Math.PI;
+    if (pose.symbols.gloss !== 'gloss') return UPRIGHT;
+    if (Math.abs(turn) > 135) return OVER;
+    return turn < -45 ? HUNG : turn > 45 ? TIPPED : UPRIGHT;
+  };
+  const whole = Array.from({ length: clip.length + (clip.loop ? 0 : 1) }, (_, f) => f);
+  const frames = [...new Set([...clip.keys.map((k) => k.frame), ...whole])].sort((a, b) => a - b);
+  let own: Key['swaps'];
+  let light = UPRIGHT;
+  return {
+    ...clip,
+    keys: frames.flatMap((f): Key[] => {
+      const keys = clip.keys.filter((k) => k.frame === f);
+      const swapped = keys.some((k) => k.swaps);
+      for (const k of keys) own = k.swaps ?? own;
+      const was = light;
+      light = lightAt(f);
+      if (light === was && (light === UPRIGHT || !swapped)) return keys;
+      return [...keys.slice(0, -1), { ...(keys.at(-1) ?? { frame: f }), swaps: { ...own, ...light } }];
+    }),
+  };
 }
 
 /**

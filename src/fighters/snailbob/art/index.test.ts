@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath, poseBounds, shapesBounds, slotsCovering } from '../../../render/rig/geometry';
 import { samplePose } from '../../../render/rig/sample';
+import { KEY_LIGHT } from '../../../render/rig/shade';
 import { largestLoop, strays } from '../../../render/rig/shadeChecks';
 import {
   AIR_DODGE_NEUTRAL,
@@ -233,8 +234,20 @@ describe('snail bob art', () => {
 
   // motion.ts keeps his lowest point on the floor by the drawn parts, so shading past a form would lift him off it.
   it('keeps the shading of every part inside its form, with no strip that folds over itself', () => {
-    const shaded = ['shell', 'lip', 'foot', 'neck', 'head', 'stalkLow', 'stalkHigh', 'eye', 'eyeWide'];
-    for (const name of [...shaded, 'upperArm', 'fist', 'hand']) {
+    const shell = ['shell', 'shellHung', 'shellOver', 'lip'];
+    const body = [
+      'foot',
+      'neck',
+      'head',
+      'stalkLow',
+      'stalkHigh',
+      'eye',
+      'eyeWide',
+      'upperArm',
+      'fist',
+      'hand',
+    ];
+    for (const name of [...shell, ...body]) {
       const [form, ...shading] = art.rig.symbols[name] as PathShape[];
       // The fist and the open hand are a wrist and more, so their form is the pieces of the outline behind them.
       const outline = (art.rig.symbols[`${name}Line`] as PathShape[] | undefined) ?? [form!];
@@ -288,6 +301,30 @@ describe('snail bob art', () => {
             bright(p[tones[i - 1]!]!) - bright(p[tones[i]!]!),
             `${costume}, ${tones.join(' ')}`,
           ).toBeGreaterThan(10);
+  });
+
+  it('keeps the light on the upper left of his shell in every clip but the tumble, hanging and upside down too', () => {
+    const shown = new Set<string>();
+    const off: string[] = [];
+    for (const [name, clip] of Object.entries(art.clips)) {
+      if (name === 'tumble') continue;
+      for (let f = 0; f <= clip.length; f++) {
+        const { symbols, world } = samplePose(art, name, f, f);
+        if (!symbols.gloss) continue;
+        shown.add(symbols.gloss);
+        expect(symbols.shell, `${name}@${f}`).toBe(symbols.gloss.replace('gloss', 'shell'));
+        const [x0, y0, x1, y1] = shapesBounds([(art.rig.symbols[symbols.gloss] as PathShape[])[0]!]);
+        const [x, y] = [(x0 + x1) / 2, (y0 + y1) / 2];
+        const { a, b, c, d } = world.shell!;
+        // Facing back, he is mirrored, light and all.
+        const ahead = Math.sign(a * d - b * c);
+        const angle = (Math.atan2(b * x + d * y, ahead * (a * x + c * y)) * 180) / Math.PI;
+        const from = Math.abs(((angle - KEY_LIGHT + 540) % 360) - 180);
+        if (from > 65) off.push(`${name}@${f}: ${from.toFixed()} degrees`);
+      }
+    }
+    expect(off).toEqual([]);
+    expect([...shown].sort()).toEqual(['gloss', 'glossHung', 'glossOver']);
   });
 
   it('has costumes with the same colour keys, an icon and a ledge grip', () => {
