@@ -1,13 +1,16 @@
 import type { Palette } from '../../../render/rig/types';
 
-/** Papa Louie as Flipline draws him: white coat and toque, red apron and neckerchief, blue trousers. */
+/**
+ * Papa Louie as Flipline draws him: white coat and toque, red apron and neckerchief, blue trousers. The character select
+ * swatch shows the first two colors here that aren't black or white.
+ */
 const papa: Palette = {
   line: '#2b1a10',
-  /** The cool light that catches the lower right edge of every form. */
-  rim: '#e4f2ff',
   skin: '#f6bf8e',
   skinLo: '#de9461',
   skinHi: '#ffe0c2',
+  /** The cool light that catches the lower right edge of every form. */
+  rim: '#e4f2ff',
   cheek: '#f39a86',
   eye: '#1a1a1a',
   eyeWhite: '#ffffff',

@@ -196,7 +196,8 @@ export const NECK_REACH = 1.3;
 
 /**
  * `clip` with the plain belly (`bodyBare`) on the frames where the head is stretched away from it. The head's shadow is
- * drawn on the belly, so it can't follow, and left there it reads as an orange cap on his back.
+ * drawn on the belly, so it can't follow, and left there it reads as an orange cap on his back. Frames where the clip
+ * picks the belly's drawing itself, or hides it, stay as they are.
  */
 export function neckShadow(clip: AnimClip): AnimClip {
   const art = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
@@ -204,7 +205,8 @@ export function neckShadow(clip: AnimClip): AnimClip {
   const rest = [...clip.keys];
   let swaps: Key['swaps'];
   let bare = false;
-  const dressed = () => (bare ? { ...swaps, body: 'bodyBare' } : (swaps ?? {}));
+  const picked = () => swaps?.body !== undefined || clip.swaps?.body !== undefined;
+  const dressed = () => (bare && !picked() ? { ...swaps, body: 'bodyBare' } : (swaps ?? {}));
   const keysTo = (frame: number) => {
     while (rest[0] && rest[0].frame <= frame) {
       const k = rest.shift()!;
@@ -212,13 +214,17 @@ export function neckShadow(clip: AnimClip): AnimClip {
       keys.push(k.swaps ? { ...k, swaps: dressed() } : k);
     }
   };
-  for (let frame = 0; frame <= clip.length; frame++) {
+  // A loop starts over at its length, so that frame is frame 0 again.
+  const last = clip.loop ? clip.length - 1 : clip.length;
+  for (let frame = 0; frame <= last; frame++) {
     keysTo(frame);
     const { x, y } = samplePose(art, 'clip', frame, 0).local.head!;
     const away = Math.hypot(x - HEAD_X, y - HEAD_Y) > NECK_REACH;
     if (away === bare) continue;
     bare = away;
-    keys.push({ frame, swaps: dressed() });
+    const key = keys.at(-1);
+    if (key?.frame === frame) keys[keys.length - 1] = { ...key, swaps: dressed() };
+    else keys.push({ frame, swaps: dressed() });
   }
   return { ...clip, keys };
 }
