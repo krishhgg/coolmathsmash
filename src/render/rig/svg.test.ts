@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import '../../fighters/registry';
 import { fighterCostumes, fighterIcon, selectableFighterIds } from '../../session/roster';
+import { evenOdd } from './geometry';
 import { scopeSvgIds, symbolsToSvg } from './svg';
 import type { ArtSymbol, Palette } from './types';
 
@@ -124,5 +125,40 @@ describe('symbolsToSvg gradient ids', () => {
     expect(scopeSvgIds('<svg><circle cx="5" cy="5" r="5"/></svg>', 'p0')).toBe(
       '<svg><circle cx="5" cy="5" r="5"/></svg>',
     );
+  });
+});
+
+describe('symbolsToSvg paths', () => {
+  const paths = (markup: string) =>
+    Array.from(markup.matchAll(/<path d="([^"]+)" fill="([^"]+)"/g), (m) => ({ d: m[1]!, fill: m[2]! }));
+  const draw = (d: string) =>
+    symbolsToSvg(
+      { part: [{ d, fill: 'ink', stroke: { color: 'ink', width: 0.1 } }] },
+      ['part'],
+      { ink: '#112233' },
+      [0, 0, 9, 9],
+    );
+  const left = 'M0 0L2 0L2 2L0 2Z';
+  const right = 'M5 0L7 0L7 2L5 2Z';
+  const hole = 'M5.5 0.5L6.5 0.5L6.5 1.5L5.5 1.5Z';
+
+  it('gives each separate piece of a fill its own element, with its holes, and strokes them last', () => {
+    expect(paths(draw(left + right + hole))).toEqual([
+      { d: left, fill: '#112233' },
+      { d: right + hole, fill: '#112233' },
+      { d: left + right + hole, fill: 'none' },
+    ]);
+    expect(paths(draw(right + hole))).toEqual([{ d: right + hole, fill: '#112233' }]);
+  });
+
+  it("leaves no fighter's portrait with separate pieces in one fill, which the match HUD would cut out", () => {
+    const joined = selectableFighterIds().flatMap((id) =>
+      fighterCostumes(id).flatMap((costume) =>
+        paths(fighterIcon(id, costume) ?? '')
+          .filter(({ d, fill }) => fill !== 'none' && evenOdd(d).length > 1)
+          .map(({ d }) => `${id} ${costume}: ${d.slice(0, 40)}`),
+      ),
+    );
+    expect(joined).toEqual([]);
   });
 });
