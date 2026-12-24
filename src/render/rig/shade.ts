@@ -48,11 +48,19 @@ function winding(pts: readonly P[]): number {
 /** A turn sharper than this many degrees between two flattened edges is a corner, not a curve. */
 const CORNER = 35;
 
+const EMPTY_OUTLINE: readonly P[] = Object.freeze([]);
+/** Last `(d, count)` outline kept across back-to-back `band` and `inked` calls on the same form. */
+let lastOutlineD = '';
+let lastOutlineCount = -1;
+let lastOutline: readonly P[] = EMPTY_OUTLINE;
+
 /**
  * `count` points spaced evenly along the first subpath of `d`, in drawing order. The point nearest a sharp notch moves
  * onto its corner. Otherwise the points either side of the notch would join up straight across it, outside the form.
+ * The returned array and its points are frozen so consecutive calls on the same form can share the last result.
  */
-export function outline(d: string, count = 48): P[] {
+export function outline(d: string, count = 48): readonly P[] {
+  if (d === lastOutlineD && count === lastOutlineCount) return lastOutline;
   const flat = flattenPath(d, 16)[0] ?? [];
   const pts: P[] = [];
   for (let i = 0; i < flat.length; i += 2) {
@@ -62,7 +70,12 @@ export function outline(d: string, count = 48): P[] {
   }
   const [first, end] = [pts[0], pts.at(-1)];
   if (first && end && pts.length > 1 && Math.hypot(first[0] - end[0], first[1] - end[1]) < 1e-6) pts.pop();
-  if (pts.length < 3) return [];
+  if (pts.length < 3) {
+    lastOutlineD = d;
+    lastOutlineCount = count;
+    lastOutline = EMPTY_OUTLINE;
+    return EMPTY_OUTLINE;
+  }
   const lengths = pts.map((p, i) => {
     const q = pts[(i + 1) % pts.length]!;
     return Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -89,7 +102,11 @@ export function outline(d: string, count = 48): P[] {
     if (turn > turns[k]!) [turns[k], out[k]] = [turn, p];
     at += lengths[i]!;
   });
-  return out;
+  const frozen = Object.freeze(out.map((p) => Object.freeze(p))) as readonly P[];
+  lastOutlineD = d;
+  lastOutlineCount = count;
+  lastOutline = frozen;
+  return frozen;
 }
 
 /** Unit normals pointing out of the closed outline `pts`, whichever way round it is drawn. */
