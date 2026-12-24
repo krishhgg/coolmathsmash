@@ -2,9 +2,9 @@
   "battlefield": {
     "file": "music/battlefield.mp3",
     "title": "Battlefield",
-    "evokes": "a Smash-style Battlefield stage theme",
+    "evokes": "an original high-energy orchestral-rock arena battle anthem",
     "loopStart": 0,
-    "loopEnd": 45.714286
+    "loopEnd": 62.727279
   },
   "bloxorz-platform": {
     "file": "music/bloxorz-platform.mp3",
@@ -23,9 +23,9 @@
   "coolmath-planet": {
     "file": "music/coolmath-planet.mp3",
     "title": "Coolmath Planet",
-    "evokes": "an original Final Destination theme with a nod to the main menu's motif",
+    "evokes": "an original cosmic Final Destination orchestral-metal anthem",
     "loopStart": 0,
-    "loopEnd": 38.4
+    "loopEnd": 62.727279
   },
   "duck-life-world": {
     "file": "music/duck-life-world.mp3",
@@ -37,23 +37,23 @@
   "forest-temple": {
     "file": "music/forest-temple.mp3",
     "title": "Forest Temple",
-    "evokes": "an original theme in the spirit of Fireboy and Watergirl in the Forest Temple",
+    "evokes": "an original intense temple-battle theme in the spirit of Fireboy and Watergirl in the Forest Temple",
     "loopStart": 0,
-    "loopEnd": 41.142857
+    "loopEnd": 61.463424
   },
   "johnny-upgrade-boss": {
     "file": "music/johnny-upgrade-boss.mp3",
     "title": "Johnny's Level: Boss",
     "evokes": "Johnny Upgrade (Gameshot): an original driving action-rock boss theme in the spirit of the game",
     "loopStart": 0,
-    "loopEnd": 38.181814
+    "loopEnd": 61.333333
   },
   "menu": {
     "file": "music/menu.mp3",
     "title": "Main Menu",
-    "evokes": "a Smash Ultimate-style menu theme",
+    "evokes": "an original grand orchestral-rock fighting game main theme",
     "loopStart": 0,
-    "loopEnd": 51.2
+    "loopEnd": 61.621633
   },
   "papas-pizzeria": {
     "file": "music/papas-pizzeria.mp3",
