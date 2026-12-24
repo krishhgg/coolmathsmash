@@ -6,6 +6,7 @@ import { clips } from './clips';
 import { costumeSwaps } from './emblems';
 import { finish } from './finish';
 import { CURL_AT, HAIR_AT, faces, head } from './head';
+import { lean } from './lean';
 import { LEDGE_GRIP } from './ledge';
 import { placed } from './light';
 import { palettes } from './palettes';
@@ -34,10 +35,12 @@ function iconBox(): [number, number, number, number] {
 const box = iconBox();
 const icon = (palette: Palette): string => symbolsToSvg({ portrait }, ['portrait'], palette, box);
 
+const symbols = lean(rig.symbols);
+
 /** Johnny Upgrade (Gameshot, 2012), drawn by hand in the game's Flash style. Plain data: no Pixi imports. */
 export const art: FighterArt = {
   height: 17.5,
-  rig,
+  rig: { ...rig, symbols },
   clips: finish(clips),
   palettes,
   costumeSwaps,
@@ -50,7 +53,7 @@ export const art: FighterArt = {
      * after the shot (the muzzle flash covers the shot's own frame), one frame of travel past where it appears.
      */
     laser: {
-      symbols: rig.symbols,
+      symbols,
       symbol: 'laserBolt',
       scale: 1,
       align: true,
@@ -61,7 +64,7 @@ export const art: FighterArt = {
     },
     /** Upgraded Laser's bolt, drawn like the laser's: from the frame after the shot, turned to its travel. */
     megaLaser: {
-      symbols: rig.symbols,
+      symbols,
       symbol: 'megaBolt',
       scale: 1,
       align: true,
@@ -71,6 +74,6 @@ export const art: FighterArt = {
       },
     },
     /** The burst the bolt becomes where it hits (art/burst.ts); it appears on contact, so the lab has no preview. */
-    laserBurst: { symbols: rig.symbols, symbol: 'laserBurst', scale: 1 },
+    laserBurst: { symbols, symbol: 'laserBurst', scale: 1 },
   },
 };
