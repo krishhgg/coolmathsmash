@@ -3,7 +3,7 @@ import type { Pose } from '../../../render/rig/author';
 import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
 import { FORE_ARM, GRIP_FRONT, GRIP_REAR } from './parts';
 import { DIPS, keepGrip, lowestDrawn } from './poses';
-import { rig } from './rig';
+import { edged, rig } from './rig';
 
 /**
  * What the clips don't key: the little brother's hair, the bucket hat, the swim ring and the brother himself all trail
@@ -238,9 +238,9 @@ export function alive(name: string, clip: AnimClip): AnimClip {
       frame,
       pose: keepGrip(pose, holds, grips.F(frame)),
       ease: step ? 'step' : 'linear',
-      ...((swapped || changed) && { swaps: holds ? { ...swaps } : { ...swaps, fingers: null } }),
+      ...((swapped || changed) && { swaps: edged({ ...swaps, ...(!holds && { fingers: null }) }) }),
       ...(z && { z }),
     };
   });
-  return { ...clip, keys };
+  return { ...clip, keys, ...(clip.swaps && { swaps: edged(clip.swaps) }) };
 }

@@ -984,7 +984,7 @@ export const attacks: Record<string, AnimClip> = {
     'utilt',
     [[UTILT.frame, UTILT.frame]],
     shortTurns([
-      key(0, STAND, { ease: 'out' }),
+      key(0, STAND, { ease: 'linear' }),
       key(5, UTILT_AIM, { ease: 'in', swaps: { ...LOOK_UP } }),
       key(UTILT.frame, UTILT_FIRE, { ease: 'out', swaps: { ...LOOK_UP, broFace: 'broCheer', ...POP } }),
       key(UTILT.frame + 3, UTILT_KICK, { ease: 'inOut', swaps: { ...LOOK_UP, broFace: 'broCheer' } }),
@@ -1213,9 +1213,9 @@ export const attacks: Record<string, AnimClip> = {
       }),
       key(17, mix(GETUP_FRONT, place('fx3', 4.4, -6.4, 0.9, 30)), { ease: 'linear' }),
       key(18, mix(GETUP_FRONT, place('fx3', 4.0, -6.8, 0.6, 30)), { ease: 'linear' }),
-      key(19, GETUP_PASS_FRONT, { ease: 'linear', swaps: { ...SHOUT, broFace: 'broScared' } }),
-      key(21, GETUP_OVER, { ease: 'linear' }),
-      key(22, GETUP_PASS_BACK, { ease: 'linear' }),
+      key(21, GETUP_PASS_FRONT, { ease: 'linear', swaps: { ...SHOUT, broFace: 'broScared' } }),
+      key(22, between(GETUP_OVER, GETUP_PASS_BACK, 0.5), { ease: 'linear' }),
+      key(23, between(GETUP_PASS_BACK, GETUP_BACK, 0.4), { ease: 'linear' }),
       key(24, mix(GETUP_BACK, place('fx3', -4.6, -6.0, -0.6, -30, 0.6)), {
         ease: 'linear',
         swaps: { ...SHOUT, broFace: 'broScared', fxBack: 'fxSpeed' },
@@ -1476,7 +1476,7 @@ export const attacks: Record<string, AnimClip> = {
     [[GRENADE.frame, GRENADE.frame]],
     shortTurns([
       key(0, STAND, { ease: 'out' }),
-      key(4, GRENADE_TAKE, { ease: 'inOut', swaps: { ...GRIN, held: 'grenade' } }),
+      key(4, GRENADE_TAKE, { ease: 'linear', swaps: { ...GRIN, held: 'grenade' } }),
       key(7, GRENADE_BACK, { ease: 'linear' }),
       key(11, GRENADE_WIND, { ease: 'in', swaps: { ...GRIT, held: 'grenade' } }),
       key(GRENADE.frame - 1, GRENADE_THROW, { ease: 'linear', swaps: { ...SHOUT, held: 'grenade' } }),

@@ -9,7 +9,7 @@ import { alive } from './life';
 import { palettes } from './palettes';
 import { portrait } from './portrait';
 import { shortTurns } from './poses';
-import { rig } from './rig';
+import { edged, rig } from './rig';
 
 /**
  * The thrown things, for the lab's sheets of the moves that fire them (a match draws its own entities): each
@@ -59,7 +59,7 @@ const DRESSED = ['Sunset', 'Lagoon', 'Night', 'Cherry'] as const;
 const costumeSwaps = Object.fromEntries(
   DRESSED.map((name) => [
     name.toLowerCase(),
-    { hat: `hat${name}`, ringBack: `ringBack${name}`, ringFront: `ringFront${name}` },
+    edged({ hat: `hat${name}`, ringBack: `ringBack${name}`, ringFront: `ringFront${name}` }),
   ]),
 );
 

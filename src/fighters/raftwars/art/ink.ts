@@ -1,5 +1,5 @@
 import { flattenPath } from '../../../render/rig/geometry';
-import { RIM_SIDE, SHADE_SIDE, band, form, type FormOptions, type Material } from '../../../render/rig/shade';
+import { SHADE_SIDE, band, form, type FormOptions, type Material } from '../../../render/rig/shade';
 import type { Paint, PathShape } from '../../../render/rig/types';
 
 /**
@@ -24,11 +24,16 @@ export const mat = (name: string, rim = 'rim'): Material => ({
 });
 
 /** Outline weights, light side then shaded side: the silhouette of a big form, a form inside it, and a small detail. */
-export const BOLD: readonly [number, number] = [0.2, 0.34];
+const BOLD: readonly [number, number] = [0.2, 0.34];
 export const MID: readonly [number, number] = [0.15, 0.25];
-/** Round a face, light enough that two small faces stay bright at match size. */
-export const FACE: readonly [number, number] = [0.14, 0.24];
 export const FINE: readonly [number, number] = [0.13, 0.2];
+
+/**
+ * The same for the brothers themselves. Two kids, a launcher and a ring share the space of one fighter, so the dark line
+ * round them all (outline.ts) carries the silhouette and the lines inside it stay thin.
+ */
+export const PART: readonly [number, number] = [0.12, 0.2];
+export const INNER: readonly [number, number] = [0.09, 0.15];
 
 export const shaded = (d: string, material: Material, options: FormOptions = {}): PathShape[] =>
   form(d, material, { ink: BOLD, shade: 0.6, light: 0.22, rim: 0, ...options });
@@ -36,9 +41,6 @@ export const shaded = (d: string, material: Material, options: FormOptions = {})
 /** Only the shadow side of `d`, in `color`. */
 export const shadow = (d: string, color: string, width: number, towards = SHADE_SIDE, spread = 95) =>
   fill(band(d, { towards, width, spread }), color);
-
-export const rimLight = (d: string, width: number, color = 'rim', towards = RIM_SIDE, inset = 0.06) =>
-  fill(band(d, { towards, width, spread: 48, inset }), color);
 
 /** A closed smooth curve through `points`. */
 export function blob(points: readonly Pt[]): string {

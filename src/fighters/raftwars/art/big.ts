@@ -1,21 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
 import { brow, eyeball, mouth, shut, spiral, wince, type Eye, type Look } from './eyes';
-import {
-  BOLD,
-  FACE,
-  FINE,
-  MID,
-  blob,
-  fill,
-  mat,
-  oval,
-  pen,
-  rimLight,
-  shaded,
-  shadow,
-  tube,
-  type Pt,
-} from './ink';
+import { INNER, PART, blob, fill, mat, oval, pen, shaded, shadow, tube, type Pt } from './ink';
 import { inked } from '../../../render/rig/shade';
 import { FORE_ARM, SHIN, THIGH, UPPER_ARM } from './parts';
 
@@ -26,7 +11,7 @@ import { FORE_ARM, SHIN, THIGH, UPPER_ARM } from './parts';
 
 const SKIN = mat('skin');
 const HAIR = mat('hair');
-const HAT = mat('hat', 'hatRim');
+const HAT = mat('hat');
 const SHIRT = mat('shirt');
 const SHORTS = mat('shorts');
 
@@ -53,18 +38,18 @@ const HEAD = blob([
 /** Flattened, sticking-up hair over the top of the head. */
 const CAP = blob([
   [-2.42, -2.7],
-  [-2.55, -3.7],
-  [-2.05, -4.6],
-  [-1.75, -5.15],
-  [-1.2, -4.95],
-  [-0.7, -5.45],
-  [-0.2, -5.1],
-  [0.4, -5.5],
-  [0.8, -5.0],
-  [1.5, -5.15],
-  [1.75, -4.65],
-  [2.4, -4.3],
-  [2.75, -3.3],
+  [-2.3, -3.6],
+  [-1.8, -4.3],
+  [-1.4, -4.86],
+  [-1.15, -4.75],
+  [-0.7, -5.2],
+  [-0.2, -4.88],
+  [0.4, -5.24],
+  [0.8, -4.8],
+  [1.45, -4.95],
+  [1.75, -4.5],
+  [2.2, -4.2],
+  [2.6, -3.3],
   [2.0, -3.35],
   [1.0, -3.6],
   [-0.4, -3.55],
@@ -86,9 +71,9 @@ export const head = (): PathShape[] => [
       [-1.2, -2.2],
     ]),
     HAIR,
-    { ink: MID, shade: 0.45, light: 0.14 },
+    { ink: INNER, shade: 0.45, light: 0.14 },
   ),
-  ...shaded(HEAD, SKIN, { ink: FACE, shade: 0.62, light: 0 }),
+  ...shaded(HEAD, SKIN, { ink: INNER, shade: 0.62, light: 0 }),
   // The top of his hair, for when the hat flies up.
   ...shaded(CAP, HAIR, { shade: 0.5, light: 0.24 }),
   // The hat's shadow on the brow.
@@ -108,7 +93,7 @@ export const head = (): PathShape[] => [
   ),
   fill(oval(-0.05, -1.18, 0.52, 0.3), 'blush'),
   fill(oval(2.42, -1.28, 0.26, 0.26), 'blush'),
-  ...shaded(EAR, SKIN, { ink: MID, shade: 0.3, light: 0 }),
+  ...shaded(EAR, SKIN, { ink: INNER, shade: 0.3, light: 0 }),
   pen(
     [
       [-1.35, -2.35],
@@ -132,9 +117,8 @@ export const head = (): PathShape[] => [
       [-0.2, -3.6],
     ]),
     HAIR,
-    { ink: FINE, shade: 0.25, light: 0.1 },
+    { ink: INNER, shade: 0.25, light: 0.1 },
   ),
-  rimLight(HEAD, 0.16),
 ];
 
 // ---------------------------------------------------------------------------------------------------------
@@ -162,7 +146,6 @@ const NOSE = blob([
   [1.34, -1.3],
 ]);
 const nose = (): PathShape[] => [
-  fill(oval(1.66, -1.2, 0.4, 0.16), 'skinLo'),
   fill(NOSE, 'skinNose'),
   shadow(NOSE, 'skinLo', 0.2),
   pen(
@@ -176,9 +159,9 @@ const nose = (): PathShape[] => [
     'skinInk',
     [0.2, 0.2],
   ),
-  fill(oval(1.56, -1.66, 0.13, 0.09, -20), 'skinHi'),
 ];
-const freckles = (): PathShape[] =>
+/** For the portrait: in a match they are too small to be more than dirt. */
+export const freckles = (): PathShape[] =>
   (
     [
       [-0.25, -1.22],
@@ -312,18 +295,6 @@ const SET = (): PathShape[] => [
     'line',
     [1, 1],
   ),
-  ...[1.12, 1.52, 1.92].map((x) =>
-    pen(
-      [
-        [x, -0.86],
-        [x + 0.02, -0.66],
-        [x + 0.02, -0.46],
-      ],
-      0.1,
-      'line',
-      [1, 1],
-    ),
-  ),
 ];
 /** A wobbling grimace. */
 const OUCH = () =>
@@ -365,7 +336,7 @@ const LAUGH = () =>
     },
   );
 
-const face = (...layers: PathShape[][]): PathShape[] => [...freckles(), ...layers.flat(), ...nose()];
+const face = (...layers: PathShape[][]): PathShape[] => [...layers.flat(), ...nose()];
 
 export const faces: Record<string, () => PathShape[]> = {
   /** Sure of himself: easy lids and a sideways grin. */
@@ -427,11 +398,11 @@ export const faces: Record<string, () => PathShape[]> = {
 const CROWN = blob([
   [-2.05, -3.5],
   [-1.98, -4.5],
-  [-1.6, -5.25],
-  [-0.7, -5.62],
-  [0.4, -5.7],
-  [1.45, -5.55],
-  [2.15, -5.05],
+  [-1.6, -5.2],
+  [-0.7, -5.54],
+  [0.4, -5.6],
+  [1.45, -5.46],
+  [2.15, -5.0],
   [2.42, -4.3],
   [2.45, -3.4],
   [0.2, -3.2],
@@ -443,9 +414,9 @@ const BRIM = blob([
   [-0.6, -4.12],
   [0.9, -4.16],
   [2.3, -3.98],
-  [3.2, -3.5],
-  [3.72, -2.98],
-  [3.5, -2.76],
+  [3.1, -3.5],
+  [3.58, -2.98],
+  [3.4, -2.76],
   [2.5, -3.12],
   [1.2, -3.3],
   [-0.2, -3.28],
@@ -479,45 +450,9 @@ export const hat = (): PathShape[] => [
     ]),
     'hatInk',
   ),
-  ...shaded(CROWN, HAT, { ink: BOLD, shade: 0.95, light: 0.42, rim: 0.17 }),
-  // Creases where the crown folds over.
-  pen(
-    [
-      [1.15, -5.5],
-      [1.5, -5.15],
-      [1.62, -4.72],
-    ],
-    0.16,
-    'hatLo',
-    [0.2, 0.2],
-  ),
-  pen(
-    [
-      [-1.3, -5.32],
-      [-1.42, -5.0],
-      [-1.4, -4.72],
-    ],
-    0.14,
-    'hatLo',
-    [0.2, 0.2],
-  ),
-  ...shaded(BAND, mat('hatBand'), { ink: FINE, shade: 0.26, light: 0.1 }),
-  ...shaded(BRIM, HAT, { ink: BOLD, shade: 0.34, light: 0.2, rim: 0 }),
-  // Stitching round the brim.
-  ...[-2.3, -1.45, -0.5, 0.5, 1.5, 2.4].map((x, i) => {
-    const y = [-3.12, -3.52, -3.72, -3.76, -3.68, -3.46][i]!;
-    const s = [-0.3, -0.2, -0.05, 0.02, 0.1, 0.24][i]!;
-    return pen(
-      [
-        [x - 0.24, y - s * 0.6],
-        [x, y],
-        [x + 0.24, y + s * 0.6],
-      ],
-      0.1,
-      'hatLo',
-      [0.8, 0.8],
-    );
-  }),
+  ...shaded(CROWN, HAT, { ink: PART, shade: 0.95, light: 0.42 }),
+  ...shaded(BAND, mat('hatBand'), { ink: INNER, shade: 0.26, light: 0.1 }),
+  ...shaded(BRIM, HAT, { ink: PART, shade: 0.34, light: 0.2, rim: 0 }),
 ];
 
 // ---------------------------------------------------------------------------------------------------------
@@ -549,8 +484,8 @@ const TRUNKS = blob([
 ]);
 
 export const torso = (): PathShape[] => [
-  ...shaded(TRUNKS, SHORTS, { ink: BOLD, shade: 0.5, light: 0 }),
-  ...shaded(TEE, SHIRT, { ink: BOLD, shade: 0.85, light: 0.24 }),
+  ...shaded(TRUNKS, SHORTS, { ink: PART, shade: 0.5, light: 0 }),
+  ...shaded(TEE, SHIRT, { ink: PART, shade: 0.85, light: 0.24 }),
   // His head's shadow, then the collar.
   fill(
     blob([
@@ -563,34 +498,14 @@ export const torso = (): PathShape[] => [
     ]),
     'shirtLo',
   ),
-  // Folds pulled round to the front.
+  // A fold pulled round to the front.
   pen(
     [
-      [-1.45, -1.3],
-      [-0.7, -1.02],
-      [0.1, -1.0],
+      [-1.45, -0.9],
+      [-0.6, -0.6],
+      [0.4, -0.56],
     ],
-    0.2,
-    'shirtLo',
-    [0.2, 0],
-  ),
-  pen(
-    [
-      [1.9, -1.0],
-      [1.3, -0.62],
-      [0.7, -0.5],
-    ],
-    0.2,
-    'shirtInk',
-    [0.1, 0],
-  ),
-  pen(
-    [
-      [-1.4, -0.35],
-      [-0.5, -0.12],
-      [0.5, -0.12],
-    ],
-    0.18,
+    0.24,
     'shirtLo',
     [0.2, 0],
   ),
@@ -634,8 +549,7 @@ const FAR_TONE: Tone = {
   shortsLo: 'shortsFar',
 };
 
-const line = (d: string, color: string, by: readonly [number, number] = [0.15, 0.26]) =>
-  fill(inked(d, ...by), color);
+const line = (d: string, color: string, by = PART) => fill(inked(d, ...by), color);
 
 function upperArm(t: Tone): Part {
   const skin = tube(0, 0.2, UPPER_ARM, 0.46, 0.42);
@@ -659,16 +573,6 @@ function upperArm(t: Tone): Part {
       line(sleeve, 'shirtInk', [0.05, 0.12]),
       fill(sleeve, t.shirt),
       shadow(sleeve, t.shirtLo, 0.5),
-      pen(
-        [
-          [-0.72, 0.62],
-          [0, 0.78],
-          [0.72, 0.62],
-        ],
-        0.13,
-        t.shirtLo,
-        [0.7, 0.7],
-      ),
     ],
   };
 }
@@ -692,43 +596,24 @@ function fist(t: Tone): PathShape[] {
     fill(palm, t.skin),
     shadow(palm, t.skinLo, 0.42),
     // The gaps between the fingers.
-    pen(
-      [
-        [-0.3, H + 0.62],
-        [-0.26, H + 0.34],
-        [-0.32, H + 0.1],
-      ],
-      0.15,
-      'skinInk',
-      [0.6, 0],
-    ),
-    pen(
-      [
-        [0.08, H + 0.68],
-        [0.1, H + 0.36],
-        [0.04, H + 0.12],
-      ],
-      0.15,
-      'skinInk',
-      [0.6, 0],
-    ),
-    pen(
-      [
-        [0.42, H + 0.58],
-        [0.4, H + 0.3],
-        [0.34, H + 0.1],
-      ],
-      0.14,
-      'skinInk',
-      [0.6, 0],
+    ...[-0.24, 0.2].map((x) =>
+      pen(
+        [
+          [x, H + 0.66],
+          [x + 0.03, H + 0.38],
+          [x - 0.02, H + 0.14],
+        ],
+        0.17,
+        t.skinLo,
+        [0.8, 0.2],
+      ),
     ),
     // The thumb.
     ...shaded(
       oval(0.42, H - 0.24, 0.46, 0.25, 28),
       { line: 'skinInk', base: t.skin, shade: t.skinLo, light: t.skin, rim: t.skin },
-      { ink: FINE, shade: 0.14, light: 0 },
+      { ink: INNER, shade: 0.14, light: 0 },
     ),
-    ...(t.skinHi ? [fill(oval(-0.36, H - 0.16, 0.16, 0.12, -40), t.skinHi)] : []),
   ];
 }
 /** An open hand: three fingers spread and the thumb out. */
@@ -782,11 +667,37 @@ function forearm(t: Tone, hand: PathShape[], outline: string[]): Part {
 const FIST_OUTLINE = [oval(0, H + 0.02, 0.72, 0.68)];
 
 /** The far hand's fingers coming round the pump handle towards us, drawn over the launcher. */
-export const fingers = (): PathShape[] =>
-  [-0.42, 0, 0.42].flatMap((x) => {
-    const d = oval(x, -0.12, 0.25, 0.42);
-    return [line(d, 'skinInk', [0.13, 0.18]), fill(d, 'skin'), shadow(d, 'skinLo', 0.16)];
-  });
+export const fingers = (): PathShape[] => {
+  const d = blob([
+    [-0.62, -0.3],
+    [-0.38, -0.54],
+    [0, -0.5],
+    [0.38, -0.54],
+    [0.62, -0.3],
+    [0.62, 0.1],
+    [0.36, 0.32],
+    [0, 0.28],
+    [-0.36, 0.32],
+    [-0.62, 0.1],
+  ]);
+  return [
+    line(d, 'skinInk', INNER),
+    fill(d, 'skin'),
+    shadow(d, 'skinLo', 0.2),
+    ...[-0.2, 0.2].map((x) =>
+      pen(
+        [
+          [x, -0.46],
+          [x, -0.1],
+          [x, 0.24],
+        ],
+        0.15,
+        'skinLo',
+        [0.8, 0.8],
+      ),
+    ),
+  ];
+};
 
 /** The leg of his shorts down to the knee, and the knee itself. */
 function thigh(t: Tone): Part {
@@ -810,16 +721,6 @@ function thigh(t: Tone): Part {
       line(leg, 'shortsInk', [0.05, 0.12]),
       fill(leg, t.shorts),
       shadow(leg, t.shortsLo, 0.62),
-      pen(
-        [
-          [-1.0, 1.06],
-          [0, 1.24],
-          [1.0, 1.06],
-        ],
-        0.13,
-        t.shortsLo,
-        [0.8, 0.8],
-      ),
     ],
   };
 }
@@ -851,16 +752,6 @@ function shin(t: Tone): Part {
       line(sock, 'shoeInk', [0.05, 0.1]),
       fill(sock, t.skinHi ? 'shoe' : 'shoeLo'),
       shadow(sock, t.skinHi ? 'shoeLo' : 'shoeFar', 0.32),
-      pen(
-        [
-          [-0.46, SHIN - 0.5],
-          [0, SHIN - 0.42],
-          [0.46, SHIN - 0.5],
-        ],
-        0.15,
-        'accent',
-        [0.9, 0.9],
-      ),
     ],
   };
 }
@@ -917,33 +808,12 @@ function shoe(far: boolean): PathShape[] {
     [1.0, 0.1],
   ]);
   return [
-    line(UPPER, 'shoeInk', [0.22, 0.3]),
-    line(SOLE_SHAPE, 'shoeInk', [0.2, 0.24]),
+    line(UPPER, 'shoeInk'),
+    line(SOLE_SHAPE, 'shoeInk'),
     fill(UPPER, base),
     shadow(UPPER, far ? 'shoeFar' : 'shoeLo', 0.34),
     fill(toe, far ? 'accentLo' : 'accent'),
     shadow(toe, 'accentLo', 0.18),
-    // The tongue and laces.
-    pen(
-      [
-        [0.28, -0.42],
-        [0.46, -0.2],
-        [0.44, 0.04],
-      ],
-      0.14,
-      'accent',
-      [0.8, 0.8],
-    ),
-    pen(
-      [
-        [0.62, -0.28],
-        [0.76, -0.08],
-        [0.72, 0.14],
-      ],
-      0.14,
-      'accent',
-      [0.8, 0.8],
-    ),
     fill(SOLE_SHAPE, far ? 'soleLo' : 'sole'),
     shadow(SOLE_SHAPE, 'soleLo', 0.18, 90),
   ];

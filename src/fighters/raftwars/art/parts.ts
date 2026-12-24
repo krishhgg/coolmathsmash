@@ -3,6 +3,9 @@
 /** The even outline of a big inflated thing. */
 export const LINE = 0.34;
 
+/** The dark line round the pair as one shape (outline.ts): just under two pixels in a match. */
+export const EDGE = 0.32;
+
 /** Shoulder to elbow. */
 export const UPPER_ARM = 1.7;
 /** Elbow to the middle of the hand. */

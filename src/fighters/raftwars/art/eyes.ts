@@ -3,7 +3,7 @@ import { arc, blob, fill, flat, oval, pen, within, type Pt } from './ink';
 
 /**
  * The brothers' eyes. Each kid has his own size and color, and the lids and brows do the acting. Every eye is drawn the
- * same way: a white in the shade of the hat or hair, an iris lit from below, a pupil and two highlights, then the lids
+ * same way: a white in the shade of the hat or hair, an iris lit from below, a pupil and a highlight, then the lids
  * and the lash line.
  */
 
@@ -77,8 +77,7 @@ export function eyeball(eye: Eye, o: Look): PathShape[] {
     fill(clip(oval(ix + irx * 0.04, iy + iry * 0.2, irx * 0.78, iry * 0.74)), color),
     fill(clip(oval(ix + irx * 0.06, iy + iry * 0.52, irx * 0.52, iry * 0.36)), `${color}Hi`),
     fill(clip(oval(ix, iy, irx * pupil, iry * pupil * 1.05)), 'pupil'),
-    fill(oval(ix - irx * 0.36, iy - iry * 0.42, rx * 0.25 * shine, ry * 0.23 * shine, -25), 'white'),
-    fill(oval(ix + irx * 0.4, iy + iry * 0.42, rx * 0.12 * shine, ry * 0.11 * shine), 'white'),
+    fill(oval(ix - irx * 0.34, iy - iry * 0.4, rx * 0.3 * shine, ry * 0.27 * shine, -25), 'white'),
   ];
   const sides = (l: Lid): [number, number] => (eye.nose === 1 ? [l[1], l[0]] : [l[0], l[1]]);
   if (o.lower) {

@@ -1,6 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
 import { inked } from '../../../render/rig/shade';
-import { BOLD, FINE, MID, arc, blob, fill, mat, oval, pen, rimLight, shaded, shadow } from './ink';
+import { INNER, PART, arc, blob, fill, mat, oval, pen, shaded, shadow } from './ink';
 
 /**
  * The tennis ball launcher, a big plastic toy: an air tank at the back, a barrel with an orange mouth, a clear hopper of
@@ -68,13 +68,13 @@ const CUP = blob([
   [2.42, -0.62],
   [2.52, -0.7],
   [2.86, -0.76],
-  [3.14, -0.92],
-  [3.28, -0.9],
-  [3.36, -0.7],
-  [3.4, 0],
-  [3.36, 0.7],
-  [3.28, 0.9],
-  [3.14, 0.92],
+  [3.08, -0.92],
+  [3.2, -0.9],
+  [3.28, -0.7],
+  [3.3, 0],
+  [3.28, 0.7],
+  [3.2, 0.9],
+  [3.08, 0.92],
   [2.86, 0.76],
   [2.52, 0.7],
   [2.42, 0.62],
@@ -103,7 +103,7 @@ export const gun = (): PathShape[] => [
       [-1.02, 1.2],
     ]),
     GRIP,
-    { ink: MID, shade: 0.22, light: 0.1 },
+    { ink: INNER, shade: 0.22, light: 0.1 },
   ),
   pen(
     [
@@ -116,61 +116,20 @@ export const gun = (): PathShape[] => [
     'gripInk',
     [0.9, 0.9],
   ),
-  ...shaded(slab(1.12, 0.3, 2.02, 1.12, 0.22), GRIP, { ink: MID, shade: 0.22, light: 0.1 }),
-  ...shaded(TANK, mat('tank'), { ink: BOLD, shade: 0.44, light: 0.2 }),
+  ...shaded(slab(1.12, 0.3, 2.02, 1.12, 0.22), GRIP, { ink: INNER, shade: 0.22, light: 0.1 }),
+  ...shaded(TANK, mat('tank'), { ink: PART, shade: 0.44, light: 0.2 }),
   // The hopper: balls behind clear plastic.
-  fill(inked(DOME, ...BOLD), 'gunInk'),
+  fill(inked(DOME, ...PART), 'gunInk'),
   fill(DOME, 'hopper'),
-  ...ball(-0.3, -0.8, 0.4, 20, 0.08),
-  ...ball(0.58, -0.78, 0.4, 100, 0.08),
-  ...ball(0.16, -1.16, 0.4, -30, 0.08),
-  pen(
-    [
-      [-0.62, -0.8],
-      [-0.6, -1.14],
-      [-0.32, -1.36],
-    ],
-    0.14,
-    'white',
-    [0.2, 0.2],
-  ),
-  ...shaded(BARREL, GUN, { ink: BOLD, shade: 0.44, light: 0.2 }),
-  // The slot the pump runs in, and two rivets.
-  pen(
-    [
-      [0.5, 0.22],
-      [1.5, 0.22],
-      [2.3, 0.22],
-    ],
-    0.16,
-    'gunInk',
-    [0.9, 0.9],
-  ),
-  fill(oval(-0.55, -0.02, 0.13), 'gunInk'),
-  fill(oval(-0.58, -0.06, 0.07), 'gunHi'),
-  // The dial on the tank.
-  ...shaded(oval(-1.4, -0.04, 0.38), mat('dial'), { ink: FINE, shade: 0.1, light: 0 }),
-  pen(
-    [
-      [-1.42, 0.0],
-      [-1.32, -0.12],
-      [-1.2, -0.24],
-    ],
-    0.13,
-    'tipLo',
-    [0.9, 0.5],
-  ),
-  ...shaded(CUP, TIP, { ink: BOLD, shade: 0.42, light: 0.16 }),
-  fill(oval(3.27, 0, 0.17, 0.6), 'tipInk'),
-  pen(
-    [
-      [2.72, -0.62],
-      [2.62, 0],
-      [2.72, 0.62],
-    ],
-    0.14,
-    'tipLo',
-    [0.6, 0.6],
-  ),
-  rimLight(BARREL, 0.1, 'rim', 90),
+  ...[
+    [-0.3, -0.8],
+    [0.62, -0.8],
+    [0.16, -1.12],
+  ].flatMap(([x, y]) => {
+    const d = oval(x!, y!, 0.46);
+    return [fill(inked(d, 0.06, 0.1), 'ballInk'), fill(d, 'ball'), shadow(d, 'ballLo', 0.26)];
+  }),
+  ...shaded(BARREL, GUN, { ink: PART, shade: 0.44, light: 0.2 }),
+  ...shaded(CUP, TIP, { ink: PART, shade: 0.42, light: 0.16 }),
+  fill(oval(3.18, 0, 0.16, 0.6), 'tipInk'),
 ];

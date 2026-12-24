@@ -4,8 +4,8 @@ import { worldTransforms, type Affine, type BoneTransform } from '../../../rende
 import type { BonePose, Key, Rig } from '../../../render/rig/types';
 import { hats } from './badges';
 import { shoes } from './big';
-import { GRIP_FRONT, GRIP_REAR, MUZZLE } from './parts';
-import { FOOT, HAND, rig } from './rig';
+import { EDGE, GRIP_FRONT, GRIP_REAR, MUZZLE } from './parts';
+import { EDGED, FOOT, HAND, rig } from './rig';
 
 /**
  * Authoring vocabulary for the kids' clips: IK for the big kid's legs and arms, the launcher's aim with both hands
@@ -111,11 +111,13 @@ const INKED = new Set(
   rig.slots.map((s) => s.name.replace(/Line$/, '')).filter((name, i, all) => all.indexOf(name) !== i),
 );
 /**
- * Slots left out when a frame is measured against the floor: the effects, which cross it freely, and each limb's
- * fill, which its ink goes all the way round.
+ * Slots left out when a frame is measured against the floor: the effects, which cross it freely, each limb's fill,
+ * which its ink goes all the way round, and the pair's outline, which adds EDGE to the parts it goes round.
  */
 const UNMEASURED = new Set(
-  rig.slots.filter((s) => s.decor || /^(hit|rocket)/.test(s.name) || INKED.has(s.name)).map((s) => s.name),
+  rig.slots
+    .filter((s) => s.decor || /^(hit|rocket)|Edge$/.test(s.name) || INKED.has(s.name))
+    .map((s) => s.name),
 );
 
 function lowestIn(world: Record<string, Affine>, symbols: Record<string, string | null>): number {
@@ -125,7 +127,8 @@ function lowestIn(world: Record<string, Affine>, symbols: Record<string, string 
     if (!symbol || UNMEASURED.has(name)) continue;
     const m = world[bone]!;
     const pts = hull(symbol);
-    for (let i = 0; i < pts.length; i += 2) low = Math.max(low, m.b * pts[i]! + m.d * pts[i + 1]! + m.ty);
+    const foot = m.ty + (EDGED.has(name) ? EDGE * Math.hypot(m.b, m.d) : 0);
+    for (let i = 0; i < pts.length; i += 2) low = Math.max(low, m.b * pts[i]! + m.d * pts[i + 1]! + foot);
   }
   return low;
 }
@@ -173,7 +176,7 @@ function leg(pose: Pose, side: 'B' | 'F', ankle: Pt, deg = 0, bend: 1 | -1 = 1):
   return sole(reach(chain(`shin${side}`), pose, `thigh${side}`, `shin${side}`, FOOT, ankle, bend), side, deg);
 }
 
-/** Outline points of the sneaker, ink included, in foot space (ankle at the origin). */
+/** Points round the sneaker, its ink included, in foot space (ankle at the origin). */
 const SHOE_PTS: [number, number][] = shoes
   .shoe()
   .flatMap((shape) =>
@@ -182,10 +185,10 @@ const SHOE_PTS: [number, number][] = shoes
     ),
   );
 
-/** How far the sneaker's lowest point hangs below the ankle with its sole turned `deg` degrees toes-down. */
+/** How far the lowest point of the sneaker's dark line hangs below the ankle with its sole turned `deg` degrees toes-down. */
 function drop(deg: number): number {
   const t = deg / DEG;
-  return Math.max(...SHOE_PTS.map(([x, y]) => x * Math.sin(t) + y * Math.cos(t)));
+  return EDGE + Math.max(...SHOE_PTS.map(([x, y]) => x * Math.sin(t) + y * Math.cos(t)));
 }
 
 /** Puts one sneaker's lowest point `lift` above the floor at x, its sole at `deg`; `bend` 1 puts the knee forward. */

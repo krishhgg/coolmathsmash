@@ -91,7 +91,7 @@ export const LOCK_RINGS = 3;
  * feet of the shortest fighters, 5.5 below their middle. A mark can't know its foe's height, so the rings clear the
  * shortest and sit higher up the legs of taller foes.
  */
-export const RING_BOTTOM = 5.1;
+const RING_BOTTOM = 5.1;
 
 /**
  * Ring `rank`'s corner brackets: wider and taller each rank, growing only up and out, every bottom on RING_BOTTOM.
@@ -122,7 +122,7 @@ export function lockRing(rank: number, squeeze: number): PathShape[] {
  * Where the diamonds go: up the first ring's right edge, between its top and bottom corner brackets (their ink spans
  * 5.65 above the body's middle to 3.15 below it), so the ladder never meets them and stays below the overhead tag.
  */
-export const LOCK_PIP = { x: 5.2, bottom: 2.25, step: 1.75, halfWidth: 0.6, halfHeight: 0.75 };
+const LOCK_PIP = { x: 5.2, bottom: 2.25, step: 1.75, halfWidth: 0.6, halfHeight: 0.75 };
 
 /** Diamond `rank` on the ladder; the first is the lowest, so the ladder shortens from the top as shots land. */
 export function lockPip(rank: number, squeeze: number): PathShape {

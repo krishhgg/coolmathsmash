@@ -1,6 +1,11 @@
 import { shapesBounds, transformPath } from '../../../render/rig/geometry';
 import { symbolsToSvg } from '../../../render/rig/svg';
 import type { Palette, PathShape } from '../../../render/rig/types';
+import { freckles } from './big';
+import { freckles as broFreckles } from './bro';
+import { lean } from './lean';
+import { outline } from './outline';
+import { EDGE } from './parts';
 import { figure } from './rig';
 
 /** The portrait and stock icon: the older brother's head with the little one leaning in over his shoulder. */
@@ -10,27 +15,35 @@ const BRO = { x: -2.2, y: 1.42, s: 0.9, deg: -6 };
 
 const [COS, SIN] = [Math.cos((BRO.deg * Math.PI) / 180) * BRO.s, Math.sin((BRO.deg * Math.PI) / 180) * BRO.s];
 /** One of the little brother's drawings, moved to its place in the portrait. */
-const beside = (name: string): PathShape[] =>
-  figure[name]!().map((shape) => ({
+const beside = (shapes: PathShape[]): PathShape[] =>
+  shapes.map((shape) => ({
     ...shape,
     d: transformPath(shape.d, { a: COS, b: SIN, c: -SIN, d: COS, tx: BRO.x, ty: BRO.y }),
   }));
 
-const drawings = (hat: string): Record<string, PathShape[]> => ({
-  head: figure.head!(),
-  hat: figure[hat]!(),
-  face: figure.face!(),
-  bro: ['broHead', 'broHair', 'broFace', 'goggles'].flatMap(beside),
-});
+/** The portrait is drawn at up to this many times the size of the heads in a match. */
+const SIZE = 3;
 
-/** Room round the outlines, for a badge that stands proud of the hat. */
-const MARGIN = 0.3;
+function drawings(hat: string): Record<string, PathShape[]> {
+  const [head, brim] = [figure.head!(), figure[hat]!()];
+  const bro = beside([
+    ...['broHead', 'broHair', 'broFace'].flatMap((name) => figure[name]!()),
+    ...broFreckles(),
+    ...figure.goggles!(),
+  ]);
+  return {
+    // The two of them as one shape, as in a match.
+    edge: outline([...head, ...brim, ...bro], EDGE, 'line', SIZE),
+    big: lean([...head, ...brim, ...figure.face!(), ...freckles()], SIZE),
+    bro: lean(bro, SIZE),
+  };
+}
 
 export function portrait(palette: Palette, hat = 'hat'): string {
   const symbols = drawings(hat);
   // Every costume's portrait is framed alike, whatever it wears on the hat.
-  const [x0, y0, x1, y1] = shapesBounds([...symbols.head!, ...figure.hat!(), ...symbols.bro!]);
-  const size = Math.max(x1 - x0, y1 - y0) + MARGIN * 2;
+  const [x0, y0, x1, y1] = shapesBounds([...figure.head!(), ...figure.hat!(), ...symbols.bro!]);
+  const size = Math.max(x1 - x0, y1 - y0) + 2 * EDGE;
   return symbolsToSvg(symbols, Object.keys(symbols), palette, [
     (x0 + x1 - size) / 2,
     (y0 + y1 - size) / 2,

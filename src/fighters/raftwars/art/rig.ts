@@ -7,7 +7,8 @@ import { arsenalDrawings } from './arsenalParts';
 import { effects } from './effects';
 import { lazily, lazy } from './lazy';
 import { lean } from './lean';
-import { BRO_ARM, FORE_ARM, GRIP_FRONT, MUZZLE, SHIN, THIGH, UPPER_ARM } from './parts';
+import { outline } from './outline';
+import { EDGE, FORE_ARM, GRIP_FRONT, MUZZLE, SHIN, THIGH, UPPER_ARM } from './parts';
 import { popDrawings, raftDrawings } from './raft';
 import { type Pattern, ringSymbols } from './ring';
 import { toys } from './toys';
@@ -67,6 +68,81 @@ const loops: Record<string, ArtSymbol> = {
   fxBlast: { loop: ['fxBlastA', 'fxBlastB', 'fxBlastC', 'fxBlastD'], fps: 12 },
 };
 
+/** What the kids are drawn with, back to front. */
+const PARTS: Slot[] = [
+  { name: 'fxBack', bone: 'fx3', symbol: null, decor: true },
+  { name: 'rocket', bone: 'rocket', symbol: null },
+  { name: 'ringBack', bone: 'ring', symbol: 'ringBack' },
+  ...oneSlots('broArmB', 'broArmFar'),
+  { name: 'broBody', bone: 'bro', symbol: 'broBody' },
+  ...limbSlots('armB', 'foreB', 'upperArmFar', 'fistFar'),
+  ...limbSlots('thighB', 'shinB', 'thighFar', 'shinFar'),
+  { name: 'footB', bone: 'footB', symbol: 'shoeFar' },
+  ...limbSlots('thighF', 'shinF', 'thigh', 'shin'),
+  { name: 'footF', bone: 'footF', symbol: 'shoe' },
+  { name: 'torso', bone: 'torso', symbol: 'torso' },
+  { name: 'ringFront', bone: 'ring', symbol: 'ringFront' },
+  ...oneSlots('broLeg', 'broLeg'),
+  { name: 'head', bone: 'head', symbol: 'head' },
+  { name: 'hat', bone: 'hat', symbol: 'hat' },
+  { name: 'face', bone: 'face', symbol: 'face' },
+  { name: 'broHead', bone: 'broHead', symbol: 'broHead' },
+  { name: 'broHair', bone: 'broHair', symbol: 'broHair' },
+  { name: 'broFace', bone: 'broFace', symbol: 'broFace' },
+  { name: 'goggles', bone: 'goggles', symbol: 'goggles' },
+  { name: 'gun', bone: 'gun', symbol: 'gun' },
+  { name: 'fingers', bone: 'fingers', symbol: 'fingers' },
+  ...limbSlots('armF', 'foreF', 'upperArm', 'fist'),
+  ...oneSlots('broArmF', 'broArm'),
+  { name: 'held', bone: 'handF', symbol: null },
+  { name: 'fx1', bone: 'fx1', symbol: null, decor: true },
+  { name: 'fx2', bone: 'fx2', symbol: null, decor: true },
+  { name: 'flash', bone: 'muzzle', symbol: null, decor: true },
+  { name: 'hit1', bone: 'hit1', symbol: null },
+  { name: 'hit2', bone: 'hit2', symbol: null },
+];
+
+/** The parts that make the pair's outside, limbs by their ink, and the rocket they ride. The rest never reach past these. */
+export const EDGED = new Set([
+  'rocket',
+  'ringBack',
+  'broArmBLine',
+  'broBody',
+  'armBLine',
+  'foreBLine',
+  'thighBLine',
+  'shinBLine',
+  'footB',
+  'thighFLine',
+  'shinFLine',
+  'footF',
+  'torso',
+  'broLegLine',
+  'head',
+  'hat',
+  'broHead',
+  'broHair',
+  'gun',
+  'armFLine',
+  'foreFLine',
+  'broArmFLine',
+]);
+/** The slot behind them all with the dark line round part `s` (outline.ts). */
+const edgeSlot = ({ name, bone, symbol }: Slot): Slot => ({
+  name: `${name}Edge`,
+  bone,
+  symbol: symbol && `${symbol}Edge`,
+});
+/** `swaps` with the dark line of every part they swap. */
+export const edged = (swaps: Record<string, string | null>): Record<string, string | null> => ({
+  ...swaps,
+  ...Object.fromEntries(
+    Object.entries(swaps)
+      .filter(([slot]) => EDGED.has(slot))
+      .map(([slot, symbol]) => [`${slot}Edge`, symbol && `${symbol}Edge`]),
+  ),
+});
+
 /**
  * The kids' skeleton (rest pose: standing, facing right). `body` is the pair's centre of mass, so rotating it turns
  * everything. The big kid is drawn three-quarters from the front: his near arm and leg (`F`) hang from the -x
@@ -116,38 +192,7 @@ export const rig: Rig = {
     { name: 'hit1', parent: 'root', x: 0, y: 0 },
     { name: 'hit2', parent: 'root', x: 0, y: 0 },
   ],
-  slots: [
-    { name: 'fxBack', bone: 'fx3', symbol: null, decor: true },
-    { name: 'rocket', bone: 'rocket', symbol: null },
-    { name: 'ringBack', bone: 'ring', symbol: 'ringBack' },
-    ...oneSlots('broArmB', 'broArmFar'),
-    { name: 'broBody', bone: 'bro', symbol: 'broBody' },
-    ...limbSlots('armB', 'foreB', 'upperArmFar', 'fistFar'),
-    ...limbSlots('thighB', 'shinB', 'thighFar', 'shinFar'),
-    { name: 'footB', bone: 'footB', symbol: 'shoeFar' },
-    ...limbSlots('thighF', 'shinF', 'thigh', 'shin'),
-    { name: 'footF', bone: 'footF', symbol: 'shoe' },
-    { name: 'torso', bone: 'torso', symbol: 'torso' },
-    { name: 'ringFront', bone: 'ring', symbol: 'ringFront' },
-    ...oneSlots('broLeg', 'broLeg'),
-    { name: 'head', bone: 'head', symbol: 'head' },
-    { name: 'hat', bone: 'hat', symbol: 'hat' },
-    { name: 'face', bone: 'face', symbol: 'face' },
-    { name: 'broHead', bone: 'broHead', symbol: 'broHead' },
-    { name: 'broHair', bone: 'broHair', symbol: 'broHair' },
-    { name: 'broFace', bone: 'broFace', symbol: 'broFace' },
-    { name: 'goggles', bone: 'goggles', symbol: 'goggles' },
-    { name: 'gun', bone: 'gun', symbol: 'gun' },
-    { name: 'fingers', bone: 'fingers', symbol: 'fingers' },
-    ...limbSlots('armF', 'foreF', 'upperArm', 'fist'),
-    ...oneSlots('broArmF', 'broArm'),
-    { name: 'held', bone: 'handF', symbol: null },
-    { name: 'fx1', bone: 'fx1', symbol: null, decor: true },
-    { name: 'fx2', bone: 'fx2', symbol: null, decor: true },
-    { name: 'flash', bone: 'muzzle', symbol: null, decor: true },
-    { name: 'hit1', bone: 'hit1', symbol: null },
-    { name: 'hit2', bone: 'hit2', symbol: null },
-  ],
+  slots: [PARTS[0]!, ...PARTS.filter((s) => EDGED.has(s.name)).map(edgeSlot), ...PARTS.slice(1)],
   symbols: { ...loops },
 };
 
@@ -180,17 +225,23 @@ const RINGS: Record<string, Pattern> = {
 };
 
 const symbols = rig.symbols as Record<string, PathShape[]>;
-for (const [name, draw] of Object.entries(figure)) lazy(symbols, name, () => lean(draw()));
+const smooth = lazily(figure);
+for (const name of Object.keys(figure)) {
+  lazy(symbols, name, () => lean(smooth[name]!));
+  lazy(symbols, `${name}Edge`, () => outline(smooth[name]!, EDGE, 'line'));
+}
 for (const [suffix, pattern] of Object.entries(RINGS)) {
   const rings = lazily({ both: () => ringSymbols(pattern) });
   lazy(symbols, `ringBack${suffix}`, () => lean(rings.both!.back));
   lazy(symbols, `ringFront${suffix}`, () => lean(rings.both!.front));
+  lazy(symbols, `ringBack${suffix}Edge`, () => outline(rings.both!.back.slice(0, 1), EDGE, 'line'));
 }
 /** The clips draw some effects at up to this many times their own size. */
 const EFFECT_SIZE = 2;
 for (const [name, draw] of Object.entries({ ...effects, ...toys, ...arsenalDrawings }))
   lazy(symbols, name, name.startsWith('fxLock') ? draw : () => lean(draw(), EFFECT_SIZE));
 for (const [name, draw] of Object.entries(raftDrawings)) lazy(symbols, name, draw);
+lazy(symbols, 'rocketEdge', () => outline(toys.rocket!(), EDGE, 'line'));
 /** Lengths the IK helpers need: hand points are this far down the forearm, ankles this far down the shin. */
 export const HAND = FORE_ARM;
 export const FOOT = SHIN;

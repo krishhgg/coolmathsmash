@@ -13,7 +13,7 @@ const TOLERANCE = 0.007;
 /** The smallest outline that can show, in square units. */
 const SPECK = 0.004;
 
-type Loop = readonly number[];
+export type Loop = readonly number[];
 const num = (v: number) => String(Math.round(v * 1000) / 1000);
 
 /** Whether the points between `i` and `j` of `pts` all stay within `by` of the straight step from one to the other. */
@@ -33,7 +33,7 @@ function near(pts: Loop, i: number, j: number, by: number): boolean {
 }
 
 /** The closed outline `loop` in straight steps, each as long as it can be. */
-function straight(loop: Loop, by: number): number[] {
+export function straight(loop: Loop, by: number): number[] {
   const pts = [...loop, loop[0]!, loop[1]!];
   const last = pts.length / 2 - 1;
   const out: number[] = [];
@@ -46,7 +46,7 @@ function straight(loop: Loop, by: number): number[] {
   return out;
 }
 
-const area = (loop: Loop) => {
+export const area = (loop: Loop) => {
   let sum = 0;
   for (let i = 0, j = loop.length - 2; i < loop.length; j = i, i += 2)
     sum += loop[j]! * loop[i + 1]! - loop[i]! * loop[j + 1]!;
@@ -54,7 +54,7 @@ const area = (loop: Loop) => {
 };
 
 /** Whether every point of `inner` is inside `outer`. */
-function inside(inner: Loop, outer: Loop): boolean {
+export function inside(inner: Loop, outer: Loop): boolean {
   for (let p = 0; p < inner.length; p += 2) {
     const [x, y] = [inner[p]!, inner[p + 1]!];
     let hit = false;
@@ -66,6 +66,10 @@ function inside(inner: Loop, outer: Loop): boolean {
   }
   return true;
 }
+
+/** The closed outline `loop` as path data. */
+export const path = (loop: Loop): string =>
+  `M${Array.from({ length: loop.length / 2 }, (_, k) => `${num(loop[2 * k]!)} ${num(loop[2 * k + 1]!)}`).join('L')}Z`;
 
 /** `shapes` in straight steps, drawn at up to `size` times their own size. */
 export function lean(shapes: PathShape[], size = 1): PathShape[] {
@@ -89,15 +93,6 @@ export function lean(shapes: PathShape[], size = 1): PathShape[] {
           loops.every((loop) => inside(loop, s.loops[0]!)),
       );
     if (covered) return [];
-    const d = loops
-      .map((loop) => {
-        const steps = Array.from(
-          { length: loop.length / 2 },
-          (_, k) => `${num(loop[2 * k]!)} ${num(loop[2 * k + 1]!)}`,
-        );
-        return `M${steps.join('L')}Z`;
-      })
-      .join('');
-    return [{ ...shape, d }];
+    return [{ ...shape, d: loops.map(path).join('') }];
   });
 }

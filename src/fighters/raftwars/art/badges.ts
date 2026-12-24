@@ -1,6 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
 import { hat } from './big';
-import { FINE, blob, fill, flat, mat, oval, pen, shaded, type Pt } from './ink';
+import { INNER, blob, fill, flat, mat, oval, pen, shaded, type Pt } from './ink';
 
 /**
  * What each costume wears on the front of the hat, in head space: a hibiscus at sunset, a scallop shell for the lagoon,
@@ -17,7 +17,7 @@ function leaf(x: number, y: number, len: number, deg: number): PathShape[] {
   const to = (u: number, v: number): Pt => [x + (u * c - v * s) * len, y + (u * s + v * c) * len];
   return [
     ...shaded(blob([to(0, 0), to(0.4, -0.27), to(1, 0), to(0.4, 0.27)]), LEAF, {
-      ink: FINE,
+      ink: INNER,
       shade: 0.14,
       light: 0,
     }),
@@ -36,7 +36,7 @@ function hibiscus(): PathShape[] {
   return [
     ...leaf(x + 0.3, y + 0.3, 1.35, 28),
     ...leaf(x - 0.3, y + 0.2, 1.3, 160),
-    ...turns.flatMap((deg) => shaded(petal(deg), BADGE, { ink: FINE, shade: 0.24, light: 0.1 })),
+    ...turns.flatMap((deg) => shaded(petal(deg), BADGE, { ink: INNER, shade: 0.24, light: 0.1 })),
     ...turns.map((deg) => {
       const [c, s] = [Math.cos(deg * RAD), Math.sin(deg * RAD)];
       return pen(
@@ -100,7 +100,7 @@ function scallop(): PathShape[] {
         [0.3, 0.8],
       ),
     ),
-    ...shaded(foot, BADGE, { ink: FINE, shade: 0.12, light: 0 }),
+    ...shaded(foot, BADGE, { ink: INNER, shade: 0.12, light: 0 }),
   ];
 }
 
@@ -120,13 +120,6 @@ function torch(): PathShape[] {
       ],
     },
   });
-  const ray = (deg: number, r0: number, r1: number) => {
-    const at = (r: number, by: number): Pt => [
-      x + 0.18 + Math.cos((deg + by) * RAD) * r,
-      y + Math.sin((deg + by) * RAD) * r,
-    ];
-    return fill(flat([at(r0, -9), at(r1, 0), at(r0, 9)]), 'badgeHi');
-  };
   return [
     glow(1.75),
     ...shaded(oval(x - 0.12, y, 0.72, 0.8), mat('nozzle'), { ink: [0.16, 0.26], shade: 0.26, light: 0.1 }),
@@ -134,7 +127,6 @@ function torch(): PathShape[] {
     fill(oval(x + 0.18, y, 0.5, 0.58), 'badge'),
     fill(oval(x + 0.14, y - 0.06, 0.34, 0.4), 'badgeHi'),
     fill(oval(x + 0.1, y - 0.14, 0.16, 0.2), 'white'),
-    ...[-62, -20, 24].map((deg) => ray(deg, 0.98, 1.45)),
   ];
 }
 

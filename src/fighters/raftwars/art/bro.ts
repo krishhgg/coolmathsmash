@@ -1,35 +1,19 @@
 import type { PathShape } from '../../../render/rig/types';
 import type { Part } from './big';
 import { brow, eyeball, mouth, shut, wince, type Eye, type Look } from './eyes';
-import {
-  BOLD,
-  FACE,
-  FINE,
-  MID,
-  blob,
-  fill,
-  mat,
-  oval,
-  pen,
-  rimLight,
-  shaded,
-  shadow,
-  tube,
-  type Pt,
-} from './ink';
+import { INNER, PART, blob, fill, mat, oval, pen, shaded, shadow, tube, type Pt } from './ink';
 import { inked } from '../../../render/rig/shade';
 import { BRO_ARM, BRO_LEG } from './parts';
 
 /**
  * The little brother, riding piggyback on the back of the ring: a big round head, a fire of orange hair, swim goggles
- * and a puffy red life vest over a striped T-shirt. Head space starts at his neck, body space at his seat.
+ * and a puffy red life vest over a T-shirt. Head space starts at his neck, body space at his seat.
  */
 
 const SKIN = mat('skin');
 const HAIR = mat('broHair');
 const VEST = mat('vest');
-const line = (d: string, color: string, by: readonly [number, number] = [0.14, 0.24]) =>
-  fill(inked(d, ...by), color);
+const line = (d: string, color: string, by = PART) => fill(inked(d, ...by), color);
 
 // ---------------------------------------------------------------------------------------------------------
 // The head.
@@ -51,8 +35,8 @@ const HEAD = blob([
 const EAR = oval(-1.72, -1.1, 0.38, 0.46, -10);
 
 export const broHead = (): PathShape[] => [
-  ...shaded(EAR, SKIN, { ink: MID, shade: 0.22, light: 0 }),
-  ...shaded(HEAD, SKIN, { ink: FACE, shade: 0.5, light: 0 }),
+  ...shaded(EAR, SKIN, { ink: INNER, shade: 0.22, light: 0 }),
+  ...shaded(HEAD, SKIN, { ink: INNER, shade: 0.5, light: 0 }),
   fill(oval(-0.95, -0.72, 0.42, 0.26), 'blush'),
   fill(oval(1.4, -0.78, 0.28, 0.24), 'blush'),
   // His hair's shadow.
@@ -67,67 +51,34 @@ export const broHead = (): PathShape[] => [
     ]),
     'skinLo',
   ),
-  rimLight(HEAD, 0.13),
 ];
 
 /** The spikes, swept back off his forehead. */
 const SPIKES = blob([
   [-1.7, -1.75],
-  [-2.15, -1.95],
-  [-2.0, -2.4],
-  [-2.5, -2.85],
-  [-1.86, -3.1],
-  [-2.05, -3.85],
-  [-1.2, -3.62],
-  [-0.98, -4.62],
-  [-0.2, -3.86],
-  [0.42, -4.7],
-  [0.72, -3.74],
-  [1.55, -4.2],
-  [1.5, -3.34],
-  [2.15, -3.2],
-  [1.86, -2.6],
-  [1.96, -2.05],
-  [1.5, -2.2],
-  [1.1, -2.62],
-  [0.62, -2.28],
-  [0.18, -2.78],
-  [-0.42, -2.3],
-  [-0.86, -2.74],
-  [-1.3, -2.16],
+  [-1.94, -2.05],
+  [-1.86, -2.5],
+  [-2.14, -2.98],
+  [-1.72, -3.2],
+  [-1.84, -4.02],
+  [-1.0, -3.72],
+  [-0.52, -4.66],
+  [0.14, -3.84],
+  [0.8, -4.56],
+  [1.08, -3.62],
+  [1.96, -3.72],
+  [1.72, -2.88],
+  [1.95, -2.1],
+  [1.45, -2.24],
+  [0.98, -2.7],
+  [0.46, -2.26],
+  [-0.06, -2.76],
+  [-0.62, -2.26],
+  [-1.08, -2.74],
+  [-1.36, -2.12],
 ]);
 export const broHair = (): PathShape[] => [
-  ...shaded(SPIKES, HAIR, { ink: BOLD, shade: 0.55, light: 0.3, samples: 96 }),
-  pen(
-    [
-      [-1.0, -2.95],
-      [-1.1, -3.5],
-      [-0.96, -4.05],
-    ],
-    0.2,
-    'broHairLo',
-    [0.3, 0],
-  ),
-  pen(
-    [
-      [0.28, -3.0],
-      [0.36, -3.6],
-      [0.4, -4.1],
-    ],
-    0.2,
-    'broHairLo',
-    [0.3, 0],
-  ),
-  pen(
-    [
-      [-1.62, -2.66],
-      [-1.86, -2.78],
-      [-2.15, -2.8],
-    ],
-    0.16,
-    'broHairLo',
-    [0.3, 0],
-  ),
+  ...shaded(SPIKES, HAIR, { ink: PART, shade: 0.55, light: 0.3, samples: 96 }),
 ];
 
 /** Swim goggles: two big lenses on a strap. They sit on his forehead and slide down over his eyes. */
@@ -182,7 +133,6 @@ export const goggles = (): PathShape[] => [
       'white',
       [0.5, 0.2],
     ),
-    fill(oval(x + rx * 0.42, y + ry * 0.42, 0.11, 0.08), 'white'),
   ]),
 ];
 
@@ -210,7 +160,8 @@ const nose = (): PathShape[] => [
     [0.3, 0.3],
   ),
 ];
-const freckles = () =>
+/** For the portrait, like his brother's. */
+export const freckles = () =>
   (
     [
       [-1.1, -0.72],
@@ -312,7 +263,7 @@ const WOBBLE = (): PathShape[] => [
     [0.5, 0.5],
   ),
 ];
-const face = (...layers: PathShape[][]): PathShape[] => [...freckles(), ...layers.flat(), ...nose()];
+const face = (...layers: PathShape[][]): PathShape[] => [...layers.flat(), ...nose()];
 
 export const broFaces: Record<string, () => PathShape[]> = {
   /** Delighted with everything. */
@@ -359,20 +310,9 @@ const roll = (y: number, w: number, h: number) =>
     [-w * 0.86, y + h],
   ]);
 export const broBody = (): PathShape[] => [
-  ...shaded(SEAT, mat('broShorts'), { ink: MID, shade: 0.35, light: 0 }),
-  ...shaded(roll(-0.62, 1.34, 0.44), VEST, { ink: MID, shade: 0.34, light: 0.16 }),
-  ...shaded(roll(-1.46, 1.3, 0.52), VEST, { ink: MID, shade: 0.42, light: 0.18 }),
-  pen(
-    [
-      [0.24, -2.0],
-      [0.3, -1.2],
-      [0.26, -0.2],
-    ],
-    0.2,
-    'vestInk',
-    [0.8, 0.8],
-  ),
-  ...shaded(oval(0.3, -1.04, 0.3, 0.19), mat('buckle'), { ink: FINE, shade: 0.1, light: 0 }),
+  ...shaded(SEAT, mat('broShorts'), { ink: INNER, shade: 0.35, light: 0 }),
+  ...shaded(roll(-0.62, 1.34, 0.44), VEST, { ink: INNER, shade: 0.34, light: 0.16 }),
+  ...shaded(roll(-1.46, 1.3, 0.52), VEST, { ink: INNER, shade: 0.42, light: 0.18 }),
 ];
 
 /** One-piece limbs, from the shoulder or hip down. */
@@ -409,46 +349,12 @@ function arm(far: boolean, open: boolean): Part {
       shadow(bare, lo, 0.28),
       fill(sleeve, far ? 'broTeeLo' : 'broTee'),
       shadow(sleeve, 'broTeeLo', 0.3),
-      pen(
-        [
-          [-0.52, 0.16],
-          [0, 0.28],
-          [0.52, 0.16],
-        ],
-        0.2,
-        'broStripe',
-        [0.9, 0.9],
-      ),
       ...tips.flatMap((d) => [line(d, 'skinInk', [0.08, 0.1]), fill(d, skin)]),
       line(palm, 'skinInk', [0.02, 0.06]),
       fill(palm, skin),
       shadow(palm, lo, 0.24),
       line(thumb, 'skinInk', [0.08, 0.12]),
       fill(thumb, skin),
-      ...(open
-        ? []
-        : [
-            pen(
-              [
-                [-0.2, BRO_ARM + 0.4],
-                [-0.16, BRO_ARM + 0.2],
-                [-0.2, BRO_ARM + 0.06],
-              ],
-              0.11,
-              'skinInk',
-              [0.5, 0],
-            ),
-            pen(
-              [
-                [0.12, BRO_ARM + 0.42],
-                [0.14, BRO_ARM + 0.22],
-                [0.1, BRO_ARM + 0.08],
-              ],
-              0.11,
-              'skinInk',
-              [0.5, 0],
-            ),
-          ]),
     ],
   };
 }
@@ -496,16 +402,6 @@ function leg(): Part {
       shadow(short, 'broShortsLo', 0.4),
       fill(shoe, 'sandal'),
       shadow(shoe, 'sandalLo', 0.26),
-      pen(
-        [
-          [-0.5, BRO_LEG + 0.36],
-          [0.3, BRO_LEG + 0.42],
-          [1.04, BRO_LEG + 0.36],
-        ],
-        0.17,
-        'white',
-        [0.8, 0.8],
-      ),
     ],
   };
 }

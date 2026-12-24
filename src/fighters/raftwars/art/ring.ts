@@ -2,7 +2,7 @@ import type { PathShape } from '../../../render/rig/types';
 import { arc, blob, fill, flat, oval, pen, type Pt } from './ink';
 
 /**
- * The swim ring: a real tube seen a little from above, worked out from its middle circle so stripes, seam and light wrap
+ * The swim ring: a real tube seen a little from above, worked out from its middle circle so stripes and light wrap
  * round it. `back` is the whole ring behind the brothers, `front` its near half drawn over the older one's waist.
  */
 
@@ -46,8 +46,8 @@ function patch(a: number, b: number, lo = -1, hi = 1): string {
 }
 
 export type Pattern = 'stripes' | 'dots' | 'waves' | 'stars' | 'sprinkles';
-const STRIPES = [6, 48, 90, 132, 174, 222, 270, 318];
-const HALF = 9.5;
+const STRIPES = [30, 90, 150, 210, 270, 330];
+const HALF = 13;
 
 function star(x: number, y: number, r: number, turn: number): string {
   return flat(
@@ -67,27 +67,27 @@ function print(pattern: Pattern, from: number, to: number): PathShape[] {
       fill(patch(u - HALF, u + HALF), 'ringStripe'),
       fill(patch(u - HALF, u + HALF, -1, -0.28), 'ringStripeLo'),
     ]);
-  const spots = Array.from({ length: 13 }, (_, i) => 14 + i * 27.5).filter(inside);
+  const spots = Array.from({ length: 9 }, (_, i) => 14 + i * 40).filter(inside);
   if (pattern === 'dots')
-    return spots.map((u, i) => fill(oval(...at(u, i % 2 ? 62 : 18, TUBE * 0.7), 0.27, 0.24), 'ringStripe'));
+    return spots.map((u, i) => fill(oval(...at(u, i % 2 ? 62 : 18, TUBE * 0.6), 0.36, 0.32), 'ringStripe'));
   if (pattern === 'stars')
     return spots.map((u, i) =>
-      fill(star(...at(u, i % 2 ? 66 : 14, TUBE * 0.66), 0.38, i * 25), 'ringStripe'),
+      fill(star(...at(u, i % 2 ? 66 : 14, TUBE * 0.58), 0.52, i * 25), 'ringStripe'),
     );
   if (pattern === 'sprinkles')
-    return Array.from({ length: 26 }, (_, i) => 8 + i * 13.6)
+    return Array.from({ length: 16 }, (_, i) => 8 + i * 22.5)
       .filter(inside)
       .map((u, i) => {
-        const [x, y] = at(u, [70, 24, 50, 4][i % 4]!, TUBE * 0.74);
+        const [x, y] = at(u, [70, 24, 50, 4][i % 4]!, TUBE * 0.7);
         const a = (i * 67) % 180;
-        const [dx, dy] = [Math.cos(a * RAD) * 0.17, Math.sin(a * RAD) * 0.17];
+        const [dx, dy] = [Math.cos(a * RAD) * 0.22, Math.sin(a * RAD) * 0.22];
         return pen(
           [
             [x - dx, y - dy],
             [x, y],
             [x + dx, y + dy],
           ],
-          0.17,
+          0.24,
           ['ringStripe', 'hat', 'lens', 'sandal'][i % 4],
           [1, 1],
         );
@@ -101,11 +101,11 @@ function print(pattern: Pattern, from: number, to: number): PathShape[] {
   return [pen(crest(34), 0.3, 'ringStripe', [1, 1])];
 }
 
-const LINE = 0.34;
+const LINE = 0.18;
 
 export function ringSymbols(pattern: Pattern): { back: PathShape[]; front: PathShape[] } {
   const outer = blob(run(0, 345, TUBE, 23));
-  const grown = blob(run(0, 345, TUBE + LINE * 0.9, 23));
+  const grown = blob(run(0, 345, TUBE + LINE, 23));
   const front = [...run(-8, 188, TUBE, 22), ...arc(0, HOLE.y, HOLE.rx, HOLE.ry, 180, 0, 16)];
   return {
     back: [
@@ -124,33 +124,15 @@ export function ringSymbols(pattern: Pattern): { back: PathShape[]; front: PathS
       pen(arc(0, HOLE.y - 0.12, HOLE.rx + 0.5, HOLE.ry + 0.42, 205, 300, 10), 0.13, 'ringHi'),
     ],
     front: [
-      fill(flat(run(-8, 188, TUBE + LINE * 0.9, 26).concat(run(188, -8, 0, 26))), 'ringInk'),
+      fill(flat(run(-8, 188, TUBE + LINE, 26).concat(run(188, -8, 0, 26))), 'ringInk'),
       fill(blob(front), 'ring'),
       // Shade under the belly of the tube.
       fill(flat([...run(-6, 186, TUBE, 26), ...run(186, -6, TUBE * 0.4, 26)]), 'ringLo'),
       ...print(pattern, -4, 184),
-      // The seam, with the shade it pinches.
-      pen(run(8, 172, TUBE * 0.3, 18), 0.11, 'ringLo', [0.5, 0.5]),
-      // Light along the top: one long streak, a break and a dot, as on wet plastic.
-      pen(run(118, 164, -TUBE * 0.42, 10), 0.3, 'white', [0.35, 0.35]),
-      pen(run(103, 111, -TUBE * 0.42, 4), 0.24, 'white', [0.8, 0.8]),
-      pen(run(20, 60, -TUBE * 0.36, 8), 0.15, 'ringHi', [0.3, 0.3]),
-      // The cool light from below right.
-      pen(run(14, 58, TUBE * 0.84, 8), 0.12, 'rim', [0.2, 0.2]),
+      // Light along the top: one long streak, as on wet plastic.
+      pen(run(112, 164, -TUBE * 0.42, 10), 0.3, 'white', [0.35, 0.35]),
       // The hole's edge against his shirt.
       pen(arc(0, HOLE.y, HOLE.rx - 0.05, HOLE.ry - 0.05, 176, 4, 16), 0.2, 'ringInk', [0.8, 0.8]),
-      // The valve.
-      ...valve(),
     ],
   };
-}
-
-function valve(): PathShape[] {
-  const [x, y] = rail(38, TUBE * 0.12);
-  return [
-    fill(oval(x, y, 0.36, 0.3), 'ringInk'),
-    fill(oval(x, y - 0.04, 0.25, 0.2), 'ringLo'),
-    fill(oval(x + 0.02, y - 0.2, 0.2, 0.17), 'ringInk'),
-    fill(oval(x + 0.02, y - 0.22, 0.12, 0.1), 'white'),
-  ];
 }
