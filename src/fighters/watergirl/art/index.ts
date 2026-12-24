@@ -2,6 +2,7 @@ import { shapesBounds, transformPath } from '../../../render/rig/geometry';
 import { symbolsToSvg } from '../../../render/rig/svg';
 import type { ArtSymbol, FighterArt, PathShape, Rig } from '../../../render/rig/types';
 import { art as fireboy } from '../../fireboy/art';
+import { merged } from '../../fireboy/art/effects';
 import { limbSymbols, sharedSymbols } from '../../fireboy/art/rig';
 import { WAVE } from '../finalSmashData';
 import { body } from './body';
@@ -9,12 +10,13 @@ import { clips } from './clips';
 import { TIE, tails, withHair } from './hair';
 import { down, faces, front, side, up } from './head';
 import { palettes } from './palettes';
-import { splashes, streams, swells, waves } from './parts';
 import { pumps } from './pumps';
+import { waterSwap } from './swap';
+import { waterSymbols } from './water';
 
 const frames = (name: string, drawings: readonly ArtSymbol[]) =>
   Object.fromEntries(drawings.map((d, i) => [`${name}${i}`, d]));
-const loop = (name: string, fps: number, count = 3) => ({
+const loop = (name: string, fps: number, count: number) => ({
   loop: Array.from({ length: count }, (_, i) => `${name}${i}`),
   fps,
 });
@@ -23,9 +25,8 @@ const loop = (name: string, fps: number, count = 3) => ({
 const onTie = (shapes: PathShape[]) =>
   shapes.map((s) => ({ ...s, d: transformPath(s.d, { a: 1, b: 0, c: 0, d: 1, tx: -TIE.x, ty: -TIE.y }) }));
 
-/** The shared fxJet, fxBall and fxFlame loops pick up these water drawings. */
-const symbols: Record<string, ArtSymbol> = {
-  ...sharedSymbols,
+/** Her own drawings. Her water replaces Fireboy's fire under the same names (water.ts). */
+const own: Record<string, ArtSymbol> = {
   ...limbSymbols(body),
   headFront: front,
   headSide: side,
@@ -38,15 +39,9 @@ const symbols: Record<string, ArtSymbol> = {
       [name, loop(name, 12, drawings.length)],
     ]),
   ),
-  ...frames('fxJet', streams),
-  ...frames('fxBall', splashes),
-  ...frames('fxWave', waves),
-  /** Tidal Wave, the Final Smash's wave at world scale, its crest rolling on through three drawings. */
-  fxWave: loop('fxWave', 12),
-  ...frames('fxSwell', swells),
-  /** The swell of water she raises round her feet while Tidal Wave powers up. */
-  fxSwell: loop('fxSwell', 10),
+  ...waterSymbols,
 };
+const symbols = merged(sharedSymbols, own, waterSwap);
 
 /** The twins' skeleton with her ponytail on it, in the backmost slot (Fireboy's `aura`, which no clip draws in). */
 const rig: Rig = {

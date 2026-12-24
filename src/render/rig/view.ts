@@ -1,6 +1,6 @@
 import { Color, Container, FillGradient, Graphics, GraphicsContext, GraphicsPath, Matrix } from 'pixi.js';
 import { MAX_ZOOM } from '../camera';
-import { flattenPath } from './geometry';
+import { evenOdd } from './geometry';
 import { resolveColor } from './svg';
 import { resolveSymbol, samplePose } from './sample';
 import type { ArtSymbol, FighterArt, Paint, Palette, PropArt } from './types';
@@ -49,11 +49,16 @@ const CURVE_ERROR = 1 / 3;
  * stray two thirds of a pixel.
  */
 export function rigPath(d: string, scale = MAX_ZOOM): GraphicsPath {
+  return smoothCurves(new GraphicsPath(d), scale);
+}
+
+/** Makes the curves of `path` and of the paths added to it smooth, as rigPath does. For a path nothing has drawn yet. */
+export function smoothCurves(path: GraphicsPath, scale: number): GraphicsPath {
   const smoothness = 1 - Math.min(0.5, CURVE_ERROR / scale);
-  const path = new GraphicsPath(d);
   for (const { action, data } of path.instructions) {
     if (action === 'bezierCurveTo') data[6] = smoothness;
     else if (action === 'quadraticCurveTo') data[4] = smoothness;
+    else if (action === 'addPath') smoothCurves(data[0] as GraphicsPath, scale);
   }
   return path;
 }
@@ -122,40 +127,6 @@ function contextIn(
   }
   contexts.set(name, ctx);
   return ctx;
-}
-
-/**
- * Splits path data into fill groups with even-odd semantics, which Pixi does not apply on its own: each
- * subpath nested an even number of times is an outline, followed by the subpaths directly inside it (holes).
- */
-function evenOdd(d: string): string[][] {
-  const subs = d.split(/(?=M)/).filter((s) => (flattenPath(s, 1)[0]?.length ?? 0) >= 6);
-  if (subs.length < 2 || /m/.test(d)) return [[d]];
-  const polys = subs.map((s) => flattenPath(s, 8)[0] ?? []);
-  const inside = (p: number[], x: number, y: number) => {
-    let hit = false;
-    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
-      const yi = p[i + 1]!;
-      const yj = p[j + 1]!;
-      if (yi > y !== yj > y && x < ((p[j]! - p[i]!) * (y - yi)) / (yj - yi) + p[i]!) hit = !hit;
-    }
-    return hit;
-  };
-  const within = (p: number[], q: number[]) => {
-    const n = p.length / 2;
-    const votes = [0, Math.floor(n / 3), Math.floor((2 * n) / 3)].filter((v) =>
-      inside(q, p[2 * v]!, p[2 * v + 1]!),
-    );
-    return votes.length >= 2;
-  };
-  const containers = polys.map((p, i) => polys.flatMap((q, j) => (j !== i && within(p, q) ? [j] : [])));
-  const depth = containers.map((c) => c.length);
-  const parent = containers.map((c) =>
-    c.reduce((best, j) => (best < 0 || depth[j]! > depth[best]! ? j : best), -1),
-  );
-  return subs.flatMap((s, i) =>
-    depth[i]! % 2 ? [] : [[s, ...subs.filter((_, k) => parent[k] === i && depth[k]! % 2)]],
-  );
 }
 
 const EMPTY = new GraphicsContext();

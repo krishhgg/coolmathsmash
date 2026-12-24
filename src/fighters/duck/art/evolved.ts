@@ -4,7 +4,7 @@ import { BODY_R, HEAD_R, LINE, blob, circle, place, poly } from './parts';
 
 /**
  * Evolved Stomp's drawings (src/fighters/duck/finalSmash.ts), by hand in Duck Life's Flash style: flat colours under
- * one heavy black ink line. The evolved Duck is his own rig grown three times taller, with two parts the duckling
+ * one heavy outline. The evolved Duck is his own rig grown three times taller, with two parts the duckling
  * lacks: a grown duck's plume of head feathers and an upturned tail. The two stomps' effects are drawn at world scale
  * as the entities' props: the burst over the slam's area, and the shockwave as a wall of dust as big as its hitboxes.
  */
