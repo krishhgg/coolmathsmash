@@ -404,7 +404,46 @@ export const ledgeSweep = (from: number, start: Pose = swing(LOW, [2.2, -3.6], -
   key(55, aim(READY, 'baton', -60), { swaps: SIDE }),
 ];
 
+/** How long a smash can be held (SMASH_CHARGE_FRAMES in src/sim/actions/charge.ts). */
+const HELD = 60;
+
+/**
+ * A smash held at `pose`, frame for frame on the charge: he sinks his head into his shoulders and winds back a little
+ * further, and shakes harder the longer he holds it. Only what is above his hips moves, so his feet stay planted.
+ */
+function held(pose: Pose, back: number, swaps: Record<string, string | null>, z?: Key['z']): AnimClip {
+  const add = (bone: string, by: { x?: number; y?: number; rot?: number }) => {
+    const p = pose[bone] ?? {};
+    return {
+      [bone]: { x: (p.x ?? 0) + (by.x ?? 0), y: (p.y ?? 0) + (by.y ?? 0), rot: (p.rot ?? 0) + (by.rot ?? 0) },
+    };
+  };
+  return {
+    length: HELD,
+    swaps,
+    keys: Array.from({ length: HELD / 2 + 1 }, (_, i) => {
+      const t = i / (HELD / 2);
+      const shake = (i % 2 ? 1 : -1) * (i ? 0.25 + t * 0.75 : 0);
+      const wound = Math.min(1, i / 8);
+      return key(
+        2 * i,
+        mix(
+          pose,
+          add('torso', { rot: back * wound + shake * 1.1 }),
+          add('neck', { y: 0.24 * wound, rot: -back * wound - shake * 1.5 }),
+          add('armF', { rot: shake * 1.4 }),
+          add('baton', { rot: -shake * 3 }),
+        ),
+        { ease: 'linear', ...(!i && z && { z }) },
+      );
+    }),
+  };
+}
+
 export const attacks: Record<string, AnimClip> = {
+  fsmashCharge: held(FSMASH_WIND, -4, { ...ANGRY, ...BATON, handB: 'fist' }, FRONT_ARM_OVER_HEAD),
+  usmashCharge: held(USMASH_LOW, 4, { ...ANGRY, ...BATON }, FRONT_ARM_OVER_HEAD),
+  dsmashCharge: held(DSMASH_WIND, -3, { ...ANGRY, ...BATON }),
   jab: {
     length: 19,
     active: [[4, 5]],

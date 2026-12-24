@@ -22,7 +22,7 @@ export type Grounded = AnimClip & { floor?: Floor };
 
 /** Clips on his feet that are only kept from sinking: a tween between two planted poses dips a shoe below the floor. */
 const STANDING =
-  /^(idle|dash|run|runBrake|jumpSquat|land|shield|shieldDrop|jab[23]?|[fud]tilt|dashAttack|fsmash|neutralB|grabHold|pummel)$/;
+  /^(idle|dash|run|runBrake|jumpSquat|land|shield|shieldDrop|jab[23]?|[fud]tilt|dashAttack|fsmash|[fud]smashCharge|neutralB|grabHold|pummel)$/;
 
 type Pt = readonly [number, number];
 type Spring = { at: number; v: number };
