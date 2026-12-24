@@ -1,448 +1,410 @@
-import { grid, midi, seq, type Note } from '../notes.ts';
-import type { Song, Track } from '../render.ts';
 import {
-  brushSlap,
-  brushSweep,
   compPiano,
-  crash,
-  dyn,
   falls,
   horn,
   hornFall,
-  humanize,
-  kick,
-  meter,
   mutedTrumpet,
   pedalHat,
-  phrase,
-  ramp,
-  ride,
   rim,
   snap,
-  snare,
   swing,
   tenorSax,
-  tom,
   twang,
   upright,
   vibes,
 } from '../kits/action.ts';
+import {
+  cresc,
+  grid,
+  humanize,
+  loop,
+  midi,
+  roll,
+  rootIn,
+  seq,
+  shift,
+  swell,
+  voice,
+  type Note,
+} from '../notes.ts';
+import type { Song } from '../render.ts';
 
 /**
- * Bob the Robber, level 1: an original sneaky heist-jazz theme in E minor at 144 BPM, swung. A1 tiptoes (muted
- * trumpet, upright bass doubled by a twangy baritone guitar, brushes, finger snaps); A2 brings a tenor sax
- * counter-line, piano comping and sticks on the ride; the bridge turns to G major for a horn shout chorus; then
- * stop-time alarm hits and a chromatic pickup slip back to the top.
+ * Bob's First Heist: blazing big-band spy-rock heist in swung E minor at 166 BPM, modulating up a whole
+ * step to F# minor for the vault-alarm getaway climax. Powered by swung jazz-rock ride, muted trumpet,
+ * roaring big-band horn section with pitch falls, tenor & baritone sax, reverb twang baritone spy guitar,
+ * piano comping, vibraphone, walking upright bass, and finger snaps. Form (44 bars, 63.61 s loop):
+ *   Opening  (bars 0-3):  instant big-band spy-rock burst with muted trumpet, horn falls, twang & walking bass.
+ *   Theme A  (bars 4-11): sneaky-yet-ferocious Em9 heist theme on muted trumpet + twang + sax over swung kit.
+ *   Theme A' (bars 12-19): full roaring open horns + tenor/bari sax + screaming spy lead guitar escalation.
+ *   Contrast (bars 20-27): sweeping Gmaj9/Cmaj9 big-band shout chorus with horn falls & vibes octave shine.
+ *   Breakdown(bars 28-31): stealth laser-grid tiptoe with finger snaps, pedal hat, upright, twang & alarm hits.
+ *   Build    (bars 32-35): swung jazz-rock tom & snare fill with chromatic horns pivoting via C#7 to F#m9.
+ *   Climax   (bars 36-43): full-tilt F# minor (+2st) vault-escape shout chorus pivoting via F13-B7 to bar 0.
  */
 const BAR = 4;
-const SWING = 0.13;
-const A = ['Em9', 'Em9', 'C9', 'C9', 'Em9', 'Em9', 'F13', 'B7b9'];
-const BRIDGE = ['Am9', 'D13', 'Gmaj9', 'Cmaj9', 'F#m7b5', 'B7b9', 'F13', 'B7b9'];
-const CHORDS = [...A, ...A, ...BRIDGE];
-const BARS = CHORDS.length;
+const SWING = 0.11;
+const at = (bar: number) => bar * BAR;
 
-/** Rootless jazz voicings, voice-led around middle C. */
-const VOICE: Record<string, string[]> = {
-  Em9: ['G3', 'B3', 'D4', 'F#4'],
-  C9: ['E3', 'Bb3', 'D4', 'G4'],
-  F13: ['Eb3', 'A3', 'D4', 'G4'],
-  B7b9: ['D#3', 'A3', 'C4', 'G4'],
-  Am9: ['G3', 'B3', 'C4', 'E4'],
-  D13: ['F#3', 'B3', 'C4', 'E4'],
-  Gmaj9: ['F#3', 'A3', 'B3', 'D4'],
-  Cmaj9: ['E3', 'G3', 'B3', 'D4'],
-  'F#m7b5': ['E3', 'A3', 'C4', 'F#4'],
-};
-const at = (bar: number, beat: number, d: number, n: number, v: number): Note => ({
-  t: bar * BAR + beat,
-  d,
-  n,
-  v,
-});
-const chordAt = (bar: number, beat: number, d: number, v: number, up = 0) =>
-  VOICE[CHORDS[bar]!]!.map((name) => at(bar, beat, d, midi(name) + up, v));
-const feel = (notes: Note[], seed: number, time = 0.012, vel = 0.07) =>
-  humanize(swing(notes, SWING), seed, time, vel);
+const OPEN = ['Em', 'C7', 'D7', 'B7'];
+const A1 = ['Em', 'Em', 'C7', 'C7', 'Em', 'Em', 'F7', 'B7'];
+const A2 = ['Em', 'Em', 'C7', 'C7', 'Em', 'Em', 'F7', 'B7'];
+const B = ['Am', 'D7', 'G', 'C', 'Am', 'B7', 'F7', 'B7'];
+const C = ['Em', 'C7', 'F7', 'B7', 'Em', 'C7', 'B7', 'C#7'];
+const D = ['F#m', 'F#m', 'D7', 'D7', 'F#m', 'F#m', 'F7', 'B7'];
+const TOTAL_BARS = OPEN.length + A1.length + A2.length + B.length + C.length + D.length; // 44 bars = 63.61 s
 
-// ---------------------------------------------------------------- melody (eighth-note steps)
-const A1 = [
-  'E4 . . G4 . A4 A#4 B4',
-  '- . D5 C#5 C5 B4 . .',
-  'E4 . . G4 . Bb4 B4 C5',
-  '- . E5 Eb5 D5 C5 . .',
-  'B4 . E5 . G5 . F#5 F5',
-  'E5:2 D5 B4 . G4 A4 B4',
-  'C5 . A4 . Eb5 . D5 C5',
-  'B4:2 A4 F#4 D#4:2 . .',
-];
-const A2 = [
-  ...A1.slice(0, 4),
-  'B4 . E5 . G5 . A5 A#5',
-  'B5:3 A5 G5 E5 D5 B4',
-  'C5 . A4 . Eb5 D5 C5 A4',
-  'B4:2 C5 B4 A4 F#4 D#4 .',
-];
-const SHOUT = [
-  'A4 C5 E5 G5:3 . E5',
-  'F#5:4 . E5 D5 C5',
-  'B4:3 D5 F#5:3 .',
-  'E5:4 . G5 F#5 E5',
-  'A5:3 G5 F#5 . E5 C5',
-  'D#5:4 F#5 A5 C6 B5',
-];
-const PICKUP = '. . . . . . . . | . . . . C4 C#4 D4 D#4';
-const melody = seq([...A1, ...A2, ...SHOUT, PICKUP].join(' '), { step: 0.5, v: 0.8 });
-const trumpet = feel(
-  phrase(
-    meter(
-      dyn(melody, (t) => (t < 8 * BAR ? 0.82 : t < 16 * BAR ? 0.92 : t < 23 * BAR ? 1 : 1.2)),
-      0.7,
-    ),
-    8,
-    0.14,
-  ),
-  21,
+const feel = (notes: Note[], seed: number, time = 0.008, vel = 0.07) =>
+  humanize(swing(notes, SWING), { seed, time, vel });
+const barsGrid = (from: number, to: number, pattern: string, n = 0) =>
+  loop(grid(pattern, { start: at(from), n }), to - from, BAR);
+const hit = (t: number, v: number, n = 60): Note[] => [{ t, d: 1, n, v }];
+const land = (bar: number, beats: number, v: number) => swell(at(bar) + 0.02, beats + 0.02, v);
+const rise = (bar: number, beats: number, v: number) => [{ t: at(bar) - beats, d: beats / 0.92, n: 60, v }];
+
+// ---------------------------------------------------------------- melodies (verified original)
+
+const openStr = [
+  'E5:2 G5:1 A5:1 B5:2 G5:2',
+  'C6:2 G5:1 Bb5:1 G5:2 E5:2',
+  'F#5:2 A5:1 D6:1 C6:2 A5:2',
+  'B5:3 F#5:1 D#5:2 . .',
+].join(' ');
+
+const themeA1Str = [
+  'B4:2 E5:1 G5:1 F#5:2 B4:2',
+  'D5:2 A4:1 B4:1 G4:2 E4:2',
+  'G4:2 C5:1 Bb4:1 E5:2 C5:2',
+  'D5:2 G4:1 Bb4:1 G4:2 E4:2',
+  'B4:2 G5:1 E5:1 F#5:2 D5:2',
+  'E5:2 B4:1 G4:1 A4:2 B4:2',
+  'A4:2 Eb5:1 C5:1 D5:2 A4:2',
+  'B4:3 F#4:1 D#4:2 . .',
+].join(' ');
+
+const themeBStr = [
+  'A5:3 E5:1 C6:2 G5:2',
+  'F#5:2 D5:2 A5:2 C6:2',
+  'B5:3 G5:1 D5:2 F#5:2',
+  'E5:4 G5:2 B5:2',
+  'C6:3 A5:1 F#5:2 C6:2',
+  'B5:2 F#5:2 D#5:2 A5:2',
+  'G5:2 Eb5:2 A5:2 G5:2',
+  'F#5:4 D#5:2 . .',
+].join(' ');
+
+const climaxTurnStr = ['A5:2 Eb6:1 C6:1 D6:2 A5:2', 'B5:3 F#5:1 D#5:2 . .'].join(' ');
+
+const openNotes = seq(openStr, { step: 0.5, start: at(0), v: 0.84 });
+const themeA1 = seq(themeA1Str, { step: 0.5, start: at(4), v: 0.98 });
+const themeA2 = seq(themeA1Str, { step: 0.5, start: at(12), v: 1 });
+const themeB = seq(themeBStr, { step: 0.5, start: at(20), v: 0.94 });
+const climaxMain = shift(
+  seq(themeA1Str, { step: 0.5, start: at(36), v: 1 }).filter((n) => n.t < at(42)),
+  0,
+  2,
 );
-/** The shout chorus doubled by a trombone an octave down, plus the stop-time hits. */
-const shoutLow = seq(SHOUT.join(' '), { step: 0.5, start: 16 * BAR, v: 0.85, transpose: -12 });
-const HIT_F = ['Eb4', 'A4', 'D5', 'G5'];
-const HIT_B = ['D#4', 'A4', 'C5', 'G5'];
-const hits: Note[] = [
-  ...HIT_F.map((n, i) => at(22, 0.012 * i, 0.7, midi(n), 0.62)),
-  ...HIT_F.map((n, i) => at(22, 1.5 + 0.012 * i, 0.4, midi(n), 0.58)),
-  ...HIT_B.map((n, i) => at(23, 0.012 * i, 1.2, midi(n), 0.62)),
-];
-const [lowBody, lowEnds] = falls(feel(meter(shoutLow, 0.7), 22));
-const trombone = [...lowBody, ...feel(hits, 28)];
-/** An open trumpet doubles the shout at pitch on the other side, with fall-offs on its phrase endings. */
-const [highBody, highEnds] = falls(
-  feel(meter(seq(SHOUT.join(' '), { step: 0.5, start: 16 * BAR, v: 0.85 }), 0.7), 29),
-);
+const climaxTurn = seq(climaxTurnStr, { step: 0.5, start: at(42), v: 1 });
 
-/** Tenor sax: guide tones under A2, a tenth under the shout. */
-const saxLine = seq(
+/** Signature muted trumpet frontline across Opening, Theme A, A', Contrast B & Climax. */
+const trumpetLead = feel([...openNotes, ...themeA1, ...themeA2, ...themeB, ...climaxMain, ...climaxTurn], 21);
+
+/** Big-band open horn shout chorus with authentic pitch fall-offs! */
+const hornRaw = [
+  ...openNotes.map((n) => ({ ...n, n: n.n - 12, v: 0.78 })),
+  ...themeA1.map((n) => ({ ...n, v: 0.96 })),
+  ...themeA2.map((n) => ({ ...n, v: 0.98 })),
+  ...themeB.map((n) => ({ ...n, n: n.n - 12, v: 0.94 })),
+  ...climaxMain.map((n) => ({ ...n, v: 1 })),
+  ...climaxTurn.map((n) => ({ ...n, n: n.n - 12, v: 1 })),
+];
+const [hornBody, hornEnds] = falls(feel(hornRaw, 22));
+
+/** Tenor sax & deep baritone sax weight under the spy-jazz brass! */
+const tenorPart = feel(
   [
-    'G3:8',
-    'F#3:4 G3:4',
-    'G3:8',
-    'Bb3:4 A3:2 G3:2',
-    'G3:4 B3:4',
-    'D4:4 C#4:2 C4:2',
-    'A3:8',
-    'A3:4 C4:2 B3:2',
-  ].join(' '),
-  { step: 0.5, start: 8 * BAR, v: 0.7 },
-);
-const saxShout = seq(
-  [
-    'E4 A4 C5 E5:3 . C5',
-    'D5:4 . C5 B4 A4',
-    'G4:3 B4 D5:3 .',
-    'C5:4 . E5 D5 C5',
-    'F#5:3 E5 D5 . C5 A4',
-    'B4:4 D#5 F#5 A5 G5',
-  ].join(' '),
-  { step: 0.5, start: 16 * BAR, v: 0.85, transpose: -12 },
-);
-/** Baritone sax: the shout two octaves down, for big-band weight under the brass. */
-const bari = feel(
-  meter(seq(SHOUT.join(' '), { step: 0.5, start: 16 * BAR, v: 0.8, transpose: -24 }), 0.7),
-  30,
-);
-const sax = feel(phrase([...dyn(saxLine, ramp(8 * BAR, 16 * BAR, 0.7, 1)), ...saxShout], 8, 0.2), 23);
-
-// ---------------------------------------------------------------- comping
-const COMP = [
-  [
-    [0, 1.2],
-    [1.5, 0.4],
+    ...openNotes.map((n) => ({ ...n, n: n.n - 12, v: 0.78 })),
+    ...themeA1.map((n) => ({ ...n, v: 0.94 })),
+    ...themeA2.map((n) => ({ ...n, v: 0.96 })),
+    ...themeB.map((n) => ({ ...n, n: n.n - 12, v: 0.94 })),
+    ...climaxMain.map((n) => ({ ...n, v: 0.98 })),
+    ...climaxTurn.map((n) => ({ ...n, n: n.n - 12, v: 0.98 })),
   ],
-  [
-    [0.5, 0.4],
-    [2.5, 0.9],
-  ],
-  [
-    [1.5, 0.4],
-    [3, 0.6],
-  ],
-  [
-    [0, 0.4],
-    [2, 0.4],
-    [3.5, 0.4],
-  ],
-];
-const pianoNotes = CHORDS.flatMap((_, b) =>
-  b < 8 || b >= 22
-    ? []
-    : COMP[(b + (b >= 16 ? 3 : 0)) % COMP.length]!.flatMap(([beat, d]) =>
-        chordAt(b, beat!, d!, b >= 16 ? 0.45 : 0.62),
-      ),
+  23,
 );
-const piano = feel(pianoNotes, 24, 0.015, 0.1);
-const vibesNotes = [
-  ...CHORDS.slice(0, 8).flatMap((_, b) => chordAt(b, 0, 2.5, b % 2 ? 0.38 : 0.48, 12)),
-  ...seq(SHOUT.join(' '), { step: 0.5, start: 16 * BAR, v: 0.6, transpose: 12 }),
-];
-const vibesPart = feel(vibesNotes, 25, 0.01, 0.1);
+const bariPart = feel(
+  [
+    ...openNotes.map((n) => ({ ...n, n: n.n - 24, v: 0.78 })),
+    ...themeA1.map((n) => ({ ...n, n: n.n - 12, v: 0.92 })),
+    ...themeA2.map((n) => ({ ...n, n: n.n - 12, v: 0.94 })),
+    ...themeB.map((n) => ({ ...n, n: n.n - 24, v: 0.9 })),
+    ...climaxMain.map((n) => ({ ...n, n: n.n - 12, v: 0.96 })),
+    ...climaxTurn.map((n) => ({ ...n, n: n.n - 24, v: 0.96 })),
+  ],
+  24,
+);
 
-// ---------------------------------------------------------------- bass (walking quarters) and spy guitar
-const WALK = [
-  'E2 B1 D2 D#2',
-  'E2 G2 A2 B2',
-  'C3 G2 Bb2 G2',
-  'C2 E2 G2 F2',
-  'E2 G2 A2 A#2',
-  'B2 A2 G2 F#2',
-  'F2 A2 Eb3 C3',
-  'B1 D#2 F#2 F2',
-];
-const WALK2 = [...WALK.slice(0, 7), 'B1 D#2 A2 G#2'];
-const WALK_B = [
-  'A2 B2 C3 C#3',
-  'D3 C3 A2 Ab2',
-  'G2 B2 D3 C#3',
-  'C3 B2 A2 G2',
-  'F#2 E2 D2 C2',
-  'B1 D#2 F#2 A2',
-];
-const walk = seq([...WALK, ...WALK2, ...WALK_B].join(' '), { step: 1, v: 0.82 }).map((n) => ({
-  ...n,
-  d: 0.92,
-  v: n.v * (n.t < 8 * BAR ? 0.85 : 1),
-}));
-const bassHits: Note[] = [
-  at(22, 0, 0.7, midi('F2'), 0.8),
-  at(22, 1.5, 0.4, midi('F2'), 0.75),
-  at(23, 0, 1.2, midi('B1'), 0.8),
-  ...seq('C2 C#2 D2 D#2', { step: 0.5, start: 23 * BAR + 2, v: 0.75 }),
-];
-const bassLine = feel(meter([...walk, ...bassHits], 0.5), 26, 0.008, 0.08);
-const guitar = feel(
-  walk.filter((n) => n.t < 8 * BAR).map((n) => ({ ...n, n: n.n + 12, d: 0.8, v: 0.7 })),
+/** Screaming spy-rock lead guitar enters in Theme A' & Climax for Smash intensity! */
+const spyGuitar = feel(
+  [
+    ...themeA2.map((n) => ({ ...n, v: 0.94 })),
+    ...climaxMain.map((n) => ({ ...n, v: 0.98 })),
+    ...climaxTurn.map((n) => ({ ...n, v: 0.96 })),
+  ],
+  25,
+);
+
+// ---------------------------------------------------------------- jazz comping, spy twang guitar, vibes & walking upright bass
+
+const compSection = (symbols: string[], startBar: number, v: number) =>
+  symbols.flatMap((s, i) => {
+    const pats = [
+      [0, 1.5],
+      [0.5, 2.5],
+      [1.5, 3],
+      [0, 2, 3.5],
+    ];
+    return pats[i % 4]!.flatMap((b) =>
+      voice(s, 52).map((n) => ({ t: at(startBar + i) + b, d: b >= 3.5 ? 0.34 : 0.55, n, v })),
+    );
+  });
+const pianoPart = feel(
+  [
+    ...compSection(OPEN, 0, 0.72),
+    ...compSection(A1, 4, 0.9),
+    ...compSection(A2, 12, 0.92),
+    ...compSection(B, 20, 0.8),
+    ...cresc(compSection(C.slice(4), 32, 0.86), 0.6, 1),
+    ...compSection(D, 36, 0.94),
+  ],
+  26,
+);
+
+const vibesPart = feel(
+  [
+    ...OPEN.flatMap((s, i) => voice(s, 64).map((n) => ({ t: at(i), d: 2.2, n, v: 0.56 }))),
+    ...themeA1.map((n) => ({ ...n, v: n.v * 0.86 })),
+    ...themeA2.map((n) => ({ ...n, v: n.v * 0.86 })),
+    ...themeB.map((n) => ({ ...n, v: n.v * 0.8 })),
+    ...C.slice(0, 4).flatMap((s, i) => voice(s, 64).map((n) => ({ t: at(28 + i), d: 2.5, n, v: 0.72 }))),
+    ...climaxMain.map((n) => ({ ...n, v: n.v * 0.84 })),
+    ...climaxTurn.map((n) => ({ ...n, v: n.v * 0.84 })),
+  ],
   27,
-  0.01,
-  0.1,
 );
 
-// ---------------------------------------------------------------- drums
-const beats = (from: number, to: number, which: number[], v: number) =>
-  Array.from({ length: to - from }, (_, k) => which.map((beat) => at(from + k, beat, 0.25, 0, v))).flat();
-const sweeps = humanize(
-  Array.from({ length: 8 * 4 }, (_, i) => ({ t: i, d: 0.9, n: 0, v: i % 2 ? 0.8 : 0.55 })),
+/** Big-band brass stabs + laser-alarm stop-time hits in Breakdown! */
+const stabHits = (symbols: string[], startBar: number, beats: number[], v: number) =>
+  symbols.flatMap((s, i) =>
+    beats.flatMap((b, j) =>
+      voice(s, 52).map((n) => ({ t: at(startBar + i) + b, d: 0.38, n, v: v * (j === 0 ? 1 : 0.84) })),
+    ),
+  );
+const stabs = feel(
+  [
+    ...stabHits(OPEN, 0, [0, 1.5, 3], 0.82),
+    ...stabHits(A1, 4, [0, 1.5, 3], 0.98),
+    ...stabHits(A2, 12, [0, 1.5, 3], 1),
+    ...stabHits(B, 20, [0, 2.5], 0.9),
+    // Alarm stop-time hits on bar 30 & 31!
+    ...voice('F7', 53).flatMap((n) => [
+      { t: at(30), d: 0.6, n, v: 0.95 },
+      { t: at(30) + 1.5, d: 0.4, n, v: 0.9 },
+    ]),
+    ...voice('B7', 53).map((n) => ({ t: at(31), d: 1.0, n, v: 0.96 })),
+    ...cresc(stabHits(C.slice(4), 32, [0, 1, 2, 3], 0.94), 0.65, 1),
+    ...stabHits(D, 36, [0, 1.5, 3], 1),
+  ],
+  28,
+);
+
+/** Walking spy-jazz upright bass + reverb twang baritone guitar doubling! */
+const walkSection = (symbols: string[], startBar: number, v: number) =>
+  symbols.flatMap((s, i) => {
+    const r = rootIn(s, 36);
+    const minor = /m/.test(s);
+    const sev = /m|7/.test(s) ? 10 : 11;
+    const walk = [r, r + (minor ? 3 : 4), r + 7, r + sev];
+    return walk.map((n, k) => ({ t: at(startBar + i) + k, d: 0.88, n, v: k === 0 ? v : v * 0.86 }));
+  });
+const bassLine = feel(
+  [
+    ...walkSection(OPEN, 0, 0.94),
+    ...walkSection(A1, 4, 0.96),
+    ...walkSection(A2, 12, 0.98),
+    ...walkSection(B, 20, 0.94),
+    ...walkSection(C.slice(0, 2), 28, 0.88),
+    { t: at(30), d: 0.6, n: midi('F2'), v: 0.94 },
+    { t: at(30) + 1.5, d: 0.4, n: midi('F2'), v: 0.9 },
+    { t: at(31), d: 1.0, n: midi('B1'), v: 0.96 },
+    ...seq('C2 C#2 D2 D#2', { step: 0.5, start: at(31) + 2, v: 0.88 }),
+    ...cresc(walkSection(C.slice(4), 32, 0.96), 0.65, 1),
+    ...walkSection(D, 36, 1),
+  ],
+  29,
+);
+/** Signature reverb twang baritone spy guitar doubling the bass an octave up! */
+const twangPart = bassLine.map((n) => ({ ...n, n: n.n + 12, d: Math.min(n.d, 0.65), v: n.v * 0.84 }));
+
+// ---------------------------------------------------------------- swung big-band jazz-rock drums + finger snaps
+
+const kickNotes = feel(
+  [
+    ...barsGrid(0, 3, 'x.....x.x.....x.'),
+    ...barsGrid(3, 4, 'x...x.x.x.x.x...'),
+    ...barsGrid(4, 11, 'x..x..x.x..x..x.'),
+    ...barsGrid(11, 12, 'x...x.x.x.x.x.x.'),
+    ...barsGrid(12, 19, 'x..x..x.x..x..x.'),
+    ...barsGrid(19, 20, 'x.x.x.x.x.x.x.x.'),
+    ...barsGrid(20, 27, 'x.....x.x.....x.'),
+    ...barsGrid(27, 28, 'x.....x.x.......'),
+    // Alarm stop-time hits in breakdown -> build -> F#m9 climax
+    { t: at(30), d: 0.25, n: 0, v: 0.92 },
+    { t: at(30) + 1.5, d: 0.25, n: 0, v: 0.88 },
+    { t: at(31), d: 0.25, n: 0, v: 0.95 },
+    ...barsGrid(32, 34, 'x...x...x...x...'),
+    ...barsGrid(34, 35, 'x.x.x.x.x.x.x.x.'),
+    ...barsGrid(35, 36, 'x.x.x.x.x.......'),
+    ...barsGrid(36, 42, 'x..x..x.x..x..x.'),
+    ...barsGrid(42, 43, 'x...x...x...x...'),
+    ...barsGrid(43, 44, 'x.x.x.x.........'),
+  ],
+  30,
+  0.005,
+);
+
+const snareNotes = feel(
+  [
+    ...barsGrid(0, 3, '....x..-.-..x..-'),
+    ...barsGrid(3, 4, '....x...'),
+    ...roll(at(3) + 2, 2, { step: 0.25, from: 0.5, to: 1 }),
+    ...barsGrid(4, 11, '..-.x..-.-..x..-'),
+    ...barsGrid(11, 12, '....x...'),
+    ...roll(at(11) + 2, 2, { step: 0.25, from: 0.45, to: 1 }),
+    ...barsGrid(12, 19, '..-.x..-.-..x.--'),
+    ...barsGrid(19, 20, '....x...'),
+    ...roll(at(19) + 2, 2, { step: 0.125, from: 0.45, to: 1 }),
+    ...barsGrid(20, 27, '....x..-....x..-'),
+    ...barsGrid(27, 28, '....x...'),
+    ...roll(at(27) + 2, 2, { step: 0.25, from: 0.45, to: 0.92 }),
+    { t: at(30), d: 0.25, n: 0, v: 0.92 },
+    { t: at(30) + 1.5, d: 0.25, n: 0, v: 0.88 },
+    { t: at(31), d: 0.25, n: 0, v: 0.95 },
+    ...roll(at(32), 8, { step: 0.5, from: 0.36, to: 0.72 }),
+    ...roll(at(34), 4, { step: 0.25, from: 0.62, to: 0.96 }),
+    ...roll(at(35), 2, { step: 0.125, from: 0.72, to: 1 }),
+    ...barsGrid(36, 42, '..-.x..-.-..x.--'),
+    ...barsGrid(42, 43, '....x.......x...'),
+    ...roll(at(43), 2, { step: 0.25, from: 0.55, to: 0.98 }),
+  ],
   31,
-  0.012,
-  0.15,
+  0.005,
 );
-const trip = (bar: number, from: number, n: number) =>
-  Array.from({ length: n }, (_, i) => ({
-    t: bar * BAR + from + i / 3,
-    d: 0.25,
-    n: 0,
-    v: 0.4 + (0.6 * i) / n,
-  }));
-/** Brushes: slaps on two and four, and a triplet crescendo that hands A1 over to A2. */
-const slaps = humanize([...beats(0, 8, [1, 3], 0.6), ...trip(7, 2, 6)], 32, 0.008, 0.15);
-const feather = humanize(
-  [...beats(0, 8, [0, 1, 2, 3], 0.28), ...beats(8, 16, [0, 1, 2, 3], 0.36)],
-  33,
-  0.006,
-  0.15,
-);
-const chicks = humanize(beats(0, 22, [1, 3], 0.55), 34, 0.006, 0.1);
-const snapsL = humanize(beats(0, 8, [1], 0.75), 35, 0.01, 0.1);
-const snapsR = humanize(beats(0, 8, [3], 0.75), 36, 0.01, 0.1);
+
+/** Classic swung jazz-rock ride pattern ("spang-a-lang") + hi-hat chick on 2 & 4 + stealth snaps! */
 const rideNotes = feel(
   [
-    ...beats(8, 22, [0, 1, 2, 3], 0.7).map((n) => ({ ...n, v: n.t % 2 ? 0.8 : 0.62 })),
-    ...beats(8, 22, [1.5, 3.5], 0.5),
-    ...beats(23, 24, [1, 2, 3], 0.45),
+    ...barsGrid(0, 4, 'x...x.o.x...x.o.'),
+    ...barsGrid(4, 20, 'x.-.x.o.x.-.x.o.'),
+    ...barsGrid(20, 28, 'x...x.o.x...x.o.'),
+    ...barsGrid(32, 36, 'x...x.o.x...x.o.'),
+    ...barsGrid(36, 43, 'x.-.x.o.x.-.x.o.'),
   ],
-  37,
+  32,
   0.006,
-  0.1,
 );
-/** Snare chatter under A2: soft comping ghosts that answer the piano. */
-const ghosts = feel(
-  Array.from({ length: 7 }, (_, k) => 8 + k).flatMap((b) =>
-    (b % 2 ? [1.5, 2.5, 3.5] : [0.5, 2.5]).map((beat) => at(b, beat, 0.25, 0, 0.22 + 0.06 * (beat % 2))),
-  ),
-  38,
-);
-const crossStick = humanize(beats(8, 16, [3], 0.6), 39);
-const backbeat = humanize(beats(16, 22, [1, 3], 0.72), 40);
-const stopTime: Note[] = [
-  at(22, 0, 0.25, 0, 0.8),
-  at(22, 1.5, 0.25, 0, 0.75),
-  ...trip(22, 2, 6),
-  at(23, 0, 0.25, 0, 0.8),
+const chicks = humanize(barsGrid(0, TOTAL_BARS, '....x.......x...'), { seed: 33, time: 0.006, vel: 0.08 });
+const rimNotes = humanize(barsGrid(28, 30, '....x.......x...'), { seed: 34, time: 0.006, vel: 0.08 });
+const snapsL = humanize(barsGrid(28, 32, '....x...........'), { seed: 35, time: 0.008, vel: 0.08 });
+const snapsR = humanize(barsGrid(28, 32, '............x...'), { seed: 36, time: 0.008, vel: 0.08 });
+const tomNotes = [
+  ...seq('B3 G3 E3 B2', { step: 0.25, start: at(3) + 3, v: 0.94 }),
+  ...seq('B3 B3 G3 G3 E3 E3 B2 B2', { step: 0.25, start: at(19) + 2, v: 0.95 }),
+  ...seq('C#4 C#4 A3 A3 F#3 F#3 C#3 C#3', { step: 0.25, start: at(35) + 2, v: 1 }),
+  ...seq('C#4 C#4 B3 A3 G3 F#3 E3 B2', { step: 0.25, start: at(43) + 2, v: 1 }),
 ];
-const pickupRoll = dyn(grid('..x.x.x.x.x.x.x.', { start: 23 * BAR }), ramp(23 * BAR, 24 * BAR, 0.3, 0.95));
-/** Sticks come in for A2: a snare triplet crescendo over the brush one. */
-const stickFill = trip(7, 2, 6).map((n) => ({ ...n, v: n.v * 0.8 }));
-const snareNotes = [
-  ...ghosts,
-  ...backbeat,
-  ...stickFill,
-  ...trip(15, 2, 6),
-  ...stopTime,
-  ...feel(pickupRoll, 43),
+const crashNotes = [
+  ...hit(at(0), 1),
+  ...hit(at(4), 1),
+  ...hit(at(12), 1),
+  ...hit(at(20), 0.94),
+  ...hit(at(30), 0.85),
+  ...hit(at(31), 0.9),
+  ...hit(at(36), 1),
+  ...hit(at(40), 0.94),
+  ...hit(at(42), 0.94),
 ];
-const kicks = humanize(
-  [
-    ...feather,
-    ...beats(16, 22, [0], 0.62),
-    ...beats(16, 22, [2], 0.54),
-    ...beats(8, 16, [1.5], 0.45).filter((n) => Math.floor(n.t / BAR) % 2 === 0),
-    at(22, 0, 0.25, 0, 0.65),
-    at(22, 1.5, 0.25, 0, 0.6),
-    at(23, 0, 0.25, 0, 0.65),
-  ],
-  41,
-  0.004,
-  0.06,
-);
-const toms = humanize(
-  [
-    ...[0, 1, 2, 3, 4, 5].map((i) => ({
-      t: 21 * BAR + 2 + i / 3,
-      d: 0.3,
-      n: midi(['A3', 'A3', 'E3', 'E3', 'B2', 'B2'][i]!),
-      v: 0.5 + 0.05 * i,
-    })),
-    ...[0, 1, 2].map((i) => ({
-      t: 7 * BAR + 3 + i / 3,
-      d: 0.3,
-      n: midi(['A3', 'E3', 'B2'][i]!),
-      v: 0.55 + 0.1 * i,
-    })),
-    ...[0, 1, 2].map((i) => ({
-      t: 15 * BAR + 3 + i / 3,
-      d: 0.3,
-      n: midi(['A3', 'E3', 'B2'][i]!),
-      v: 0.75 + 0.1 * i,
-    })),
-  ],
-  42,
-  0.004,
-  0.05,
-);
-const crashes: Note[] = [
-  at(0, 0, 1, 0, 0.6),
-  at(8, 0, 1, 0, 0.7),
-  at(16, 0, 1, 0, 1),
-  at(20, 0, 1, 0, 0.6),
-  at(22, 0, 1, 0, 0.85),
-  at(23, 0, 1, 0, 0.85),
+const swells = [
+  ...land(4, 2, 0.8),
+  ...land(12, 4, 0.86),
+  ...land(20, 4, 0.86),
+  ...land(36, 4, 0.98),
+  ...land(TOTAL_BARS, 4, 0.94),
 ];
-/** A reversed cymbal swells over the chromatic pickup and stops on the downbeat of the loop. */
-const swells: Note[] = [at(23, 2.02, 2, 0, 0.75)];
-
-/** Mix gains, before a common trim that keeps the bus below the master compressor (transients stay intact). */
-const HEADROOM = -12;
-const tracks: Track[] = [
-  {
-    inst: mutedTrumpet,
-    gain: 1,
-    pan: 0.1,
-    verb: 0.26,
-    room: 0.12,
-    hp: 250,
-    eq: [{ f: 3200, gain: -2, q: 1.4 }],
-    loop: trumpet,
-  },
-  {
-    inst: horn,
-    gain: -5,
-    pan: 0.6,
-    width: 0.2,
-    verb: 0.35,
-    room: 0.1,
-    hp: 200,
-    eq: [{ f: 2800, gain: -2.5, q: 1.2 }],
-    loop: highBody,
-  },
-  {
-    inst: hornFall,
-    gain: -5,
-    pan: 0.6,
-    width: 0.2,
-    verb: 0.35,
-    room: 0.1,
-    hp: 200,
-    eq: [{ f: 2800, gain: -2.5, q: 1.2 }],
-    loop: highEnds,
-  },
-  {
-    inst: horn,
-    gain: -4,
-    pan: -0.6,
-    width: 0.2,
-    verb: 0.4,
-    room: 0.1,
-    hp: 100,
-    eq: [{ f: 300, gain: 2 }, ...[{ f: 2800, gain: -2.5, q: 1.2 }]],
-    loop: trombone,
-  },
-  {
-    inst: hornFall,
-    gain: -4,
-    pan: -0.6,
-    width: 0.2,
-    verb: 0.4,
-    room: 0.1,
-    hp: 100,
-    eq: [{ f: 300, gain: 2 }, ...[{ f: 2800, gain: -2.5, q: 1.2 }]],
-    loop: lowEnds,
-  },
-  { inst: tenorSax, gain: -10, pan: -0.25, verb: 0.3, hp: 80, eq: [{ f: 250, gain: 2 }], loop: bari },
-  { inst: tenorSax, gain: -7, pan: 0.45, verb: 0.3, room: 0.1, hp: 150, loop: sax },
-  { inst: compPiano, gain: -9, pan: -0.5, width: 0.6, verb: 0.3, hp: 120, loop: piano },
-  { inst: vibes, gain: -10, pan: 0.55, width: 0.5, verb: 0.4, loop: vibesPart },
-  { inst: twang, gain: -9, pan: -0.4, verb: 0.35, echo: 0.2, hp: 100, loop: guitar },
-  {
-    inst: upright,
-    gain: -4,
-    pan: 0,
-    verb: 0.06,
-    hp: 35,
-    eq: [
-      { f: 100, gain: 1.5 },
-      { f: 700, gain: 1.5 },
-    ],
-    loop: bassLine,
-  },
-  {
-    inst: kick,
-    gain: 0,
-    pan: 0,
-    verb: 0.03,
-    room: 0.12,
-    eq: [{ type: 'lowshelf', f: 90, gain: 2 }],
-    loop: kicks,
-  },
-  { inst: brushSweep, gain: -2, pan: -0.2, width: 0.8, verb: 0.2, room: 0.2, loop: sweeps },
-  { inst: brushSlap, gain: -1, pan: 0.2, verb: 0.25, room: 0.4, loop: slaps },
-  { inst: snare, gain: -8, pan: 0.05, verb: 0.25, room: 0.45, loop: snareNotes },
-  { inst: rim, gain: -2, pan: 0.15, verb: 0.2, room: 0.3, loop: crossStick },
-  { inst: ride, gain: 3, pan: 0.5, verb: 0.15, room: 0.15, loop: rideNotes },
-  { inst: pedalHat, gain: 6, pan: -0.35, verb: 0.08, room: 0.15, loop: chicks },
-  { inst: snap, gain: 0, pan: -0.6, verb: 0.25, room: 0.4, loop: snapsL },
-  { inst: snap, gain: 0, pan: 0.6, verb: 0.25, room: 0.4, loop: snapsR },
-  { inst: tom, gain: -10, pan: -0.25, verb: 0.25, room: 0.4, loop: toms },
-  { inst: crash, gain: -5, pan: -0.4, width: 0.6, verb: 0.3, room: 0.1, loop: crashes },
-  { inst: 'revCrash', gain: -12, pan: 0.3, width: 0.6, verb: 0.2, loop: swells },
-];
+const risers = [...rise(12, 6, 0.72), ...rise(36, 8, 0.94), ...rise(TOTAL_BARS, 6, 0.84)];
 
 export const song: Song = {
   id: 'bob-the-robber-level-1',
   title: "Bob's First Heist",
-  evokes: 'Bob the Robber (Flazm): an original sneaky heist-jazz theme in the spirit of the game',
-  bpm: 144,
-  loopBeats: BARS * BAR,
+  evokes: 'Bob the Robber (Flazm): an original blazing big-band spy-rock heist theme',
+  bpm: 166,
+  loopBeats: at(TOTAL_BARS),
+  lufs: -14.8,
+  quality: 7,
   seed: 5,
-  reverb: { room: 0.6, damp: 0.5, wet: 0.32, predelay: 0.02, hp: 200, lp: 9000 },
-  room: { room: 0.1, damp: 0.5, wet: 0.45 },
-  echo: { beats: 1, feedback: 0.25, wet: 0.4, lp: 3000 },
-  master: { eq: [{ f: 300, gain: -1, q: 0.8 }], threshold: 3, ratio: 2, ceiling: -1.2 },
-  tracks: tracks.map((t) => ({ ...t, gain: (t.gain ?? 0) + HEADROOM })),
+  reverb: { room: 0.58, damp: 0.44, wet: 0.24, predelay: 0.018, hp: 220, lp: 11500 },
+  room: { room: 0.14, damp: 0.44, wet: 0.42, hp: 140, lp: 11500 },
+  echo: { beats: 0.75, feedback: 0.24, wet: 0.28, hp: 360, lp: 5500 },
+  master: {
+    eq: [
+      { type: 'lowshelf', f: 85, gain: 0.8 },
+      { f: 310, gain: 2.6, q: 0.8 },
+      { f: 2600, gain: 2.2, q: 0.85 },
+      { type: 'highshelf', f: 7500, gain: 3.0 },
+    ],
+    width: 1.44,
+    monoBelow: 155,
+    threshold: -0.5,
+    ratio: 3.1,
+    attack: 0.012,
+    release: 0.11,
+    drive: 1.3,
+    ceiling: -1.6,
+  },
+  tracks: [
+    // Spy-jazz big band: muted trumpet, open horns with falls, tenor & bari sax, spy lead guitar
+    { inst: mutedTrumpet, gain: 1.8, pan: 0.12, verb: 0.26, room: 0.14, hp: 240, loop: trumpetLead },
+    { inst: horn, gain: -0.2, pan: 0.56, width: 0.36, verb: 0.28, room: 0.12, hp: 180, loop: hornBody },
+    { inst: hornFall, gain: -0.2, pan: 0.56, width: 0.36, verb: 0.3, room: 0.12, hp: 180, loop: hornEnds },
+    { inst: tenorSax, gain: -1.0, pan: -0.52, verb: 0.28, room: 0.12, hp: 150, loop: tenorPart },
+    { inst: tenorSax, gain: -2.8, pan: -0.34, verb: 0.26, hp: 100, loop: bariPart },
+    { inst: 'leadGuitar', gain: -2.0, pan: -0.28, verb: 0.22, echo: 0.22, hp: 130, loop: spyGuitar },
+    {
+      inst: 'epicBrassStab',
+      gain: -3.2,
+      width: 1.34,
+      verb: 0.24,
+      hp: 150,
+      duck: 1.6,
+      loop: stabs,
+    },
+    // Jazz comping piano, vibes, spy twang baritone guitar & walking upright + rockBass bottom
+    { inst: compPiano, gain: -2.8, pan: -0.62, width: 0.62, verb: 0.26, hp: 140, duck: 1.6, loop: pianoPart },
+    { inst: vibes, gain: -3.6, pan: 0.64, width: 0.52, verb: 0.34, hp: 220, loop: vibesPart },
+    { inst: twang, gain: -2.2, pan: -0.54, verb: 0.3, echo: 0.22, hp: 180, loop: twangPart },
+    { inst: upright, gain: -2.4, verb: 0.06, hp: 38, duck: 2.8, loop: bassLine },
+    { inst: 'rockBass', gain: -6.8, verb: 0, hp: 34, duck: 3.8, loop: bassLine },
+    // Swung jazz-rock drums, pedal hat chick & stealth finger snaps
+    { inst: 'kick', gain: -2.2, verb: 0, room: 0.1, loop: kickNotes },
+    { inst: 'stereoSnare', gain: -0.4, pan: 0.06, verb: 0.16, room: 0.36, loop: snareNotes },
+    { inst: rim, gain: -2.2, pan: 0.18, verb: 0.16, room: 0.32, loop: rimNotes },
+    { inst: 'ride', gain: -1.4, pan: 0.56, verb: 0.1, room: 0.14, loop: rideNotes },
+    { inst: pedalHat, gain: 0.8, pan: -0.46, verb: 0.06, room: 0.14, loop: chicks },
+    { inst: snap, gain: -1.4, pan: -0.62, verb: 0.2, room: 0.34, loop: snapsL },
+    { inst: snap, gain: -1.4, pan: 0.62, verb: 0.2, room: 0.34, loop: snapsR },
+    { inst: 'stereoTom', gain: -4.0, pan: -0.15, verb: 0.16, room: 0.36, loop: tomNotes },
+    { inst: 'stereoCrash', gain: -3.8, width: 1.24, verb: 0.2, room: 0.1, loop: crashNotes },
+    { inst: 'stereoRevCrash', gain: -6.8, width: 1.18, verb: 0.22, loop: swells },
+    { inst: 'stereoRiser', gain: -10.8, width: 1.12, verb: 0.28, loop: risers },
+  ],
 };
