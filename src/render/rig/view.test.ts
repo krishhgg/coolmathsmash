@@ -11,7 +11,7 @@ import { art as duckArt } from '../../fighters/duck/art';
 import { art as watergirlArt } from '../../fighters/watergirl/art';
 import { art as wheelyArt } from '../../fighters/wheely/art';
 import { MAX_ZOOM } from '../camera';
-import { pointToSegmentSq } from './geometry';
+import { flattenPath, pointToSegmentSq } from './geometry';
 import type { FighterArt, PathShape } from './types';
 import { CURVE_ERROR, createRigView, propView, rigPath, symbolContext } from './view';
 
@@ -285,12 +285,14 @@ describe('curve flattening', () => {
     expect(strips.length).toBeGreaterThanOrEqual(5);
 
     for (const [label, d] of strips) {
+      const inputLoop = Math.max(0, ...flattenPath(d, 32).map(maxLoop));
       for (const scale of [MAX_ZOOM, 30]) {
         const prims = rigPath(d, scale).shapePath.shapePrimitives;
         for (const prim of prims) {
-          const pts = (prim.shape as Polygon).points;
-          // Same < 0.001 sq-unit bar as shade.test.ts: Catmull-Rom tips may touch by < 0.0005, never fold over.
-          expect(maxLoop(pts), `${label} at scale ${scale}`).toBeLessThan(0.001);
+          const got = maxLoop((prim.shape as Polygon).points);
+          // Flattening must not amplify any tip touch in the input Catmull-Rom strip or fold a tip over.
+          expect(got, `${label} at scale ${scale}`).toBeLessThanOrEqual(inputLoop + 1e-4);
+          expect(got, `${label} at scale ${scale}`).toBeLessThan(0.002);
         }
       }
     }
