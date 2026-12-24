@@ -3,7 +3,7 @@ import { retimeClip } from '../../../render/rig/timing';
 import { LEDGE_ATTACK } from '../../../sim/constants';
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
 import { lazy } from './draw';
-import { aging, planted, trailing, type Span } from './motion';
+import { aging, emerging, planted, trailing, type Span } from './motion';
 import {
   AIR,
   BLINK,
@@ -218,7 +218,7 @@ const runBrake: AnimClip = {
       },
     ),
     key(8, undefined, { swaps: HAPPY }),
-    key(10, { shell: { rot: 4, x: 0.2 }, neck: { rot: -2 } }, { ease: 'inOut' }),
+    key(10, { shell: { rot: 4, x: 0.2 }, neck: { rot: -2 }, fx2: at(7.0, 0, 0, 0.75) }, { ease: 'inOut' }),
     key(14, STAND),
   ],
 };
@@ -809,8 +809,8 @@ const GROUNDED: Record<string, readonly Span[]> = {
   jumpSquat: [],
   land: [],
   taunt: [],
+  shield: [],
   shieldDrop: [],
-  shieldBreak: [[1, 6]],
   dizzy: [],
   spotDodge: [],
   rollForward: [],
@@ -841,6 +841,7 @@ const GROUNDED: Record<string, readonly Span[]> = {
   bthrow: [[9, 28]],
   dthrow: [[7, 30]],
   downB: [[11, 40]],
+  downBLand: [],
   finalSmashCinematic: [],
 };
 /** Ledge getups stand on the stage only from the frame the engine sets them there. Before it the floor is the ledge's. */
@@ -910,7 +911,8 @@ const DUST: Record<string, [string, [number, string][]][]> = {
       'fxBack',
       [
         [11, 'dust2'],
-        [12, 'dust3'],
+        [13, 'dust3'],
+        [16, 'dust4'],
       ],
     ],
   ],
@@ -959,8 +961,8 @@ function finished(name: string, clip: AnimClip): AnimClip {
   for (const [slot, stages] of DUST[name] ?? []) out = aging(out, slot, stages);
   if (!HELD.has(name))
     out = trailing(out, { shell: SHELL_TRAILS.has(name), exact: STALKS_STRIKE[name] ?? [] });
-  if (GROUNDED[name]) out = planted(out, GROUNDED[name]);
-  if (GROUNDED_FROM[name] !== undefined) out = planted(out, [[0, out.length]], GROUNDED_FROM[name]);
+  if (GROUNDED[name]) out = planted(emerging(out), GROUNDED[name]);
+  if (GROUNDED_FROM[name] !== undefined) out = planted(emerging(out), [[0, out.length]], GROUNDED_FROM[name]);
   return out;
 }
 

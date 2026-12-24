@@ -6,8 +6,8 @@ import { rig } from './rig';
 
 /**
  * What happens to a clip after it is keyed: his weight kept on the floor, his shell and eyestalks trailing the rest of
- * him, and dust that opens and thins out. Each one bakes a key on every frame, so clips.ts runs them on a clip the
- * first time it plays.
+ * him, and dust that opens and thins out. All but the dust bake a key on every frame, so clips.ts runs them on a clip
+ * the first time it plays.
  */
 
 const asArt = (clip: AnimClip): FighterArt => ({
@@ -43,8 +43,12 @@ const offsets = (p: RigPose): Pose =>
     }),
   );
 
-/** `clip` with a key on every frame, each frame's pose passed through `change`. */
-function baked(clip: AnimClip, change: (pose: Pose, frame: number, sampled: RigPose) => Pose): AnimClip {
+/** `clip` with a key on every frame, each frame's pose passed through `change` and its swaps through `dress`. */
+function baked(
+  clip: AnimClip,
+  change: (pose: Pose, frame: number, sampled: RigPose) => Pose,
+  dress: (swaps: Key['swaps'], frame: number) => Key['swaps'] = (swaps) => swaps,
+): AnimClip {
   const art = asArt(clip);
   const keys: Key[] = [];
   for (let f = 0; f <= clip.length - (clip.loop ? 1 : 0); f++) {
@@ -56,6 +60,7 @@ function baked(clip: AnimClip, change: (pose: Pose, frame: number, sampled: RigP
       if (k.swaps) swaps = k.swaps;
       if (k.z) z = k.z;
     }
+    swaps = dress(swaps, f);
     keys.push({
       frame: f,
       pose: change(offsets(p), f, p),
@@ -70,6 +75,40 @@ function baked(clip: AnimClip, change: (pose: Pose, frame: number, sampled: RigP
 /** Frames of a clip, inclusive. */
 export type Span = readonly [number, number];
 const within = (spans: readonly Span[], f: number) => spans.some(([a, b]) => f >= a && f <= b);
+
+const FOOT_SLOTS = new Set(['foot', 'footLine']);
+/** How far the shell sits off the floor once his foot is out under it. */
+const FOOT_ROOM = 1.45;
+/**
+ * His foot squeezes out from under the shell as the shell rises off the floor, over the last frames before he is out.
+ * The keys only bring the foot in once he is, which left the shell in the air until then.
+ */
+export function emerging(clip: AnimClip): AnimClip {
+  const art = asArt(clip);
+  const frames = Array.from({ length: clip.length + 1 }, (_, f) => samplePose(art, 'c', f, f));
+  /** Frames until his foot is out, on those where it is on its way and has room under the shell, the right way up. */
+  const left = frames.map((p, f) => {
+    const n = frames.slice(f, f + 6).findIndex((q) => q.symbols.foot);
+    const room = -lowest(p);
+    const { a, b } = p.world.shell!;
+    const upright = a > 0.9 * Math.hypot(a, b);
+    return n > 0 && upright && room > 0.2 && room < FOOT_ROOM * 1.25 ? n : 0;
+  });
+  if (!left.some(Boolean)) return clip;
+  return baked(
+    clip,
+    (pose, f, p) => {
+      if (!left[f]) return pose;
+      const foot = pose.foot!;
+      const tall = Math.min(1, -lowest(p) / FOOT_ROOM);
+      return { ...pose, foot: { ...foot, sx: foot.sx! * (1 - 0.09 * left[f]), sy: foot.sy! * tall } };
+    },
+    (swaps, f) => {
+      if (!left[f]) return swaps;
+      return Object.fromEntries(Object.entries(swaps ?? {}).filter(([slot]) => !FOOT_SLOTS.has(slot)));
+    },
+  );
+}
 
 /**
  * Moves him up or down so the lowest thing he is made of rests on the floor, on every frame outside `aloft` (where he
@@ -104,11 +143,14 @@ const STALKS: [string, Spring][] = [
 const MAX_LAG = 26;
 const clamp = (v: number, by: number) => Math.max(-by, Math.min(by, v));
 
+/** 1 while he faces ahead, -1 while the clip has him mirrored, where a bone's turns run the other way. */
+const facing = ({ world: { body } }: RigPose) => (body!.a * body!.d - body!.b * body!.c < 0 ? -1 : 1);
+
 /**
  * The stalks, and with `shell` the shell too, follow their keyed turns on springs instead of holding them exactly:
  * they start late, overshoot and settle, and a jerk of his head or body throws them the other way. On the frames in
  * `exact` they are where the clip puts them, for strikes they land themselves. A loop runs twice and keeps the second
- * time round, so it closes. The springs start over whenever he comes out of the shell.
+ * time round, so it closes. The springs start over whenever he comes out of the shell or flips to face the other way.
  */
 export function trailing(
   clip: AnimClip,
@@ -127,7 +169,10 @@ export function trailing(
     const f = i % count;
     const p = frames[f]!;
     const step = (k: number) => frames[clip.loop ? (f - k + count) % count : Math.max(0, f - k)]!;
-    const fresh = i === 0 || !step(1).symbols.head;
+    const way = facing(p);
+    /** Whether his head was out and faced this way `k` frames ago. */
+    const steady = (k: number) => !!step(k).symbols.head && facing(step(k)) === way;
+    const fresh = i === 0 || !steady(1);
     for (const [bone, s, on] of parts) {
       const want = p.local[bone]!.rot;
       const was = state[bone];
@@ -138,7 +183,7 @@ export function trailing(
       }
       const x = (q: RigPose) => q.world[on]!.tx;
       const jerk = clamp(x(p) - 2 * x(step(1)) + x(step(2)), 1.2);
-      was.v += (want - was.at) * s.pull - was.v * s.damp - (step(2).symbols.head ? jerk * s.throw : 0);
+      was.v += (want - was.at) * s.pull - was.v * s.damp - (steady(2) ? way * jerk * s.throw : 0);
       was.at = want + clamp(was.at + was.v - want, MAX_LAG);
       lag[f]![bone] = was.at - want;
     }
