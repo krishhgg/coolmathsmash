@@ -2,14 +2,31 @@ import { getFighter } from '../fighters/registry';
 import type { FighterStats } from '../fighters/types';
 import { neutralInput, type InputFrame } from '../input/types';
 import { isIntangible } from '../sim/actions/registry';
-import { activeHitboxes, hurtbox, oneVOne, type Hurtbox, type PlacedHitbox } from '../sim/combat/hits';
+import {
+  activeHitboxes,
+  hurtbox,
+  oneVOne,
+  resolveHits,
+  type Hurtbox,
+  type PlacedHitbox,
+} from '../sim/combat/hits';
 import { LAUNCH_DECAY } from '../sim/combat/formulas';
-import { createControl, type ControlState } from '../sim/control';
+import { createControl, feedControl, type ControlState } from '../sim/control';
+import { resolveEntityContacts } from '../sim/entities/contacts';
 import { entityDef } from '../sim/entities/entities';
+import { stepEntities } from '../sim/entities/step';
 import type { EntityState } from '../sim/entities/types';
+import { emit } from '../sim/events';
 import { createFighter, type FighterState } from '../sim/fighter';
+import { holdStill } from '../sim/finalSmash';
+import { stageHits } from '../sim/hazards';
+import { stepItems } from '../sim/items/spawn';
 import { createMatch, stepMatch, type MatchState } from '../sim/match';
 import * as SimMath from '../sim/math';
+import { settleMeters } from '../sim/meters';
+import { pushApart } from '../sim/movement';
+import { advanceStage, posedStage } from '../sim/movingStage';
+import { stepFighter } from '../sim/step';
 
 /**
  * Looking ahead. The simulation is deterministic and cheap, so the CPU predicts a fighter by running a copy of it
@@ -163,11 +180,43 @@ export interface OwnFrame {
 }
 
 /**
+ * Advance `m` one frame like `stepMatch`, running `afterEntities` right after `stepEntities` and before
+ * `resolveEntityContacts` and `resolveHits`. In the real match a projectile spawned on this frame ages to 1 and runs
+ * its first script in `stepEntities`, then resolves clanks, reflectors, absorbers and fighter hits on the same frame.
+ */
+export function stepFrame(m: MatchState, inputs: readonly InputFrame[], afterEntities?: () => void): void {
+  if (!afterEntities) {
+    stepMatch(m, inputs);
+    return;
+  }
+  m.events = [];
+  const before = m.fighters.map((f) => f.action);
+  for (const player of m.players) feedControl(player.control, inputs[player.port] ?? neutralInput());
+  for (const f of m.fighters) stepFighter(m, f, m.players[f.port]!);
+  pushApart(m, posedStage(m));
+  advanceStage(m);
+  stepItems(m);
+  stepEntities(m);
+  afterEntities();
+  const owed = resolveEntityContacts(m);
+  resolveHits(m, posedStage(m), (struck) => stageHits(m, struck));
+  m.fighters.forEach((f, i) => (f.hitlag = Math.max(f.hitlag, owed[i]!)));
+  settleMeters(m);
+  holdStill(m);
+  m.fighters.forEach((f, i) => {
+    if (i < before.length && f.action !== before[i])
+      emit(m, { type: 'action', port: f.port, from: before[i]!, to: f.action });
+  });
+  m.frame++;
+}
+
+/**
  * `run` for `m`, a soloMatch of a fighter (`victim`, its port in the match) as it was `lag` frames ago, with another
  * fighter's entities playing out too, so their hits move it. `mine` holds that fighter's last frames, the latest
  * last. Its entities start as they were `lag` frames ago, with the fighter as it was then standing in as their owner,
  * so one that has hit since still hits, staled and raged as it was. When the run reaches the latest frame, the
- * entities out then replace them and the stand-in takes the fighter as it is. `each` sees `m` after every frame.
+ * entities out then replace them and the stand-in takes the fighter as it is. `each` sees `m` after every frame, and
+ * `afterEntities` sees `m` right after `stepEntities` and before contacts resolve.
  */
 export function runAmong(
   m: MatchState,
@@ -177,6 +226,7 @@ export function runAmong(
   mine: readonly OwnFrame[],
   victim: number,
   each?: (t: number) => void,
+  afterEntities?: (t: number) => void,
 ): Sample[] {
   const at = (back: number) => mine[mine.length - 1 - back]!;
   return run(
@@ -191,6 +241,7 @@ export function runAmong(
         each(t);
         return false;
       }),
+    afterEntities,
   );
 }
 
@@ -221,12 +272,14 @@ export function run(
   frames: number,
   drive: Driver = idle,
   until?: (f: Readonly<FighterState>, t: number) => boolean,
+  afterEntities?: (t: number) => void,
 ): Sample[] {
   const out: Sample[] = [];
   const inputs = [neutralInput()];
   for (let t = 0; t < frames; t++) {
     inputs[0] = drive(t, m.fighters[0]!);
-    stepMatch(m, inputs);
+    if (afterEntities) stepFrame(m, inputs, () => afterEntities(t));
+    else stepMatch(m, inputs);
     const g = m.fighters[0]!;
     out.push(sample(g, getFighter(g.fighter).stats));
     if (g.action === 'ko' || g.action === 'out') break;

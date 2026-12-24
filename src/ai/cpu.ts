@@ -34,7 +34,7 @@ import {
   type Sample,
 } from './look';
 import { findAttacks, groundEndX, type Attack, type Self, type Target } from './options';
-import { seenShots, shotThreat, type ForeseenShot } from './shots';
+import { isChildBurst, seenShots, shotThreat, type ForeseenShot } from './shots';
 import {
   airAerial,
   airDodge,
@@ -149,6 +149,9 @@ export class Cpu {
   private wantFastFall = false;
   /** The CPU holds its shots until this frame, after one of them clanked (noteClanks). */
   private holdShotsUntil = -1;
+  /** Effective birth frame and owner of live non-platform entities, so child bursts inherit their parent's age. */
+  private entityBorn = new Map<number, number>();
+  private entityOwner = new Map<number, number>();
   /**
    * A recovery plan worked out ahead, during hitstun (planAhead): the frame it is for, the match it starts from then
    * as predicted (planStart), the plans played so far, and the fighter as predicted on each frame until then.
@@ -244,6 +247,7 @@ export class Cpu {
 
   private remember(state: Readonly<MatchState>): void {
     this.noteClanks(state);
+    this.noteEntities(state);
     const frame = state.fighters.map(snapshot);
     this.history.push(frame);
     this.ownHistory.push({
@@ -253,6 +257,45 @@ export class Cpu {
     if (this.history.length > HISTORY) {
       this.history.shift();
       this.ownHistory.shift();
+    }
+  }
+
+  /**
+   * Track each live entity's effective birth frame so a child burst (`grenadeBurst`, `pepperBurst`, `laserBurst`)
+   * inherits its parent's age instead of resetting to 1 and disappearing from `seenShots` for `lag` frames. A shot
+   * that already hit a fighter (like Johnny's upgraded laser before it bursts) marks `-Infinity` so its burst is seen
+   * at once, since `foresee` has no other fighters and can never reproduce a hit-triggered burst.
+   */
+  private noteEntities(state: Readonly<MatchState>): void {
+    const live = new Set<number>();
+    for (const e of state.entities) {
+      if (e.dead || entityDef(e.kind).platform) continue;
+      live.add(e.id);
+      if (!this.entityBorn.has(e.id)) {
+        const parent = state.events.find(
+          (v) =>
+            v.type === 'entityDestroy' &&
+            v.x === e.pos.x &&
+            v.y === e.pos.y &&
+            this.entityBorn.has(v.id) &&
+            this.entityOwner.get(v.id) === e.owner,
+        );
+        const born =
+          parent?.type === 'entityDestroy'
+            ? this.entityBorn.get(parent.id)!
+            : isChildBurst(e)
+              ? -Infinity
+              : state.frame - e.age;
+        this.entityBorn.set(e.id, born);
+      }
+      this.entityOwner.set(e.id, e.owner);
+      if (e.hitVictims.length > 0) this.entityBorn.set(e.id, -Infinity);
+    }
+    for (const id of [...this.entityBorn.keys()]) {
+      if (!live.has(id)) {
+        this.entityBorn.delete(id);
+        this.entityOwner.delete(id);
+      }
     }
   }
 
@@ -705,15 +748,15 @@ export class Cpu {
     const info = stageInfo(state);
     const drive = assumedInput(snap, info, state);
     // The shots the opponent puts out after the frame the CPU sees it on (a Fireball it started before the CPU could
-    // see it come out): `out` holds those already in the air now (end of frame lag - 1, before t = 0 steps), and
-    // `shots` holds those that appear on future frames (t = 0 on). Platforms aren't shots (soloMatch copies those
-    // already out), and a burst from a shot already recorded isn't added again because that shot bursts on its own in
-    // the preview if it survives.
+    // see it come out): `out` holds those already in the air now (end of frame lag - 1, after contacts resolve, before
+    // t = 0 steps), and `shots` holds those that appear on future frames (t = 0 on), captured right after `stepEntities`
+    // and before `resolveEntityContacts` so a shot that clanks with one of the CPU's own on its spawn frame still
+    // enters the preview and consumes the CPU's shot there too. Platforms aren't shots (soloMatch copies those already
+    // out), and a burst from a shot already recorded isn't added again because that shot bursts on its own if it lives.
     const out: EntityState[] = [];
     const shots: ForeseenShot[] = [];
     const seen = new Set<number>();
-    const look = (t: number) => {
-      if (t < lag - 1) return;
+    const collect = (into: (e: EntityState) => void) => {
       for (const e of m.entities) {
         if (e.owner !== 0 || e.dead || e.id < state.nextEntityId || seen.has(e.id)) continue;
         seen.add(e.id);
@@ -722,18 +765,22 @@ export class Cpu {
           (v) => v.type === 'entityDestroy' && seen.has(v.id) && v.x === e.pos.x && v.y === e.pos.y,
         );
         if (fromSeen) continue;
-        const copy: EntityState = {
+        into({
           ...structuredClone(e),
           owner: opp.port,
           hitVictims: [],
           hitEntities: e.hitEntities.filter((id) => id < state.nextEntityId),
-        };
-        if (t === lag - 1) out.push(copy);
-        else shots.push({ t: t - lag, e: copy });
+        });
       }
     };
+    const afterFrame = (t: number) => {
+      if (t === lag - 1) collect((e) => out.push(e));
+    };
+    const beforeContacts = (t: number) => {
+      if (t >= lag) collect((e) => shots.push({ t: t - lag, e }));
+    };
     const n = lag + Math.max(horizon, HORIZON) + 1;
-    const samples = runAmong(m, n, drive, lag, this.ownHistory, opp.port, look);
+    const samples = runAmong(m, n, drive, lag, this.ownHistory, opp.port, afterFrame, beforeContacts);
     const far = samples.slice(lag);
     while (far.length < Math.max(horizon, HORIZON)) far.push(far.at(-1) ?? samplesFallback(snap));
     if (horizon <= HORIZON) return { path: far, snap, out, shots };
@@ -749,7 +796,8 @@ export class Cpu {
     }
     const k = this.knowledge(state, me);
     const { path, far, snap, out, shots } = this.foresee(state, opp, k.shoots ? SHOT_HORIZON : HORIZON);
-    const seen = [...seenShots(state, me, Math.min(this.lv.reaction, this.history.length - 1)), ...out];
+    const lag = Math.min(this.lv.reaction, this.history.length - 1);
+    const seen = [...seenShots(state, me, lag, this.entityBorn), ...out];
     const target: Target = {
       path,
       errX: (this.rand() * 2 - 1) * this.lv.spacingError,

@@ -385,6 +385,141 @@ describe("CPUs and their opponent's shots", () => {
     expect(def.events.filter((e) => e.type === 'entityDestroy' && e.reason === 'clank')).toHaveLength(2);
     expect(def.events.some((e) => e.type === 'hit' && e.victim === 0)).toBe(false);
   });
+
+  it('see an incoming shot as a threat while shielding or in shieldstun, instead of dropping shield into it', () => {
+    // Port 0 shielding at x -14 with an incoming Fireball arriving in 2 frames: feeding neutral in shotThreat drops
+    // shield into its parry window, which still must count as a threat so the CPU holds shield instead of grabbing.
+    const m = duel();
+    Object.assign(m.fighters[0]!, {
+      pos: { x: -14, y: 0 },
+      prevPos: { x: -14, y: 0 },
+      facing: 1,
+      action: 'shield',
+      actionFrame: 6,
+      parryFrom: 0,
+    });
+    Object.assign(m.fighters[1]!, {
+      pos: { x: 0, y: 0 },
+      prevPos: { x: 0, y: 0 },
+      facing: 1,
+      action: 'attack',
+      move: 'fsmash',
+      actionFrame: 24,
+    });
+    const s = knowledge('fireboy', STAGE).ground.neutralB!.spawns[0]!;
+    const ball = spawnEntity(m, { kind: s.kind, owner: 1, pos: { x: -4.5, y: 8 } });
+    Object.assign(ball, { age: 10, vel: { x: -s.vx, y: s.vy }, facing: -1, lifetime: s.lifetime });
+    const me = m.fighters[0]!;
+    const threat = shotThreat(m, me, seenShots(m, me, 8), [], 36);
+    expect(threat).toEqual({ t: 2, until: 2 });
+
+    // Same in shieldStun with a shot arriving on frame 0: shieldHit must count too.
+    const stunned = structuredClone(m);
+    Object.assign(stunned.fighters[0]!, { action: 'shieldStun', actionFrame: 1, hitstun: 5 });
+    stunned.entities[0]!.pos.x = -8;
+    expect(
+      shotThreat(stunned, stunned.fighters[0]!, seenShots(stunned, stunned.fighters[0]!, 8), [], 36),
+    ).toEqual({ t: 0, until: 0 });
+  });
+
+  it('keep seeing a secondary burst (laserBurst, grenadeBurst) through reaction lag', () => {
+    const m = createMatch({
+      seed: 1,
+      stage: STAGE,
+      stocks: 3,
+      ports: [{ fighter: 'fireboy' }, { fighter: 'raftwars' }],
+    });
+    for (let i = 0; i < 30; i++) stepMatch(m, [neutralInput(), neutralInput()]);
+    Object.assign(m.fighters[0]!, { pos: { x: -14, y: 0 }, prevPos: { x: -14, y: 0 }, facing: 1 });
+    Object.assign(m.fighters[1]!, { pos: { x: 40, y: 0 }, prevPos: { x: 40, y: 0 }, facing: -1 });
+    // Grenade on its fuse bursts into grenadeBurst (age 1, lifetime 3); with lag 8 it must remain visible.
+    const g = spawnEntity(m, { kind: 'raftwars/grenade', owner: 1, pos: { x: -14, y: 2 } });
+    Object.assign(g, { age: 90, vel: { x: 0, y: 0 }, facing: -1 });
+    m.fighters[0]!.intangible = 2;
+    stepMatch(m, [neutralInput(), neutralInput()]);
+    expect(m.entities.map((e) => [e.kind, e.age])).toEqual([['raftwars/grenadeBurst', 1]]);
+    const me = m.fighters[0]!;
+    const seen = seenShots(m, me, 8);
+    expect(seen).toHaveLength(1);
+    const threat = shotThreat(m, me, seen, [], 36);
+    let hitAt = -1;
+    for (let t = 0; t < 5 && hitAt < 0; t++) {
+      stepMatch(m, [neutralInput(), neutralInput()]);
+      if (m.events.some((e) => e.type === 'hit' && e.victim === 0 && e.entity !== undefined)) hitAt = t;
+    }
+    expect(threat?.t).toBe(hitAt);
+  });
+
+  it('respect live entity caps in shotHit when an existing shot clanks before the new one spawns', () => {
+    // Fluffy's candy has max: 1. Her existing candy clanks with Fireboy's Fireball on frame 0, freeing the cap before
+    // sideB spawns a new candy on frame 13.
+    const m = createMatch({
+      seed: 1,
+      stage: STAGE,
+      stocks: 3,
+      ports: [{ fighter: 'fluffy' }, { fighter: 'fireboy' }],
+    });
+    for (let i = 0; i < 30; i++) stepMatch(m, [neutralInput(), neutralInput()]);
+    Object.assign(m.fighters[0]!, { pos: { x: -25, y: 0 }, prevPos: { x: -25, y: 0 }, facing: 1 });
+    Object.assign(m.fighters[1]!, { pos: { x: 25, y: 0 }, prevPos: { x: 25, y: 0 }, facing: -1 });
+    const cs = knowledge('fluffy', STAGE).ground.sideB!.spawns[0]!;
+    const fs = knowledge('fireboy', STAGE).ground.neutralB!.spawns[0]!;
+    const candy = spawnEntity(m, { kind: cs.kind, owner: 0, pos: { x: -10, y: 8 } });
+    Object.assign(candy, { age: 5, vel: { x: cs.vx, y: 0 }, facing: 1, lifetime: cs.lifetime });
+    const fb = spawnEntity(m, { kind: fs.kind, owner: 1, pos: { x: -2, y: 8 } });
+    Object.assign(fb, { age: 5, vel: { x: -fs.vx, y: 0 }, facing: -1, lifetime: fs.lifetime });
+    const [me, opp] = m.fighters;
+    const p = knowledge('fluffy', STAGE).ground.sideB!;
+    const path = run(soloMatch(m, opp!), 60);
+    const hit = shotHit(m, me!, p, 0, 1, (s) => ({ x: me!.pos.x + s.dx, y: me!.pos.y + s.dy }), {
+      path,
+      errX: 0,
+      seen: seenShots(m, me!, 0),
+    });
+    expect(hit).not.toBeNull();
+    let clankAt = -1;
+    let hitAt = -1;
+    for (let t = 0; t < 60 && hitAt < 0; t++) {
+      stepMatch(m, [t === 0 ? press({ x: 100, buttons: Btn.Special }) : neutralInput(), neutralInput()]);
+      if (clankAt < 0 && m.events.some((e) => e.type === 'entityDestroy' && e.reason === 'clank'))
+        clankAt = t;
+      if (m.events.some((e) => e.type === 'hit' && e.victim === 1 && e.entity !== undefined)) hitAt = t;
+    }
+    expect(clankAt).toBe(0);
+    expect(hitAt).toBe(hit!.t);
+  });
+
+  it('keep a foreseen shot that clanks with an existing friendly shot on its spawn frame, so a second shot is still seen', () => {
+    // Port 0 has an existing Fireball M1 that meets port 1's spawning Fireball O1 at t = 0, while port 1's older seen
+    // Fireball O_seen heads for port 0. If foresee drops O1 on the spawn-frame clank, M1 falsely survives to clank
+    // O_seen and port 0 doesn't defend against O_seen.
+    const m = duel();
+    Object.assign(m.fighters[0]!, { pos: { x: -12, y: 0 }, prevPos: { x: -12, y: 0 }, facing: 1 });
+    Object.assign(m.fighters[1]!, { pos: { x: 10, y: 0 }, prevPos: { x: 10, y: 0 }, facing: -1 });
+    const cpu = createCpu({ port: 0, level: 9, seed: 1 });
+    // Feed 16 frames of history with port 1 starting neutralB on frame 0 so O1 spawns on the next frame (t = 0).
+    for (let i = 0; i < 16; i++) {
+      cpu.input(m);
+      stepMatch(m, [neutralInput(), i === 0 ? press({ buttons: Btn.Special }) : neutralInput()]);
+    }
+    const s = knowledge('fireboy', STAGE).ground.neutralB!.spawns[0]!;
+    const m1 = spawnEntity(m, { kind: s.kind, owner: 0, pos: { x: 2.6, y: 7.8 } });
+    Object.assign(m1, { age: 17, vel: { x: s.vx, y: s.vy }, facing: 1, lifetime: s.lifetime });
+    const oSeen = spawnEntity(m, { kind: s.kind, owner: 1, pos: { x: 11, y: 7.8 } });
+    Object.assign(oSeen, { age: 17, vel: { x: -s.vx, y: s.vy }, facing: -1, lifetime: s.lifetime });
+    // Run the CPU for 15 frames against neutral port 1: M1 clanks O1 at t = 0, and port 0 defends against O_seen
+    // instead of standing still and taking a direct hit at t = 12.
+    let directHit = false;
+    let firstClanks = 0;
+    for (let t = 0; t < 15; t++) {
+      stepMatch(m, [cpu.input(m), neutralInput()]);
+      if (t === 0)
+        firstClanks = m.events.filter((e) => e.type === 'entityDestroy' && e.reason === 'clank').length;
+      directHit ||= m.events.some((e) => e.type === 'hit' && e.victim === 0 && e.entity !== undefined);
+    }
+    expect(firstClanks).toBe(2);
+    expect(directHit).toBe(false);
+  });
 });
 
 /**

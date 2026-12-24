@@ -1,23 +1,11 @@
 import type { HitboxDef } from '../fighters/types';
 import { neutralInput } from '../input/types';
-import { resolveHits } from '../sim/combat/hits';
-import { feedControl } from '../sim/control';
-import { resolveEntityContacts } from '../sim/entities/contacts';
 import { entityDef, entityHitboxes, spawnEntity } from '../sim/entities/entities';
-import { stepEntities } from '../sim/entities/step';
 import type { EntityState } from '../sim/entities/types';
-import { emit } from '../sim/events';
 import type { FighterState } from '../sim/fighter';
-import { holdStill } from '../sim/finalSmash';
-import { stageHits } from '../sim/hazards';
-import { stepItems } from '../sim/items/spawn';
-import { stepMatch, type MatchState } from '../sim/match';
-import { settleMeters } from '../sim/meters';
-import { pushApart } from '../sim/movement';
-import { advanceStage, posedStage } from '../sim/movingStage';
-import { stepFighter } from '../sim/step';
+import type { MatchState } from '../sim/match';
 import type { MoveProbe, ProbeSpawn } from './knowledge';
-import { overlaps, setEntities, soloMatch, type Sample } from './look';
+import { overlaps, setEntities, soloMatch, stepFrame, type Sample } from './look';
 
 /**
  * Projectiles. A move's probe says what it spawns: each entity's kind, frame, offset, velocity and hitbox. To see
@@ -90,9 +78,6 @@ export function shotHit(
   if (!p.shot || !first) return null;
   const at = place(first, offset + first.t);
   if (!at || !inReach(p, at.x - first.ox * facing, offset, facing, target)) return null;
-  const out = new Map<string, number>();
-  for (const e of state.entities)
-    if (e.owner === me.port && !e.dead) out.set(e.kind, (out.get(e.kind) ?? 0) + 1);
   const m = soloMatch(state, me);
   joinOwn(m, state, me);
   joinFoes(m, state, me, target.seen ?? []);
@@ -116,16 +101,18 @@ export function shotHit(
     }
     const spawning: ProbeSpawn[] = [];
     for (; next < p.spawns.length && offset + p.spawns[next]!.t === t; next++) spawning.push(p.spawns[next]!);
+    const ownBefore = spawning.length ? countOwn(m) : null;
     stepFrame(
       m,
+      NEUTRAL,
       appear.length || spawning.length
         ? () => {
             if (appear.length) joinAppearing(m, state, me, appear);
             for (const s of spawning) {
               const pos = place(s, t);
-              const n = out.get(s.kind) ?? 0;
+              const n = ownBefore!.get(s.kind) ?? 0;
               if (!pos || (s.max !== undefined && n >= s.max)) continue;
-              out.set(s.kind, n + 1);
+              ownBefore!.set(s.kind, n + 1);
               const e = spawnEntity(m, { kind: s.kind, owner: 0, pos, move: p.plays });
               Object.assign(e, {
                 age: 1,
@@ -196,43 +183,19 @@ export function shotThreat(
     for (; next < coming.length && coming[next]!.t <= t; next++) {
       if (coming[next]!.t === t) appear.push(coming[next]!.e);
     }
-    stepFrame(m, appear.length ? () => joinAppearing(m, state, me, appear) : undefined);
-    if (m.events.some((e) => e.type === 'hit' && e.victim === 0 && e.entity !== undefined)) {
+    stepFrame(m, NEUTRAL, appear.length ? () => joinAppearing(m, state, me, appear) : undefined);
+    if (
+      m.events.some(
+        (e) =>
+          (e.type === 'hit' || e.type === 'shieldHit' || e.type === 'parry') &&
+          e.victim === 0 &&
+          e.entity !== undefined,
+      )
+    ) {
       hit = hit ? { t: hit.t, until: t } : { t, until: t };
     } else if (hit && t - hit.until > BURST_GAP) break;
   }
   return hit;
-}
-
-/**
- * Advance `m` one frame like `stepMatch`, injecting already-stepped snapshots right after `stepEntities` and before
- * `resolveEntityContacts` and `resolveHits`. In the real match a projectile spawned on frame `t` ages to 1 and runs
- * its first script in `stepEntities`, then resolves clanks, reflectors, absorbers and fighter hits on that same frame.
- */
-function stepFrame(m: MatchState, inject?: () => void): void {
-  if (!inject) {
-    stepMatch(m, NEUTRAL);
-    return;
-  }
-  m.events = [];
-  const before = m.fighters.map((f) => f.action);
-  for (const player of m.players) feedControl(player.control, NEUTRAL[player.port] ?? neutralInput());
-  for (const f of m.fighters) stepFighter(m, f, m.players[f.port]!);
-  pushApart(m, posedStage(m));
-  advanceStage(m);
-  stepItems(m);
-  stepEntities(m);
-  inject();
-  const owed = resolveEntityContacts(m);
-  resolveHits(m, posedStage(m), (struck) => stageHits(m, struck));
-  m.fighters.forEach((f, i) => (f.hitlag = Math.max(f.hitlag, owed[i]!)));
-  settleMeters(m);
-  holdStill(m);
-  m.fighters.forEach((f, i) => {
-    if (i < before.length && f.action !== before[i])
-      emit(m, { type: 'action', port: f.port, from: before[i]!, to: f.action });
-  });
-  m.frame++;
 }
 
 /** Insert newly appearing foreseen snapshots with fresh ids and empty hit histories, after `stepEntities`. */
@@ -254,18 +217,40 @@ function joinAppearing(
 const BURST_GAP = 8;
 
 /**
+ * Whether `e` is a secondary area burst spawned by another projectile (`grenadeBurst`, `pepperBurst`, `laserBurst`),
+ * never directly by a fighter move: passes through terrain, transcendent, and neither reflectable nor absorbable.
+ */
+export function isChildBurst(e: Readonly<EntityState>): boolean {
+  if (e.final) return false;
+  const def = entityDef(e.kind);
+  return (
+    !!def.hits?.length &&
+    def.floor === 'pass' &&
+    def.wall === 'pass' &&
+    def.reflectable === false &&
+    def.absorbable === false &&
+    def.transcendent === true
+  );
+}
+
+/**
  * The shots other fighters have out (not the platforms soloMatch copies, nor the stage's items) that the CPU has seen:
- * those out `lag` frames ago, its reaction time, as it sees the fighters. One put out since then it knows only as its
- * prediction of the opponent has it (ShotTarget.shots).
+ * those out `lag` frames ago, its reaction time, as it sees the fighters. When `born` is supplied (from `Cpu`), each
+ * entity's age is counted from its tracked birth frame (inheriting its parent's birth frame when a seen projectile
+ * turns into a burst). Without `born`, secondary area bursts are treated as already seen so a parent that burst past
+ * `lag` doesn't vanish for `lag` frames.
  */
 export function seenShots(
   state: Readonly<MatchState>,
   me: Readonly<FighterState>,
   lag: number,
+  born?: ReadonlyMap<number, number>,
 ): EntityState[] {
-  return state.entities.filter(
-    (e) => foe(state, me, e.owner) && !e.dead && e.age > lag && !entityDef(e.kind).platform,
-  );
+  return state.entities.filter((e) => {
+    if (!foe(state, me, e.owner) || e.dead || entityDef(e.kind).platform) return false;
+    const age = born?.has(e.id) ? state.frame - born.get(e.id)! : e.age;
+    return age > lag || (!born?.has(e.id) && isChildBurst(e));
+  });
 }
 
 /** Whether `port` is another fighter's (an item the stage put out has no fighter's port). */
@@ -311,6 +296,15 @@ function joinOwn(m: MatchState, state: Readonly<MatchState>, me: Readonly<Fighte
 
 /** Ports the copy doesn't hold, standing in for the fighters a shot of the CPU's has already hit (OTHERS + port). */
 const OTHERS = 100;
+
+/** Live entities port 0 has out by kind, counted before `stepEntities` as `spawnFromMove` counts them in `stepFighter`. */
+function countOwn(m: Readonly<MatchState>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const e of m.entities) {
+    if (e.owner === 0 && !e.dead) counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
+  }
+  return counts;
+}
 
 /** Whether `box` can hit the target where it is predicted to be: on the ground, or airborne (HitboxDef.targets). */
 function targets(box: HitboxDef, s: Sample): boolean {
