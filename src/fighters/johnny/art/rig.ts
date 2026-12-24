@@ -1,23 +1,20 @@
-import type { PathShape, Rig, Slot } from '../../../render/rig/types';
+import type { Rig, Slot } from '../../../render/rig/types';
+import { torso } from './body';
 import { BURST_LOOP, burstSymbols } from './burst';
 import { coinSymbols } from './coins';
+import { CURL_AT, HAIR_AT, faces, hair, head } from './head';
 import {
   FORE_ARM,
   SHIN,
   THIGH,
   UPPER_ARM,
-  boots,
-  head,
   impact,
   laserBolt,
+  limbs,
   megaLaserBolt,
-  mouths,
   muzzleFlash,
-  parts,
   smear,
   swoosh,
-  torso,
-  type Part,
 } from './parts';
 import { upgradeFxLoops, upgradeFxSymbols } from './upgradeFx';
 
@@ -30,18 +27,6 @@ function limbSlots(upper: string, lower: string, upperSym: string, lowerSym: str
     { name: lower, bone: lower, symbol: lowerSym },
   ];
 }
-
-function partSymbols(all: Record<string, Part>): Record<string, PathShape[]> {
-  return Object.fromEntries(
-    Object.entries(all).flatMap(([name, part]) => [
-      [name, part.fill],
-      [`${name}Line`, part.line],
-    ]),
-  );
-}
-
-/** The head is drawn a little wide; narrowing it gives the game's small skull over a huge jaw. */
-const HEAD_SX = 0.88;
 
 /**
  * Johnny's skeleton (rest pose: standing, facing right), in the game's 3/4 view: the near arm and leg (`F`,
@@ -57,8 +42,10 @@ export const rig: Rig = {
     { name: 'hip', parent: 'body', x: 0.4, y: 4.5 },
     { name: 'torso', parent: 'hip', x: 0, y: 0 },
     { name: 'neck', parent: 'torso', x: 0.2, y: -6.6 },
-    { name: 'head', parent: 'neck', x: 0, y: 0, sx: HEAD_SX },
+    { name: 'head', parent: 'neck', x: 0, y: 0 },
     { name: 'face', parent: 'head', x: 0, y: 0 },
+    { name: 'hair', parent: 'head', x: HAIR_AT[0], y: HAIR_AT[1] },
+    { name: 'curl', parent: 'hair', x: CURL_AT[0], y: CURL_AT[1] },
     { name: 'armB', parent: 'torso', x: 3.45, y: -5.7, rot: -18, localScale: true },
     { name: 'foreB', parent: 'armB', x: 0, y: UPPER_ARM, localScale: true },
     { name: 'armF', parent: 'torso', x: -3.0, y: -5.6, rot: 18, localScale: true },
@@ -87,16 +74,24 @@ export const rig: Rig = {
     { name: 'torso', bone: 'torso', symbol: 'torso' },
     { name: 'head', bone: 'head', symbol: 'head' },
     { name: 'face', bone: 'face', symbol: 'grit' },
+    { name: 'hairLine', bone: 'hair', symbol: 'hairLine' },
+    { name: 'curlLine', bone: 'curl', symbol: 'curlLine' },
+    { name: 'hair', bone: 'hair', symbol: 'hair' },
+    { name: 'curl', bone: 'curl', symbol: 'curl' },
+    { name: 'brow', bone: 'face', symbol: 'gritBrow' },
     ...limbSlots('armF', 'foreF', 'upperArm', 'palm'),
     { name: 'fx1', bone: 'fx1', symbol: null },
     { name: 'fx2', bone: 'fx2', symbol: null },
   ],
   symbols: {
     head,
-    ...mouths,
-    torso,
-    ...boots,
-    ...partSymbols(parts),
+    ...faces,
+    hairLine: hair.line,
+    hair: hair.sweep,
+    curlLine: hair.curlLine,
+    curl: hair.curl,
+    torso: torso(true),
+    ...limbs,
     impact,
     smear,
     swoosh,
