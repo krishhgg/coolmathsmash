@@ -16,7 +16,7 @@ import {
   LICK_AIM,
   SHOCK,
   SMILE,
-  STRAIN,
+  HOLD_ON,
   WHEE,
   WORRY,
   body,
@@ -146,7 +146,7 @@ function getup(
   path: [frame: number, rel: Pt, extra: Pose, swaps?: Key['swaps']][],
 ): Key[] {
   return [
-    key(0, HANG, { swaps: { ...STRAIN, ...BITE } }),
+    key(0, HANG, { swaps: { ...HOLD_ON, ...BITE } }),
     ...path.map(([frame, rel, extra, swaps]) =>
       key(frame, mix(nearCorner(cornerAt(frame, moveEnd, dist), rel), extra), swaps ? { swaps } : {}),
     ),
@@ -420,10 +420,10 @@ export const clips: Record<string, AnimClip> = {
           },
         ),
         key(3, mix(HANG, body(1.08, 0.94), roll(-32), fx('fx1', GX - 0.55, GY - 0.8, 0.72)), {
-          swaps: { ...STRAIN, ...BITE, fx1: 'pop', fx4: null },
+          swaps: { ...HOLD_ON, ...BITE, fx1: 'pop', fx4: null },
         }),
-        key(6, undefined, { swaps: { ...STRAIN, ...BITE, fx4: null } }),
-        key(8, mix(HANG, fx('fx1', GX - 0.55, GY - 0.8, 0.9)), { swaps: { ...STRAIN, ...BITE } }),
+        key(6, undefined, { swaps: { ...HOLD_ON, ...BITE, fx4: null } }),
+        key(8, mix(HANG, fx('fx1', GX - 0.55, GY - 0.8, 0.9)), { swaps: { ...HOLD_ON, ...BITE } }),
       ],
     },
     LEDGE_CATCH_FRAMES,
@@ -432,7 +432,7 @@ export const clips: Record<string, AnimClip> = {
   ledgeHang: {
     length: 90,
     loop: true,
-    swaps: { ...STRAIN, ...BITE },
+    swaps: { ...HOLD_ON, ...BITE },
     keys: [key(0, HANG), key(24, HANG_SWAY), key(48, HANG_SWAY_B), key(70, HANG_SWAY), key(90, HANG)],
   },
   /**
@@ -447,7 +447,7 @@ export const clips: Record<string, AnimClip> = {
           4,
           [-5.1, 4.9],
           mix(body(1.08, 0.94), roll(-30), BITE_AT(4, 30, 7)),
-          { ...STRAIN, ...BITE, fx4: null },
+          { ...HOLD_ON, ...BITE, fx4: null },
         ],
         [9, [-2.4, -2.8], mix(body(0.86, 1.16), roll(40)), WHEE],
         [14, [1.5, -6.4], mix(body(1, 1), roll(200))],
@@ -471,7 +471,7 @@ export const clips: Record<string, AnimClip> = {
           4,
           [-5.1, 4.9],
           mix(body(1.08, 0.94), roll(-30), BITE_AT(4, 40, 25)),
-          { ...STRAIN, ...BITE, fx4: null },
+          { ...HOLD_ON, ...BITE, fx4: null },
         ],
         [8, [-2.0, -3.2], mix(body(0.88, 1.14), roll(30)), GRIT],
         [13, [2.5, -5.25], mix(body(1.1, 0.92), roll(90))],
@@ -491,7 +491,7 @@ export const clips: Record<string, AnimClip> = {
         3,
         [-4.8, 4.2],
         mix(body(1.08, 0.94), roll(-30), BITE_AT(3, 20, 7)),
-        { ...STRAIN, ...BITE, fx4: null },
+        { ...HOLD_ON, ...BITE, fx4: null },
       ],
       [7, [-1.5, -3.5], mix(body(0.86, 1.16), roll(60)), GRIT],
       [12, [3.5, -5.0], mix(body(1.12, 0.9), roll(300))],
@@ -508,8 +508,8 @@ export const clips: Record<string, AnimClip> = {
   ledgeJump: {
     length: 20,
     keys: [
-      key(0, HANG, { swaps: { ...STRAIN, ...BITE } }),
-      key(3, mix(HANG, body(1.1, 0.92), roll(-34)), { swaps: { ...STRAIN, ...BITE, fx4: null } }),
+      key(0, HANG, { swaps: { ...HOLD_ON, ...BITE } }),
+      key(3, mix(HANG, body(1.1, 0.92), roll(-34)), { swaps: { ...HOLD_ON, ...BITE, fx4: null } }),
       key(6, mix(body(0.82, 1.22), roll(-8)), { swaps: WHEE }),
       key(20, mix(body(0.95, 1.05), roll(10))),
     ],

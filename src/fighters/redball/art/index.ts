@@ -20,11 +20,18 @@ export const art: FighterArt = {
   palettes,
   /** The Evil Box wears the box body and its mottled shade, in any clip that does not swap the body itself. */
   costumeSwaps: {
-    evil: { ballLine: 'cubeLine', ballFill: 'cubeFill', ballShade: 'evilShade', costumeMouth: 'evilGrin' },
+    evil: {
+      ballLine: 'cubeLine',
+      ballFill: 'cubeFill',
+      ballShade: 'cubeShade',
+      seam: 'evilMarks',
+      shine: 'evilShine',
+      costumeMouth: 'evilGrin',
+    },
   },
   icon: symbolsToSvg(
     rig.symbols,
-    ['ballLine', 'ballFill', 'ballShade', 'eyesDetermined', 'browAngry', 'mouthSmirk', 'ballShine'],
+    ['ballLine', 'ballFill', 'seam', 'ballShade', 'eyesDetermined', 'browAngry', 'mouthSmirk', 'ballShine'],
     palettes.default,
     [-R - 0.3, -R - 0.3, 2 * R + 0.6, 2 * R + 0.6],
   ),
