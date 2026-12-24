@@ -1,6 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
 import { inked } from '../../../render/rig/shade';
-import { FINE, MID, arc, blob, fill, mat, oval, pen, rimLight, shaded, shadow } from './ink';
+import { BOLD, FINE, MID, arc, blob, fill, mat, oval, pen, rimLight, shaded, shadow } from './ink';
 
 /**
  * The tennis ball launcher, a big plastic toy: an air tank at the back, a barrel with an orange mouth, a clear hopper of
@@ -117,9 +117,9 @@ export const gun = (): PathShape[] => [
     [0.9, 0.9],
   ),
   ...shaded(slab(1.12, 0.3, 2.02, 1.12, 0.22), GRIP, { ink: MID, shade: 0.22, light: 0.1 }),
-  ...shaded(TANK, mat('tank'), { ink: [0.26, 0.42], shade: 0.44, light: 0.2 }),
+  ...shaded(TANK, mat('tank'), { ink: BOLD, shade: 0.44, light: 0.2 }),
   // The hopper: balls behind clear plastic.
-  fill(inked(DOME, 0.24, 0.38), 'gunInk'),
+  fill(inked(DOME, ...BOLD), 'gunInk'),
   fill(DOME, 'hopper'),
   ...ball(-0.3, -0.8, 0.4, 20, 0.08),
   ...ball(0.58, -0.78, 0.4, 100, 0.08),
@@ -134,7 +134,7 @@ export const gun = (): PathShape[] => [
     'white',
     [0.2, 0.2],
   ),
-  ...shaded(BARREL, GUN, { ink: [0.26, 0.42], shade: 0.44, light: 0.2 }),
+  ...shaded(BARREL, GUN, { ink: BOLD, shade: 0.44, light: 0.2 }),
   // The slot the pump runs in, and two rivets.
   pen(
     [
@@ -160,7 +160,7 @@ export const gun = (): PathShape[] => [
     'tipLo',
     [0.9, 0.5],
   ),
-  ...shaded(CUP, TIP, { ink: [0.26, 0.42], shade: 0.42, light: 0.16 }),
+  ...shaded(CUP, TIP, { ink: BOLD, shade: 0.42, light: 0.16 }),
   fill(oval(3.27, 0, 0.17, 0.6), 'tipInk'),
   pen(
     [

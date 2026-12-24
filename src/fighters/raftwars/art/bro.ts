@@ -1,7 +1,22 @@
 import type { PathShape } from '../../../render/rig/types';
 import type { Part } from './big';
 import { brow, eyeball, mouth, shut, wince, type Eye, type Look } from './eyes';
-import { BOLD, FINE, MID, blob, fill, mat, oval, pen, rimLight, shaded, shadow, tube, type Pt } from './ink';
+import {
+  BOLD,
+  FACE,
+  FINE,
+  MID,
+  blob,
+  fill,
+  mat,
+  oval,
+  pen,
+  rimLight,
+  shaded,
+  shadow,
+  tube,
+  type Pt,
+} from './ink';
 import { inked } from '../../../render/rig/shade';
 import { BRO_ARM, BRO_LEG } from './parts';
 
@@ -13,7 +28,7 @@ import { BRO_ARM, BRO_LEG } from './parts';
 const SKIN = mat('skin');
 const HAIR = mat('broHair');
 const VEST = mat('vest');
-const line = (d: string, color: string, by: readonly [number, number] = [0.18, 0.3]) =>
+const line = (d: string, color: string, by: readonly [number, number] = [0.14, 0.24]) =>
   fill(inked(d, ...by), color);
 
 // ---------------------------------------------------------------------------------------------------------
@@ -37,7 +52,7 @@ const EAR = oval(-1.72, -1.1, 0.38, 0.46, -10);
 
 export const broHead = (): PathShape[] => [
   ...shaded(EAR, SKIN, { ink: MID, shade: 0.22, light: 0 }),
-  ...shaded(HEAD, SKIN, { ink: BOLD, shade: 0.7, light: 0 }),
+  ...shaded(HEAD, SKIN, { ink: FACE, shade: 0.5, light: 0 }),
   fill(oval(-0.95, -0.72, 0.42, 0.26), 'blush'),
   fill(oval(1.4, -0.78, 0.28, 0.24), 'blush'),
   // His hair's shadow.

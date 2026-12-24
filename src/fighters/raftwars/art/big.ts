@@ -1,6 +1,21 @@
 import type { PathShape } from '../../../render/rig/types';
 import { brow, eyeball, mouth, shut, spiral, wince, type Eye, type Look } from './eyes';
-import { BOLD, FINE, MID, blob, fill, mat, oval, pen, rimLight, shaded, shadow, tube, type Pt } from './ink';
+import {
+  BOLD,
+  FACE,
+  FINE,
+  MID,
+  blob,
+  fill,
+  mat,
+  oval,
+  pen,
+  rimLight,
+  shaded,
+  shadow,
+  tube,
+  type Pt,
+} from './ink';
 import { inked } from '../../../render/rig/shade';
 import { FORE_ARM, SHIN, THIGH, UPPER_ARM } from './parts';
 
@@ -73,7 +88,7 @@ export const head = (): PathShape[] => [
     HAIR,
     { ink: MID, shade: 0.45, light: 0.14 },
   ),
-  ...shaded(HEAD, SKIN, { shade: 0.85, light: 0 }),
+  ...shaded(HEAD, SKIN, { ink: FACE, shade: 0.62, light: 0 }),
   // The top of his hair, for when the hat flies up.
   ...shaded(CAP, HAIR, { shade: 0.5, light: 0.24 }),
   // The hat's shadow on the brow.
@@ -534,8 +549,8 @@ const TRUNKS = blob([
 ]);
 
 export const torso = (): PathShape[] => [
-  ...shaded(TRUNKS, SHORTS, { ink: [0.26, 0.42], shade: 0.5, light: 0 }),
-  ...shaded(TEE, SHIRT, { ink: [0.26, 0.42], shade: 0.85, light: 0.24 }),
+  ...shaded(TRUNKS, SHORTS, { ink: BOLD, shade: 0.5, light: 0 }),
+  ...shaded(TEE, SHIRT, { ink: BOLD, shade: 0.85, light: 0.24 }),
   // His head's shadow, then the collar.
   fill(
     blob([
@@ -619,7 +634,7 @@ const FAR_TONE: Tone = {
   shortsLo: 'shortsFar',
 };
 
-const line = (d: string, color: string, by: readonly [number, number] = [0.2, 0.34]) =>
+const line = (d: string, color: string, by: readonly [number, number] = [0.15, 0.26]) =>
   fill(inked(d, ...by), color);
 
 function upperArm(t: Tone): Part {

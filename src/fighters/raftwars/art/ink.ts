@@ -24,8 +24,10 @@ export const mat = (name: string, rim = 'rim'): Material => ({
 });
 
 /** Outline weights, light side then shaded side: the silhouette of a big form, a form inside it, and a small detail. */
-export const BOLD: readonly [number, number] = [0.24, 0.42];
-export const MID: readonly [number, number] = [0.17, 0.3];
+export const BOLD: readonly [number, number] = [0.2, 0.34];
+export const MID: readonly [number, number] = [0.15, 0.25];
+/** Round a face, light enough that two small faces stay bright at match size. */
+export const FACE: readonly [number, number] = [0.14, 0.24];
 export const FINE: readonly [number, number] = [0.13, 0.2];
 
 export const shaded = (d: string, material: Material, options: FormOptions = {}): PathShape[] =>

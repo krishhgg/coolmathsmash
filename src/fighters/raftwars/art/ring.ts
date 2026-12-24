@@ -101,7 +101,7 @@ function print(pattern: Pattern, from: number, to: number): PathShape[] {
   return [pen(crest(34), 0.3, 'ringStripe', [1, 1])];
 }
 
-const LINE = 0.42;
+const LINE = 0.34;
 
 export function ringSymbols(pattern: Pattern): { back: PathShape[]; front: PathShape[] } {
   const outer = blob(run(0, 345, TUBE, 23));
