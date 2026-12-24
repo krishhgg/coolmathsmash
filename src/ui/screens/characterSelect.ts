@@ -1,4 +1,5 @@
 import { getFighter } from '../../fighters/registry';
+import { flattenPath } from '../../render/rig/geometry';
 import { DEVICES, deviceLabel, keyboardIndex, type DeviceId } from '../../session/devices';
 import { costumeColors, fighterCostumes, fighterIcon, rosterTiles } from '../../session/roster';
 import { INFINITE_STOCKS } from '../../sim/constants';
@@ -66,10 +67,137 @@ export function rulesSummary(setup: MatchSetup): string {
   return minutes > 0 ? `${stock} · ${minutes}:00` : stock;
 }
 
+const SVG_ATTR = /([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+const SVG_SHAPE = /<(path|circle|ellipse|rect|line|polygon|polyline)\b([^>]*?)\/?>/gi;
+const PORTRAIT_PAD = 0.03;
+const PORTRAIT_CACHE = new Map<string, string>();
+const PORTRAIT_CACHE_MAX = 512;
+
+const round3 = (v: number) => String(Math.round(v * 1000) / 1000);
+
+function parseSvgAttrs(raw: string): Record<string, string> {
+  const attrs: Record<string, string> = {};
+  for (const m of raw.matchAll(SVG_ATTR)) attrs[m[1]!.toLowerCase()] = m[2] ?? m[3] ?? '';
+  return attrs;
+}
+
+/**
+ * Drawn bounds `[minX, minY, maxX, maxY]` of an SVG portrait in user coordinates, including stroke half-widths.
+ * Returns null if the markup has transforms, unsupported path commands, or no drawable shapes.
+ */
+export function svgDrawnBounds(markup: string): [number, number, number, number] | null {
+  const body = markup.replace(/<!--[\s\S]*?-->/g, '').replace(/<defs\b[\s\S]*?<\/defs>/gi, '');
+  if (/\btransform\s*=/.test(body)) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const include = (x0: number, y0: number, x1: number, y1: number, pad: number) => {
+    if (!Number.isFinite(x0 + y0 + x1 + y1)) return;
+    minX = Math.min(minX, x0 - pad);
+    minY = Math.min(minY, y0 - pad);
+    maxX = Math.max(maxX, x1 + pad);
+    maxY = Math.max(maxY, y1 + pad);
+  };
+  for (const match of body.matchAll(SVG_SHAPE)) {
+    const tag = match[1]!.toLowerCase();
+    const attrs = parseSvgAttrs(match[2]!);
+    const stroke = attrs.stroke;
+    const hasStroke = stroke !== undefined && stroke !== '' && stroke !== 'none';
+    if (attrs.fill === 'none' && !hasStroke) continue;
+    const sw = hasStroke ? Number(attrs['stroke-width'] ?? 1) : 0;
+    const pad = Number.isFinite(sw) && sw > 0 ? sw / 2 : 0;
+    switch (tag) {
+      case 'path': {
+        if (!attrs.d) continue;
+        let polys: number[][];
+        try {
+          polys = flattenPath(attrs.d, 12);
+        } catch {
+          return null;
+        }
+        for (const poly of polys)
+          for (let i = 0; i < poly.length; i += 2)
+            include(poly[i]!, poly[i + 1]!, poly[i]!, poly[i + 1]!, pad);
+        break;
+      }
+      case 'circle': {
+        const cx = Number(attrs.cx ?? 0);
+        const cy = Number(attrs.cy ?? 0);
+        const r = Number(attrs.r ?? 0);
+        if (r > 0) include(cx - r, cy - r, cx + r, cy + r, pad);
+        break;
+      }
+      case 'ellipse': {
+        const cx = Number(attrs.cx ?? 0);
+        const cy = Number(attrs.cy ?? 0);
+        const rx = Number(attrs.rx ?? 0);
+        const ry = Number(attrs.ry ?? 0);
+        if (rx > 0 && ry > 0) include(cx - rx, cy - ry, cx + rx, cy + ry, pad);
+        break;
+      }
+      case 'rect': {
+        const x = Number(attrs.x ?? 0);
+        const y = Number(attrs.y ?? 0);
+        const w = Number(attrs.width ?? 0);
+        const h = Number(attrs.height ?? 0);
+        if (w > 0 && h > 0) include(x, y, x + w, y + h, pad);
+        break;
+      }
+      case 'line': {
+        const x1 = Number(attrs.x1 ?? 0);
+        const y1 = Number(attrs.y1 ?? 0);
+        const x2 = Number(attrs.x2 ?? 0);
+        const y2 = Number(attrs.y2 ?? 0);
+        include(Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2), pad);
+        break;
+      }
+      case 'polygon':
+      case 'polyline': {
+        const nums = (attrs.points ?? '').match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number) ?? [];
+        for (let i = 0; i + 1 < nums.length; i += 2)
+          include(nums[i]!, nums[i + 1]!, nums[i]!, nums[i + 1]!, pad);
+        break;
+      }
+    }
+  }
+  return maxX > minX && maxY > minY ? [minX, minY, maxX, maxY] : null;
+}
+
+/**
+ * Tightens an SVG portrait's viewBox to its drawn bounds plus a small margin, so every fighter fills its portrait
+ * frame evenly without clipping or relying on per-fighter CSS offsets.
+ */
+export function framePortraitSvg(markup: string): string {
+  const cached = PORTRAIT_CACHE.get(markup);
+  if (cached !== undefined) return cached;
+  const bounds = svgDrawnBounds(markup);
+  let framed = markup;
+  if (bounds) {
+    const [x0, y0, x1, y1] = bounds;
+    const w = x1 - x0;
+    const h = y1 - y0;
+    const pad = Math.max(w, h) * PORTRAIT_PAD;
+    const vb = [x0 - pad, y0 - pad, w + 2 * pad, h + 2 * pad].map(round3).join(' ');
+    framed = markup.replace(/<svg\b([^>]*)>/i, (_, attrs: string) =>
+      /\bviewBox\s*=/i.test(attrs)
+        ? `<svg${attrs.replace(/\bviewBox\s*=\s*(?:"[^"]*"|'[^']*')/i, `viewBox="${vb}"`)}>`
+        : `<svg${attrs} viewBox="${vb}">`,
+    );
+  }
+  if (PORTRAIT_CACHE.size >= PORTRAIT_CACHE_MAX) PORTRAIT_CACHE.clear();
+  PORTRAIT_CACHE.set(markup, framed);
+  return framed;
+}
+
 function portrait(fighter: string | null, className: string, costume?: string): HTMLElement {
   if (fighter === RANDOM) return h('span', { class: `${className} is-random` }, '?');
   const icon = fighter ? fighterIcon(fighter, costume) : undefined;
-  return h('span', { class: className, data: { fighter: fighter ?? '' } }, svg(icon ?? SILHOUETTE_SVG));
+  return h(
+    'span',
+    { class: className, data: { fighter: fighter ?? '' } },
+    svg(framePortraitSvg(icon ?? SILHOUETTE_SVG)),
+  );
 }
 
 export const screen: ScreenDef = {

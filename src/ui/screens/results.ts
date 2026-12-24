@@ -10,6 +10,7 @@ import { h, svg } from '../dom';
 import { isDirection } from '../input';
 import { Focus } from '../nav';
 import { footerHints } from '../widgets';
+import { framePortraitSvg } from './characterSelect';
 import './results.css';
 
 type Phase = 'winner' | 'cards';
@@ -69,7 +70,7 @@ const portrait = (p: PlayerResult, className: string) =>
   h(
     'div',
     { class: className, data: { fighter: p.fighter } },
-    svg(fighterIcon(p.fighter, p.costume) ?? SILHOUETTE_SVG),
+    svg(framePortraitSvg(fighterIcon(p.fighter, p.costume) ?? SILHOUETTE_SVG)),
   );
 const portVar = (p: PlayerResult) => (p.cpu ? '--port:var(--cpu)' : `--port:var(--p${(p.port % 4) + 1})`);
 

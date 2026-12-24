@@ -366,14 +366,9 @@
 .card-art svg {
   display: block;
   width: 100%;
-  height: 130%;
-  margin-top: 2%;
-}
-
-/* The usual portrait crop cuts off Fireboy's smile below the flame. */
-.card-art[data-fighter='fireboy'] svg {
   height: 100%;
-  margin-top: 0;
+  padding: 4px 10px;
+  box-sizing: border-box;
 }
 
 .card-out {

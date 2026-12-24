@@ -180,54 +180,61 @@
     linear-gradient(160deg, #c9ced8 0%, #8d95a3 45%, #4c525e 100%);
 }
 
+/* Safe portrait frame: clears the left controls, remove button and name plate across 2P, 3P and 4P. */
 .css-panel-art {
   position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 54px;
-  width: 62%;
-  display: grid;
-  place-items: center;
+  top: 4px;
+  bottom: 102px;
+  left: 284px;
+  right: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.css-panels:has(.port-3) .css-panel-art {
+  left: 198px;
+  right: 46px;
+}
+
+.css-panels:has(.port-4) .css-panel-art {
+  top: 38px;
+  left: 168px;
+  right: 10px;
 }
 
 .css-panel-portrait {
-  width: 210px;
-  height: 210px;
-  display: grid;
-  place-items: center;
-  transform: translate(10px, 18px);
-}
-
-/* Fireboy's eyes and smile sit at the bottom of his flame. Keep them above his name. */
-.css-panel-portrait[data-fighter='fireboy'] {
-  width: 144px;
-  height: 144px;
-  transform: translate(10px, -24px);
-}
-
-/* The fourth panel puts the costume arrows and remove button next to the portrait. */
-.css-panels:has(.port-4) .css-panel-portrait[data-fighter='fireboy'] {
-  width: 110px;
-  height: 110px;
-  transform: translate(44px, -5px);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .css-panel-portrait svg {
+  display: block;
   width: 100%;
   height: 100%;
   filter: drop-shadow(0 6px 0 rgb(0 0 0 / 0.3));
 }
 
 .css-panel-portrait.is-random {
-  font-size: 128px;
-  -webkit-text-stroke: 12px var(--ink);
-  transform: translate(24px, -20px);
+  font-size: 120px;
+  -webkit-text-stroke: 10px var(--ink);
+}
+
+.css-panels:has(.port-4) .css-panel-portrait.is-random {
+  font-size: 92px;
+  -webkit-text-stroke: 8px var(--ink);
 }
 
 .css-token-hint {
   position: absolute;
-  top: 46px;
-  right: 14px;
+  top: 6px;
+  right: 6px;
+  white-space: nowrap;
   font-size: 14px;
   padding: 2px 8px;
   border-radius: 5px;
@@ -342,6 +349,65 @@
   width: 24px;
   height: 24px;
   border: 3px solid #fff;
+}
+
+/* Narrower 3P and 4P cards compact the left controls so even 7-costume fighters stay clear of the portrait. */
+.css-panels:has(.port-3) .css-costumes {
+  left: 12px;
+  gap: 3px;
+}
+
+.css-panels:has(.port-3) .css-costumes .css-step {
+  padding: 0 6px !important;
+  font-size: 16px;
+}
+
+.css-panels:has(.port-3) .css-swatch {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+}
+
+.css-panels:has(.port-3) .css-swatch.is-on {
+  width: 21px;
+  height: 21px;
+}
+
+.css-panels:has(.port-4) .css-device {
+  left: 12px;
+  gap: 6px;
+  padding: 3px 8px !important;
+  font-size: 15px;
+}
+
+.css-panels:has(.port-4) .css-device svg {
+  width: 26px;
+  height: 18px;
+}
+
+.css-panels:has(.port-4) .css-level {
+  left: 12px;
+  gap: 4px;
+}
+
+.css-panels:has(.port-4) .css-costumes {
+  gap: 2px;
+}
+
+.css-panels:has(.port-4) .css-costumes .css-step {
+  padding: 0 5px !important;
+  font-size: 15px;
+}
+
+.css-panels:has(.port-4) .css-swatch {
+  width: 14px;
+  height: 14px;
+}
+
+.css-panels:has(.port-4) .css-swatch.is-on {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
 }
 
 .css-name {
