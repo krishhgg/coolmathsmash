@@ -46,12 +46,12 @@ const BAR = 4;
 const SWING = 0.11;
 const at = (bar: number) => bar * BAR;
 
-const OPEN = ['Em', 'C', 'D7', 'B7'];
-const A1 = ['Em', 'Em', 'C', 'C', 'Em', 'Em', 'F', 'B7'];
-const A2 = ['Em', 'Em', 'C', 'C', 'Em', 'Em', 'F', 'B7'];
-const B = ['Am', 'D7', 'G', 'C', 'Am', 'B7', 'F', 'B7'];
-const C = ['Em', 'C', 'F', 'B7', 'Em', 'C', 'B7', 'C#7'];
-const D = ['F#m', 'F#m', 'D', 'D', 'F#m', 'F#m', 'F', 'B7'];
+const OPEN = ['Em', 'C7', 'D7', 'B7'];
+const A1 = ['Em', 'Em', 'C7', 'C7', 'Em', 'Em', 'F7', 'B7'];
+const A2 = ['Em', 'Em', 'C7', 'C7', 'Em', 'Em', 'F7', 'B7'];
+const B = ['Am', 'D7', 'G', 'C', 'Am', 'B7', 'F7', 'B7'];
+const C = ['Em', 'C7', 'F7', 'B7', 'Em', 'C7', 'B7', 'C#7'];
+const D = ['F#m', 'F#m', 'D7', 'D7', 'F#m', 'F#m', 'F7', 'B7'];
 const TOTAL_BARS = OPEN.length + A1.length + A2.length + B.length + C.length + D.length; // 44 bars = 63.61 s
 
 const feel = (notes: Note[], seed: number, time = 0.008, vel = 0.07) =>
@@ -95,14 +95,14 @@ const themeBStr = [
 
 const climaxTurnStr = ['A5:2 Eb6:1 C6:1 D6:2 A5:2', 'B5:3 F#5:1 D#5:2 . .'].join(' ');
 
-const openNotes = seq(openStr, { step: 0.5, start: at(0), v: 0.94 });
-const themeA1 = seq(themeA1Str, { step: 0.5, start: at(4), v: 0.96 });
-const themeA2 = shift(seq(themeA1Str, { step: 0.5, start: at(12), v: 0.98 }), 0, 12);
-const themeB = seq(themeBStr, { step: 0.5, start: at(20), v: 0.96 });
+const openNotes = seq(openStr, { step: 0.5, start: at(0), v: 0.84 });
+const themeA1 = seq(themeA1Str, { step: 0.5, start: at(4), v: 0.98 });
+const themeA2 = seq(themeA1Str, { step: 0.5, start: at(12), v: 1 });
+const themeB = seq(themeBStr, { step: 0.5, start: at(20), v: 0.94 });
 const climaxMain = shift(
   seq(themeA1Str, { step: 0.5, start: at(36), v: 1 }).filter((n) => n.t < at(42)),
   0,
-  14,
+  2,
 );
 const climaxTurn = seq(climaxTurnStr, { step: 0.5, start: at(42), v: 1 });
 
@@ -111,11 +111,11 @@ const trumpetLead = feel([...openNotes, ...themeA1, ...themeA2, ...themeB, ...cl
 
 /** Big-band open horn shout chorus with authentic pitch fall-offs! */
 const hornRaw = [
-  ...openNotes.map((n) => ({ ...n, n: n.n - 12, v: 0.86 })),
-  ...themeA1.map((n) => ({ ...n, v: 0.92 })),
-  ...themeA2.map((n) => ({ ...n, n: n.n - 12, v: 0.96 })),
-  ...themeB.map((n) => ({ ...n, n: n.n - 12, v: 0.96 })),
-  ...climaxMain.map((n) => ({ ...n, n: n.n - 12, v: 1 })),
+  ...openNotes.map((n) => ({ ...n, n: n.n - 12, v: 0.78 })),
+  ...themeA1.map((n) => ({ ...n, v: 0.96 })),
+  ...themeA2.map((n) => ({ ...n, v: 0.98 })),
+  ...themeB.map((n) => ({ ...n, n: n.n - 12, v: 0.94 })),
+  ...climaxMain.map((n) => ({ ...n, v: 1 })),
   ...climaxTurn.map((n) => ({ ...n, n: n.n - 12, v: 1 })),
 ];
 const [hornBody, hornEnds] = falls(feel(hornRaw, 22));
@@ -123,33 +123,32 @@ const [hornBody, hornEnds] = falls(feel(hornRaw, 22));
 /** Tenor sax & deep baritone sax weight under the spy-jazz brass! */
 const tenorPart = feel(
   [
-    ...openNotes.map((n) => ({ ...n, n: n.n - 12, v: 0.84 })),
-    ...themeA1.map((n) => ({ ...n, v: 0.92 })),
-    ...themeA2.map((n) => ({ ...n, n: n.n - 12, v: 0.94 })),
+    ...openNotes.map((n) => ({ ...n, n: n.n - 12, v: 0.78 })),
+    ...themeA1.map((n) => ({ ...n, v: 0.94 })),
+    ...themeA2.map((n) => ({ ...n, v: 0.96 })),
     ...themeB.map((n) => ({ ...n, n: n.n - 12, v: 0.94 })),
-    ...climaxMain.map((n) => ({ ...n, n: n.n - 12, v: 0.98 })),
+    ...climaxMain.map((n) => ({ ...n, v: 0.98 })),
     ...climaxTurn.map((n) => ({ ...n, n: n.n - 12, v: 0.98 })),
   ],
   23,
 );
 const bariPart = feel(
   [
-    ...openNotes.map((n) => ({ ...n, n: n.n - 24, v: 0.84 })),
-    ...themeA1.map((n) => ({ ...n, n: n.n - 12, v: 0.88 })),
-    ...themeA2.map((n) => ({ ...n, n: n.n - 24, v: 0.9 })),
+    ...openNotes.map((n) => ({ ...n, n: n.n - 24, v: 0.78 })),
+    ...themeA1.map((n) => ({ ...n, n: n.n - 12, v: 0.92 })),
+    ...themeA2.map((n) => ({ ...n, n: n.n - 12, v: 0.94 })),
     ...themeB.map((n) => ({ ...n, n: n.n - 24, v: 0.9 })),
-    ...climaxMain.map((n) => ({ ...n, n: n.n - 24, v: 0.96 })),
+    ...climaxMain.map((n) => ({ ...n, n: n.n - 12, v: 0.96 })),
     ...climaxTurn.map((n) => ({ ...n, n: n.n - 24, v: 0.96 })),
   ],
   24,
 );
 
-/** Screaming spy-rock lead guitar doubles Opening, A' & Climax for Smash intensity! */
+/** Screaming spy-rock lead guitar enters in Theme A' & Climax for Smash intensity! */
 const spyGuitar = feel(
   [
-    ...openNotes.map((n) => ({ ...n, v: 0.74 })),
-    ...themeA2.map((n) => ({ ...n, v: 0.92 })),
-    ...climaxMain.map((n) => ({ ...n, v: 0.96 })),
+    ...themeA2.map((n) => ({ ...n, v: 0.94 })),
+    ...climaxMain.map((n) => ({ ...n, v: 0.98 })),
     ...climaxTurn.map((n) => ({ ...n, v: 0.96 })),
   ],
   25,
@@ -165,27 +164,31 @@ const compSection = (symbols: string[], startBar: number, v: number) =>
       [1.5, 3],
       [0, 2, 3.5],
     ];
-    return pats[i % 4]!.flatMap((b) => voice(s, 52).map((n) => ({ t: at(startBar + i) + b, d: 0.55, n, v })));
+    return pats[i % 4]!.flatMap((b) =>
+      voice(s, 52).map((n) => ({ t: at(startBar + i) + b, d: b >= 3.5 ? 0.34 : 0.55, n, v })),
+    );
   });
 const pianoPart = feel(
   [
-    ...compSection(OPEN, 0, 0.78),
-    ...compSection(A1, 4, 0.88),
-    ...compSection(A2, 12, 0.88),
+    ...compSection(OPEN, 0, 0.72),
+    ...compSection(A1, 4, 0.9),
+    ...compSection(A2, 12, 0.92),
     ...compSection(B, 20, 0.8),
     ...cresc(compSection(C.slice(4), 32, 0.86), 0.6, 1),
-    ...compSection(D, 36, 0.92),
+    ...compSection(D, 36, 0.94),
   ],
   26,
 );
 
 const vibesPart = feel(
   [
-    ...OPEN.flatMap((s, i) => voice(s, 64).map((n) => ({ t: at(i), d: 2.2, n, v: 0.62 }))),
-    ...themeA1.map((n) => ({ ...n, n: n.n + 12, v: n.v * 0.76 })),
+    ...OPEN.flatMap((s, i) => voice(s, 64).map((n) => ({ t: at(i), d: 2.2, n, v: 0.56 }))),
+    ...themeA1.map((n) => ({ ...n, v: n.v * 0.86 })),
+    ...themeA2.map((n) => ({ ...n, v: n.v * 0.86 })),
     ...themeB.map((n) => ({ ...n, v: n.v * 0.8 })),
     ...C.slice(0, 4).flatMap((s, i) => voice(s, 64).map((n) => ({ t: at(28 + i), d: 2.5, n, v: 0.72 }))),
-    ...climaxMain.map((n) => ({ ...n, v: n.v * 0.78 })),
+    ...climaxMain.map((n) => ({ ...n, v: n.v * 0.84 })),
+    ...climaxTurn.map((n) => ({ ...n, v: n.v * 0.84 })),
   ],
   27,
 );
@@ -199,12 +202,12 @@ const stabHits = (symbols: string[], startBar: number, beats: number[], v: numbe
   );
 const stabs = feel(
   [
-    ...stabHits(OPEN, 0, [0, 1.5, 3], 0.92),
-    ...stabHits(A1, 4, [0, 1.5, 3], 0.96),
-    ...stabHits(A2, 12, [0, 1.5, 3], 0.96),
+    ...stabHits(OPEN, 0, [0, 1.5, 3], 0.82),
+    ...stabHits(A1, 4, [0, 1.5, 3], 0.98),
+    ...stabHits(A2, 12, [0, 1.5, 3], 1),
     ...stabHits(B, 20, [0, 2.5], 0.9),
     // Alarm stop-time hits on bar 30 & 31!
-    ...voice('F', 53).flatMap((n) => [
+    ...voice('F7', 53).flatMap((n) => [
       { t: at(30), d: 0.6, n, v: 0.95 },
       { t: at(30) + 1.5, d: 0.4, n, v: 0.9 },
     ]),

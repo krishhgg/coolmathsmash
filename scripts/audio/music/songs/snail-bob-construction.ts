@@ -132,10 +132,11 @@ const clarinetLead = sing(
 );
 const hornsPart = sing(
   [
-    ...shift(openNotes, 0, -12).map((n) => ({ ...n, v: 0.86 })),
-    ...shift(themeA2, 0, -12).map((n) => ({ ...n, v: 0.92 })),
+    ...shift(themeA1, 0, -12).map((n) => ({ ...n, v: 0.88 })),
+    ...shift(themeA2, 0, -12).map((n) => ({ ...n, v: 0.94 })),
     ...shift(themeB, 0, -12).map((n) => ({ ...n, v: 0.9 })),
-    ...shift(climaxMain, 0, -12).map((n) => ({ ...n, v: 0.96 })),
+    ...shift(climaxMain, 0, -12).map((n) => ({ ...n, v: 0.98 })),
+    ...shift(climaxTurn, 0, -12).map((n) => ({ ...n, v: 0.98 })),
   ],
   54,
 );
@@ -146,7 +147,12 @@ const creepSection = (symbols: string[], startBar: number, v: number) =>
   symbols.flatMap((s, i) => {
     const r = rootIn(s, 38);
     const minor = /m/.test(s);
-    const pat = minor ? [0, 3, 4, 5, 7, 10, 7, 3] : [0, 4, 5, 6, 7, 10, 7, 4];
+    const dom = /7/.test(s);
+    const pat = minor
+      ? [0, 2, 3, 5, 7, 10, 7, 3]
+      : dom
+        ? [0, 4, 7, 10, 12, 10, 7, 4]
+        : [0, 2, 4, 7, 12, 9, 7, 4];
     return pat.map((off, k) => ({
       t: at(startBar + i) + k * 0.5,
       d: 0.3,
@@ -198,9 +204,9 @@ const pizzSection = (symbols: string[], startBar: number, v: number) =>
   );
 const pizzNotes = humanize(
   [
-    ...pizzSection(OPEN, 0, 0.86),
-    ...pizzSection(A1, 4, 0.9),
-    ...pizzSection(A2, 12, 0.92),
+    ...pizzSection(OPEN, 0, 0.82),
+    ...pizzSection(A1, 4, 0.92),
+    ...pizzSection(A2, 12, 0.94),
     ...pizzSection(B, 20, 0.88),
     ...pizzSection(C.slice(0, 3), 28, 0.72),
     ...pizzSection(D, 34, 0.96),
@@ -209,9 +215,9 @@ const pizzNotes = humanize(
 );
 const spiccNotes = humanize(
   accent([
-    ...arp(OPEN, [0, 1, 2, 3, 2, 1, 2, 3], { octave: 4, step: 0.25, v: 0.82, gate: 0.68, start: at(0) }),
-    ...arp(A1, [0, 2, 1, 3, 2, 4, 3, 2], { octave: 4, step: 0.25, v: 0.84, gate: 0.68, start: at(4) }),
-    ...arp(A2, [0, 1, 2, 3, 4, 3, 2, 1], { octave: 4, step: 0.25, v: 0.88, gate: 0.7, start: at(12) }),
+    ...arp(OPEN, [0, 1, 2, 3, 2, 1, 2, 3], { octave: 4, step: 0.25, v: 0.78, gate: 0.68, start: at(0) }),
+    ...arp(A1, [0, 2, 1, 3, 2, 4, 3, 2], { octave: 4, step: 0.25, v: 0.88, gate: 0.68, start: at(4) }),
+    ...arp(A2, [0, 1, 2, 3, 4, 3, 2, 1], { octave: 4, step: 0.25, v: 0.9, gate: 0.7, start: at(12) }),
     ...cresc(
       arp(C.slice(3), [0, 1, 2, 3, 4, 5, 4, 3], { octave: 4, step: 0.25, v: 0.92, gate: 0.7, start: at(31) }),
       0.6,
@@ -230,9 +236,9 @@ const stabHits = (symbols: string[], startBar: number, beats: number[], v: numbe
   );
 const stabs = humanize(
   [
-    ...stabHits(OPEN, 0, [0, 1.5, 3], 0.94),
-    ...stabHits(A1, 4, [0, 1.5, 3], 0.92),
-    ...stabHits(A2, 12, [0, 1.5, 3], 0.96),
+    ...stabHits(OPEN, 0, [0, 1.5, 3], 0.86),
+    ...stabHits(A1, 4, [0, 1.5, 3], 0.95),
+    ...stabHits(A2, 12, [0, 1.5, 3], 0.98),
     ...stabHits(B, 20, [0, 2.5], 0.88),
     ...cresc(stabHits(C.slice(3), 31, [0, 1, 2, 3], 0.94), 0.65, 1),
     ...stabHits(D, 34, [0, 1.5, 3], 1),
@@ -253,19 +259,34 @@ const tickTock = loop(
   BAR,
 ).filter((n) => n.t < at(20) || n.t >= at(28));
 
-/** Stereo steel girder clanks for unmistakable construction site texture. */
+/** Stereo steel girder clanks tuned to Dm/F/Em key tones for construction site texture. */
 const clanksL: Note[] = [
-  ...[0, 2, 4, 6, 8, 10, 12, 14, 16, 18].map((b) => ({ t: at(b) + 3, d: 0.3, n: 57 + (b % 5), v: 0.9 })),
+  ...[0, 2, 4, 6, 8, 10, 12, 14, 16, 18].map((b, k) => ({
+    t: at(b) + 3,
+    d: 0.3,
+    n: [57, 62, 55, 64][k % 4]!,
+    v: 0.9,
+  })),
   ...[20, 21, 22, 23, 24, 25, 26, 27].map((b, k) => ({
     t: at(b) + 3,
     d: 0.3,
     n: [57, 60, 55, 62, 57, 60, 59, 64][k]!,
     v: 0.92,
   })),
-  ...[34, 35, 36, 37, 38, 39, 40].map((b, k) => ({ t: at(b) + 3, d: 0.3, n: 59 + (k % 5), v: 0.95 })),
+  ...[34, 35, 36, 37, 38, 39, 40].map((b, k) => ({
+    t: at(b) + 3,
+    d: 0.3,
+    n: [59, 64, 57, 66][k % 4]!,
+    v: 0.95,
+  })),
 ];
 const clanksR: Note[] = [
-  ...[1, 3, 5, 7, 9, 11, 13, 15, 17, 19].map((b) => ({ t: at(b) + 3.5, d: 0.3, n: 67 + (b % 4), v: 0.82 })),
+  ...[1, 3, 5, 7, 9, 11, 13, 15, 17, 19].map((b, k) => ({
+    t: at(b) + 3.5,
+    d: 0.3,
+    n: [69, 67, 74, 72][k % 4]!,
+    v: 0.82,
+  })),
   ...[21, 23, 25, 27].map((b, k) => ({ t: at(b) + 3.5, d: 0.3, n: [69, 67, 72, 71][k]!, v: 0.84 })),
   ...[34, 36, 38, 40].map((b) => ({ t: at(b) + 3.5, d: 0.3, n: 71, v: 0.88 })),
 ];
@@ -375,7 +396,7 @@ export const song: Song = {
       { f: 2800, gain: 1.6, q: 0.85 },
       { type: 'highshelf', f: 7500, gain: 3.0 },
     ],
-    width: 1.32,
+    width: 1.44,
     monoBelow: 155,
     threshold: -0.5,
     ratio: 3.1,
@@ -386,30 +407,30 @@ export const song: Song = {
   },
   tracks: [
     // Cartoon orchestral frontline: xylo, marimba, clarinet, creeping bassoon & oom-pah tuba
-    { inst: xylo, gain: -2.4, pan: 0.22, verb: 0.26, hp: 240, loop: xyloLead },
-    { inst: 'marimba', gain: -2.6, pan: -0.26, verb: 0.24, hp: 140, loop: marimbaDouble },
-    { inst: clarinet, gain: -0.6, pan: -0.1, verb: 0.28, hp: 150, loop: clarinetLead },
-    { inst: bassoon, gain: -1.0, pan: 0.42, verb: 0.2, hp: 80, loop: bassoonLine },
+    { inst: xylo, gain: -2.4, pan: 0.42, verb: 0.26, hp: 240, loop: xyloLead },
+    { inst: 'marimba', gain: -2.6, pan: -0.44, verb: 0.24, hp: 140, loop: marimbaDouble },
+    { inst: clarinet, gain: -0.6, pan: -0.24, verb: 0.28, hp: 150, loop: clarinetLead },
+    { inst: bassoon, gain: -1.0, pan: 0.56, verb: 0.2, hp: 80, loop: bassoonLine },
     { inst: 'tuba', gain: -2.6, verb: 0.12, room: 0.16, hp: 35, duck: 2.8, loop: tubaLine },
     { inst: upright, gain: -1.4, verb: 0.06, room: 0.12, duck: 2.6, loop: bassLine },
     // Offbeat pizzicato, whirling spiccato chase strings, cartoon horns & brass stabs
-    { inst: 'pizz', gain: 4.0, pan: 0.56, width: 0.45, verb: 0.24, hp: 150, loop: pizzNotes },
+    { inst: 'pizz', gain: 4.0, pan: 0.64, width: 0.55, verb: 0.24, hp: 150, loop: pizzNotes },
     {
       inst: 'spiccRun',
       gain: -2.0,
-      width: 1.24,
+      width: 1.34,
       verb: 0.22,
       hp: 180,
       eq: [airLift],
       duck: 1.5,
       loop: spiccNotes,
     },
-    { inst: 'epicHorns', gain: -2.8, pan: 0.24, width: 1.0, verb: 0.3, hp: 90, loop: hornsPart },
-    { inst: 'epicBrassStab', gain: -4.0, width: 1.22, verb: 0.24, hp: 140, duck: 1.6, loop: stabs },
+    { inst: 'epicHorns', gain: -2.8, pan: 0.36, width: 1.12, verb: 0.3, hp: 90, loop: hornsPart },
+    { inst: 'epicBrassStab', gain: -4.0, width: 1.34, verb: 0.24, hp: 140, duck: 1.6, loop: stabs },
     // Construction percussion (girder clanks L/R, ratchet, woodblock, slide whistles) + chase drums
-    { inst: woodblock, gain: -2.4, pan: -0.56, verb: 0.12, room: 0.28, loop: drum(tickTock, 60) },
-    { inst: clank, gain: -2.2, pan: -0.54, verb: 0.18, room: 0.34, loop: drum(clanksL, 61) },
-    { inst: clank, gain: -2.6, pan: 0.54, verb: 0.18, room: 0.34, loop: drum(clanksR, 62) },
+    { inst: woodblock, gain: -2.4, pan: -0.62, verb: 0.12, room: 0.28, loop: drum(tickTock, 60) },
+    { inst: clank, gain: -2.2, pan: -0.64, verb: 0.18, room: 0.34, loop: drum(clanksL, 61) },
+    { inst: clank, gain: -2.6, pan: 0.64, verb: 0.18, room: 0.34, loop: drum(clanksR, 62) },
     { inst: ratchet, gain: 13.0, pan: 0.46, verb: 0.14, room: 0.32, loop: ratchets },
     { inst: slideDown, gain: -1.4, pan: 0.3, verb: 0.34, loop: oops },
     { inst: slideUp, gain: -1.2, pan: -0.3, verb: 0.34, loop: hop },
@@ -420,7 +441,7 @@ export const song: Song = {
     {
       inst: 'hat',
       gain: -1.4,
-      pan: 0.42,
+      pan: 0.52,
       verb: 0.04,
       room: 0.12,
       loop: humanize(hatNotes, { seed: 67, time: 0.008, vel: 0.1 }),
@@ -428,7 +449,7 @@ export const song: Song = {
     {
       inst: 'ride',
       gain: -3.2,
-      pan: -0.44,
+      pan: -0.52,
       verb: 0.08,
       room: 0.14,
       loop: humanize(rideNotes, { seed: 68, time: 0.008, vel: 0.1 }),

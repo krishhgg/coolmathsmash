@@ -35,20 +35,32 @@ const at = (bar: number) => bar * BAR;
 interface QChord {
   voicing: number[];
   root: number;
+  fifth: number;
+  seventh: number;
+  noPower?: boolean;
 }
-const Q = (v: string, r: string): QChord => ({ voicing: v.split(' ').map(midi), root: midi(r) });
-const Gm11 = Q('F3 Bb3 C4 F4 A4', 'G1');
-const Ebmaj9 = Q('G3 D4 F4 A4 D5', 'Eb2');
-const C13 = Q('Bb3 E4 A4 D5', 'C2');
-const D7b9 = Q('C4 F#4 A4 Eb5', 'D2');
-const Eblyd = Q('G3 Bb3 D4 A4', 'Eb2');
-const F69 = Q('A3 D4 G4 C5', 'F1');
-const Dm9 = Q('F3 A3 C4 E4', 'D2');
-const Gm9 = Q('F3 A3 Bb3 D4', 'G1');
-const Am7b5 = Q('G3 C4 Eb4 A4', 'A1');
+const Q = (v: string, r: string, fifth = 7, seventh = 10, noPower = false): QChord => ({
+  voicing: v.split(' ').map(midi),
+  root: midi(r),
+  fifth,
+  seventh,
+  noPower,
+});
+const Gm11 = Q('F3 Bb3 C4 F4 A4', 'G1', 7, 10);
+const Ebmaj9 = Q('G3 Bb3 D4 F4 D5', 'Eb2', 7, 11);
+const C13 = Q('Bb3 E4 A4 D5', 'C2', 7, 10);
+const D7b9 = Q('C4 F#4 A4 Eb5', 'D2', 7, 10);
+const Eblyd = Q('G3 Bb3 D4 A4', 'Eb2', 7, 11);
+const F69 = Q('A3 D4 G4 C5', 'F1', 7, 9);
+const Dm9 = Q('F3 A3 C4 E4', 'D2', 7, 10);
+const Gm9 = Q('F3 A3 Bb3 D4', 'G1', 7, 10);
+const Am7b5 = Q('G3 C4 Eb4 A4', 'A1', 6, 10, true);
 const trQ = (c: QChord, st: number): QChord => ({
   voicing: c.voicing.map((n) => n + st),
   root: c.root + st,
+  fifth: c.fifth,
+  seventh: c.seventh,
+  noPower: c.noPower,
 });
 const Am11 = trQ(Gm11, 2);
 const Fmaj9 = trQ(Ebmaj9, 2);
@@ -106,8 +118,8 @@ const themeBStr = [
 
 const climaxTurnStr = ['F6:2 C6:2 A5:2 F6:2', 'Eb6:2 C6:2 A5:2 F#5:2'].join(' ');
 
-const openNotes = seq(openStr, { step: 0.5, start: at(0), v: 0.94 });
-const themeA1 = seq(themeA1Str, { step: 0.5, start: at(4), v: 0.96 });
+const openNotes = seq(openStr, { step: 0.5, start: at(0), v: 0.88 });
+const themeA1 = seq(themeA1Str, { step: 0.5, start: at(4), v: 0.98 });
 const themeA2 = seq(themeA1Str, { step: 0.5, start: at(12), v: 0.98 });
 const themeB = seq(themeBStr, { step: 0.5, start: at(20), v: 0.92 });
 const climaxMain = shift(
@@ -117,33 +129,39 @@ const climaxMain = shift(
 );
 const climaxTurn = seq(climaxTurnStr, { step: 0.5, start: at(40), v: 1 });
 
-/** Signature crystalline glass lead + high octave bells! */
+/** Signature crystalline glass lead + bright octave bells capped at F6! */
+const hiGlass = (n: Note, scale: number): Note => ({
+  ...n,
+  n: n.n <= 77 ? n.n + 12 : n.n,
+  v: n.v * scale,
+});
 const glassLead = humanize(
   [
     ...openNotes,
     ...themeA1,
-    ...themeA2.map((n) => ({ ...n, n: n.n + 12, v: n.v * 0.9 })),
-    ...climaxMain.map((n) => ({ ...n, n: n.n + 12, v: n.v * 0.92 })),
-    ...climaxTurn.map((n) => ({ ...n, n: n.n + 12, v: n.v * 0.92 })),
+    ...themeA2.map((n) => hiGlass(n, 0.92)),
+    ...climaxMain.map((n) => hiGlass(n, 0.94)),
+    ...climaxTurn.map((n) => hiGlass(n, 0.94)),
   ],
   { seed: 51, time: 0.006, vel: 0.06 },
 );
 
-/** Vibraphone lead in Contrast B + doubling Theme A/A'/Climax. */
+/** Vibraphone lead in Contrast B + doubling Opening/Theme A/Climax. */
 const vibesLead = humanize(
   [
-    ...openNotes.map((n) => ({ ...n, v: 0.85 })),
-    ...themeA1.map((n) => ({ ...n, v: 0.88 })),
+    ...openNotes.map((n) => ({ ...n, v: 0.78 })),
+    ...themeA1.map((n) => ({ ...n, v: 0.92 })),
     ...themeB,
     ...climaxMain.map((n) => ({ ...n, v: 0.92 })),
+    ...climaxTurn.map((n) => ({ ...n, v: 0.92 })),
   ],
   { seed: 52, time: 0.007, vel: 0.07 },
 );
 
 const guitarLead = sing(
   [
-    ...openNotes.map((n) => ({ ...n, v: 0.88 })),
-    ...themeA1.map((n) => ({ ...n, v: 0.9 })),
+    ...openNotes.map((n) => ({ ...n, v: 0.8 })),
+    ...themeA1.map((n) => ({ ...n, v: 0.94 })),
     ...themeA2,
     ...climaxMain,
     ...climaxTurn,
@@ -152,11 +170,12 @@ const guitarLead = sing(
 );
 const hornsPart = sing(
   [
-    ...shift(openNotes, 0, -12).map((n) => ({ ...n, v: 0.86 })),
-    ...shift(themeA1, 0, -12).map((n) => ({ ...n, v: 0.88 })),
-    ...shift(themeA2, 0, -12).map((n) => ({ ...n, v: 0.92 })),
+    ...shift(openNotes, 0, -12).map((n) => ({ ...n, v: 0.78 })),
+    ...shift(themeA1, 0, -12).map((n) => ({ ...n, v: 0.92 })),
+    ...shift(themeA2, 0, -12).map((n) => ({ ...n, v: 0.94 })),
     ...shift(themeB, 0, -12).map((n) => ({ ...n, v: 0.9 })),
     ...shift(climaxMain, 0, -12).map((n) => ({ ...n, v: 0.96 })),
+    ...shift(climaxTurn, 0, -12).map((n) => ({ ...n, v: 0.96 })),
   ],
   54,
 );
@@ -182,8 +201,9 @@ const polymeter = (from: number, to: number, cell: number[], v: number): Note[] 
 };
 const glassOst = humanize(
   [
-    ...polymeter(0, 12, [0, 2, 3], 0.82),
-    ...polymeter(12, 20, [1, 3, 2], 0.86),
+    ...polymeter(0, 4, [0, 2, 3], 0.74),
+    ...polymeter(4, 12, [0, 2, 3], 0.86),
+    ...polymeter(12, 20, [1, 3, 2], 0.88),
     ...polymeter(20, 28, [0, 3, 1], 0.68),
     ...cresc(polymeter(31, 34, [0, 2, 3], 0.92), 0.6, 1),
     ...polymeter(34, 42, [0, 2, 4], 0.94),
@@ -191,11 +211,11 @@ const glassOst = humanize(
   { seed: 55, time: 0.005, vel: 0.06 },
 );
 
-/** Collapsing board cascade in Breakdown (bars 28-30): tiles tumbling down! */
+/** Collapsing board cascade in Breakdown (bars 28-30): deduplicated falling 16th tiles! */
 const cascade = C.slice(0, 3).flatMap((c, i) =>
-  [...c.voicing, ...c.voicing.map((n) => n + 12)]
+  [...new Set([...c.voicing, ...c.voicing.map((n) => n + 12)])]
     .sort((a, b) => b - a)
-    .map((n, k) => ({ t: at(28 + i) + k * 0.35, d: 0.3, n: n + 12, v: Math.max(0.45, 0.92 - k * 0.04) })),
+    .map((n, k) => ({ t: at(28 + i) + k * 0.25, d: 0.24, n: n + 12, v: Math.max(0.45, 0.92 - k * 0.04) })),
 );
 
 const vibesComp = humanize(
@@ -232,16 +252,22 @@ const spiccNotes = humanize(
 const stabs = ALL.flatMap((c, bar) => {
   if (bar >= 20 && bar < 31) return [];
   const beats = bar >= 31 && bar < 34 ? [0, 1, 2, 3] : [0, 1.5, 3];
+  const scale = bar < 4 ? 0.84 : 1;
   return beats.flatMap((b, j) =>
-    c.voicing.slice(1).map((n) => ({ t: at(bar) + b, d: 0.38, n: n + 12, v: j === 0 ? 0.94 : 0.82 })),
+    c.voicing.slice(1).map((n) => ({
+      t: at(bar) + b,
+      d: 0.38,
+      n: n + 12,
+      v: (j === 0 ? 0.94 : 0.82) * scale,
+    })),
   );
 });
 
-/** Tight prog-rock guitars following the 3-3-2 / quartal accents. */
+/** Tight prog-rock guitars following the 3-3-2 / quartal accents (skipping half-diminished bars). */
 const progGtr = ALL.flatMap((c, bar) => {
-  if (bar >= 28 && bar < 31) return [];
+  if ((bar >= 28 && bar < 31) || c.noPower) return [];
   const r = c.root + 12;
-  const v = bar >= 34 ? 0.96 : bar >= 20 ? 0.7 : 0.9;
+  const v = bar < 4 ? 0.78 : bar >= 34 ? 0.96 : bar >= 20 ? 0.7 : 0.92;
   const pat: [number, number, number][] = [
     [0, 0.7, 1],
     [0.75, 0.65, 0.92],
@@ -253,7 +279,7 @@ const progGtr = ALL.flatMap((c, bar) => {
   return pat.map(([b, d, a]) => ({ t: at(bar) + b, d, n: r, v: v * a }));
 });
 
-/** Syncopated prog-fusion roundBass + deep sub! */
+/** Syncopated prog-fusion roundBass + deep sub using chord-accurate 5ths and 7ths! */
 const GROOVE = [
   [0, 2, 0, 1],
   [3, 1, 0, 0.68],
@@ -270,7 +296,7 @@ const bassLine = humanize(
     return GROOVE.map(([k, len, off, a]) => ({
       t: at(bar) + k * 0.25,
       d: len * 0.25 * 0.85,
-      n: c.root + 12 + off,
+      n: c.root + 12 + (off === 7 ? c.fifth : off === 10 ? c.seventh : off),
       v: 0.96 * a,
     }));
   }),
