@@ -14,3 +14,14 @@ Coolmath Smash is a browser platform fighter (TypeScript, Vite, PixiJS 8). Read 
 
 - The simulation must stay deterministic: no `Math.random`, no wall-clock time, no iteration over unordered sources inside `src/sim`. Sim code takes `sin`, `cos`, `atan2`, `hypot` and the like from `src/sim/math.ts`, never `Math`, because engines round those differently.
 - Ship every change as a small PR with screenshots or GIFs in the body.
+
+## Verification
+
+Use `.claude/skills/verify-coolmathsmash/SKILL.md` to launch the game, drive it through real menus and keys, and capture screenshots as proof. A formal verification skill for simulation properties will follow in its own PR.
+
+Upkeep rules for `.claude/skills/verify-coolmathsmash/`:
+
+- When a PR adds, changes, or removes a user-facing feature, update the skill and its feature map in the same PR.
+- When a verification step fails or goes stale, find out whether the skill or the game is wrong and fix that one.
+- After a group of related PRs or before a release, run a full audit with pstack's `maintain-verification-skill`.
+- Never weaken a check to make it pass.
