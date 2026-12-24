@@ -648,6 +648,108 @@ async function waitSimFrames(page, delta, timeoutMs = 30_000) {
   );
 }
 
+/**
+ * Snapshot the state needed by the Coolmath Planet steering loop.
+ */
+async function readItemSnapshot(page) {
+  return page.evaluate(() => {
+    const st = window.__smash.getState();
+    const p1 = st.fighters[0];
+    const p2 = st.fighters[1];
+    const planet = st.entities.find((e) => e.kind === 'item/coolmath-planet');
+    return {
+      frame: st.frame,
+      advanced: 0,
+      ready: p1.finalReady,
+      cpuReady: p2?.finalReady ?? false,
+      p1: {
+        x: p1.pos.x,
+        y: p1.pos.y,
+        vx: p1.vel.x,
+        vy: p1.vel.y,
+        grounded: p1.ground !== null,
+        onPlatform: p1.ground?.kind === 'platform' || p1.ground?.kind === 'entity',
+        jumpsUsed: p1.jumpsUsed,
+        action: p1.action,
+        move: p1.move,
+        stocks: p1.stocks,
+      },
+      planet: planet
+        ? {
+            x: planet.pos.x,
+            y: planet.pos.y,
+            vx: planet.vel.x,
+            vy: planet.vel.y,
+            hp: planet.hp,
+            age: planet.age,
+          }
+        : null,
+    };
+  });
+}
+
+/**
+ * Unfreeze the live match loop for a single animation frame so FixedLoop steps 1 to 5 simulation frames
+ * through game.inputSource (reading real KeyboardState events and the real CPU), then freeze again before
+ * returning the updated state snapshot.
+ */
+async function advanceLiveTick(page, timeoutMs = 15_000) {
+  return page.evaluate((limitMs) => {
+    const h = window.__smash;
+    const start = h.frame();
+    const deadline = performance.now() + limitMs;
+    h.setManual(false);
+    return new Promise((resolve, reject) => {
+      const check = () => {
+        const now = h.frame();
+        if (now > start) {
+          h.setManual(true);
+          const st = h.getState();
+          const p1 = st.fighters[0];
+          const p2 = st.fighters[1];
+          const planet = st.entities.find((e) => e.kind === 'item/coolmath-planet');
+          resolve({
+            frame: now,
+            advanced: now - start,
+            ready: p1.finalReady,
+            cpuReady: p2?.finalReady ?? false,
+            p1: {
+              x: p1.pos.x,
+              y: p1.pos.y,
+              vx: p1.vel.x,
+              vy: p1.vel.y,
+              grounded: p1.ground !== null,
+              onPlatform: p1.ground?.kind === 'platform' || p1.ground?.kind === 'entity',
+              jumpsUsed: p1.jumpsUsed,
+              action: p1.action,
+              move: p1.move,
+              stocks: p1.stocks,
+            },
+            planet: planet
+              ? {
+                  x: planet.pos.x,
+                  y: planet.pos.y,
+                  vx: planet.vel.x,
+                  vy: planet.vel.y,
+                  hp: planet.hp,
+                  age: planet.age,
+                }
+              : null,
+          });
+          return;
+        }
+        if (performance.now() > deadline) {
+          h.setManual(true);
+          reject(new Error(`Simulation stalled at frame ${start} for ${limitMs} ms`));
+          return;
+        }
+        requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    });
+  }, timeoutMs);
+}
+
 // ---------------------------------------------------------------------------
 // Scenarios
 // ---------------------------------------------------------------------------
@@ -1179,139 +1281,205 @@ async function runCpuItemsFinalSmash(page, baseUrl, outDir, quality) {
   steps.push({ step: 'cpu-live', ok: true, shot: s1 });
 
   // Hold the sim to advance past the 900-frame item lockout until a Coolmath Planet spawns naturally, then
-  // steer Fireboy with real full-hop + nair keys (KeyA/KeyD/KeyH/KeyF) to break it.
-  let s2 = null;
-  let broke = false;
-  for (let attempt = 1; attempt <= 2 && !broke; attempt++) {
-    const spawned = await page.evaluate(() => {
-      const h = window.__smash;
-      h.setManual(true);
-      const hasPlanet = () => h.getState().entities.find((e) => e.kind === 'item/coolmath-planet');
-      let planet = hasPlanet();
-      let stepped = 0;
-      while (!planet && stepped < 18_000) {
-        h.step(30);
-        stepped += 30;
-        planet = hasPlanet();
-      }
-      if (!planet) return null;
-      // Step until the planet decays to <= 6 HP and hovers over the main deck so one clean aerial breaks it.
-      while (planet && (planet.hp > 6 || Math.abs(planet.pos.x) > 70) && planet.age < 1080) {
-        h.step(30);
-        planet = hasPlanet();
-      }
-      return planet ? { id: planet.id, hp: planet.hp, pos: planet.pos, frame: h.frame() } : null;
-    });
-    assert(spawned !== null, 'Coolmath Planet did not spawn with Items On within 18000 simulated frames');
-    await page.evaluate(() => window.__smash.render());
-    if (!s2) s2 = await shot(page, outDir, 'cpu-02-planet-spawned.png');
-
-    await page.evaluate(() => window.__smash.setManual(false));
-    let holdingLeft = false;
-    let holdingRight = false;
-    let holdingJump = false;
-    const setMove = async (dir) => {
-      if (dir !== -1 && holdingLeft) {
-        await page.keyboard.up('KeyA');
-        holdingLeft = false;
-      }
-      if (dir !== 1 && holdingRight) {
-        await page.keyboard.up('KeyD');
-        holdingRight = false;
-      }
-      if (dir === -1 && !holdingLeft) {
-        await page.keyboard.down('KeyA');
-        holdingLeft = true;
-      }
-      if (dir === 1 && !holdingRight) {
-        await page.keyboard.down('KeyD');
-        holdingRight = true;
-      }
-    };
-    const releaseAll = async () => {
-      await setMove(0);
-      if (holdingJump) {
-        await page.keyboard.up('KeyH').catch(() => {});
-        holdingJump = false;
-      }
-    };
-
-    try {
-      const deadline = Date.now() + 45_000;
-      while (Date.now() < deadline) {
-        const snap = await page.evaluate(() => {
-          const st = window.__smash.getState();
-          const p1 = st.fighters[0];
-          const planet = st.entities.find((e) => e.kind === 'item/coolmath-planet');
-          return {
-            ready: p1.finalReady,
-            p1: {
-              x: p1.pos.x,
-              y: p1.pos.y,
-              vy: p1.vel.y,
-              grounded: p1.ground !== null,
-              jumpsUsed: p1.jumpsUsed,
-              action: p1.action,
-            },
-            planet: planet ? { x: planet.pos.x, y: planet.pos.y, hp: planet.hp } : null,
-          };
-        });
-        if (snap.ready) {
-          broke = true;
-          break;
-        }
-        if (!snap.planet) break;
-        const dx = snap.planet.x - snap.p1.x;
-        const dy = snap.planet.y - (snap.p1.y + 8);
-        if (dx < -6) await setMove(-1);
-        else if (dx > 6) await setMove(1);
-        else await setMove(0);
-
-        // Hold Jump through jumpSquat for a full hop (34 u), then release once rising so double jump is available.
-        if (Math.abs(dx) < 36 && dy > 6) {
-          if (snap.p1.grounded && !holdingJump) {
-            await page.keyboard.down('KeyH');
-            holdingJump = true;
-          } else if (!snap.p1.grounded && holdingJump && snap.p1.vy > 0) {
-            await page.keyboard.up('KeyH');
-            holdingJump = false;
-          } else if (!snap.p1.grounded && !holdingJump && snap.p1.vy <= 0.4 && snap.p1.jumpsUsed < 2) {
-            await page.keyboard.down('KeyH');
-            holdingJump = true;
-          }
-        } else if (holdingJump) {
-          await page.keyboard.up('KeyH');
-          holdingJump = false;
-        }
-
-        if (Math.abs(dx) < 20 && Math.abs(dy) < 20 && !snap.p1.grounded) {
-          await setMove(0);
-          await page.keyboard.press('KeyF');
-        }
-        await sleep(50);
-      }
-    } finally {
-      await releaseAll();
+  // steer Fireboy with real keys across frame-gated live ticks to break that planet without retrying.
+  const spawned = await page.evaluate(() => {
+    const h = window.__smash;
+    h.setManual(true);
+    const hasPlanet = () => h.getState().entities.find((e) => e.kind === 'item/coolmath-planet');
+    let planet = hasPlanet();
+    let stepped = 0;
+    while (!planet && stepped < 22_000) {
+      h.step(30);
+      stepped += 30;
+      planet = hasPlanet();
     }
+    if (!planet) return null;
+    // Wait until the planet decays naturally to <= 4 HP (so any Fireboy aerial breaks it in one hit, even a
+    // late nair) while over the stage, leaving 180 to 240 frames before the 1320-frame lifetime expires.
+    while (
+      planet &&
+      (planet.hp > 4 || Math.abs(planet.pos.x) > 68 || planet.pos.y > 75) &&
+      planet.age < 1140
+    ) {
+      h.step(planet.hp <= 6 ? 10 : 30);
+      planet = hasPlanet();
+    }
+    return planet
+      ? { id: planet.id, hp: planet.hp, age: planet.age, pos: planet.pos, frame: h.frame() }
+      : null;
+  });
+  assert(spawned !== null, 'Coolmath Planet did not spawn with Items On within 22000 simulated frames');
+  await page.evaluate(() => window.__smash.render());
+  const s2 = await shot(page, outDir, 'cpu-02-planet-spawned.png');
+
+  const held = new Set();
+  const setKey = async (code, down) => {
+    if (down && !held.has(code)) {
+      await page.keyboard.down(code);
+      held.add(code);
+    } else if (!down && held.has(code)) {
+      await page.keyboard.up(code);
+      held.delete(code);
+    }
+  };
+  const releaseAll = async () => {
+    for (const code of [...held].reverse()) {
+      await page.keyboard.up(code).catch(() => {});
+      held.delete(code);
+    }
+  };
+
+  let broke = false;
+  let failReason = '';
+  let lastPlanet = spawned ? { hp: spawned.hp, age: spawned.age } : null;
+  try {
+    let snap = await readItemSnapshot(page);
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      if (snap.ready) {
+        broke = true;
+        break;
+      }
+      if (!snap.planet) {
+        if (snap.cpuReady) {
+          failReason = 'CPU broke the planet before Player 1';
+        } else if (lastPlanet && lastPlanet.age >= 1300) {
+          failReason = `planet expired at hp=${lastPlanet.hp}`;
+        } else {
+          failReason = `planet left play at age=${lastPlanet?.age ?? '?'} hp=${lastPlanet?.hp ?? '?'} without granting Final Smash`;
+        }
+        break;
+      }
+      lastPlanet = { hp: snap.planet.hp, age: snap.planet.age };
+
+      const { p1, planet } = snap;
+      const dx = planet.x - p1.x;
+      const dy = planet.y - (p1.y + 7.5);
+      const distNow = Math.hypot(dx, dy);
+      // Predict 3 frames ahead (nair startup is 3 frames) so nair starts as Fireboy enters hit range.
+      const fx3 = p1.x + p1.vx * 3;
+      const fy3 = p1.y + 7.5 + p1.vy * 3 - (p1.grounded ? 0 : 0.5 * 0.09 * 9);
+      const px3 = planet.x + planet.vx * 3;
+      const py3 = planet.y + planet.vy * 3;
+      const distNext = Math.hypot(px3 - fx3, py3 - fy3);
+
+      const inHitstun = p1.action === 'hitstun' || p1.action === 'tumble';
+      const onLedge = p1.action === 'ledgeCatch' || p1.action === 'ledgeHang';
+      const offstage = !p1.grounded && Math.abs(p1.x) > 76;
+
+      let wantLeft = false;
+      let wantRight = false;
+      let wantJump = false;
+      let wantAttack = false;
+      let wantDown = false;
+
+      if (onLedge) {
+        wantJump = !held.has('KeyH');
+        wantLeft = p1.x > 0;
+        wantRight = p1.x < 0;
+      } else if (offstage) {
+        wantLeft = p1.x > 0;
+        wantRight = p1.x < 0;
+        if (p1.y < 12 && p1.jumpsUsed < 2 && !inHitstun && !held.has('KeyH')) {
+          wantJump = true;
+        }
+      } else if (
+        !p1.grounded &&
+        p1.move === null &&
+        !inHitstun &&
+        !held.has('KeyF') &&
+        (distNow <= 13 || distNext <= 12)
+      ) {
+        // Release directional keys and hold KeyF for a live tick so nair (frames 3 to 27) connects cleanly.
+        wantAttack = true;
+      } else if (
+        p1.grounded &&
+        p1.onPlatform &&
+        p1.action !== 'jumpSquat' &&
+        p1.action !== 'land' &&
+        p1.move === null &&
+        planet.y < p1.y - 3 &&
+        !held.has('KeyS')
+      ) {
+        // Planet is below the current platform: flick Down to drop through.
+        wantDown = true;
+      } else {
+        // Steer horizontally toward the planet while keeping grounded movement inside Battlefield's deck.
+        const tx = p1.grounded
+          ? Math.max(-74, Math.min(74, planet.x))
+          : Math.max(-76, Math.min(76, planet.x));
+        const tdx = tx - p1.x;
+        if (tdx < -4) wantLeft = true;
+        else if (tdx > 4) wantRight = true;
+
+        // Keep KeyH held during jumpSquat for a full hop (34 u), then release once airborne or landed so
+        // every jump and double jump produces a fresh press edge.
+        if (p1.action === 'jumpSquat') {
+          wantJump = true;
+        } else if (p1.grounded && p1.action !== 'land' && p1.move === null && !inHitstun) {
+          if (!held.has('KeyH') && Math.abs(dx) < 34 && dy > -6) {
+            wantJump = true;
+          }
+        } else if (!p1.grounded && p1.move === null && !inHitstun) {
+          if (!held.has('KeyH') && p1.jumpsUsed < 2 && Math.abs(dx) < 36 && dy > 10 && p1.vy <= 0.35) {
+            wantJump = true;
+          }
+        }
+      }
+
+      await setKey('KeyA', wantLeft);
+      await setKey('KeyD', wantRight);
+      await setKey('KeyS', wantDown);
+      await setKey('KeyH', wantJump);
+      await setKey('KeyF', wantAttack);
+
+      snap = await advanceLiveTick(page);
+    }
+    if (!broke && !failReason) {
+      failReason = `timed out with planet at hp=${lastPlanet?.hp ?? '?'} age=${lastPlanet?.age ?? '?'}`;
+    }
+  } finally {
+    await releaseAll();
   }
 
-  assert(broke, 'Failed to break the Coolmath Planet with real Fireboy inputs');
+  if (!broke) {
+    await page.evaluate(() => window.__smash.setManual(false)).catch(() => {});
+    throw new Error(`Failed to break the Coolmath Planet with real Fireboy inputs (${failReason})`);
+  }
+
+  // Capture the rainbow Final Smash glow while frozen on the breaking tick.
+  await page.evaluate(() => window.__smash.render());
   const s3 = await shot(page, outDir, 'cpu-03-final-ready.png');
 
-  // Press neutral Special (KeyG) with no direction held to unleash Fireboy's Final Smash (ground or air).
-  await pulseKeyUntil(
-    page,
-    [],
-    'KeyG',
-    () =>
-      page.evaluate(() => {
-        const m = window.__smash.getState().fighters[0].move;
-        return m === 'finalSmash' || m === 'finalSmashAir';
-      }),
-    20_000,
-    'Fireboy activating Final Smash via neutral KeyG',
-  );
+  // Press neutral Special (KeyG) with no direction held across frame-gated live ticks to unleash Final Smash.
+  let finalMove = null;
+  try {
+    const deadline = Date.now() + 20_000;
+    let tapOn = true;
+    while (Date.now() < deadline) {
+      await setKey('KeyG', tapOn);
+      tapOn = !tapOn;
+      const snap = await advanceLiveTick(page);
+      if (snap.p1.move === 'finalSmash' || snap.p1.move === 'finalSmashAir') {
+        finalMove = snap.p1.move;
+        break;
+      }
+      if (!snap.ready) {
+        throw new Error(
+          `Lost Final Smash charge before activating (action=${snap.p1.action}, stocks=${snap.p1.stocks})`,
+        );
+      }
+    }
+  } finally {
+    await releaseAll();
+  }
+  if (!finalMove) {
+    await page.evaluate(() => window.__smash.setManual(false)).catch(() => {});
+    throw new Error('Timed out waiting for Fireboy to activate Final Smash via neutral KeyG');
+  }
+  await page.evaluate(() => window.__smash.render());
   const s4 = await shot(page, outDir, 'cpu-04-final-smash.png');
+  await page.evaluate(() => window.__smash.setManual(false));
   steps.push({ step: 'planet-and-final-smash', ok: true, shots: [s2, s3, s4] });
   console.log('  PASS  cpu-items-final-smash');
   return steps;
@@ -1543,33 +1711,39 @@ async function cmdDrive(opts) {
   process.once('SIGTERM', onSignal);
 
   const results = [];
-  let failed = null;
+  const failures = [];
   try {
     for (const name of toRun) {
       const scenarioOut = toRun.length > 1 ? join(outDir, name) : outDir;
       mkdirSync(scenarioOut, { recursive: true });
-      const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 });
-      const page = await context.newPage();
       const errors = [];
-      page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-      page.on('console', (m) => {
-        if (m.type() === 'error') errors.push(`console.error: ${m.text()}`);
-      });
+      let context = null;
+      let page = null;
 
       const s0 = Date.now();
       try {
+        context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+        page = await context.newPage();
+        page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+        page.on('console', (m) => {
+          if (m.type() === 'error') errors.push(`console.error: ${m.text()}`);
+        });
+
         const steps = await RUNNERS[name](page, baseUrl, scenarioOut, quality);
         assert(errors.length === 0, `Runtime browser errors: ${errors.join('; ')}`);
         results.push({ scenario: name, ok: true, ms: Date.now() - s0, steps });
       } catch (err) {
         const failShot = join(scenarioOut, `FAIL-${name}.png`);
-        await page.screenshot({ path: failShot, animations: 'disabled', timeout: 30_000 }).catch(() => {});
+        if (page) {
+          await page.screenshot({ path: failShot, animations: 'disabled', timeout: 30_000 }).catch(() => {});
+        }
         const msg = errors.length ? `${err.message} (browser errors: ${errors.join('; ')})` : err.message;
-        results.push({ scenario: name, ok: false, ms: Date.now() - s0, error: msg, failShot });
-        failed = { scenario: name, error: msg };
-        break;
+        const ms = Date.now() - s0;
+        results.push({ scenario: name, ok: false, ms, error: msg, failShot });
+        failures.push({ scenario: name, error: msg });
+        console.error(`  FAIL  ${name} (${ms} ms): ${msg}`);
       } finally {
-        await context.close().catch(() => {});
+        if (context) await context.close().catch(() => {});
       }
     }
   } finally {
@@ -1579,7 +1753,7 @@ async function cmdDrive(opts) {
   }
 
   const summary = {
-    ok: failed === null,
+    ok: failures.length === 0,
     port,
     baseUrl,
     quality,
@@ -1587,12 +1761,30 @@ async function cmdDrive(opts) {
     durationMs: Date.now() - t0,
     outDir: relative(ROOT, outDir),
     results,
-    ...(failed && { failure: failed }),
+    ...(failures.length > 0 && { failure: failures[0], failures }),
   };
   writeFileSync(join(outDir, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
 
-  if (failed) {
-    console.error(`FAIL [${failed.scenario}]: ${failed.error}`);
+  if (toRun.length > 1) {
+    const passed = results.filter((r) => r.ok).length;
+    console.log(
+      `\nScenario results (${passed}/${results.length} passed in ${((Date.now() - t0) / 1000).toFixed(1)}s):`,
+    );
+    for (const r of results) {
+      const secs = (r.ms / 1000).toFixed(1);
+      if (r.ok) console.log(`  PASS  ${r.scenario} (${secs}s)`);
+      else console.log(`  FAIL  ${r.scenario} (${secs}s): ${r.error}`);
+    }
+  }
+
+  if (failures.length > 0) {
+    if (toRun.length === 1) {
+      console.error(`FAIL [${failures[0].scenario}]: ${failures[0].error}`);
+    } else {
+      console.error(
+        `DRIVE FAIL: ${failures.length} of ${results.length} scenarios failed (${failures.map((f) => f.scenario).join(', ')})`,
+      );
+    }
     console.error(`Failure evidence saved under ${relative(ROOT, outDir)}`);
     process.exitCode = 1;
     return;
