@@ -5,7 +5,7 @@ import { FOOT, HAND, rig } from './rig';
 import { BODY, BONE, LOCAL, Reel, WORLD, localOf, lowestOf, measured, poseOf, worldFrom } from './sampler';
 
 /**
- * Authoring vocabulary for Johnny's clips: IK helpers, pose mixing and the swap sets for his mouths and hands.
+ * Authoring vocabulary for Johnny's clips: IK helpers, pose mixing and the swap sets for his faces and hands.
  * Rig space: y down, feet at the origin, facing right; rot > 0 is clockwise.
  */
 
@@ -404,27 +404,22 @@ export const PALM_B = { foreB: 'palmFar', foreBLine: 'palmFarLine' };
 export const GUARD = { ...FIST_F, ...PALM_B };
 export const FISTS = { ...FIST_F, ...FIST_B };
 
-/** Draw orders that move `slots` (in order) just above slot `over`; slot i draws at z = i. */
-function above(over: string, slots: string[]): Record<string, number> {
+/**
+ * Draw orders that move `slots` (in order) just above slot `over` and below the next; slot i draws at z = i. `after`
+ * leaves room under them for that many slots moved there by another order.
+ */
+function above(over: string, slots: string[], after = 0): Record<string, number> {
   const z = rig.slots.findIndex((s) => s.name === over);
-  return Object.fromEntries(slots.map((name, i) => [name, z + (i + 1) / 10]));
+  return Object.fromEntries(slots.map((name, i) => [name, z + (after + i + 1) / 20]));
 }
 
 export const BACK_ARM_IN_FRONT = above('foreF', ['armBLine', 'foreBLine', 'armB', 'foreB']);
-export const FRONT_ARM_BEHIND = above('fxBack', ['armFLine', 'foreFLine', 'armF', 'foreF']);
-export const HEAD_IN_FRONT = above('foreF', [
-  '',
-  '',
-  '',
-  '',
-  'head',
-  'face',
-  'hairLine',
-  'curlLine',
-  'hair',
-  'curl',
-  'brow',
-]);
+/** The head drawn over the near arm, and over the far one where that is in front too. */
+export const HEAD_IN_FRONT = above(
+  'foreF',
+  ['head', 'face', 'hairLine', 'curlLine', 'hair', 'curl', 'brow'],
+  4,
+);
 /** The far arm drawn over his head and torso but under the near arm, for guards held across the face. */
 export const BACK_ARM_OVER_HEAD = above('brow', ['armBLine', 'foreBLine', 'armB', 'foreB']);
 /** The far leg drawn over the torso but under the head and near arm (the knee). */
@@ -462,9 +457,6 @@ export const PIVOT = hands(
   -1,
   1,
 );
-
-/** Standing tall, arms at his sides (turnarounds and getups pass through it). */
-export const STAND = hands(feet({}, [2.0, 0], [-1.6, 0]), [4.6, -4.9], [-3.6, -4.9], 1, -1);
 
 /** Knees bent, head pulled into the shoulders. */
 export const CROUCH = hands(

@@ -29,11 +29,13 @@ const wrap = (deg: number) => deg - 360 * Math.round(deg / 360);
 
 const [LIGHT_X, LIGHT_Y] = [Math.cos(KEY_LIGHT / DEG), Math.sin(KEY_LIGHT / DEG)];
 
-/** How far (degrees) a limb's bone has turned the key light, seen from the bone: 0 when it hangs straight down. */
+/**
+ * How far (degrees) a limb's bone has turned the key light, seen from the bone: 0 when it hangs straight down. The side
+ * of a stretched or mirrored limb that faces the light on screen is the light through its matrix turned over.
+ */
 function turnOf(m: World, bone: number): number {
   const [a, b, c, d] = [m[bone]!, m[bone + 1]!, m[bone + 2]!, m[bone + 3]!];
-  const det = a * d - b * c;
-  return KEY_LIGHT - Math.atan2((a * LIGHT_Y - b * LIGHT_X) / det, (d * LIGHT_X - c * LIGHT_Y) / det) * DEG;
+  return KEY_LIGHT - Math.atan2(c * LIGHT_X + d * LIGHT_Y, a * LIGHT_X + b * LIGHT_Y) * DEG;
 }
 
 /** The quarter turn nearest `deg`, staying on `was` until it is well past half way, so a limb never flickers. */
@@ -81,7 +83,8 @@ function whip(worlds: readonly World[], loop: boolean, wind: readonly [number, n
   const head = worlds.map((m) => {
     const [a, b, c, d] = [m[HEAD]!, m[HEAD + 1]!, m[HEAD + 2]!, m[HEAD + 3]!];
     const side = a * d - b * c < 0 ? -1 : 1;
-    return { side, angle: Math.atan2(b * side, a * side) * DEG, tx: m[HEAD + 4]!, ty: m[HEAD + 5]! };
+    // The way the head's up axis points, which a head squashed sideways as he turns keeps.
+    return { side, angle: Math.atan2(-c, d) * DEG, tx: m[HEAD + 4]!, ty: m[HEAD + 5]! };
   });
   const at = (f: number) => (loop ? head[((f % n) + n) % n]! : head[Math.min(Math.max(f, 0), n - 1)]!);
   const out: Whip[] = [];
@@ -97,8 +100,8 @@ function whip(worlds: readonly World[], loop: boolean, wind: readonly [number, n
     const side = now.side;
     const phi = now.angle / DEG;
     // Across and along the hair on screen: it stands up from the head.
-    const across: [number, number] = [Math.cos(phi) * side, Math.sin(phi)];
-    const along: [number, number] = [Math.sin(phi) * side, -Math.cos(phi)];
+    const across: [number, number] = [Math.cos(phi) * side, Math.sin(phi) * side];
+    const along: [number, number] = [Math.sin(phi), -Math.cos(phi)];
     const flip = was.side !== side || next.side !== side;
     const accel: [number, number] = flip
       ? [0, 0]
@@ -130,9 +133,9 @@ const BOOT_SCALES = ['footB', 'footF'].flatMap((name) => [BONE[name]! * LOCAL + 
 /** Whether a boot turns over between two drawings: it flips in one frame rather than squashing through. */
 const flips = (a: Local, b: Local) => BOOT_SCALES.some((i) => a[i]! < 0 !== b[i]! < 0);
 
-/** The face on frame `f`: the resting grin turns to clenched teeth from a move's first frame until its last hit. */
+/** The face on frame `f`: the resting grin turns to clenched teeth from a move's first frame to the end of its last hit. */
 function faceOn(clip: AnimClip, face: string, f: number): string {
-  return face === 'grit' && clip.active?.some(([from]) => f < from) ? 'effort' : face;
+  return face === 'grit' && clip.active?.some(([, to]) => f <= to) ? 'effort' : face;
 }
 
 const HAIR = BONE.hair! * LOCAL;
@@ -140,6 +143,14 @@ const CURL = BONE.curl! * LOCAL;
 const HAIR_Y = BONE.hair! * WORLD + 5;
 const BODY_Y = BONE.body! * LOCAL + 1;
 const SCRATCH: World = new Float64Array(rig.bones.length * WORLD);
+const WIDENED: World = new Float64Array(rig.bones.length * WORLD);
+
+/** `local` with its boots kept from squashing flat. */
+function widened(local: Local): Local {
+  const out = local.slice();
+  for (const i of BOOT_SCALES) out[i] = wide(out[i]!);
+  return out;
+}
 
 /** `clip` with its limbs lit, its brows on and its hair moving. */
 function finishClip(name: string, clip: AnimClip): AnimClip {
@@ -152,27 +163,37 @@ function finishClip(name: string, clip: AnimClip): AnimClip {
   const worlds = locals.map((local) => worldFrom(local));
   const swing = whip(ended === reel ? worlds : worlds.slice(0, -1), !!clip.loop, WIND[name] ?? [0, 0]);
   const turns: Record<string, Turn> = {};
+  const light = (f: number) => {
+    const world = worldFrom(widened(locals[f]!), WIDENED);
+    for (const { name: slot, bone } of LIMBS) turns[slot] = quarter(turnOf(world, bone), turns[slot]);
+  };
+  // A loop starts as lit as it ends, so nothing changes where it comes round.
+  if (clip.loop) for (let f = 0; f <= last; f++) light(f);
   const keys: Key[] = [];
   let shown = '';
   let held: NonNullable<Key['swaps']> = {};
   let next = 0;
+  let step = false;
   for (let f = 0; f <= last; f++) {
     const world = worlds[f]!;
     const authored: Key[] = [];
     for (; next < clip.keys.length && clip.keys[next]!.frame <= f; next++) authored.push(clip.keys[next]!);
     held = authored.filter((k) => k.swaps).at(-1)?.swaps ?? held;
+    const keyed = authored.filter((k) => k.pose).at(-1);
+    if (keyed) step = keyed.ease === 'step';
     // The limbs' light and the brows.
     const lit: Record<string, string | null> = {};
-    for (const slot of LIMBS) {
-      const symbol = held[slot.name] ?? clip.swaps?.[slot.name] ?? slot.symbol;
-      if (!LIT.has(symbol)) continue;
-      const turn = quarter(turnOf(world, slot.bone), turns[slot.name]);
-      turns[slot.name] = turn;
-      lit[slot.name] = litName(symbol, turn);
+    const wearing: Record<string, string | null> = { ...clip.swaps, ...held };
+    // A slot swapped to null is hidden, and stays hidden.
+    const on = (slot: string, own: string) => (slot in wearing ? (wearing[slot] ?? null) : own);
+    light(f);
+    for (const { name: slot, symbol } of LIMBS) {
+      const drawn = on(slot, symbol);
+      if (drawn && LIT.has(drawn)) lit[slot] = litName(drawn, turns[slot]!);
     }
-    const face = faceOn(clip, held.face ?? clip.swaps?.face ?? 'grit', f);
-    lit.face = face;
-    lit.brow = browOf(face);
+    const face = on('face', 'grit');
+    lit.face = face && faceOn(clip, face, f);
+    lit.brow = lit.face && browOf(lit.face);
     const swaps = { ...held, ...lit };
     const wears = JSON.stringify(swaps);
     const z = authored.filter((k) => k.z).at(-1)?.z;
@@ -183,8 +204,7 @@ function finishClip(name: string, clip: AnimClip): AnimClip {
       continue;
     }
     const { hair, curl, stretch } = swing[f % swing.length]!;
-    const local = locals[f]!.slice();
-    for (const i of BOOT_SCALES) local[i] = wide(local[i]!);
+    const local = widened(locals[f]!);
     const swayed = (k: number) => {
       local[HAIR + 2] = hair * k;
       local[HAIR + 3] = 1 - 0.4 * stretch * k;
@@ -198,13 +218,11 @@ function finishClip(name: string, clip: AnimClip): AnimClip {
       for (let k = 1; lowestOf(worldFrom(local, SCRATCH), HAIR_LINES) > rest && k > 0;) swayed((k -= 0.25));
     }
     // Resting on the floor he stays on it, whatever the hair he rolls over on or a turning boot now reaches.
-    const worn = { ...clip.swaps, ...held };
-    const low = lowestOf(world, BODY, worn);
+    const low = lowestOf(world, BODY, wearing);
     if (low > -0.3 && low < 0.5) {
-      const now = lowestOf(worldFrom(local, SCRATCH), BODY, worn);
+      const now = lowestOf(worldFrom(local, SCRATCH), BODY, wearing);
       if (Math.abs(now - low) > 0.02) local[BODY_Y]! += low - now;
     }
-    const step = authored.filter((a) => a.pose).at(-1)?.ease === 'step';
     keys.push({
       frame: f,
       pose: poseOf(local),

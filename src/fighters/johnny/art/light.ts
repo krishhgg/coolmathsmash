@@ -49,9 +49,11 @@ function once(key: string, draw: () => string): string {
   return d;
 }
 const band = (d: string, o: BandOptions) =>
-  once(`${o.towards} ${o.width} ${o.spread} ${o.inset} ${o.samples} ${d}`, () => drawBand(d, o));
+  once(`band ${o.towards} ${o.width} ${o.spread} ${o.inset} ${o.min} ${o.samples} ${d}`, () =>
+    drawBand(d, o),
+  );
 export const inked = (d: string, thin: number, thick: number, samples = 48) =>
-  once(`${thin} ${thick} ${samples} ${d}`, () => drawInked(d, thin, thick, samples));
+  once(`inked ${thin} ${thick} ${samples} ${d}`, () => drawInked(d, thin, thick, samples));
 
 export const fill = (d: string, color: Paint): PathShape => ({ d, fill: color });
 export const line = (d: string, color: ColorRef, width: number): PathShape => ({
@@ -63,8 +65,9 @@ export const line = (d: string, color: ColorRef, width: number): PathShape => ({
 export function strips(d: string, m: Tone, o: Light = {}): PathShape[] {
   const { shade = 0, deep = 0, light = 0, rim = 0, spread = 105, turn = 0, samples = 40 } = o;
   const out: [string, ColorRef][] = [];
-  if (shade) out.push([band(d, { towards: SHADE_SIDE - turn, width: shade, spread, samples }), m.shade]);
-  if (deep)
+  if (shade && m.shade !== m.base)
+    out.push([band(d, { towards: SHADE_SIDE - turn, width: shade, spread, samples }), m.shade]);
+  if (deep && m.deep !== m.shade)
     out.push([band(d, { towards: SHADE_SIDE - turn, width: deep, spread: spread * 0.72, samples }), m.deep]);
   if (light)
     out.push([
@@ -96,7 +99,9 @@ export const modelled = (
 ];
 
 /** `inked`, stopped at the floor: nothing of it is drawn below `floor`, so a boot's sole is flat. */
-export function soled(d: string, thin: number, thick: number, floor: number, samples = 56): string {
+export const soled = (d: string, thin: number, thick: number, floor: number, samples = 56): string =>
+  once(`soled ${thin} ${thick} ${floor} ${samples} ${d}`, () => drawSoled(d, thin, thick, floor, samples));
+function drawSoled(d: string, thin: number, thick: number, floor: number, samples: number): string {
   const pts = outline(d, samples);
   const ns = normals(pts);
   const a = (SHADE_SIDE * Math.PI) / 180;

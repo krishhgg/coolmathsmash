@@ -15,11 +15,12 @@ const TOLERANCE = 0.01;
 function near(pts: readonly P[], i: number, j: number): boolean {
   const [x, y] = pts[i]!;
   const [ex, ey] = [pts[j]![0] - x, pts[j]![1] - y];
-  const length = Math.hypot(ex, ey);
+  const square = ex * ex + ey * ey;
   for (let k = i + 1; k < j; k++) {
     const [px, py] = [pts[k]![0] - x, pts[k]![1] - y];
-    const off = length < 1e-9 ? Math.hypot(px, py) : Math.abs(px * ey - py * ex) / length;
-    if (off > TOLERANCE) return false;
+    // The nearest point of the step itself, not of the line through it: a thin tip lies beyond its end.
+    const t = square ? Math.min(Math.max((px * ex + py * ey) / square, 0), 1) : 0;
+    if (Math.hypot(px - t * ex, py - t * ey) > TOLERANCE) return false;
   }
   return true;
 }
@@ -39,17 +40,13 @@ function steps(loop: readonly number[]): P[] {
   return out;
 }
 
-const leaner = (shape: PathShape): PathShape =>
-  shape.stroke
-    ? shape
-    : {
-        ...shape,
-        d: flattenPath(shape.d, 12)
-          .map(steps)
-          .filter((loop) => loop.length > 2)
-          .map(poly)
-          .join(''),
-      };
+function leaner(shape: PathShape): PathShape[] {
+  if (shape.stroke) return [shape];
+  const loops = flattenPath(shape.d, 12)
+    .map(steps)
+    .filter((loop) => loop.length > 2);
+  return loops.length ? [{ ...shape, d: loops.map(poly).join('') }] : [];
+}
 
 /** `symbols` in straight steps, each worked out as it is first drawn, so the game doesn't wait for them as it loads. */
 export function lean(symbols: Record<string, ArtSymbol>): Record<string, ArtSymbol> {
@@ -58,7 +55,7 @@ export function lean(symbols: Record<string, ArtSymbol>): Record<string, ArtSymb
     let made: ArtSymbol | undefined;
     Object.defineProperty(out, name, {
       enumerable: true,
-      get: () => (made ??= Array.isArray(drawn) ? drawn.map(leaner) : drawn),
+      get: () => (made ??= Array.isArray(drawn) ? drawn.flatMap(leaner) : drawn),
     });
   }
   return out;

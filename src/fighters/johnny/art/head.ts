@@ -1,12 +1,13 @@
 import type { PathShape } from '../../../render/rig/types';
-import { fill, linear, modelled, placed, ring, strips, taper, type Tone } from './light';
+import { fill, inked, linear, modelled, placed, ring, strips, taper, type Tone } from './light';
 import { ellipse, poly, smooth, type P } from './shapes';
 
 /**
  * Johnny's head in the 3/4 view, facing right, in head space: the origin is where the jaw rests on the chest, y up is
- * negative. The lantern jaw, the grin, the shades and the brows are one symbol per expression (the `face` slot), so
- * the jaw can drop and the shades can slip; the hair hangs on its own two bones and whips behind the head's moves
- * (art/hair.ts). He never takes the shades off, so the brows, the mouth and the hair do the acting.
+ * negative. The lantern jaw, the grin and the shades are one symbol per expression (the `face` slot), so the jaw can drop
+ * and the shades can slip. Each expression's brows are a second symbol, drawn over the hair. The hair hangs on its own
+ * two bones and whips behind the head's moves (art/finish.ts). He never takes the shades off, so the brows, the mouth
+ * and the hair do the acting.
  */
 
 export const SKIN: Tone = {
@@ -15,7 +16,7 @@ export const SKIN: Tone = {
   shade: 'skinLo',
   deep: 'skinDark',
   light: 'skinHi',
-  rim: 'skinRim',
+  rim: 'skinHi',
 };
 
 /** Outline weights: towards the light and on the shaded side. */
@@ -97,7 +98,7 @@ const glint = (x: number, w: number, y0 = -3.98, y1 = -2.86, lean = 0.62): strin
     [x + w, y1],
   ]);
 
-function shades(shine: number): PathShape[] {
+function shades(): PathShape[] {
   const lens = smooth(LENS);
   return [
     // The arm back to the ear.
@@ -146,9 +147,9 @@ function shades(shine: number): PathShape[] {
       'visorLo',
     ),
     ...[
-      [-0.62 + shine, 0.62],
-      [0.3 + shine, 0.26],
-      [1.72 + shine, 0.5],
+      [-0.62, 0.62],
+      [0.3, 0.26],
+      [1.72, 0.5],
     ].flatMap(([x, w]) => (x! > -0.95 && x! + w! < 2.4 ? [fill(glint(x!, w!), 'visorShine')] : [])),
     fill(
       taper(
@@ -188,8 +189,6 @@ interface Expression {
   slide?: number;
   brows: PathShape[];
   mouth: PathShape[];
-  /** Where the glints sit on the lens. */
-  shine?: number;
   /** Moves and tips the shades, for a hit that knocks them loose. */
   slip?: (shapes: PathShape[]) => PathShape[];
   /** Extra drawing over the lens or the face. */
@@ -202,14 +201,7 @@ const maw = (points: readonly P[], inside: PathShape[]): PathShape[] => {
   return [ring(d, [0.12, 0.17], 'skinLine', 40), fill(d, 'mouth'), ...inside];
 };
 
-function face({
-  drop = 0,
-  slide = 0,
-  mouth,
-  shine = 0,
-  slip = (s) => s,
-  over = [],
-}: Expression): PathShape[] {
+function face({ drop = 0, slide = 0, mouth, slip = (s) => s, over = [] }: Expression): PathShape[] {
   const d = smooth(skull(drop, slide));
   const low = drop * 0.9;
   return [
@@ -296,7 +288,7 @@ function face({
     ),
     ring(d, INK, 'skinLine', 64),
     ...mouth,
-    ...slip(shades(shine)),
+    ...slip(shades()),
     // The nose sits over the bridge of the shades.
     fill(smooth(NOSE), 'skin'),
     ...strips(smooth(NOSE), SKIN, { shade: 0.42, spread: 95 }),
@@ -740,7 +732,7 @@ export const head: PathShape[] = [
       [-1.0, -3.8],
       [-0.6, -5.2],
     ]),
-    { line: 'hairLine', base: 'hairLo', shade: 'hairDeep', deep: 'hairDeep', light: 'hair', rim: 'hairRim' },
+    { line: 'hairLine', base: 'hairLo', shade: 'hairDeep', deep: 'hairDeep', light: 'hair', rim: 'hairHi' },
     [0.2, 0.3],
     { shade: 0.35, light: 0.2 },
   ),
@@ -756,7 +748,7 @@ export const HAIR: Tone = {
   shade: 'hairLo',
   deep: 'hairDeep',
   light: 'hairHi',
-  rim: 'hairRim',
+  rim: 'hairHi',
 };
 /** The two hair bones' rest points: `HAIR_AT` in head space, `CURL_AT` in hair space. */
 export const HAIR_AT = [0.2, -4.9] as const;
@@ -801,7 +793,7 @@ const sweepD = smooth(inHair(SWEEP));
 const curlD = smooth(inCurl(CURL));
 
 export const hair = {
-  line: [...modelled(sweepD, HAIR, [0.22, 0.38], { samples: 72 }).slice(0, 1)],
+  line: [fill(inked(sweepD, 0.22, 0.38, 72), 'hairLine')],
   sweep: [
     fill(sweepD, 'hair'),
     ...strips(sweepD, HAIR, { shade: 0.9, deep: 0.34, spread: 95, samples: 72 }),
@@ -836,7 +828,7 @@ export const hair = {
       'hairHi',
     ),
   ],
-  curlLine: [...modelled(curlD, HAIR, [0.22, 0.38], { samples: 56 }).slice(0, 1)],
+  curlLine: [fill(inked(curlD, 0.22, 0.38, 56), 'hairLine')],
   curl: [
     fill(curlD, 'hair'),
     ...strips(curlD, HAIR, { shade: 1.0, deep: 0.4, spread: 100, samples: 56 }),
