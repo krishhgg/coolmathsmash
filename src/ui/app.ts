@@ -33,6 +33,12 @@ const DEPTH: Record<Route, number> = {
   results: 5,
 };
 
+/** Options passed to a screen when opened as an overlay over another screen. */
+export interface ScreenOptions {
+  onBack?: () => void;
+  title?: string;
+}
+
 /** What a screen can do to the rest of the game. */
 export interface Flow {
   readonly settings: Settings;
@@ -42,6 +48,8 @@ export interface Flow {
   lastMatch: FinishedMatch | null;
   saveSettings(): void;
   go(route: Route): void;
+  /** Open another screen over the current one without leaving it; returns true when opened. */
+  openOverlay?(route: Route, onClose?: () => void, title?: string): boolean;
   /** Whether that screen exists yet. */
   has(route: Route): boolean;
   /** The game the match screens drive; null in the lab, which shows screens on their own. */
@@ -54,7 +62,7 @@ export interface Flow {
  */
 export interface ScreenDef {
   route: Route;
-  create(flow: Flow): Screen;
+  create(flow: Flow, opts?: ScreenOptions): Screen;
   /** Needs the running game (the match), so the lab cannot show it. */
   needsGame?: boolean;
   /**
@@ -73,6 +81,12 @@ export function screensByRoute(
   );
 }
 
+interface ActiveOverlay {
+  readonly route: Route;
+  readonly screen: Screen;
+  readonly onClose?: () => void;
+}
+
 /** Owns the current screen, feeds it menu input every animation frame, and switches screens by route. */
 export class App implements Flow {
   readonly settings: Settings = loadSettings();
@@ -80,9 +94,10 @@ export class App implements Flow {
   lastMatch: FinishedMatch | null = null;
   readonly input = new MenuInput(
     () => this.settings.keyboard,
-    () => (this.route === 'match' ? this.settings.gamepad.start : null),
+    () => (this.route === 'match' && !this.overlay ? this.settings.gamepad.start : null),
   );
   private screen: Screen | null = null;
+  private overlay: ActiveOverlay | null = null;
   route: Route | null = null;
 
   constructor(
@@ -101,6 +116,7 @@ export class App implements Flow {
     if (this.route)
       audio.ui(route === 'match' ? 'start' : DEPTH[route] < DEPTH[this.route] ? 'back' : 'select');
     if (route !== 'match') audio.music('menu');
+    this.closeOverlay(false);
     this.screen?.leave?.();
     this.screen?.el.remove();
     this.input.clear();
@@ -112,18 +128,49 @@ export class App implements Flow {
     next.enter?.();
   }
 
+  openOverlay(route: Route, onClose?: () => void, title?: string): boolean {
+    const def = this.screens[route];
+    if (!def || def.needsGame) return false;
+    this.closeOverlay(false);
+    audio.ui('select');
+    this.input.clear();
+    let entry: ActiveOverlay | null = null;
+    const close = () => {
+      if (entry && this.overlay === entry) this.closeOverlay(true);
+    };
+    const screen = def.create(this, { onBack: close, title });
+    entry = { route, screen, onClose };
+    this.overlay = entry;
+    screen.el.classList.add('screen', 'is-overlay');
+    this.layer.root.append(screen.el);
+    screen.enter?.();
+    return true;
+  }
+
+  private closeOverlay(notify: boolean): void {
+    const current = this.overlay;
+    if (!current) return;
+    this.overlay = null;
+    if (notify) audio.ui('back');
+    current.screen.leave?.();
+    current.screen.el.remove();
+    this.input.clear();
+    if (notify) current.onClose?.();
+  }
+
   saveSettings(): void {
     saveSettings(this.settings);
   }
 
-  /** Deliver input to the current screen; events left over after a screen change are dropped. */
+  /** Deliver input to the active screen or overlay; events left over after a screen change are dropped. */
   tick(now: number): void {
-    const screen = this.screen;
+    const active = this.overlay?.screen ?? this.screen;
     for (const e of this.input.poll(now, padSlots())) {
-      if (this.screen !== screen) break;
-      screen?.input(e);
+      if ((this.overlay?.screen ?? this.screen) !== active) break;
+      active?.input(e);
     }
-    this.screen?.update?.(now);
+    if (this.overlay) this.overlay.screen.update?.(now);
+    else this.screen?.update?.(now);
   }
 
   start(target: Window): void {

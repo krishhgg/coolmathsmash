@@ -4,7 +4,9 @@ import { padSlots } from '../../input/gamepad';
 import { pausePrompts } from '../../session/controls';
 import { padIndex, readDevice } from '../../session/devices';
 import { MatchSession, countdownCallout, formatClock } from '../../session/match';
+import type { Settings } from '../../session/settings';
 import { resolveMatch } from '../../session/setup';
+import type { MatchState } from '../../sim/match';
 import type { Flow, Screen, ScreenDef } from '../app';
 import { calloutPose, calloutSvg } from '../art/callouts';
 import { h, svg } from '../dom';
@@ -38,11 +40,26 @@ const ANNOUNCE = { '3': 'three', '2': 'two', '1': 'one', 'GO!': 'go' } as const;
 
 const ICONS = {
   resume: `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="5"/><path d="M16 12 L28 20 L16 28 Z" fill="currentColor"/></svg>`,
+  controls: `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M11 11 H29 C34.5 11 37 17.5 37 24.5 C37 29.5 34 32 30.5 30 L26.5 26.5 H13.5 L9.5 30 C6 32 3 29.5 3 24.5 C3 17.5 5.5 11 11 11 Z" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round"/><path d="M13 15.5 V22.5 M9.5 19 H16.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="25.5" cy="20.5" r="2.2" fill="currentColor"/><circle cx="29.5" cy="17" r="2.2" fill="currentColor"/></svg>`,
+  settings: `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="20" r="9.5" fill="none" stroke="currentColor" stroke-width="4.6"/><path d="M20 4 V9 M20 31 V36 M4 20 H9 M31 20 H36 M8.7 8.7 L12.3 12.3 M27.7 27.7 L31.3 31.3 M31.3 8.7 L27.7 12.3 M12.3 27.7 L8.7 31.3" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linecap="butt"/></svg>`,
   restart: `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M31 20 A11 11 0 1 1 26 10.8" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M22 4 L32 10 L22 16 Z" fill="currentColor"/></svg>`,
   quit: `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M18 6 H8 V34 H18" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M15 20 H30 M24 13 L31 20 L24 27" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
 
 type PauseAction = keyof typeof ICONS;
+
+const LABELS: Record<PauseAction, string> = {
+  resume: 'Resume',
+  controls: 'Controls',
+  settings: 'Settings',
+  restart: 'Restart',
+  quit: 'Quit',
+};
+
+/** Apply settings that can change mid-match while paused (tap jump) to every player port. */
+export function applyLiveSettings(state: MatchState, settings: Pick<Settings, 'tapJump'>): void {
+  for (const player of state.players) player.tapJump = settings.tapJump;
+}
 
 /** A fresh seed per match (random fighters, stage, CPUs); it is saved in the match config, so replays stay exact. */
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1;
@@ -62,14 +79,17 @@ export function matchScreen(flow: Flow, game: Game, seed = newSeed()): Screen {
   const clockCs = h('span', { class: 'clock-cs' });
   const clock = h('div', { class: 'match-clock', hidden: setup.rules.minutes <= 0 }, clockMain, clockCs);
 
-  const items = (Object.keys(ICONS) as PauseAction[]).map((act) =>
-    h(
+  const itemByAction = {} as Record<PauseAction, HTMLButtonElement>;
+  const items = (Object.keys(ICONS) as PauseAction[]).map((act) => {
+    const button = h(
       'button',
       { class: 'pause-item', data: { nav: '', act }, on: { click: () => pauseAction(act) } },
       h('span', { class: 'pause-icon' }, svg(ICONS[act])),
-      h('span', null, { resume: 'Resume', restart: 'Restart', quit: 'Quit' }[act]),
-    ),
-  );
+      h('span', null, LABELS[act]),
+    );
+    itemByAction[act] = button;
+    return button;
+  });
   const tip = h('div', { class: 'pause-tip' });
   const panel = h('div', { class: 'pause-panel' }, items, tip);
   const pauseLayer = h(
@@ -105,6 +125,7 @@ export function matchScreen(flow: Flow, game: Game, seed = newSeed()): Screen {
     if (paused || session.phase === 'over') return;
     paused = true;
     game.loop.stop();
+    game.keyboard.clear();
     showTip();
     pauseLayer.hidden = false;
     focus.set(items[0]!);
@@ -114,13 +135,32 @@ export function matchScreen(flow: Flow, game: Game, seed = newSeed()): Screen {
   function resume(): void {
     if (!paused) return;
     paused = false;
+    applyLiveSettings(game.state, flow.settings);
+    game.keyboard.clear();
     game.loop.start();
     pauseLayer.hidden = true;
     audio.ui('back');
   }
 
+  function returnFromOverlay(act: 'controls' | 'settings'): void {
+    if (!paused) return;
+    showTip();
+    pauseLayer.hidden = false;
+    focus.set(itemByAction[act]);
+  }
+
+  function openSubScreen(act: 'controls' | 'settings', route: 'controls' | 'options', title?: string): void {
+    if (!paused) return;
+    pauseLayer.hidden = true;
+    if (!flow.openOverlay?.(route, () => returnFromOverlay(act), title)) {
+      pauseLayer.hidden = false;
+    }
+  }
+
   function pauseAction(act: PauseAction): void {
     if (act === 'resume') resume();
+    else if (act === 'controls') openSubScreen('controls', 'controls');
+    else if (act === 'settings') openSubScreen('settings', 'options', 'Settings');
     else if (act === 'restart') {
       restartSeed = seed;
       flow.go('match');
