@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath, poseBounds, shapesBounds, slotsCovering } from '../../../render/rig/geometry';
 import { samplePose } from '../../../render/rig/sample';
+import { largestLoop, strays } from '../../../render/rig/shadeChecks';
 import {
   AIR_DODGE_NEUTRAL,
   GETUP_ROLL,
@@ -228,6 +229,65 @@ describe('snail bob art', () => {
     expect(-y0).toBeLessThan(13.5);
     expect(x1 - x0).toBeGreaterThan(stats.width - 0.5);
     expect(x1 - x0).toBeLessThan(stats.width + 1.5);
+  });
+
+  // motion.ts keeps his lowest point on the floor by the drawn parts, so shading past a form would lift him off it.
+  it('keeps the shading of every part inside its form, with no strip that folds over itself', () => {
+    const shaded = ['shell', 'lip', 'foot', 'neck', 'head', 'stalkLow', 'stalkHigh', 'eye', 'eyeWide'];
+    for (const name of [...shaded, 'upperArm', 'fist', 'hand']) {
+      const [form, ...shading] = art.rig.symbols[name] as PathShape[];
+      // The fist and the open hand are a wrist and more, so their form is the pieces of the outline behind them.
+      const outline = (art.rig.symbols[`${name}Line`] as PathShape[] | undefined) ?? [form!];
+      const pieces = outline.flatMap((shape) => shape.d.split(/(?=M)/));
+      for (const { d, fill, stroke } of shading) {
+        if (!fill || stroke) continue;
+        const label = `${name}, ${JSON.stringify(fill)}`;
+        expect(Math.min(...pieces.map((piece) => strays(d, piece))), label).toBeLessThan(0.02);
+        expect(largestLoop(d), label).toBeLessThan(0.01);
+        const [box, whole] = [shapesBounds([{ d }]), shapesBounds(outline)];
+        expect(box[3], label).toBeLessThanOrEqual(whole[3]);
+      }
+    }
+  });
+
+  it('lights him from the upper left in every costume, with more than one tone on each part', () => {
+    const middle = (shapes: PathShape[]) => {
+      const [x0, y0, x1, y1] = shapesBounds(shapes);
+      return [(x0 + x1) / 2, (y0 + y1) / 2] as const;
+    };
+    const of = (name: string) => art.rig.symbols[name] as PathShape[];
+    const lit = (name: string) => of(name)[1]!;
+    for (const [name, light] of [
+      ['shell', of('gloss')],
+      ['shell', [lit('shell')]],
+      ['neck', [lit('neck')]],
+      ['head', [lit('head')]],
+      ['eye', [lit('eye')]],
+      ['eyeWide', [lit('eyeWide')]],
+    ] as const) {
+      const [x, y] = middle(light);
+      const [cx, cy] = middle([of(name)[0]!]);
+      expect(x, name).toBeLessThan(cx);
+      expect(y, name).toBeLessThan(cy);
+    }
+    const bright = (c: string) =>
+      [0.2126, 0.7152, 0.0722].reduce(
+        (sum, k, i) => sum + k * parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16),
+        0,
+      );
+    for (const [costume, p] of Object.entries(art.palettes))
+      for (const tones of [
+        ['bodyHi', 'body', 'bodySh'],
+        ['shellHi', 'shell', 'shellLo'],
+        ['lipHi', 'lip'],
+        ['spiralHi', 'spiral'],
+        ['eye', 'eyeLo'],
+      ])
+        for (let i = 1; i < tones.length; i++)
+          expect(
+            bright(p[tones[i - 1]!]!) - bright(p[tones[i]!]!),
+            `${costume}, ${tones.join(' ')}`,
+          ).toBeGreaterThan(10);
   });
 
   it('has costumes with the same colour keys, an icon and a ledge grip', () => {

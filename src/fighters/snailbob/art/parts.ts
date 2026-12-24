@@ -1,3 +1,4 @@
+import { SHADE_SIDE, band } from '../../../render/rig/shade';
 import type { Paint, PathShape } from '../../../render/rig/types';
 import {
   LINE,
@@ -15,11 +16,18 @@ import {
 } from './shapes';
 
 /**
- * Snail Bob, drawn from scratch in the Snail Bob games' Flash look: flat fills with one soft gradient on the shell,
- * a glossy highlight and a thick dark outline. Each part is drawn in its own bone's space (y down, facing right).
+ * Snail Bob, drawn from scratch in the Snail Bob games' Flash look and lit like the rest of the cast, from the upper
+ * left (docs/art-style.md): a soft gradient and a glossy highlight on the shell, and three greens on the body. Each part
+ * is drawn in its own bone's space (y down, facing right).
+ *
+ * A shaded form is filled with its shadow colour, and the part the light reaches is drawn over it. The outlines are
+ * strokes and all the shading stays inside the forms, so neither changes how far down a part reaches. motion.ts keeps
+ * his lowest point on the floor by that.
  */
 
 const fill = (d: string, paint: Paint): PathShape => ({ d, fill: paint });
+/** The outline round the shell and the eyes, half of it outside the form. */
+const EDGE = 0.36;
 
 /* ---------------------------------------------------------------- shell (shell bone: the shell's centre) */
 
@@ -36,11 +44,25 @@ const SHELL = blob([
   [-3.15, -3.95],
 ]);
 
+/** The part of the dome the light reaches. The rest of it is in shadow, low on the right. */
+const LIT = blob([
+  [-0.7, -4.8],
+  [1.5, -4.28],
+  [2.7, -2.6],
+  [2.85, 0.1],
+  [1.85, 2.3],
+  [-0.6, 3.55],
+  [-3.15, 3.8],
+  [-4.5, 1.7],
+  [-4.45, -1.5],
+  [-3.08, -3.86],
+]);
+
 const shellPaint: Paint = {
   type: 'radial',
-  cx: 1.4,
-  cy: -2.8,
-  r: 7.8,
+  cx: -1.9,
+  cy: -2.9,
+  r: 8.6,
   stops: [
     { offset: 0, color: 'shellHi' },
     { offset: 0.45, color: 'shell' },
@@ -48,13 +70,19 @@ const shellPaint: Paint = {
   ],
 };
 
-/** The shell dome: a tall rounded cap, flatter where it rests on the body, shaded darker at the back. */
-export const shell: PathShape[] = [inkedFill(SHELL, shellPaint, LINE * 2.2)];
+/** The shell dome: a tall rounded cap, flatter where it rests on the body, shaded darker at the front and below. */
+export const shell: PathShape[] = [
+  fill(SHELL, 'shellLo'),
+  fill(LIT, shellPaint),
+  ink(SHELL, EDGE),
+  // The outline is heavier on the shaded side, inwards from the stroke.
+  fill(band(SHELL, { towards: SHADE_SIDE, width: 0.24, spread: 100, inset: 0.08, samples: 36 }), 'line'),
+];
 
 /** The glossy highlight, on its own slot so spins can hide it. */
 export const gloss: PathShape[] = [
-  fill(ellipse(1.75, -3.1, 1.4, 0.5, 30), 'gloss'),
-  fill(ellipse(3.2, -1.7, 0.3, 0.24, 60), 'gloss'),
+  fill(ellipse(-2.05, -3.45, 1.4, 0.48, -34), 'gloss'),
+  fill(ellipse(-3.6, -2.05, 0.3, 0.24, -62), 'gloss'),
 ];
 
 /**
@@ -78,7 +106,7 @@ export function spiralBand(
     return [Math.cos(a) * r, Math.sin(a) * r];
   };
   const idx = Array.from({ length: steps + 1 }, (_, i) => i);
-  const band = poly([...idx.map((i) => at(i, 1)), ...[...idx].reverse().map((i) => at(i, -1))]);
+  const coil = poly([...idx.map((i) => at(i, 1)), ...[...idx].reverse().map((i) => at(i, -1))]);
   const ticks = idx
     .filter((i) => i > 14 && i % 6 === 0 && i < steps)
     .map((i) => {
@@ -87,7 +115,7 @@ export function spiralBand(
       return `M${ox.toFixed(3)} ${oy.toFixed(3)}L${ix.toFixed(3)} ${iy.toFixed(3)}`;
     })
     .join('');
-  return [inkedFill(band, 'spiral', LINE * 1.4), { d: ticks, stroke: { color: 'spiralHi', width: 0.1 } }];
+  return [inkedFill(coil, 'spiral', LINE * 1.1), { d: ticks, stroke: { color: 'spiralHi', width: 0.1 } }];
 }
 
 /** The spiral (on the spin bone, so shell moves can spin it). */
@@ -112,8 +140,22 @@ const LIP = blob([
   [1.3, 3.2],
   [-1.5, 3.05],
 ]);
+/** The light along the lip's upper edge. */
+const LIP_TOP = blob([
+  [-3.3, 2.96, true],
+  [-1.5, 3.14],
+  [1.3, 3.3],
+  [3.06, 2.85],
+  [3.92, 2.08, true],
+  [4.32, 2.3, true],
+  [3.3, 3.14],
+  [1.4, 3.66],
+  [-1.4, 3.5],
+]);
 export const lip: PathShape[] = [
-  inkedFill(LIP, 'lip', LINE * 1.6),
+  fill(LIP, 'lip'),
+  fill(LIP_TOP, 'lipHi'),
+  ink(LIP, LINE * 1.2),
   ink(
     'M-2.6 3.3Q-2.3 3.75 -2.05 3.9M-0.6 3.35Q-0.45 3.9 -0.3 4.2M1.1 3.35Q1.2 3.9 1.3 4.3M2.7 3.05Q2.95 3.5 3.1 3.9',
     0.12,
@@ -122,7 +164,7 @@ export const lip: PathShape[] = [
 
 /** The shell's mouth from the side, dark inside: Bob pulled in, with his eyes peeking out (or not). */
 const HOLE = ellipse(2.55, 2.7, 1.8, 1.1, -26);
-export const lipHole: PathShape[] = [...lip, inkedFill(HOLE, 'hole', LINE * 1.6)];
+export const lipHole: PathShape[] = [...lip, inkedFill(HOLE, 'hole', LINE * 1.2)];
 export const lipPeek: PathShape[] = [
   ...lipHole,
   inkedFill(ellipse(1.95, 2.75, 0.55, 0.62), 'eye', 0.18),
@@ -153,6 +195,18 @@ const FOOT = `${blob(
   false,
 )}Q-5.2 -${FRILL} -4.6 -${FRILL}L${FRONT_X} -${FRILL}Z`;
 
+/** The shadow of the shell along his back. */
+const UNDER_SHELL = blob([
+  [-4.5, -1.33, true],
+  [-3.4, -1.75],
+  [-1.0, -2.2],
+  [2.0, -2.3],
+  [3.9, -1.98, true],
+  [2.2, -1.72],
+  [-0.8, -1.6],
+  [-3.0, -1.45],
+]);
+
 /** The lighter belly band along the underside. */
 const BELLY = `M${FRONT_X} -${FRILL}L4.55 -1.12Q-0.6 -1.45 -4.9 -1.0L-4.6 -${FRILL}Z`;
 
@@ -180,19 +234,20 @@ const footPart = (phase: number): Part => ({
   line: [inkedFill(skirt(phase), 'frill', LINE * 1.2), ...part(FOOT, []).line],
   fill: [
     fill(FOOT, 'body'),
+    fill(UNDER_SHELL, 'bodySh'),
     fill(BELLY, 'belly'),
-    fill(ellipse(-4.4, -1.35, 0.36, 0.2, -15), 'spot'),
-    fill(ellipse(-3.1, -1.75, 0.3, 0.18, -10), 'spot'),
-    fill(ellipse(-5.3, -0.95, 0.2, 0.13), 'spot'),
     fill(
       blob([
-        [-5.6, -0.95],
-        [-4.2, -1.55],
-        [-2.9, -1.95],
-        [-4.4, -1.4],
+        [-5.45, -0.76],
+        [-4.2, -1.44],
+        [-2.9, -1.83],
+        [-4.35, -1.3],
       ]),
       'bodyHi',
     ),
+    fill(ellipse(-4.3, -1.2, 0.34, 0.18, -18), 'spot'),
+    fill(ellipse(-3.1, -1.63, 0.3, 0.18, -10), 'spot'),
+    fill(ellipse(-5.15, -0.82, 0.18, 0.11, -30), 'spot'),
   ],
 });
 
@@ -205,32 +260,61 @@ export const foot3 = footPart(2 / 3);
 /* ---------------------------------------------------------------- neck and head */
 
 const NECK = capsule([0, -0.6], [0.8, -2.8], 1.2, 1.15);
+/** The lit part of the neck: a thinner tube along its back edge. */
+const NECK_LIT = capsule([-0.23, -0.68], [0.57, -2.88], 0.955, 0.905);
+/** The shadow of the head on the neck. */
+const CHIN = blob([
+  [-0.62, -2.3, true],
+  [1.5, -2.6, true],
+  [1.6, -1.6],
+  [1.35, -1.22, true],
+  [0.5, -1.1],
+  [-0.2, -1.5],
+  [-0.66, -2.0, true],
+]);
 /** The neck rising from the front of the body (neck bone at its base); inked along its back over the shell. */
 export const neck: Part = part(NECK, [
-  fill(NECK, 'body'),
-  fill(ellipse(-0.2, -1.6, 0.4, 0.95, 10), 'bodyHi'),
+  fill(NECK, 'bodySh'),
+  fill(NECK_LIT, 'body'),
+  fill(CHIN, 'bodySh'),
+  fill(ellipse(-0.5, -0.95, 0.3, 0.62, 14), 'bodyHi'),
   fill(ellipse(0.75, -1.2, 0.28, 0.18), 'spot'),
   ink('M-0.28 -3.19L-0.85 -1.75'),
 ]);
 
-const HEAD = blob(
-  (
-    [
-      [-0.2, -1.6],
-      [1.25, -1.3],
-      [2.0, -0.45],
-      [2.25, 0.35],
-      [1.8, 1.05],
-      [0.6, 1.35],
-      [-0.8, 1.15],
-      [-1.6, 0.3],
-      [-1.4, -0.95],
-    ] as const
-  ).map(([x, y]) => [x * 1.12, y * 1.1] as const),
-);
+/** The head's points, the first four of them on the edge the light reaches. */
+const headBlob = (front: readonly Pt[]) =>
+  blob(
+    [[-1.6, 0.3] as Pt, [-1.4, -0.95] as Pt, [-0.2, -1.6] as Pt, [1.25, -1.3] as Pt, ...front].map(
+      ([x, y]) => [x * 1.12, y * 1.1] as const,
+    ),
+  );
+const HEAD = headBlob([
+  [2.0, -0.45],
+  [2.25, 0.35],
+  [1.8, 1.05],
+  [0.6, 1.35],
+  [-0.8, 1.15],
+]);
+const HEAD_LIT = headBlob([
+  [1.8, -0.5],
+  [1.7, 0.2],
+  [1.1, 0.68],
+  [0.1, 0.92],
+  [-0.9, 0.88],
+]);
+/** The rim light on his snout, which the mouth partly covers. */
+const HEAD_RIM = blob([
+  [1.66, -1.12, true],
+  [2.16, -0.42],
+  [2.38, 0.36, true],
+  [1.99, -0.4],
+]);
 /** The head: a round green blob with a little snout, mouth at the front (head bone at its centre). */
 export const head: Part = part(HEAD, [
-  fill(HEAD, 'body'),
+  fill(HEAD, 'bodySh'),
+  fill(HEAD_LIT, 'body'),
+  fill(HEAD_RIM, 'rim'),
   fill(ellipse(-0.35, -0.75, 0.72, 0.42, -20), 'bodyHi'),
   fill(ellipse(1.75, 0.2, 0.28, 0.2, 20), 'bodyLo'),
 ]);
@@ -238,15 +322,26 @@ export const head: Part = part(HEAD, [
 /* ---------------------------------------------------------------- eyestalks and eyes */
 
 export const STALK = 2.45;
-const stalkPart = (r0: number, r1: number): Part => {
+/**
+ * The lit part of a limb from the origin to (0, `to`): it leaves the shadow on the right edge, and hardly any round the
+ * near end, so two segments join without a dark ring.
+ */
+const litTube = (to: number, r0: number, r1: number) =>
+  capsule([-0.1 * r0, 0], [-0.2 * r1, to], 0.9 * r0, 0.8 * r1);
+const stalkPart = (r0: number, r1: number, top = -STALK + 0.1, over: PathShape[] = []): Part => {
   const d = capsule([0, 0], [0, -STALK], r0, r1);
   return part(d, [
-    fill(d, 'body'),
-    fill(capsule([-0.18, -0.2], [-0.18, -STALK + 0.1], r0 * 0.3, r1 * 0.28), 'bodyHi'),
+    fill(d, 'bodySh'),
+    fill(litTube(-STALK, r0, r1), 'body'),
+    ...over,
+    fill(capsule([-0.2, -0.2], [-0.2, top], r0 * 0.3, r1 * 0.28), 'bodyHi'),
   ]);
 };
 export const stalkLow = stalkPart(0.58, 0.5);
-export const stalkHigh = stalkPart(0.5, 0.48);
+/** The upper half, with the shadow of the eye on it. */
+export const stalkHigh = stalkPart(0.5, 0.48, -STALK + 0.95, [
+  fill(`M-0.48 ${-STALK}L0.48 ${-STALK}L0.48 -1.62Q0 -1.3 -0.48 -1.62Z`, 'bodySh'),
+]);
 
 /** The eyes sit on the stalk tips: tall ovals drawn around (0, -EYE_Y) in the eye bone's space. */
 export const EYE_Y = 1.35;
@@ -254,15 +349,22 @@ const EX = 1.3;
 const EY = 1.72;
 const EYE = ellipse(0, -EYE_Y, EX, EY);
 /** The pink rim inside the outline all the way round, thicker at the sides, as in the games' art. */
-const RIM = `${EYE}${ellipse(0.06, -EYE_Y + 0.06, EX * 0.76, EY * 0.82)}`;
+const WHITE = ellipse(0.06, -EYE_Y + 0.06, EX * 0.81, EY * 0.86);
+const RIM = `${EYE}${WHITE}`;
 
-export const eye: PathShape[] = [fill(EYE, 'eye'), fill(RIM, 'lid'), ink(EYE, LINE * 2)];
+export const eye: PathShape[] = [
+  fill(EYE, 'eyeLo'),
+  fill(ellipse(-0.13, -EYE_Y - 0.19, EX * 0.8, EY * 0.84), 'eye'),
+  fill(RIM, 'lid'),
+  ink(EYE, EDGE),
+];
 /** Wide open for a startle or a hit: bigger whites, thin rim. */
 const WIDE = ellipse(0, -EYE_Y - 0.15, EX * 1.1, EY * 1.1);
 export const eyeWide: PathShape[] = [
-  fill(WIDE, 'eye'),
+  fill(WIDE, 'eyeLo'),
+  fill(ellipse(-0.14, -EYE_Y - 0.34, EX * 0.95, EY * 0.95), 'eye'),
   fill(`${WIDE}${ellipse(0, -EYE_Y - 0.12, EX * 0.98, EY * 1.0)}`, 'lid'),
-  ink(WIDE, LINE * 2),
+  ink(WIDE, EDGE),
 ];
 
 /** Pupils (pupil bone, looking forward). */
@@ -276,14 +378,14 @@ export const pupilSmall: PathShape[] = [fill(ellipse(0, 0, 0.3, 0.36), 'pupil')]
 const brow = (tilt: number, lift = 0, curve = 0.3): PathShape =>
   ink(
     `M${-EX * 0.75} ${-EYE_Y - EY - 0.35 - lift - tilt * 0.5}Q0 ${-EYE_Y - EY - 0.35 - lift - curve} ${EX * 0.75} ${-EYE_Y - EY - 0.35 - lift + tilt * 0.5}`,
-    0.34,
+    0.3,
   );
 
 /** The eyelid as a band hanging from the eye's top edge down to a straight edge from (back, yb) to (front, yf). */
 function lidShape(yb: number, yf: number, extra: PathShape[] = []): PathShape[] {
   const edge = (x: number) => -EYE_Y + yb + ((yf - yb) * (x + EX)) / (2 * EX);
   const d = poly(arc(0, -EYE_Y, EX, EY, 180, 360, 48).filter(([x, y]) => y <= edge(x)));
-  return [fill(d, 'lid'), ...extra, ink(blob(arc(0, -EYE_Y, EX, EY, 180, 360, 12), false), LINE * 2)];
+  return [fill(d, 'lid'), ...extra, ink(blob(arc(0, -EYE_Y, EX, EY, 180, 360, 12), false), EDGE)];
 }
 
 /** Normal: just the brows. */
@@ -299,7 +401,7 @@ export const lidHalf: PathShape[] = lidShape(-0.25, -0.25, [
 ]);
 /** Fully shut: a calm blink. */
 export const lidShut: PathShape[] = [
-  inkedFill(EYE, 'lid', LINE * 2),
+  inkedFill(EYE, 'lid', EDGE),
   ink(`M${-EX * 0.8} ${-EYE_Y + 0.1}Q0 ${-EYE_Y + 0.7} ${EX * 0.8} ${-EYE_Y + 0.1}`, 0.24),
   brow(0, -0.1),
 ];
@@ -386,14 +488,17 @@ export const FORE_ARM = 1.0;
 const ARM_R = 0.4;
 export const upperArm: Part = (() => {
   const d = capsule([0, 0], [0, UPPER_ARM], ARM_R, ARM_R * 0.92);
-  return part(d, [fill(d, 'body')]);
+  return part(d, [fill(d, 'bodySh'), fill(litTube(UPPER_ARM, ARM_R, ARM_R * 0.92), 'body')]);
 })();
+const WRIST = capsule([0, 0], [0, FORE_ARM - 0.45], ARM_R * 0.92, ARM_R * 0.9);
+const wrist = [fill(WRIST, 'bodySh'), fill(litTube(FORE_ARM - 0.45, ARM_R * 0.92, ARM_R * 0.9), 'body')];
 /** A forearm ending in a round fist with a knuckle crease. */
 export const fist: Part = (() => {
-  const d = `${capsule([0, 0], [0, FORE_ARM - 0.45], ARM_R * 0.92, ARM_R * 0.9)}${ellipse(0, FORE_ARM - 0.1, 0.66, 0.6)}`;
+  const d = `${WRIST}${ellipse(0, FORE_ARM - 0.1, 0.66, 0.6)}`;
   return part(d, [
-    fill(capsule([0, 0], [0, FORE_ARM - 0.45], ARM_R * 0.92, ARM_R * 0.9), 'body'),
-    fill(ellipse(0, FORE_ARM - 0.1, 0.66, 0.6), 'body'),
+    ...wrist,
+    fill(ellipse(0, FORE_ARM - 0.1, 0.66, 0.6), 'bodySh'),
+    fill(ellipse(-0.09, FORE_ARM - 0.17, 0.55, 0.51), 'body'),
     fill(ellipse(-0.2, FORE_ARM - 0.3, 0.24, 0.18), 'bodyHi'),
     ink(`M0.42 ${FORE_ARM - 0.4}Q0.16 ${FORE_ARM + 0.05} 0.4 ${FORE_ARM + 0.28}`, 0.13),
   ]);
@@ -402,6 +507,10 @@ export const fist: Part = (() => {
 export const hand: Part = (() => {
   const palm = ellipse(0, FORE_ARM - 0.1, 0.62, 0.66);
   const thumb = capsule([0.36, FORE_ARM - 0.42], [0.8, FORE_ARM - 0.7], 0.2, 0.17);
-  const wrist = capsule([0, 0], [0, FORE_ARM - 0.45], ARM_R * 0.92, ARM_R * 0.9);
-  return part(`${wrist}${palm}${thumb}`, [fill(wrist, 'body'), fill(palm, 'body'), fill(thumb, 'body')]);
+  return part(`${WRIST}${palm}${thumb}`, [
+    ...wrist,
+    fill(palm, 'bodySh'),
+    fill(ellipse(-0.08, FORE_ARM - 0.17, 0.52, 0.56), 'body'),
+    fill(thumb, 'body'),
+  ]);
 })();
