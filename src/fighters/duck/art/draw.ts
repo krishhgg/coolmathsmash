@@ -95,17 +95,34 @@ function edge(nodes: readonly Node[], per: number): EdgePoint[] {
   });
 }
 
+/** Cuts the short loops out of a run of nodes that crosses itself, as an outline does between two close feathers. */
+function untangle(nodes: readonly Node[]): Node[] {
+  const out = [...nodes];
+  const side = (a: Node, b: Node, c: Node) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let i = 0; i < out.length; i++)
+    for (let span = Math.min(7, out.length - 3); span > 1; span--) {
+      const m = out.length;
+      const [a, b, c, e] = [0, 1, span, span + 1].map((k) => out[(i + k) % m]!) as [Node, Node, Node, Node];
+      const [u, v] = [side(c, e, a), side(c, e, b)];
+      if (u * v >= 0 || side(a, b, c) * side(a, b, e) >= 0) continue;
+      const t = u / (u - v);
+      const met: Node = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 1];
+      const drop = new Set(Array.from({ length: span }, (_, k) => (i + 1 + k) % m));
+      const first = (i + 1) % m;
+      out.splice(0, m, ...out.flatMap((n, k) => (k === first ? [met] : drop.has(k) ? [] : [n])));
+      break;
+    }
+  return out;
+}
+
 /** The outline of `nodes` grown by `thin` towards the light and `thick` on the side in shadow. */
 export function ink(nodes: readonly Node[], thin = 0.24, thick = 0.4, shade = SHADE_SIDE): string {
   const [lx, ly] = [Math.cos(rad(shade)), Math.sin(rad(shade))];
-  return path(
-    edge(nodes, 2)
-      .filter((e, i) => i % 2 === 0 || !e.sharp)
-      .map(({ p, out, sharp }): Node => {
-        const w = (thin + (thick - thin) * (0.5 + 0.5 * (out[0] * lx + out[1] * ly))) * (sharp ? 1.25 : 1);
-        return [p[0] + out[0] * w, p[1] + out[1] * w, sharp ? 1 : 0];
-      }),
-  );
+  const grown = edge(nodes, 2).map(({ p, out, sharp }): Node => {
+    const w = (thin + (thick - thin) * (0.5 + 0.5 * (out[0] * lx + out[1] * ly))) * (sharp ? 1.25 : 1);
+    return [p[0] + out[0] * w, p[1] + out[1] * w, sharp ? 1 : 0];
+  });
+  return path(untangle(grown));
 }
 
 export interface Strip {

@@ -1,8 +1,10 @@
+import { KEY_LIGHT } from '../../../render/rig/shade';
 import type { PathShape, SymbolLoop } from '../../../render/rig/types';
 import { STOMP_BOXES, WAVE, WAVE_BOXES } from '../finalSmashData';
 import {
   ellipse,
   fill,
+  flip,
   ink,
   line,
   path,
@@ -80,31 +82,57 @@ export const evoTail = (): PathShape[] => [
   ...blade(0.3, -0.1, -140, 3.2, 1.1, 0.5),
 ];
 
-/** The ruff: a deep chest in overlapping rows of feathers (body bone, over the belly and under the head). */
+/** The ruff: a deep chest in three overlapping rows of feathers (body bone, over the belly and under the head). */
 const RUFF: Node[] = [
   [-1.9, -2.3],
-  [-1.7, -0.6, 1],
-  [-0.8, -0.7],
-  [-0.55, 0.75, 1],
-  [0.3, 0.35],
-  [0.95, 1.65, 1],
-  [1.5, 0.75],
-  [2.55, 1.45, 1],
-  [2.75, 0.3],
+  [-1.75, -0.6, 1],
+  [-0.9, -0.62],
+  [-0.5, 0.7, 1],
+  [0.35, 0.4],
+  [0.95, 1.55, 1],
+  [1.6, 0.8],
+  [2.5, 1.4, 1],
+  [2.85, 0.35],
   [3.75, 0.25, 1],
-  [3.3, -0.9],
+  [3.35, -0.9],
   [3.45, -1.9],
   [2.4, -2.9],
   [0, -3.2],
 ];
+const MIDDLE_ROW: Node[] = [
+  [-1.84, -2.3],
+  [-1.62, -1.25, 1],
+  [-0.85, -1.2],
+  [-0.4, -0.1, 1],
+  [0.4, -0.35],
+  [1.0, 0.72, 1],
+  [1.6, 0.05],
+  [2.35, 0.55, 1],
+  [2.6, -0.45],
+  [3.15, -0.6, 1],
+  [2.95, -1.6],
+  [2.2, -2.8],
+  [0, -3.12],
+];
+const TOP_ROW: Node[] = [
+  [-1.7, -2.4],
+  [-1.3, -1.8, 1],
+  [-0.65, -1.85],
+  [-0.15, -0.9, 1],
+  [0.55, -1.15],
+  [1.1, -0.25, 1],
+  [1.6, -0.85],
+  [2.2, -0.45, 1],
+  [2.4, -1.4],
+  [2.6, -2.1],
+  [2.0, -2.8],
+  [0, -3.1],
+];
 export const ruff = (): PathShape[] => [
-  ...solid(RUFF, { ...DOWN, base: 'bodyMid' }, { ink: [0.18, 0.3], shade: 0.8, light: 0 }),
-  fill(
-    line([-1.1, -1.4], [-0.6, -0.4], [0.1, -0.9], 0.24, 0.1) +
-      line([0.0, -0.9], [0.6, 0.3], [1.3, -0.5], 0.24, 0.1) +
-      line([1.3, -0.6], [2.0, 0.3], [2.6, -0.8], 0.24, 0.1),
-    'bodyLo',
-  ),
+  fill(ink(RUFF, 0.18, 0.3), 'ring'),
+  fill(path(RUFF), 'bodyLo'),
+  fill(path(MIDDLE_ROW), 'body'),
+  fill(path(TOP_ROW), 'bodyMid'),
 ];
 
 /** The grown wing: an arm and five long flight feathers, for each way it can point. */
@@ -112,75 +140,138 @@ const FLIGHT: Node[] = [
   [0.7, -0.05],
   [0.25, -0.95],
   [-1.4, -1.3],
-  [-3.0, -1.35],
-  [-5.3, -0.75, 1],
-  [-3.7, -0.5],
-  [-5.15, 0.25, 1],
-  [-3.4, 0.2],
-  [-4.55, 1.05, 1],
-  [-2.8, 0.75],
-  [-3.6, 1.7, 1],
-  [-2.0, 1.15],
-  [-2.4, 2.0, 1],
-  [-0.9, 1.15],
+  [-3.2, -1.32],
+  [-4.5, -1.12],
+  [-5.3, -0.72, 1],
+  [-4.5, -0.48],
+  [-3.55, -0.42, 1],
+  [-4.4, -0.22],
+  [-5.15, 0.3, 1],
+  [-4.3, 0.42],
+  [-3.3, 0.28, 1],
+  [-3.9, 0.55],
+  [-4.5, 1.1, 1],
+  [-3.6, 1.1],
+  [-2.75, 0.82, 1],
+  [-3.2, 1.2],
+  [-3.6, 1.75, 1],
+  [-2.7, 1.6],
+  [-1.95, 1.18, 1],
+  [-2.2, 1.5],
+  [-2.35, 2.05, 1],
+  [-1.5, 1.7],
+  [-0.7, 1.1],
   [0.5, 0.6],
 ];
-const flip = (nodes: readonly Node[]): Node[] =>
-  [...nodes].reverse().map(([x, y, k]): Node => [x, -y, k ?? 0]);
+const FLIGHT_TIPS: Node[][] = [
+  [
+    [-4.3, -1.14, 1],
+    [-5.24, -0.72, 1],
+    [-4.35, -0.48, 1],
+    [-4.7, -0.8],
+  ],
+  [
+    [-4.35, -0.22, 1],
+    [-5.08, 0.28, 1],
+    [-4.15, 0.4, 1],
+    [-4.5, 0.12],
+  ],
+  [
+    [-3.86, 0.56, 1],
+    [-4.42, 1.06, 1],
+    [-3.55, 1.08, 1],
+    [-3.85, 0.84],
+  ],
+  [
+    [-3.18, 1.22, 1],
+    [-3.52, 1.7, 1],
+    [-2.8, 1.6, 1],
+    [-3.05, 1.42],
+  ],
+  [
+    [-2.18, 1.52, 1],
+    [-2.3, 1.98, 1],
+    [-1.65, 1.76, 1],
+    [-1.92, 1.62],
+  ],
+];
+/** Shadow along the trailing side and under each feather, or along the leading edge of a wing held up or down. */
+const FLIGHT_TRAIL: Node[][] = [
+  [
+    [-4.35, -0.5, 1],
+    [-3.55, -0.42, 1],
+    [-4.1, -0.7],
+    [-4.6, -0.68, 1],
+  ],
+  [
+    [-4.1, 0.4, 1],
+    [-3.3, 0.28, 1],
+    [-3.8, 0.08],
+    [-4.4, 0.16, 1],
+  ],
+  [
+    [-3.55, 1.08, 1],
+    [-2.75, 0.82, 1],
+    [-3.2, 0.72],
+    [-3.7, 0.9, 1],
+  ],
+  [
+    [-2.75, 1.58, 1],
+    [-1.95, 1.18, 1],
+    [-2.4, 1.14],
+    [-2.95, 1.44, 1],
+  ],
+  [
+    [0.62, 0, 1],
+    [0.5, 0.58],
+    [-0.7, 1.1],
+    [-1.65, 1.74, 1],
+    [-1.3, 1.1],
+    [-0.5, 0.6],
+    [0.2, 0.3],
+  ],
+];
+const FLIGHT_LEAD: Node[][] = [
+  [
+    [0.62, -0.12, 1],
+    [0.25, -0.94],
+    [-1.4, -1.3],
+    [-3.2, -1.32],
+    [-4.3, -1.14, 1],
+    [-3.2, -0.98],
+    [-1.4, -0.92],
+    [0, -0.5],
+  ],
+];
+const COVERT: Node[] = [
+  [0.4, -0.1],
+  [-0.1, -0.68],
+  [-1.2, -0.82],
+  [-2.3, -0.5, 1],
+  [-1.7, -0.24],
+  [-1.95, 0.22, 1],
+  [-1.2, 0.3],
+  [-0.9, 0.72, 1],
+  [-0.1, 0.42],
+];
 export function evoWing(deg: number, up: boolean): PathShape[] {
   const s = up ? -1 : 1;
-  const nodes = up ? flip(FLIGHT) : FLIGHT;
-  const tips = [
-    [
-      [-3.6, -1.18 * s],
-      [-4.4, -0.98 * s],
-      [-5.3, -0.75 * s, 1],
-      [-4.1, -0.54 * s],
-    ],
-    [
-      [-3.9, -0.32 * s],
-      [-5.15, 0.25 * s, 1],
-      [-3.9, 0.22 * s],
-    ],
-    [
-      [-3.6, 0.42 * s],
-      [-4.55, 1.05 * s, 1],
-      [-3.3, 0.86 * s],
-    ],
-    [
-      [-2.9, 0.95 * s],
-      [-3.6, 1.7 * s, 1],
-      [-2.4, 1.26 * s],
-    ],
-  ] as unknown as Node[][];
+  const turned = (nodes: readonly Node[]) => (up ? flip(nodes) : [...nodes]);
+  const all = (forms: readonly Node[][]) => forms.map((n) => path(turned(n))).join('');
+  const nodes = turned(FLIGHT);
   return [
     fill(ink(nodes, 0.2, 0.32, 52 - deg), 'ring'),
     fill(path(nodes), 'body'),
-    fill(tips.map((t) => path(t)).join(''), 'evoTip'),
-    fill(strip(nodes, { towards: 52 - deg, width: 0.6, spread: 88, per: 2 }), 'bodyLo'),
+    fill(all(FLIGHT_TIPS), 'evoTip'),
+    fill(all(deg % 180 ? FLIGHT_LEAD : FLIGHT_TRAIL), 'bodyLo'),
     fill(
-      line([-1.7, -0.5 * s], [-2.8, -0.56 * s], [-3.7, -0.5 * s], 0.2, 0.2) +
-        line([-1.5, 0.05 * s], [-2.5, 0.16 * s], [-3.4, 0.2 * s], 0.2, 0.2) +
-        line([-1.2, 0.5 * s], [-2.0, 0.66 * s], [-2.8, 0.75 * s], 0.2, 0.2),
+      line([-2.0, -0.42 * s], [-2.8, -0.48 * s], [-3.55, -0.42 * s], 0.2, 0.3) +
+        line([-1.8, 0.1 * s], [-2.6, 0.24 * s], [-3.3, 0.28 * s], 0.2, 0.3) +
+        line([-1.5, 0.5 * s], [-2.1, 0.68 * s], [-2.75, 0.82 * s], 0.2, 0.3) +
+        line([-1.0, 0.82 * s], [-1.4, 1.0 * s], [-1.95, 1.18 * s], 0.2, 0.3),
       'ring',
     ),
-    ...solid(
-      place(
-        [
-          [0.5, 0],
-          [0, -0.72],
-          [-1.2, -0.78],
-          [-1.7, -0.1],
-          [-1.1, 0.5],
-          [0, 0.5],
-        ],
-        0,
-        0,
-        -0.12 * s,
-      ),
-      { ...DOWN, base: 'bodyMid' },
-      { ink: null, shade: 0.3, turned: deg },
-    ),
+    fill(path(turned(COVERT)), 'bodyMid'),
   ];
 }
 
@@ -235,6 +326,19 @@ const UPPER: Node[] = [
   [3.55, 0.86, 1],
   [3.1, 0.58],
   [2.6, 0.78, 1],
+  [2.2, 0.56],
+];
+const UPPER_LO: Node[] = [
+  [1.72, 0.44, 1],
+  [2.3, 0.14],
+  [3.2, 0.12],
+  [4.0, 0.28],
+  [4.36, 0.1, 1],
+  [4.58, 0.92, 1],
+  [4.05, 0.66],
+  [3.55, 0.84, 1],
+  [3.1, 0.58],
+  [2.6, 0.76, 1],
   [2.2, 0.56],
 ];
 const LOWER: Node[] = [
@@ -315,7 +419,10 @@ export function evoFace(up: number, down: number): PathShape[] {
           ),
         ]
       : []),
-    ...solid(about(UPPER, -up), beak, { shade: 0.4, light: 0.18, ink: [0.2, 0.28] }),
+    fill(ink(about(UPPER, -up), 0.2, 0.28), 'beakLine'),
+    fill(path(about(UPPER, -up)), 'beak'),
+    fill(path(about(UPPER_LO, -up)), 'beakLo'),
+    fill(strip(about(UPPER, -up), { towards: KEY_LIGHT, width: 0.18, spread: 60, inset: 0.15 }), 'beakHi'),
     fill(ellipse(2.72 - up * 0.012, -0.2 - up * 0.02, 0.24, 0.1, 24 - up), 'beakLine'),
     fill(line([1.9, -0.55 - up * 0.004], [1.62, 0.3], [1.72, 1.1], 0.22, 0.3), 'beakLine'),
   ];
@@ -404,16 +511,16 @@ function bolt(from: Pt, deg: number, len: number, w: number, kink: number): Path
     [len * 0.8, -kink * len * 0.02],
     [len, kink * len * 0.03],
   ];
+  // Each side of the spine moved out along the line that splits its corner, thinning towards the tip.
   const form = (k: number): Node[] => {
-    const at = (i: number) => k * w * (1 - i / 5.4);
-    return [
-      ...spine.slice(0, -1).map(([x, y], i): Node => [x, y - at(i), 1]),
-      [spine.at(-1)![0], spine.at(-1)![1], 1],
-      ...spine
-        .slice(0, -1)
-        .map(([x, y], i): Node => [x + w * 0.4, y + at(i), 1])
-        .reverse(),
-    ];
+    const side = (sign: number) =>
+      spine.slice(0, -1).map(([x, y], i): Node => {
+        const [a, b] = [spine[Math.max(0, i - 1)]!, spine[i + 1]!];
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const out = sign * k * w * (1 - i / 5.4);
+        return [x + (-(b[1] - a[1]) / l) * out, y + ((b[0] - a[0]) / l) * out, 1];
+      });
+    return [...side(-1), [spine.at(-1)![0], spine.at(-1)![1], 1], ...side(1).reverse()];
   };
   const bent = (k: number) => poly(place(form(k), deg, from[0], from[1]).map(([x, y]): Pt => [x, y]));
   return [fill(bent(1.5), 'line'), fill(bent(1), 'star'), fill(bent(0.4), 'starCore')];
@@ -459,7 +566,18 @@ function curtain(heights: readonly number[], w: number, drops: number): PathShap
         { offset: 1, color: 'waterLo' },
       ],
     }),
-    fill(strip(safe, { towards: -140, width: 1.0, spread: 60, inset: 0.5, per: 2 }), 'waterHi'),
+    fill(
+      heights
+        .map((h, i) => {
+          const x = 14 + i * step;
+          const lean = (i / (heights.length - 1) - 0.5) * h * 0.55;
+          const at = (up: number, across: number): Pt =>
+            within(SLAM, [x + lean * up + across * w, -h * up - 2], 2.8);
+          return line(at(0.86, 0), at(0.6, -0.12), at(0.36, -0.24), 0.7 + w * 0.09, 0.2);
+        })
+        .join(''),
+      'waterHi',
+    ),
     ...heights.flatMap((h, i) => {
       if (i % 2 === (drops > 1 ? 2 : 0) || !drops) return [];
       const x = 14 + i * step + (i / (heights.length - 1) - 0.5) * h * 0.75;
@@ -518,8 +636,8 @@ const bursts: (() => PathShape[])[] = [
     ),
   ],
   () => [...rim(0.6, 0.4), ...curtain([13, 24, 32, 26, 14], 6.5, 2)],
-  () => curtain([8, 15, 22, 16, 9], 6, 2),
-  () => curtain([3, 6, 9, 6, 4], 7, 2),
+  () => curtain([8, 15, 22, 16, 9], 5.4, 2),
+  () => curtain([4, 7, 9, 7, 5], 3.4, 2),
 ];
 export const burstSymbols: Record<string, () => PathShape[]> = Object.fromEntries(
   bursts.map((make, i) => [`fxBurst${i}`, make]),

@@ -312,7 +312,7 @@ const flex = (pump: number): Pose =>
       0,
       0,
     ),
-    [222 + pump * 14, 1.14 + pump * 0.08, 1.05 + pump * 0.18],
+    [206 + pump * 12, 1.1 + pump * 0.08, 1.05 + pump * 0.18],
     [326 - pump * 14, 1.3 + pump * 0.08, 1.05 + pump * 0.18],
   );
 /** Pointing straight at whoever he is calling out. */
