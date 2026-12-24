@@ -13,7 +13,8 @@ and so on). Bindings live in `src/input/bindings.ts`.
 | Shield                      | R                                    | U or Numpad 4               | LT / RT                |
 | Grab                        | T                                    | I or Numpad 5               | LB / RB                |
 | Smash attacks / aerials     | Tap a direction together with Attack | same                        | Right stick            |
-| Taunt                       | E                                    | O or Numpad 6               | D-pad                  |
+| Taunt (not wired in match)  | E                                    | O or Numpad 6               | D-pad                  |
+| Pause                       | Esc                                  | Enter or Numpad Enter       | Start                  |
 
 How Smash inputs map to a keyboard:
 
