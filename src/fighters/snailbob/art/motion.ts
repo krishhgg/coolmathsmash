@@ -1,6 +1,6 @@
 import type { Pose } from '../../../render/rig/author';
 import { poseBounds } from '../../../render/rig/geometry';
-import { samplePose, type RigPose } from '../../../render/rig/sample';
+import { samplePose, type Affine, type RigPose } from '../../../render/rig/sample';
 import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
 import { rig } from './rig';
 
@@ -55,8 +55,10 @@ function baked(
     const p = samplePose(art, 'c', f, f);
     let swaps: Key['swaps'];
     let z: Key['z'];
+    let ease: Key['ease'] = 'linear';
     for (const k of clip.keys) {
       if (k.frame > f) break;
+      if (k.pose) ease = k.ease === 'step' ? 'step' : 'linear';
       if (k.swaps) swaps = k.swaps;
       if (k.z) z = k.z;
     }
@@ -64,7 +66,7 @@ function baked(
     keys.push({
       frame: f,
       pose: change(offsets(p), f, p),
-      ease: 'linear',
+      ease,
       ...(swaps ? { swaps } : {}),
       ...(z ? { z } : {}),
     });
@@ -76,7 +78,7 @@ function baked(
 export type Span = readonly [number, number];
 const within = (spans: readonly Span[], f: number) => spans.some(([a, b]) => f >= a && f <= b);
 
-const FOOT_SLOTS = new Set(['foot', 'footLine']);
+const FOOT_OUT = { foot: 'foot', footLine: 'footLine' };
 /** How far the shell sits off the floor once his foot is out under it. */
 const FOOT_ROOM = 1.45;
 /**
@@ -85,28 +87,28 @@ const FOOT_ROOM = 1.45;
  */
 export function emerging(clip: AnimClip): AnimClip {
   const art = asArt(clip);
+  if (clip.loop) return clip;
   const frames = Array.from({ length: clip.length + 1 }, (_, f) => samplePose(art, 'c', f, f));
-  /** Frames until his foot is out, on those where it is on its way and has room under the shell, the right way up. */
+  /** The gap between his sole and the shell above it. */
+  const room = (p: RigPose) => p.world.foot!.ty - lowest(p);
+  const upright = ({ c, d }: Affine) => d > 0.95 * Math.hypot(c, d);
+  /** Frames until his foot is out, on those where the shell sits still, the right way up, with room under it. */
   const left = frames.map((p, f) => {
     const n = frames.slice(f, f + 6).findIndex((q) => q.symbols.foot);
-    const room = -lowest(p);
-    const { a, b } = p.world.shell!;
-    const upright = a > 0.9 * Math.hypot(a, b);
-    return n > 0 && upright && room > 0.2 && room < FOOT_ROOM * 1.25 ? n : 0;
+    const still = p.symbols.lip === 'lipPeek' && upright(p.world.shell!) && upright(p.world.foot!);
+    return n > 0 && still && room(p) > 0.2 && room(p) < FOOT_ROOM * 1.25 ? n : 0;
   });
   if (!left.some(Boolean)) return clip;
   return baked(
     clip,
     (pose, f, p) => {
       if (!left[f]) return pose;
-      const foot = pose.foot!;
-      const tall = Math.min(1, -lowest(p) / FOOT_ROOM);
-      return { ...pose, foot: { ...foot, sx: foot.sx! * (1 - 0.09 * left[f]), sy: foot.sy! * tall } };
+      const { x, sx, sy, ...foot } = pose.foot!;
+      const tall = Math.min(1, room(p) / FOOT_ROOM);
+      const under = { x: Math.min(x!, pose.shell!.x!), sx: sx! * (1 - 0.09 * left[f]), sy: sy! * tall };
+      return { ...pose, foot: { ...foot, ...under } };
     },
-    (swaps, f) => {
-      if (!left[f]) return swaps;
-      return Object.fromEntries(Object.entries(swaps ?? {}).filter(([slot]) => !FOOT_SLOTS.has(slot)));
-    },
+    (swaps, f) => (left[f] ? { ...swaps, ...FOOT_OUT } : swaps),
   );
 }
 

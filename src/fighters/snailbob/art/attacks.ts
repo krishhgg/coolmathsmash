@@ -18,6 +18,7 @@ import {
   STAND,
   add,
   at,
+  footed,
   hands,
   key,
   look,
@@ -312,11 +313,12 @@ const GRIP_UP = hands(
 );
 const LEVER_SWAPS = { ...HANDS, fx1: 'leverHandle', fx2: 'leverBase' };
 /** Pulling the lever down, hands on its knob, with `extra` layered on his body and his foot on the floor. */
-const yank = (...extra: Pose[]): Pose => {
-  const pose = mix(READY, { neck: { rot: -6 }, shell: { rot: -10, x: -0.6 } }, ...extra, LEVER_DOWN);
-  const y = BODY_Y * ((pose.body?.sy ?? 1) - 1);
-  return hands(mix(pose, { body: { y } }), [knob(-48)[0] - 0.3, knob(-48)[1] + 0.2], knob(-48));
-};
+const yank = (...extra: Pose[]): Pose =>
+  hands(
+    footed(mix(READY, { neck: { rot: -6 }, shell: { rot: -10, x: -0.6 } }, ...extra, LEVER_DOWN)),
+    [knob(-48)[0] - 0.3, knob(-48)[1] + 0.2],
+    knob(-48),
+  );
 /** The girder lands: he's jolted back off his foot, stalks flung back, shaking `shake` to and fro. */
 const RECOIL = (shake: number): Pose =>
   yank(
@@ -408,11 +410,11 @@ const usmash: AnimClip = {
 };
 
 /** Spinning in the shell on the spot, a smear sweeping out to one side (`side` 1 ahead, -1 behind). */
-const spinAt = (deg: number, side: 1 | -1 | 0, reach = 4.6): Pose =>
+const spinAt = (deg: number, side: 1 | -1 | 0): Pose =>
   mix(
     SHELL_DOWN,
     { shell: { x: 1.0 + 0.6 * side, rot: deg } },
-    side ? { fx1: at(reach * side - 0.3 + 0.6 * side, -5.0, 0, [side, 1]) } : {},
+    side ? { fx1: at(side > 0 ? 4.9 : -3.5, -5.0, 0, [side, 1]) } : {},
   );
 
 const dsmash: AnimClip = {

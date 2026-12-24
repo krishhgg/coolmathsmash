@@ -1,7 +1,7 @@
 import { pointOf, reach, type Pose } from '../../../render/rig/author';
 import type { BonePose, Key } from '../../../render/rig/types';
 import { FORE_ARM } from './parts';
-import { rig } from './rig';
+import { BODY_Y, rig } from './rig';
 import type { Pt } from './shapes';
 
 /**
@@ -53,6 +53,10 @@ export function hands(pose: Pose, back: Pt | null, front: Pt | null, bend: 1 | -
   }
   return p;
 }
+
+/** `pose` moved so that however his body is squashed or stretched, his foot stays on the floor. */
+export const footed = (pose: Pose): Pose =>
+  mix(pose, { body: { y: (pose.body?.y ?? 0) + BODY_Y * ((pose.body?.sy ?? 1) - 1) } });
 
 /** A free bone placed at rig point (x, y), turned `rot` and scaled `s` (or [sx, sy]). */
 export function at(x: number, y: number, rot = 0, s: number | [number, number] = 1): BonePose {

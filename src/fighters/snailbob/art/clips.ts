@@ -181,7 +181,7 @@ const dash: AnimClip = {
       ease: 'inOut',
     }),
     key(12, undefined, { swaps: DETERMINED }),
-    key(13, runPose(0)),
+    key(13, mix(runPose(0), { fx4: at(-8.9, 0, 0, 0.9) })),
   ],
 };
 
@@ -604,8 +604,9 @@ const ledgeAttack: AnimClip = {
       ease: 'linear',
       swaps: { ...SPINNING, fx1: 'sideSmear' },
     }),
-    key(24, mix(BALL, { body: { rot: 720 }, fx1: at(2, -5.2, 0, 1.0) }), { ease: 'out' }),
-    key(28, undefined, { swaps: SPINNING }),
+    key(24, mix(BALL, { body: { rot: 720 }, fx1: at(2, -5.2, 0, 1.0) }), { ease: 'linear' }),
+    key(27, mix(BALL, { body: { rot: 720 }, fx1: at(2, -5.2, 0, 1.0) }), { ease: 'out' }),
+    key(28, undefined, { swaps: IN_SHELL }),
     key(30, mix(SHRINK, { body: { rot: 720 }, fx1: at(2, -5.2, 0, 1.0) }), {
       ease: 'out',
       swaps: DETERMINED,

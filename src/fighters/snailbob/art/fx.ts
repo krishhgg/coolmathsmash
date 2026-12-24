@@ -275,7 +275,7 @@ function swoosh(r0: number, r1: number, tail: number, lead: number, hairs = true
 /** The shell striking ahead of the origin, over the top and down to the floor. */
 const sideSmear = () => swoosh(3.6, 6.0, -115, 55, false);
 /** The shell's edge scooping up from the floor and over. Flipped, it is the strike behind him. */
-const scoopSmear = () => swoosh(3.3, 6.0, 56, -105, false);
+const scoopSmear = () => swoosh(3.0, 6.0, 56, -78, false);
 /** Two blades chasing each other round the spinning shell. */
 const spinRing = () => [...swoosh(4.45, 6.2, 168, 335, false), ...swoosh(4.45, 6.2, -12, 155, false)];
 /** The stalks whipping over from back to front. */
