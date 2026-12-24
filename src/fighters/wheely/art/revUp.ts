@@ -8,6 +8,7 @@ import {
   FOCUS,
   PARK,
   READY,
+  ROAR,
   SHOUT,
   at,
   bend,
@@ -145,8 +146,7 @@ function blastClip(air: boolean): AnimClip {
       { fx4: at(-8.3, air ? -3 : -0.7 - 0.7 * s, s) },
     );
   const burnSwaps = {
-    ...SHOUT,
-    eyes: 'angry',
+    ...ROAR,
     ...(air ? BLUR : { wheelB: 'wheelBlur' }),
     fxBack: air ? 'fxSmoke' : 'fxDust',
     ...(air ? {} : { fx1: 'fxGravel' }),
@@ -195,7 +195,7 @@ function blastClip(air: boolean): AnimClip {
       key(go - 1, bang(burn(-14, SPUN, 1.3), 1.7), { ease: 'linear' }),
       key(go, drive(-4, 1.8, SPUN + 150, 2.3, 1.15, -9), {
         ease: 'linear',
-        swaps: { ...SHOUT, ...BLUR, fx2: 'fxFlame', fx3: 'fxSpeed' },
+        swaps: { ...ROAR, ...BLUR, fx2: 'fxFlame', fx3: 'fxSpeed' },
       }),
       key(REV_UP.hit[0] + 1, drive(6, 2.6, SPUN + 500, 2.1, 1.4, 8), { ease: 'linear' }),
       key(REV_UP.hit[0] + 4, drive(3, 2.4, SPUN + 900, 1.7, 1.25, 3), { ease: 'linear' }),

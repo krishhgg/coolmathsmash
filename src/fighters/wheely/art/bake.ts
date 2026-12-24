@@ -40,6 +40,15 @@ export type Footing = 'ground' | 'air' | 'free';
 
 type Channels = Record<string, BonePose>;
 
+/** Each effect slot and the channel that places it. */
+const EFFECTS = [
+  ['fx1', 'fx1'],
+  ['fx2', 'fx2'],
+  ['fx3', 'fx3'],
+  ['fxBack', 'fx4'],
+  ['prop', 'prop'],
+] as const;
+
 /** Everything the channels hold at time `t`. A loop is read up to its last key rather than wrapped. */
 function channelsAt(clip: AnimClip, posed: Key[], t: number): Channels {
   let i = posed.length - 1;
@@ -56,7 +65,16 @@ function channelsAt(clip: AnimClip, posed: Key[], t: number): Channels {
   const k = ease(a.ease ?? 'inOut', Math.min(1, Math.max(0, u)));
   const [p, q] = [a.pose ?? {}, b.pose ?? {}];
   const out: Channels = {};
+  // An effect whose drawing changes at the next key stays where it is until then, rather than sliding to the new one's place.
+  const [now, then] = [namesFor(clip, a.frame), namesFor(clip, b.frame)];
+  const still = new Set<string>(
+    EFFECTS.filter(([slot]) => now[slot] !== then[slot]).flatMap(([, fx]) => [fx, `${fx}Pin`]),
+  );
   for (const name of new Set([...Object.keys(p), ...Object.keys(q)])) {
+    if (still.has(name)) {
+      if (p[name]) out[name] = p[name];
+      continue;
+    }
     const [m, n] = [p[name] ?? {}, q[name] ?? {}];
     const mid = (key: 'x' | 'y' | 'rot' | 'sx' | 'sy', rest: number) =>
       (m[key] ?? rest) + ((n[key] ?? rest) - (m[key] ?? rest)) * k;
@@ -352,7 +370,10 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
     for (const w of WHEELS) {
       const wheelYaw = w.front ? nearestYaw(yaw + steer) : yaw;
       const deg = get(c, w.front ? 'spinF' : 'spinB', 'rot');
-      const blurred = swaps[w.front ? 'wheelF' : 'wheelB'] === 'wheelBlur';
+      const spin = (n: number) => get(frames[clamp(n, 0, last)]!, w.front ? 'spinF' : 'spinB', 'rot');
+      // A clip may ask for a blur, but not on a wheel that has all but stopped.
+      const rate = Math.max(Math.abs(spin(f) - spin(f - 1)), Math.abs(spin(f + 1) - spin(f)));
+      const blurred = swaps[w.front ? 'wheelF' : 'wheelB'] === 'wheelBlur' && rate > PLAIN_TURN / 2;
       const tread = Math.floor(((((deg / 24) % 1) + 1) % 1) * TREADS) % TREADS;
       out[`tyre${w.name}`] = tyreName(wheelYaw, blurred ? 'blur' : tread);
       if (!w.near) continue;
@@ -383,15 +404,14 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
         x: hx,
         y: hy + MIDDLE + get(c, 'door', 'y'),
         rot: get(c, 'door', 'rot') - slope,
-        sx: get(c, 'door', 'x') / reach || 1,
+        sx: reach ? clamp(get(c, 'door', 'x') / reach, 0.9, 1.1) : 1,
       };
-      if (!reach) pose.door.sx = 1;
     }
     if (swaps.hood) {
       out.hood = 'hood';
       out.hoodBay = 'hoodBay';
       pose.hood = {
-        x: BAY[0] + get(c, 'hood', 'x'),
+        x: BAY[0] - 1.0 + get(c, 'hood', 'x'),
         y: BAY[1] + MIDDLE - 0.4 + get(c, 'hood', 'y'),
         rot: get(c, 'hood', 'rot'),
         sx: c.hood?.sx ?? 1,
@@ -402,13 +422,7 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
 
     // Effects stay where they are put, or ride on a part of the car.
     const car = pose.car!;
-    for (const [slotName, fx] of [
-      ['fx1', 'fx1'],
-      ['fx2', 'fx2'],
-      ['fx3', 'fx3'],
-      ['fxBack', 'fx4'],
-      ['prop', 'prop'],
-    ] as const) {
+    for (const [slotName, fx] of EFFECTS) {
       const name = swaps[slotName];
       if (name === undefined) continue;
       out[slotName] = name;

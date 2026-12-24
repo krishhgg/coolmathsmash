@@ -58,9 +58,10 @@ export function portrait(palette: Palette, worn: Record<string, string> = {}): s
   const layers: Record<string, PathShape[]> = {};
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [name, symbol, at] of parts(worn)) {
-    const shapes = moved(rig.symbols[symbol] as PathShape[], at).filter(({ d }) => {
+    const shapes = moved(rig.symbols[symbol] as PathShape[], at).filter(({ d, fill }) => {
       const [a, b, c, e] = shapesBounds([{ d }]);
-      return Math.max(c - a, e - b) > SPECK;
+      // The glints in his eyes and lamps stay, however small.
+      return fill === 'white' || Math.max(c - a, e - b) > SPECK;
     });
     layers[name] = shapes;
     const b = shapesBounds(shapes);

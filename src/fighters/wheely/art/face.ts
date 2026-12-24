@@ -28,6 +28,8 @@ export interface Look {
   frownFar?: number;
   /** A drawing in place of the open eye. */
   as?: 'shut' | 'happy' | 'wince' | 'dazed';
+  /** The near eye's own look, for a wink. */
+  near?: Look;
   /** Which way round the daze's spiral has turned, in degrees. */
   turn?: number;
 }
@@ -59,6 +61,15 @@ export const LOOKS: Record<string, Look> = {
   back: { x: -1, y: 0.1, lid: 0.16, tilt: 4, brow: 0.12, frown: 6, frownFar: -4 },
   scared: { x: 0.1, y: 0.35, iris: 0.74, pupil: 0.55, wide: 1.02, tall: 1.08, brow: 0.4, frown: -24 },
   happy: { x: 0, y: 0, as: 'happy', brow: 0.35, frown: -6 },
+  wink: {
+    x: 0.1,
+    y: 0,
+    lid: 0.06,
+    pupil: 1.1,
+    brow: 0.42,
+    frown: -8,
+    near: { x: 0, y: 0, as: 'happy', brow: -0.02, frown: 10 },
+  },
   sly: { x: 0.8, y: 0.05, lid: 0.42, tilt: 8, low: 0.16, brow: -0.02, frown: 16, frownFar: -14 },
 };
 
@@ -281,7 +292,10 @@ export const NOSE = onFront(HULL, 0, 2.6);
 /** Both eyes and their brows. */
 export function eyes(look: Look, view: View): PathShape[] {
   const [far, near] = sockets(view);
-  return far && near ? [...eye(far, look), ...eye(near, look), ...brow(far, look), ...brow(near, look)] : [];
+  const winking = look.near ?? look;
+  return far && near
+    ? [...eye(far, look), ...eye(near, winking), ...brow(far, look), ...brow(near, winking)]
+    : [];
 }
 
 // ---------------------------------------------------------------- the mouth

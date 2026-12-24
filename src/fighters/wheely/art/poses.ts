@@ -87,12 +87,14 @@ export function rolling(length: number, turns: number, poses: Pose[]): Key[] {
 }
 
 /** His faces: eyes and mouth together. */
-const mood = (eyes: string, mouth: string) => ({ eyes, mouth });
+export const mood = (eyes: string, mouth: string) => ({ eyes, mouth });
 export const CALM = mood('idle', 'smile');
 export const READY = mood('ready', 'smile');
 export const FOCUS = mood('focus', 'press');
 export const ANGRY = mood('angry', 'grit');
 export const SHOUT = mood('shout', 'shout');
+/** The shout of a blow, as SHOUT is of a honk or a leap. */
+export const ROAR = mood('angry', 'shout');
 export const SURPRISED = mood('wide', 'yelp');
 export const HURT = mood('wince', 'ouch');
 export const DIZZY = mood('dazed', 'daze');
@@ -102,6 +104,7 @@ export const BACK = mood('back', 'grit');
 export const SCARED = mood('scared', 'ouch');
 export const SHUT = mood('shut', 'press');
 export const HAPPY = mood('happy', 'grin');
+export const WINK = mood('wink', 'grin');
 export const SLY = mood('sly', 'smile');
 
 /** The most a wheel drawn with its holes may turn in a frame. They repeat every 72 degrees, so past half that it reads backwards. */

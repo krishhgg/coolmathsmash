@@ -10,6 +10,7 @@ import {
   FOCUS,
   HAPPY,
   PARK,
+  ROAR,
   SHOUT,
   SHUT,
   SLY,
@@ -111,7 +112,7 @@ function activation(air: boolean): AnimClip {
       wave(frame),
     );
   const dashSwaps = {
-    ...SHOUT,
+    ...ROAR,
     ...BLUR,
     fxBack: 'fxTurbo',
     fx1: null,
@@ -135,8 +136,7 @@ function activation(air: boolean): AnimClip {
     key(POP, flame(jet(mix(nose(-18, -0.8), squash(0.9), low(0.45), lean(-11, 0.92), spin(200)), 0.8), 1.5), {
       ease: 'linear',
       swaps: {
-        ...SHOUT,
-        eyes: 'angry',
+        ...ROAR,
         ...BLUR,
         fxBack: 'fxTurbo',
         fx1: 'fxFlame',
@@ -198,7 +198,7 @@ function cinematic(): AnimClip {
   const keys: Key[] = [
     key(0, smoke(crash(mix(tilt(9, -1.2), squash(1.03, 0.9), sag(0.3), lean(14, 0.95), bend(-12)), 3), 0.8), {
       ease: 'out',
-      swaps: { ...SHOUT, fx1: 'fxCrash', fxBack: 'fxSmoke' },
+      swaps: { ...ROAR, fx1: 'fxCrash', fxBack: 'fxSmoke' },
     }),
     key(3, smoke(crash(mix(tilt(-8, -1.0), squash(0.95, 1.03), lean(-9), jaw(0.4)), 4.6, 10), 0.6), {
       ease: 'out',
@@ -254,8 +254,7 @@ function cinematic(): AnimClip {
       {
         ease: 'linear',
         swaps: {
-          ...SHOUT,
-          eyes: 'angry',
+          ...ROAR,
           ...BLUR,
           fxBack: 'fxTurbo',
           fx1: 'fxFlame',
@@ -267,14 +266,14 @@ function cinematic(): AnimClip {
     ),
     key(60, floor(-7, RUN_UP + 0.6, 6200, 0.85, -10), {
       ease: 'in',
-      swaps: { ...SHOUT, ...BLUR, fxBack: 'fxTurbo', fx1: null, fx2: null, fx3: 'fxSpeed', prop: null },
+      swaps: { ...ROAR, ...BLUR, fxBack: 'fxTurbo', fx1: null, fx2: null, fx3: 'fxSpeed', prop: null },
     }),
     key(RAM - 1, floor(6, 0.8, 6800, 1.2, 9), { ease: 'linear' }),
     // The ram: crumpled against them, a crash star on the bumper.
     key(
       RAM,
       crash(mix(tilt(14, 1.5), bend(-12), squash(1.05, 0.92), sag(0.2), lean(17, 0.94), spin(6850)), 3.6),
-      { ease: 'out', swaps: { ...SHOUT, fx1: 'fxCrash', fxBack: 'fxSmoke', fx3: null } },
+      { ease: 'out', swaps: { ...ROAR, fx1: 'fxCrash', fxBack: 'fxSmoke', fx3: null } },
     ),
     key(
       RAM + 3,
