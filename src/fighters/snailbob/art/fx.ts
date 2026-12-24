@@ -108,11 +108,9 @@ const bubble = (x: number, y: number, r: number): PathShape[] => [
 
 /** A body of slime: the modelled form, light coming through its thin top, and gloss lying along its back. */
 function goo(d: string, gloss: string[], shade: number, extra: PathShape[] = []): PathShape[] {
-  const [base, ...rest] = form(d, SLIME, { ink: [0.2, 0.36], shade, light: 0, rim: 0.13, samples: 72 }).slice(
-    1,
-  );
+  const [ink, base, ...rest] = form(d, SLIME, { ink: [0.2, 0.34], shade, light: 0, rim: 0.13, samples: 72 });
   return [
-    area(inked(d, 0.2, 0.34, 72), 'slimeLine'),
+    ink!,
     base!,
     area(band(d, { towards: KEY_LIGHT, width: shade * 0.9, spread: 80, samples: 72 }), 'slimeHi'),
     ...rest,

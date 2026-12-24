@@ -1,7 +1,7 @@
 import { transformPath } from '../../../render/rig/geometry';
 import { SHADE_SIDE, band } from '../../../render/rig/shade';
 import type { Paint, PathShape } from '../../../render/rig/types';
-import { fade, needle, placed, placedAll, polar, star } from './draw';
+import { box, fade, needle, placed, placedAll, polar, star } from './draw';
 import { billow } from './fx';
 import { spiralBand } from './parts';
 import { jet } from './props';
@@ -257,7 +257,7 @@ const beamPath = (h: number): string =>
   ]);
 export const laser: PathShape[] = [
   {
-    d: beamPath(2.3),
+    d: box(0, -2.3, BEAM, 2.3),
     fill: fade(
       [0, -2.3],
       [0, 2.3],

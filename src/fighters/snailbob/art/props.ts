@@ -88,7 +88,7 @@ const tube = (x0: number, x1: number): Paint =>
 /* ---------------------------------------------------------------- the crane's girder */
 
 /** The girder's length and half its height. */
-export const GIRDER = 13;
+const GIRDER = 13;
 const DEEP = 1.25;
 /** How far below the crane's pivot the girder hangs (the pivot sits off screen above the stage). */
 export const CABLE = 33;
@@ -380,7 +380,7 @@ function remote(pressed: boolean): PathShape[] {
 /* ---------------------------------------------------------------- Rocket Hover's booster */
 
 /** The booster's height from the base of its canister (the rocket bone) to the tip of its nose. */
-export const ROCKET = 5.0;
+const ROCKET = 5.0;
 const R = 1.0;
 /** A swept fin on one side, lit on the left one's face and shaded on the right. */
 const fin = (side: 1 | -1): PathShape[] =>
@@ -439,7 +439,7 @@ const rocket = (): PathShape[] => {
     area(box(-R * 1.03, -2.3, R * 1.03, -2.17), 'hazardHi'),
     area(
       box(0.62, -2.3, R * 1.03, -1.4),
-      fade([0.5, 0], [1.03, 0], [0, 'steelLine', 0], [1, 'steelLine', 0.55]),
+      fade([0.62, 0], [1.03, 0], [0, 'steelLine', 0], [1, 'steelLine', 0.55]),
     ),
     line(`M${n(-R)} -2.3L${n(R)} -2.3M${n(-R)} -1.4L${n(R)} -1.4`, 'steelLine', 0.13),
     ...bolt(-0.66, -0.35, 0.11),
@@ -474,12 +474,12 @@ export function jet(len: number, w: number, lean: number): PathShape[] {
     ]);
   return [
     {
-      d: ellipse(lean * 0.3, len * 0.36, w * 2.3, len * 0.56),
+      d: ellipse(lean * 0.3, len * 0.36, len * 0.5, len * 0.5),
       fill: {
         type: 'radial',
         cx: lean * 0.3,
         cy: len * 0.36,
-        r: Math.max(w * 2.3, len * 0.56),
+        r: len * 0.5,
         stops: [
           { offset: 0, color: 'flame', alpha: 0.42 },
           { offset: 0.55, color: 'flameLo', alpha: 0.14 },

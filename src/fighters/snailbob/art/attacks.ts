@@ -1,6 +1,6 @@
 import type { Pose } from '../../../render/rig/author';
 import type { AnimClip, Key } from '../../../render/rig/types';
-import { CABLE } from './props';
+import { CABLE, LEVER } from './props';
 import {
   AIR,
   CROUCH,
@@ -95,8 +95,8 @@ const POW = (x: number, y: number, s = 1): Pose => ({ fx1: at(x, y, 12, s) });
 /** A punch's smear, streaming back from the fist at (x, y) along the arm's line of travel. */
 const WAKE = (x: number, y: number, deg: number, s = 1): Pose => ({ fx3: at(x, y, deg, s) });
 /** Clears the punch's smear the frame after it lands, his fists still out. */
-const wakeGone = (frame: number, pow = true) =>
-  key(frame, undefined, { swaps: { ...FIERCE, ...FIST_F, ...FIST_B, ...(pow ? { fx1: 'pow' } : {}) } });
+const wakeGone = (frame: number) =>
+  key(frame, undefined, { swaps: { ...FIERCE, ...FIST_F, ...FIST_B, fx1: 'pow' } });
 
 const jab: AnimClip = {
   length: 19,
@@ -253,7 +253,7 @@ const dtilt: AnimClip = {
     key(17, undefined, { swaps: { ...DETERMINED, fx3: 'slimeDry' } }),
     key(20, mix(CROUCH, { fx3: at(9.4, 0, 0, [0.85, 0.7]) }), { ease: 'inOut' }),
     done(22),
-    key(24, STAND),
+    key(24, mix(STAND, { fx3: at(9.4, 0, 0, [0.85, 0.7]) })),
   ],
 };
 
@@ -286,7 +286,7 @@ const dashAttack: AnimClip = {
     key(12, slide(5.2, 30, 0.8), { ease: 'linear' }),
     key(24, slide(5.4, 70, 0.6), { ease: 'out' }),
     key(30, slide(5.0, 80, 0.3), { ease: 'inOut', swaps: { ...IN_SHELL, fxBack: 'dust' } }),
-    key(34, mix(CROUCH, { foot: { x: 1.2 } }), { ease: 'inOut', swaps: HAPPY }),
+    key(34, mix(CROUCH, { foot: { x: 1.2 }, fx4: at(-0.6, 0, 0, 0.3) }), { ease: 'inOut', swaps: HAPPY }),
     key(43, STAND),
   ],
 };
@@ -300,10 +300,10 @@ const girderAt = (deg: number, lift = 0): Pose => ({
 });
 const LEVER_UP: Pose = { fx2: at(7.9, 0), fx1: at(7.9, -1.3, 8) };
 const LEVER_DOWN: Pose = { fx2: at(7.9, 0), fx1: at(7.9, -1.3, -48) };
-/** Holding the lever's knob (3.4 up the handle, its pivot 1.3 off the ground). */
+/** Holding the lever's knob (`LEVER` up the handle, its pivot 1.3 off the ground). */
 const knob = (deg: number): [number, number] => {
   const r = (deg * Math.PI) / 180;
-  return [7.9 + Math.sin(r) * 3.4, -1.3 - Math.cos(r) * 3.4];
+  return [7.9 + Math.sin(r) * LEVER, -1.3 - Math.cos(r) * LEVER];
 };
 const GRIP_UP = hands(
   mix(LEAN, { neck: { rot: 18 } }, LEVER_UP),
@@ -311,13 +311,12 @@ const GRIP_UP = hands(
   knob(8),
 );
 const LEVER_SWAPS = { ...HANDS, fx1: 'leverHandle', fx2: 'leverBase' };
-/** Pulling the lever down, hands on its knob, with `extra` layered on his body. */
-const yank = (...extra: Pose[]): Pose =>
-  hands(
-    mix(READY, { neck: { rot: -6 }, shell: { rot: -10, x: -0.6 } }, ...extra, LEVER_DOWN),
-    [knob(-48)[0] - 0.3, knob(-48)[1] + 0.2],
-    knob(-48),
-  );
+/** Pulling the lever down, hands on its knob, with `extra` layered on his body and his foot on the floor. */
+const yank = (...extra: Pose[]): Pose => {
+  const pose = mix(READY, { neck: { rot: -6 }, shell: { rot: -10, x: -0.6 } }, ...extra, LEVER_DOWN);
+  const y = BODY_Y * ((pose.body?.sy ?? 1) - 1);
+  return hands(mix(pose, { body: { y } }), [knob(-48)[0] - 0.3, knob(-48)[1] + 0.2], knob(-48));
+};
 /** The girder lands: he's jolted back off his foot, stalks flung back, shaking `shake` to and fro. */
 const RECOIL = (shake: number): Pose =>
   yank(
@@ -335,7 +334,10 @@ const fsmash: AnimClip = {
   active: [[16, 18]],
   swaps: DETERMINED,
   keys: [
-    key(0, STAND, { ease: 'out', swaps: { ...DETERMINED, fx2: 'leverBase' } }),
+    key(0, mix(STAND, LEVER_UP, { fx2: at(7.9, 0, 0, [1, 0.2]) }), {
+      ease: 'out',
+      swaps: { ...DETERMINED, fx2: 'leverBase' },
+    }),
     key(1, mix(STAND, LEVER_UP, { fx2: at(7.9, 0, 0, [1, 0.2]) }), { ease: 'out' }),
     key(5, GRIP_UP, { ease: 'inOut', swaps: { ...DETERMINED, ...LEVER_SWAPS } }),
     key(11, mix(GRIP_UP, { neck: { rot: 22 }, body: { sx: 0.95, sy: 1.08 } }, stalks(4, 8, 8, 10, 1.06)), {
@@ -370,7 +372,7 @@ const fsmash: AnimClip = {
         swaps: { ...HAPPY, fx1: 'leverHandle', fx2: 'leverBase' },
       },
     ),
-    done(46),
+    done(45),
     key(55, STAND),
   ],
 };
@@ -395,7 +397,10 @@ const usmash: AnimClip = {
     key(10, mix(SHELL_DOWN, { shell: { x: 1.3, y: 2.9, sx: 1.18, sy: 0.84 } }), { ease: 'linear' }),
     ...strike(11, 15, POP, { ...IN_SHELL, fx1: 'fallLines', fx2: 'dust' }, 'out'),
     key(16, undefined, { swaps: { ...IN_SHELL, fx2: 'dust' } }),
-    key(21, mix(SHELL_DOWN, { shell: { x: 1.3, y: -2.0, rot: 8 } }), { ease: 'in', swaps: IN_SHELL }),
+    key(21, mix(SHELL_DOWN, { shell: { x: 1.3, y: -2.0, rot: 8 }, fx2: at(0, 0, 0, 0.95) }), {
+      ease: 'in',
+      swaps: IN_SHELL,
+    }),
     key(28, mix(SHELL_DOWN, { shell: { x: 1.3, y: 0.4, sx: 1.12, sy: 0.88 } }), { ease: 'out' }),
     key(34, CROUCH, { ease: 'inOut', swaps: HAPPY }),
     key(49, STAND),
@@ -608,7 +613,7 @@ const dairLand: AnimClip = {
       }),
       { ease: 'inOut' },
     ),
-    key(10, undefined, { swaps: IN_SHELL }),
+    key(9, undefined, { swaps: IN_SHELL }),
     key(16, mix(SHELL_DOWN, { shell: { x: 1.3, y: 0.6, rot: 360 } }), { ease: 'out' }),
     key(
       17,
@@ -661,7 +666,10 @@ const dashGrab: AnimClip = {
       { ...FIERCE, ...HANDS, fxBack: 'dust' },
       'out',
     ),
-    key(20, REACH(6.8), { ease: 'inOut', swaps: { ...DETERMINED, ...HANDS } }),
+    key(20, mix(REACH(6.8), { fx4: at(-7.4, 0, 0, 0.65) }), {
+      ease: 'inOut',
+      swaps: { ...DETERMINED, ...HANDS },
+    }),
     key(30, hands(READY, [3.6, -3.2], [4.2, -3.4]), { ease: 'inOut' }),
     key(36, undefined, { swaps: DETERMINED }),
     key(47, STAND),
@@ -817,5 +825,3 @@ export const attacks: Record<string, AnimClip> = {
   uthrow,
   dthrow,
 };
-
-void HURT;
