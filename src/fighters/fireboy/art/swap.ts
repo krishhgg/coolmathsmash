@@ -58,7 +58,7 @@ export function withSwap(
   const frames = [...new Set([...keys.map((k) => k.frame), ...FRAMES, CLEAR])].sort((a, b) => a - b);
   return frames.map((frame) => {
     const i = frame < CLEAR ? FRAMES.filter((f) => f <= frame).length - 1 : -1;
-    const drawn = i < 0 ? {} : { fx1: front(i), fxBack: behind(i) };
+    const drawn: Record<string, string> = i < 0 ? {} : { fx1: front(i), fxBack: behind(i) };
     return { frame, ...keys.find((k) => k.frame === frame), swaps: { ...swapsAt(frame), ...drawn } };
   });
 }
