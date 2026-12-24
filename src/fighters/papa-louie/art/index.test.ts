@@ -278,7 +278,7 @@ describe('papa louie art', () => {
   it('keeps the outline of each limb small enough for Pixi to draw it together with its neighbors', () => {
     for (const name of ['upperArm', 'foreArm', 'foreArmFront', 'thigh', 'shin']) {
       const built = new GpuGraphicsContext();
-      buildContextBatches(symbolContext(art.rig.symbols, `${name}Line`, art.palettes.default!), built);
+      buildContextBatches(symbolContext(art.rig.symbols, `${name}Line`, art.palettes.default), built);
       // Pixi gives a symbol its own draw call from 400 numbers, which is 200 corners.
       expect(built.geometryData.vertices.length, name).toBeLessThan(400);
     }
