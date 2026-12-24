@@ -1,4 +1,5 @@
 import { Container, Graphics, GraphicsContext, type LineCap, type LineJoin } from 'pixi.js';
+import { smoothCurves } from '../rig/view';
 
 /** Neutral head used until a fighter ships its own icon. */
 export const PLACEHOLDER_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
@@ -20,7 +21,8 @@ interface IconArt {
   h: number;
 }
 
-const cache = new Map<string, IconArt>();
+/** Built icons by SVG, then by drawn size: a portrait's curves need more points than a stock's. */
+const cache = new Map<string, Map<number, IconArt>>();
 
 /** The value `attr` takes in the SVG, when every element that sets it sets the same one. */
 function onlyValue(svg: string, attr: string): string | undefined {
@@ -47,8 +49,22 @@ function restoreStrokeShape(context: GraphicsContext, svg: string): void {
       };
 }
 
-function iconArt(svg: string): IconArt {
-  let art = cache.get(svg);
+/**
+ * Pixi's SVG reader lets a curve stray up to half a unit, which in an icon a few units wide shows as corners. Smooths
+ * them for `scale` pixels per unit. Like restoreStrokeShape, it runs on a context nothing has measured or drawn.
+ */
+export function smoothIcon(context: GraphicsContext, scale: number): void {
+  for (const step of context.instructions) {
+    if (step.action === 'texture') continue;
+    if (step.data.path) smoothCurves(step.data.path, scale);
+    if (step.action === 'fill' && step.data.hole) smoothCurves(step.data.hole, scale);
+  }
+}
+
+function iconArt(svg: string, size: number): IconArt {
+  let sizes = cache.get(svg);
+  if (!sizes) cache.set(svg, (sizes = new Map<number, IconArt>()));
+  let art = sizes.get(size);
   if (!art) {
     const vb = /viewBox\s*=\s*["']\s*([-\d.eE]+)[\s,]+([-\d.eE]+)[\s,]+([-\d.eE]+)[\s,]+([-\d.eE]+)/.exec(
       svg,
@@ -56,8 +72,9 @@ function iconArt(svg: string): IconArt {
     const [x, y, w, h] = vb ? vb.slice(1, 5).map(Number) : [0, 0, 100, 100];
     const context = new GraphicsContext().svg(svg);
     restoreStrokeShape(context, svg);
+    smoothIcon(context, size / Math.max(w!, h!));
     art = { context, x: x!, y: y!, w: w!, h: h! };
-    cache.set(svg, art);
+    sizes.set(size, art);
   }
   return art;
 }
@@ -67,7 +84,7 @@ function iconArt(svg: string): IconArt {
  * reader does not apply `transform` attributes, so an icon SVG must give its paths in viewBox coordinates.
  */
 export function iconView(svg: string | undefined, size: number): Container {
-  const art = iconArt(svg ?? PLACEHOLDER_ICON);
+  const art = iconArt(svg ?? PLACEHOLDER_ICON, size);
   const g = new Graphics(art.context);
   const s = size / Math.max(art.w, art.h);
   g.scale.set(s);

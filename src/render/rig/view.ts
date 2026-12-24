@@ -49,11 +49,16 @@ const CURVE_ERROR = 1 / 3;
  * stray two thirds of a pixel.
  */
 export function rigPath(d: string, scale = MAX_ZOOM): GraphicsPath {
+  return smoothCurves(new GraphicsPath(d), scale);
+}
+
+/** Makes the curves of `path` and of the paths added to it smooth, as rigPath does. For a path nothing has drawn yet. */
+export function smoothCurves(path: GraphicsPath, scale: number): GraphicsPath {
   const smoothness = 1 - Math.min(0.5, CURVE_ERROR / scale);
-  const path = new GraphicsPath(d);
   for (const { action, data } of path.instructions) {
     if (action === 'bezierCurveTo') data[6] = smoothness;
     else if (action === 'quadraticCurveTo') data[4] = smoothness;
+    else if (action === 'addPath') smoothCurves(data[0] as GraphicsPath, scale);
   }
   return path;
 }
