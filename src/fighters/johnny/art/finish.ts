@@ -1,5 +1,11 @@
 import { KEY_LIGHT } from '../../../render/rig/shade';
-import { samplePose, worldTransforms, type Affine, type RigPose } from '../../../render/rig/sample';
+import {
+  samplePose,
+  worldTransforms,
+  type Affine,
+  type BoneTransform,
+  type RigPose,
+} from '../../../render/rig/sample';
 import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
 import { TURNS, type Turn } from './body';
 import { browOf } from './head';
@@ -70,6 +76,11 @@ function whip(poses: readonly RigPose[], loop: boolean, wind: readonly [number, 
   let [hair, hairV, curl, curlV] = [0, 0, 0, 0];
   const laps = loop ? 3 : 1;
   for (let f = 0; f < n * laps; f++) {
+    // A clip that plays once starts with the hair at rest.
+    if (!loop && f === 0) {
+      out.push({ hair, curl, stretch: 0 });
+      continue;
+    }
     const [was, now, next] = [at(f - 1), at(f), at(f + 1)];
     const side = facing(now);
     const phi = angle(now) / DEG;
@@ -83,7 +94,8 @@ function whip(poses: readonly RigPose[], loop: boolean, wind: readonly [number, 
     const spun = flip ? 0 : wrap(angle(now) - angle(was)) * side;
     const flutter =
       1 + 0.35 * Math.sin((f / (loop ? n : 24)) * 2 * Math.PI * (loop ? Math.max(1, Math.round(n / 12)) : 2));
-    const blown = (wind[0] * across[0] + wind[1] * across[1]) * 11 * flutter;
+    // The wind and its own weight: the hair sags to the side he is tipped to.
+    const blown = (wind[0] * across[0] + wind[1] * across[1]) * 11 * flutter + 13 * across[1];
     const pull = (accel[0] * across[0] + accel[1] * across[1]) * 9;
     hairV += -0.3 * (hair - blown) - 0.36 * hairV - pull - 0.4 * spun;
     hairV = Math.max(-9, Math.min(9, hairV));
@@ -95,6 +107,20 @@ function whip(poses: readonly RigPose[], loop: boolean, wind: readonly [number, 
     if (f >= n * (laps - 1)) out.push({ hair, curl, stretch: Math.max(-0.12, Math.min(0.14, -lift * 0.12)) });
   }
   return out;
+}
+
+/** The narrowest a boot is drawn while it turns to point the other way. */
+const TURNED = 0.75;
+/** A boot's scale on one axis, kept from squashing flat as it passes through 0. */
+const wide = (v: number) => (Math.abs(v) < TURNED ? (v < 0 ? -TURNED : TURNED) : v);
+const BOOTS = ['footB', 'footF'] as const;
+/** Whether a boot turns over between two drawings: it flips in one frame rather than squashing through. */
+const flips = (a: RigPose, b: RigPose) =>
+  BOOTS.some((name) => (['sx', 'sy'] as const).some((k) => a.local[name]![k] < 0 !== b.local[name]![k] < 0));
+
+/** The face on frame `f`: the resting grin turns to clenched teeth from a move's first frame until its last hit. */
+function faceOn(clip: AnimClip, face: string, f: number): string {
+  return face === 'grit' && clip.active?.some(([from]) => f < from) ? 'effort' : face;
 }
 
 /** `clip` with its limbs lit, its brows on and its hair moving. */
@@ -132,18 +158,22 @@ function finishClip(name: string, clip: AnimClip): AnimClip {
       turns[slot.name] = turn;
       lit[slot.name] = litName(symbol, turn);
     }
-    lit.brow = browOf(held.face ?? clip.swaps?.face ?? 'grit');
+    const face = faceOn(clip, held.face ?? clip.swaps?.face ?? 'grit', f);
+    lit.face = face;
+    lit.brow = browOf(face);
     const swaps = { ...held, ...lit };
     const wears = JSON.stringify(swaps);
     const z = authored.filter((k) => k.z).at(-1)?.z;
     // Every other frame carries the hair; the rest only where the clip was keyed.
-    if (f % 2 && !posed.has(f) && f !== last) {
+    if (f % 2 && !posed.has(f) && f !== last && !flips(poses[f - 1]!, poses[f + 1]!)) {
       if (wears !== shown || z) keys.push({ frame: f, ...(wears !== shown && { swaps }), ...(z && { z }) });
       shown = wears;
       continue;
     }
     const { hair, curl, stretch } = swing[f % swing.length]!;
-    const local = { ...pose.local };
+    const local: Record<string, BoneTransform> = { ...pose.local };
+    for (const boot of BOOTS)
+      local[boot] = { ...local[boot]!, sx: wide(local[boot]!.sx), sy: wide(local[boot]!.sy) };
     // Close to the floor the hair stops at it.
     let k = 1;
     for (; k > 0; k -= 0.25) {
@@ -156,6 +186,12 @@ function finishClip(name: string, clip: AnimClip): AnimClip {
     if (k <= 0) {
       local.hair = pose.local.hair!;
       local.curl = pose.local.curl!;
+    }
+    // Resting on the floor he stays on it, whatever the hair he rolls over on or a turning boot now reaches.
+    const low = lowestOf(pose.world, pose.symbols, BODY_SLOTS);
+    if (low > -0.3 && low < 0.5) {
+      const now = lowestOf(worldTransforms(rig, local), pose.symbols, BODY_SLOTS);
+      if (Math.abs(now - low) > 0.02) local.body = { ...local.body!, y: local.body!.y + low - now };
     }
     const offsets: NonNullable<Key['pose']> = {};
     for (const { name: bone, x, y, rot = 0, sx = 1, sy = 1 } of rig.bones) {

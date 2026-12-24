@@ -44,7 +44,7 @@ const IDLE_FEET = { footF: { sx: -1 } };
 function lying(breath: number, loll: number): Pose {
   const legs = leg(
     tuck(
-      { body: { rot: -84, y: 5.5 }, torso: { rot: -2 * breath }, neck: { rot: loll } },
+      { body: { rot: -84, y: 5.5 }, torso: { rot: -2 * breath }, neck: { rot: loll - 12 } },
       'B',
       [5.4, -0.6],
       0,
