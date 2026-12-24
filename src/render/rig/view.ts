@@ -1,14 +1,18 @@
 import { Color, Container, FillGradient, Graphics, GraphicsContext, GraphicsPath, Matrix } from 'pixi.js';
+import { MAX_ZOOM } from '../camera';
 import { flattenPath } from './geometry';
 import { resolveColor } from './svg';
 import { resolveSymbol, samplePose } from './sample';
 import type { ArtSymbol, FighterArt, Paint, Palette, PropArt } from './types';
 
 /**
- * Built geometry, shared by every view: one GraphicsContext per (symbols table, palette, symbol), so several
+ * Built geometry, shared by every view: one GraphicsContext per (symbols table, palette, scale, symbol), so several
  * fighters (and their projectiles) reuse the same tessellated paths.
  */
-const cache = new WeakMap<Record<string, ArtSymbol>, WeakMap<Palette, Map<string, GraphicsContext>>>();
+const cache = new WeakMap<
+  Record<string, ArtSymbol>,
+  WeakMap<Palette, Map<number, Map<string, GraphicsContext>>>
+>();
 
 function toFill(paint: Paint, palette: Palette): string | FillGradient {
   if (typeof paint === 'string') return resolveColor(paint, palette);
@@ -35,32 +39,38 @@ function toFill(paint: Paint, palette: Palette): string | FillGradient {
       });
 }
 
-/**
- * How closely Pixi follows a curve in rig art: it may stray 1 - CURVE_SMOOTHNESS units from it. Pixi's own default
- * (0.5) is meant for drawings measured in pixels. A fighter is 11 to 15 units tall, so half a unit shows as corners.
- */
-const CURVE_SMOOTHNESS = 0.98;
+/** The furthest a drawn curve may stray from the real one, in screen pixels. */
+const CURVE_ERROR = 1 / 3;
 
-/** Path data as a Pixi path whose curves are flattened finely enough for rig units. */
-export function rigPath(d: string): GraphicsPath {
+/**
+ * Path data as a Pixi path whose curves stay within CURVE_ERROR pixels when drawn at `scale` pixels per unit. Pixi's
+ * default lets a curve stray half a unit, which suits drawings measured in pixels. A fighter is 11 to 15 units tall, so
+ * there it shows as corners.
+ */
+export function rigPath(d: string, scale = MAX_ZOOM): GraphicsPath {
+  const smoothness = 1 - Math.min(0.5, CURVE_ERROR / scale);
   const path = new GraphicsPath(d);
   for (const { action, data } of path.instructions) {
-    if (action === 'bezierCurveTo') data[6] = CURVE_SMOOTHNESS;
-    else if (action === 'quadraticCurveTo') data[4] = CURVE_SMOOTHNESS;
+    if (action === 'bezierCurveTo') data[6] = smoothness;
+    else if (action === 'quadraticCurveTo') data[4] = smoothness;
   }
   return path;
 }
 
-/** The shared GraphicsContext drawing `name` (a path symbol) in `palette`. */
+/** The shared GraphicsContext drawing `name` (a path symbol) in `palette`, smooth at `scale` pixels per unit. */
 export function symbolContext(
   symbols: Record<string, ArtSymbol>,
   name: string,
   palette: Palette,
+  scale = MAX_ZOOM,
 ): GraphicsContext {
   let byPalette = cache.get(symbols);
-  if (!byPalette) cache.set(symbols, (byPalette = new WeakMap<Palette, Map<string, GraphicsContext>>()));
-  let contexts = byPalette.get(palette);
-  if (!contexts) byPalette.set(palette, (contexts = new Map<string, GraphicsContext>()));
+  if (!byPalette)
+    cache.set(symbols, (byPalette = new WeakMap<Palette, Map<number, Map<string, GraphicsContext>>>()));
+  let byScale = byPalette.get(palette);
+  if (!byScale) byPalette.set(palette, (byScale = new Map<number, Map<string, GraphicsContext>>()));
+  let contexts = byScale.get(scale);
+  if (!contexts) byScale.set(scale, (contexts = new Map<string, GraphicsContext>()));
   let ctx = contexts.get(name);
   if (ctx) return ctx;
   ctx = new GraphicsContext();
@@ -70,16 +80,16 @@ export function symbolContext(
     if (shape.fill !== undefined) {
       const fill = toFill(shape.fill, palette);
       for (const [outer = '', ...holes] of evenOdd(shape.d)) {
-        ctx.beginPath().path(rigPath(outer)).fill(fill);
+        ctx.beginPath().path(rigPath(outer, scale)).fill(fill);
         if (holes.length)
           ctx
             .beginPath()
-            .path(rigPath(holes.join('')))
+            .path(rigPath(holes.join(''), scale))
             .cut();
       }
     }
     if (shape.stroke)
-      ctx.path(rigPath(shape.d)).stroke({
+      ctx.path(rigPath(shape.d, scale)).stroke({
         width: shape.stroke.width,
         color: resolveColor(shape.stroke.color, palette),
         cap: 'round',
@@ -137,7 +147,8 @@ export interface RigView {
   setPalette(name: string): void;
 }
 
-export function createRigView(art: FighterArt, palette = 'default'): RigView {
+/** `scale` is the largest size it will be drawn at, in pixels per unit: the closest match camera unless told. */
+export function createRigView(art: FighterArt, palette = 'default', scale = MAX_ZOOM): RigView {
   const container = new Container({ sortableChildren: true });
   const under = new Container({ sortableChildren: true });
   const graphics = art.rig.slots.map((slot, i) => {
@@ -158,7 +169,7 @@ export function createRigView(art: FighterArt, palette = 'default'): RigView {
       const name = p.symbols[slot.name];
       g.visible = name !== null && name !== undefined;
       if (!g.visible) return;
-      g.context = symbolContext(art.rig.symbols, name!, colors);
+      g.context = symbolContext(art.rig.symbols, name!, colors, scale);
       const w = p.world[slot.bone]!;
       g.setFromMatrix(matrix.set(w.a, w.b, w.c, w.d, w.tx, w.ty));
       g.zIndex = p.z[slot.name]!;
@@ -202,7 +213,13 @@ export function createPropView(
  * One of the fighter's prop drawings (a projectile, its reticle), drawn with the fighter's costume, facing right: its
  * `symbol`, or another of its symbols (a projectile's `front`).
  */
-export function propView(art: FighterArt, prop: PropArt, palette = 'default', symbol?: string): PropView {
+export function propView(
+  art: FighterArt,
+  prop: PropArt,
+  palette = 'default',
+  symbol?: string,
+  scale = MAX_ZOOM,
+): PropView {
   const shown = symbol ?? prop.symbol;
   const colors = art.palettes[palette] ?? art.palettes.default;
   const g = new Graphics(EMPTY);
@@ -212,7 +229,7 @@ export function propView(art: FighterArt, prop: PropArt, palette = 'default', sy
   const update = (globalFrame: number) => {
     const leaf = resolveSymbol(prop.symbols, shown, globalFrame);
     g.visible = leaf !== null;
-    if (leaf) g.context = symbolContext(prop.symbols, leaf, colors);
+    if (leaf) g.context = symbolContext(prop.symbols, leaf, colors, scale * prop.scale);
   };
   update(0);
   return { container, update };

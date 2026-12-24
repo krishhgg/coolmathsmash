@@ -86,7 +86,7 @@ export const scene: LabScene = {
       for (const prop of [...Object.values(art.projectiles ?? {}), ...(art.reticle ? [art.reticle] : [])]) {
         const at = prop.preview?.[clip];
         if (!at || frame < at.frame || frame > (at.to ?? Infinity)) continue;
-        const view = propView(art, prop, palette);
+        const view = propView(art, prop, palette, undefined, zoom);
         view.update(globalFrame);
         const t = frame - at.frame;
         view.container.position.set((at.x + t * (at.vx ?? 0)) * zoom, -(at.y + t * (at.vy ?? 0)) * zoom);
@@ -132,7 +132,7 @@ export const scene: LabScene = {
       stage.position.set(VIEW_WIDTH / 2, VIEW_HEIGHT * 0.82);
       root.addChild(stage);
       if (!clip.startsWith('ledge')) stage.addChild(ground(new Graphics(), 0, 0, VIEW_WIDTH));
-      const view = createRigView(art, palette);
+      const view = createRigView(art, palette, zoom);
       place(stage, view, zoom);
       view.pose(clip, frame, globalFrame);
       ledge(stage, clip, zoom);
@@ -158,7 +158,7 @@ export const scene: LabScene = {
         cell.position.set(w * (i % cols) + w * 0.4, h * Math.floor(i / cols) + h * 0.8);
         root.addChild(cell);
         if (!clip.startsWith('ledge')) cell.addChild(ground(new Graphics(), 0, 0, w * 0.8));
-        const view = createRigView(art, palette);
+        const view = createRigView(art, palette, zoom);
         place(cell, view, zoom);
         view.pose(clip, frame, flicker ? frame : 0);
         ledge(cell, clip, zoom);
