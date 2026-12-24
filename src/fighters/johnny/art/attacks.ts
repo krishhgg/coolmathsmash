@@ -298,10 +298,10 @@ export const AIR_GUARD = fist(fist(AIR, 'B', [6.0, -9.4]), 'F', [1.5, -7.6], 1, 
 /** The guard with nothing below the rig root, as he falls and jumps: how every move in the air starts and ends. */
 export const AIR_READY = aloft(AIR_GUARD);
 /** Nair: Double Kick, the near boot then the far one. */
-const NAIR_1 = leg(mix(AIR_GUARD, { body: { rot: -10 } }), 'F', [4.6, -7.4], -8, 1.25);
+const NAIR_1 = leg(mix(AIR_READY, { body: { rot: -10 } }), 'F', [4.6, -7.4], -8, 1.25);
 const NAIR_1_HIT = mix(NAIR_1, { fx1: star([5.4, -8], 1.2), fx3: trail([1.0, -6.8], [5.8, -8.2], 1.9) });
 /** The far kick: the leg driven out straight at the target, unstretched. */
-const NAIR_2 = leg(mix(AIR_GUARD, { body: { rot: -14 } }), 'B', [4.8, -7.8], -4);
+const NAIR_2 = leg(mix(AIR_READY, { body: { rot: -14 } }), 'B', [4.8, -7.8], -4);
 const NAIR_2_HIT = mix(NAIR_2, { fx1: star([6.4, -8], 1.3), fx3: trail([1.6, -7.2], [6.8, -8.1], 2.0) });
 
 /** Fair: The Knee, the far knee thrown forward with his whole weight behind it. */
@@ -322,7 +322,7 @@ const KNEE_HIT = mix(KNEE, { fx1: star([8.2, -7], 1.0), fx3: trail([3.0, -6.6], 
 
 /** Bair: Backhand, the near fist swung round behind him. */
 const BACKHAND = fist(
-  fist(mix(AIR, { body: { rot: 10, x: -1.4 }, neck: { rot: -8 } }), 'F', [-9.4, -9.2], 1.2),
+  fist(mix(AIR, { body: { rot: 10, x: -1.4, y: -1.6 }, neck: { rot: -8 } }), 'F', [-9.4, -9.2], 1.2),
   'B',
   [3.4, -8.0],
 );
@@ -561,6 +561,10 @@ const BOOT_KNEE = tuck(
   40,
   1.2,
 );
+/** Springing up, the near leg swinging down under him so its knee comes up in front and not round behind. */
+const BOOT_SPRING = aloft(
+  sole(mix(between(BOOT_SQUAT, BOOT_KNEE, 0.5), { thighF: { rot: -14 }, shinF: { rot: 86 } }), 'F', 50),
+);
 const BOOT_KNEE_HIT = mix(BOOT_KNEE, {
   fx1: star([4.2, -7.4], 1.3),
   fx3: trail([0.6, 4.0], [0.6, -0.4], 1.6),
@@ -770,7 +774,7 @@ const clips: Record<string, AnimClip> = {
     swaps: { ...GRIT, ...FISTS },
     keys: [
       key(0, AIR_READY, { ease: 'linear' }),
-      key(4, leg(AIR_GUARD, 'F', [2.0, -4.4], 20, 1.0), { ease: 'in', z: FRONT_LEG }),
+      key(4, leg(AIR_READY, 'F', [2.0, -4.4], 20, 1.0), { ease: 'in', z: FRONT_LEG }),
       ...strike(6, 8, NAIR_1_HIT, HIT, undefined, 'linear'),
       done(9),
       key(
@@ -821,7 +825,7 @@ const clips: Record<string, AnimClip> = {
     swaps: { ...GRIT, ...FISTS },
     keys: [
       key(0, AIR_READY, { ease: 'out' }),
-      key(7, fist(mix(AIR_GUARD, { body: { rot: -8 } }), 'F', [1.4, -9.0]), { ease: 'linear' }),
+      key(7, fist(mix(AIR_READY, { body: { rot: -8 } }), 'F', [1.4, -9.0]), { ease: 'linear' }),
       ...strike(9, 15, BAIR_HIT, { ...HIT, ...SHOUT }),
       done(16),
       key(22, BACKHAND, { ease: 'inOut' }),
@@ -1030,7 +1034,8 @@ const clips: Record<string, AnimClip> = {
     swaps: { ...GRIT, ...FISTS },
     keys: [
       key(0, READY, { ease: 'out' }),
-      key(5, BOOT_SQUAT, { ease: 'in' }),
+      key(5, BOOT_SQUAT, { ease: 'linear' }),
+      key(6, BOOT_SPRING, { ease: 'linear' }),
       ...strike(7, 10, BOOT_KNEE_HIT, { fx1: 'impact', fxBack: 'smear', ...SHOUT }, FRONT_LEG, 'linear'),
       done(11),
       key(12, between(BOOT_KNEE, mix(ROCKET, { body: { rot: 6 } }), 0.5), { ease: 'in', z: {} }),

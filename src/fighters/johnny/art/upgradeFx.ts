@@ -10,7 +10,7 @@ import { poly, smooth, type P } from './shapes';
  */
 
 /** The aura's outer radius at scale 1, about his half-height: fx4 sits on his middle. */
-export const AURA_RADIUS = 10;
+const AURA_RADIUS = 10;
 
 /** An up-arrow chevron (the shop's upgrade mark) centred on (x, y), `s` wide, two tones and an inked edge. */
 function chevron(x: number, y: number, s: number): PathShape[] {

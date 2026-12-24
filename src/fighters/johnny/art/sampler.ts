@@ -179,7 +179,7 @@ function hullOf(name: string): Float64Array {
 }
 
 /** A slot to measure: its name, its bone and what it wears at rest. */
-export interface Measured {
+interface Measured {
   name: string;
   bone: number;
   symbol: string | null;

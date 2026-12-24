@@ -344,13 +344,15 @@ function armTurn(from: Pose, to: Pose, side: 'B' | 'F'): number {
 /**
  * Keeps each elbow on the side it was on: at every posed key, an arm whose elbow flipped across the line from
  * shoulder to hand since the key before (an IK target that crossed the shoulder) takes its mirror image instead,
- * with the hand in the same place, when that turns the arm less. Use it on a clip's keys before `shortTurns`.
+ * with the hand in the same place, when that turns the arm less. The last posed key stays as it is drawn, because
+ * the next clip starts from that drawing. Use it on a clip's keys before `shortTurns`.
  * `sides` names the arms to keep (an arm holding a gun lined up with its forearm is left alone).
  */
 export function elbows(keys: Key[], sides: ('B' | 'F')[] = ['B', 'F']): Key[] {
   let prev: Pose | undefined;
+  const last = keys.filter((k) => k.pose).at(-1);
   return keys.map((k) => {
-    if (!k.pose) return k;
+    if (!k.pose || k === last) return k;
     let pose = k.pose;
     for (const side of sides) {
       const flipped = mirrorArm(pose, side);

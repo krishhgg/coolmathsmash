@@ -209,7 +209,7 @@ const PUNCH = fist(
   'F',
   [0.2, -7.4],
   1,
-  1,
+  -1,
 );
 const PUNCH_HIT = mix(PUNCH, { fx1: star([12.8, -6.0], 1.7), fx3: trail([4.0, -7.2], [13.0, -6.0], 2.3) });
 
@@ -307,11 +307,11 @@ export const ledge: Record<string, AnimClip> = {
       ...onFloorFrom(12, LEDGE_ATTACK.faf - 1, [
         key(12, CROUCHED, { ease: 'inOut' }),
         key(19, PUNCH_WIND, { ease: 'inOut' }),
-        key(21, stanceWith(PUNCH_WIND, { body: { rot: -4 }, hip: { y: 0.3 } }), { ease: 'in' }),
+        key(21, stanceWith(PUNCH_WIND, { body: { rot: -16, x: -1.2 }, hip: { y: 1.7 } }), { ease: 'in' }),
         key(HIT_FROM - 1, PUNCH_HIT, { ease: 'linear', swaps: { ...HIT, ...SHOUT, ...FISTS } }),
         key(HIT_TO, PUNCH_HIT, { ease: 'out' }),
         key(HIT_TO + 1, undefined, { swaps: { ...SMIRK, ...FISTS } }),
-        key(36, PUNCH, { ease: 'inOut' }),
+        key(36, stanceWith(PUNCH, { body: { rot: 20, x: 2.1 } }), { ease: 'inOut' }),
         key(LEDGE_ATTACK.faf - 1, STANCE, { swaps: { ...GRIT, ...GUARD } }),
       ]),
     ]),

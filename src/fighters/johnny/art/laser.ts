@@ -179,7 +179,7 @@ function bigKick(base: Pose, tip: Pt): Pose {
 const bigRecoil = (base: Pose, tip: Pt): Pose =>
   aim(mix(base, { body: { rot: -1 } }), [tip[0] - 1.0, tip[1] - 0.9], -16);
 
-/** One upgraded shot: aim on 3, fire on `shot`, kick, settle back on the aim by `settle` and hold it to `hold`. */
+/** One upgraded shot: aim on 3, fire on `shot`, kick, settle back on the aim by `settle` and hold it to `holdTo`. */
 function bigShotKeys(shot: number, settle: number, holdTo: number, base: Pose, tip: Pt, aimed: Pose) {
   return [
     key(3, aimed, { ease: 'linear' }),

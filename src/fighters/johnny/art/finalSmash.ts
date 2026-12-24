@@ -204,7 +204,7 @@ const HOVER = 2.6;
  */
 function hover(bob: number, lean = 4): Pose {
   const up = HOVER + bob;
-  return feet({ body: { rot: lean, x: 0.4, y: -up }, hip: { y: 0.8 } }, [3.0, -up], [-2.4, -up]);
+  return feet({ body: { rot: lean, x: 0.4, y: -up }, hip: { y: 0.8 } }, [3.0, -up], [-2.4, -up], 1);
 }
 /** The gun drawn, its muzzle on `tip` and tilted `tilt`, the far fist cocked at his chest. */
 const gunAt = (base: Pose, tip: Pt, tilt = 0): Pose => fist(aim(base, tip, tilt), 'B', [3.8, -9.0]);
