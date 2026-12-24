@@ -1,6 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
 import { hat } from './big';
-import { INNER, blob, fill, flat, mat, oval, pen, shaded, type Pt } from './ink';
+import { INNER, blob, fill, mat, oval, pen, shaded, type Pt } from './ink';
 
 /**
  * What each costume wears on the front of the hat, in head space: a hibiscus at sunset, a scallop shell for the lagoon,

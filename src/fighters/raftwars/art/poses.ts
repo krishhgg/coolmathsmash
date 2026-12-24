@@ -16,14 +16,15 @@ import { EDGED, FOOT, HAND, rig } from './rig';
 export type Pt = readonly [number, number];
 const DEG = 180 / Math.PI;
 
+const PARENT = Object.fromEntries(rig.bones.map((b) => [b.name, b.parent]));
+
 const chains = new Map<string, Rig>();
 /** The rig cut down to `bone` and the bones it hangs from: all it takes to say where that bone is. */
 function chain(bone: string): Rig {
   let cut = chains.get(bone);
   if (!cut) {
     const kept = new Set<string>();
-    for (let b = rig.bones.find((x) => x.name === bone); b; b = rig.bones.find((x) => x.name === b!.parent))
-      kept.add(b.name);
+    for (let name: string | undefined = bone; name; name = PARENT[name]) kept.add(name);
     cut = { ...rig, bones: rig.bones.filter((b) => kept.has(b.name)) };
     chains.set(bone, cut);
   }
@@ -265,8 +266,6 @@ export function keepGrip(pose: Pose, far: boolean, near: boolean): Pose {
 export function muzzle(pose: Pose): [number, number] {
   return at(pose, 'gun', ...MUZZLE);
 }
-
-const PARENT = Object.fromEntries(rig.bones.map((b) => [b.name, b.parent]));
 
 /** `deg` taken by whole turns to the nearest of `near`. */
 const nearest = (deg: number, near: number) => deg - 360 * Math.round((deg - near) / 360);

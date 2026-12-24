@@ -78,7 +78,7 @@ const SPIKES = blob([
   [-1.36, -2.12],
 ]);
 export const broHair = (): PathShape[] => [
-  ...shaded(SPIKES, HAIR, { ink: PART, shade: 0.55, light: 0.3, samples: 96 }),
+  ...shaded(SPIKES, HAIR, { ink: PART, shade: 0.36, light: 0.26, samples: 96 }),
 ];
 
 /** Swim goggles: two big lenses on a strap. They sit on his forehead and slide down over his eyes. */

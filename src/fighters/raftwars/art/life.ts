@@ -196,7 +196,7 @@ export function alive(name: string, clip: AnimClip): AnimClip {
       return Math.hypot(hand[0] - held[0], hand[1] - held[1]) < 0.4;
     };
     return (frame: number) =>
-      at(posedAt.findLast((f) => f <= frame) ?? posedAt[0]!) &&
+      at(posedAt.filter((f) => f <= frame).at(-1) ?? posedAt[0]!) &&
       at(posedAt.find((f) => f >= frame) ?? posedAt.at(-1)!);
   };
   const grips = { B: gripping('B', GRIP_FRONT), F: gripping('F', GRIP_REAR) };

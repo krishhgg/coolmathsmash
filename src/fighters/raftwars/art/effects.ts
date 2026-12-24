@@ -97,7 +97,7 @@ const rise = (): PathShape[] => {
   ];
   return [
     ...merged(jets, 'water', 'waterInk', [0.2, 0.32]),
-    ...jets.map((d) => shadow(d, 'waterLo', 0.55, 30, 80)),
+    ...jets.map((d) => shadow(d, 'waterLo', 0.55, 8, 78)),
     gleam(
       [
         [-0.5, -0.5],
