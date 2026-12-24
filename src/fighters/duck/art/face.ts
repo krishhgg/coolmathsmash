@@ -91,6 +91,8 @@ function eye({
     out.push(fill(path(under), 'body'), fill(line(l, [x, l[1] - 0.7], rr, 0.17, 0.5), 'line'));
   }
   out.push(stroke(ellipse(x, y, rx + 0.02, ry + 0.02), 'line', 0.2));
+  // Wide open, the lid is up out of sight and its lashes with it.
+  if (Math.max(lid[0], lid[1]) <= 0) return out;
   // The lash line, heavy, with a flick past the back corner.
   const c: Pt = [2 * mid[0] - (b[0] + f[0]) / 2, 2 * mid[1] - (b[1] + f[1]) / 2];
   out.push(
@@ -177,7 +179,7 @@ const brow = (tilt: number, lift = 0, w = 0.5): PathShape[] => {
   return [fill(path(nodes), 'line')];
 };
 
-export interface Bill {
+interface Bill {
   /** How far each half swings open, in degrees. */
   up?: number;
   down?: number;

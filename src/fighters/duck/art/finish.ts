@@ -9,10 +9,10 @@ import { rig } from './rig';
 /**
  * What follows from a clip's keys, worked out on every frame: feet kept on the floor, the neck stretched from chest to
  * head, the feathers and costume tails that lag behind him, and which side of a wing shows. Clips are finished when they
- * first play (index.ts).
+ * first play (clips.ts).
  */
 
-export interface Finish {
+interface Finish {
   /**
    * How he meets the floor: `lift` raises all of him when something would dip below it (rolls, getting up), `feet`
    * raises only the foot that dips. Left out for clips in the air.
@@ -103,11 +103,11 @@ function standUp(pose: Pose, symbols: Symbols): Pose {
   return dip > 0 ? { ...pose, base: { ...pose.base, y: (pose.base?.y ?? 0) - dip } } : pose;
 }
 
-/** Stretches the neck from the top of the chest to the head, thinner the further it goes. */
-/** The furthest it turns in a frame. */
+/** The furthest the neck turns in a frame. */
 const QUICK = 52;
 const CHEST = [0.2, -1.15] as const;
 const SKULL = [-0.1, 0.45] as const;
+/** Stretches the neck from the top of the chest to the head, thinner the further it goes. */
 function neckOf(
   pose: Pose,
   last: number | undefined,
@@ -145,6 +145,28 @@ const HANGING: Record<string, string> = {
   hatTail: 'headbandTail',
   wearTail: 'scarfTail',
 };
+/** No costume's tail or headgear reaches further than this from its bone. */
+const WORN_REACH = 5.2;
+/** What a costume can put on his head. */
+const HATS = ['crown', 'crest', 'headband', 'goggles'];
+/** How far headgear is pushed down onto his head at most. */
+const SQUASHED = 1.15;
+
+/**
+ * Upside down in a roll, or flat on his back, his headgear is pushed in by the floor instead of passing through it. A clip
+ * is the same for every costume, so all of them move as far as the tallest needs.
+ */
+function pressHat(pose: Pose): void {
+  const w = world(pose, 'hat', 'head');
+  const m = w.hat!;
+  if (m.ty + WORN_REACH * Math.hypot(m.b, m.d) < 0) return;
+  const dip = Math.min(SQUASHED, Math.max(...HATS.map((hat) => lowest(m, hat))));
+  if (dip <= 0) return;
+  // Straight up on screen, in the head's frame.
+  const h = w.head!;
+  const det = h.a * h.d - h.b * h.c;
+  pose.hat = { ...pose.hat, x: (h.c * dip) / det, y: (-h.a * dip) / det };
+}
 
 /**
  * Swings whatever hangs loose behind the movement of what it hangs from. `floorFrom` is the first frame with a floor
@@ -179,10 +201,15 @@ function sway(poses: Pose[], clip: AnimClip, wind: NonNullable<Finish['wind']>, 
       turn += speed;
       if (i >= floorFrom) {
         const m = worlds[i]![bone]!;
-        const dips = (by: number) => lowest(spun(m, by), HANGING[bone]) > 0.04;
-        for (let up = 0; up < 90 && dips(turn); up += 6)
-          if (!dips(turn - up)) turn -= up;
-          else if (!dips(turn + up)) turn += up;
+        const near = m.ty + WORN_REACH * Math.hypot(m.b, m.d) > 0;
+        const dip = (by: number) => (near ? lowest(spun(m, by), HANGING[bone]) : 0);
+        let least = dip(turn);
+        const hung = turn;
+        for (let up = 6; up <= 180 && least > 0.04; up += 6)
+          for (const by of [hung - up, hung + up]) {
+            const y = dip(by);
+            if (y < least - 0.01) [least, turn] = [y, by];
+          }
       }
       if (k >= 0) {
         const pose = poses[at]!;
@@ -250,8 +277,8 @@ export function finish(
       swaps = clip.keys[next]!.swaps ?? swaps;
       z = clip.keys[next]!.z ?? z;
     }
-    // An empty set puts him back as he stands.
-    const picked: Symbols = swaps && !Object.keys(swaps).length ? {} : { ...clip.swaps, ...swaps };
+    // A key's set is all he shows: what it leaves out goes back to how he stands.
+    const picked: Symbols = { ...(swaps ?? clip.swaps) };
     if (loose) for (const foot of FEET) picked[foot] ??= 'footLimp';
     const { local } = samplePose(
       art,
@@ -268,6 +295,7 @@ export function finish(
       const shown = { ...defaults, ...picked };
       if (floor === 'feet') pose = plantFeet(pose, shown);
       pose = standUp(pose, shown);
+      pressHat(pose);
     }
     poses.push(pose);
     worn.push(picked);
@@ -286,12 +314,10 @@ export function finish(
   }
   sway(poses, clip, wind, floor ? from : Infinity);
   const sides: Record<string, number | undefined> = {};
-  const keys: Key[] = [];
-  let shown = '';
-  let layers: Key['z'];
-  poses.forEach((pose, frame) => {
+  const showSides = (frame: number): Symbols => {
+    const pose = poses[frame]!;
     const w = world({ ...pose, base: { ...pose.base, sx: Math.abs(pose.base?.sx ?? 1) } }, 'wingB', 'wingF');
-    const on = worn[frame]!;
+    const on = { ...worn[frame] };
     for (const slot of ['wingF', 'wingB']) {
       const set = SIDES[on[slot] ?? ''];
       if (!set) continue;
@@ -300,6 +326,15 @@ export function finish(
       sides[slot] = side;
       on[slot] = set[side]!;
     }
+    return on;
+  };
+  // A loop starts with the sides its last time round ended on, so none of them turns over at the seam.
+  if (clip.loop) for (let frame = 0; frame < clip.length; frame++) showSides(frame);
+  const keys: Key[] = [];
+  let shown = '';
+  let layers: Key['z'];
+  poses.forEach((pose, frame) => {
+    const on = showSides(frame);
     if (on.neck === undefined && Math.hypot(pose.head?.x ?? 0, pose.head?.y ?? 0) > NECK_REACH)
       on.neck = 'neckLong';
     const out: Key = { frame, pose, ease: 'linear' };

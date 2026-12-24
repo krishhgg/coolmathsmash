@@ -38,7 +38,7 @@ import { Z } from './rig';
  * (index.test.ts checks it).
  */
 
-export interface Strike {
+interface Strike {
   /** Belly lean (deg, + forwards), shift forwards and drop, in rig units. */
   lean?: number;
   shift?: number;
@@ -663,14 +663,14 @@ export const attacks: Record<string, Take> = {
         key(2, wings(strike({ lean: 2, drop: 0.2, head: [1.2, -7.6], aim: -20 }), [212, 1.15], [226, 1.1]), {
           ease: 'linear',
         }),
-        key(4, mix(clap([-0.5, -12.2], [3.0, -11.6], 1), back(-0.2, 7.6, 6.6, -84, 7.0)), {
+        key(4, mix(clap([-1.6, -11.9], [3.0, -11.6], 1), back(-0.2, 7.6, 6.6, -84, 7.0)), {
           ease: 'linear',
           swaps: { ...SHOUT, ...WINGS, ...SMEAR },
         }),
         key(
           7,
           mix(
-            clap([0.4, -12.3], [1.5, -12.4], 1.1),
+            clap([-0.9, -12.3], [1.5, -12.4], 1.1),
             back(0, 7.9, 6.7, -74, 7.0),
             front(-1.9, 12.6, 0.8, -140),
             front2(2.6, 12.4, 0.75, -30),
@@ -679,7 +679,11 @@ export const attacks: Record<string, Take> = {
         key(8, undefined, { swaps: { ...SHOUT, ...WINGS, fx1: 'fxFeather', fx2: 'fxFeather' } }),
         key(
           10,
-          mix(clap([0, -12.2], [2.0, -12.2], 0.9), front(-3.0, 12.2, 0.8, -190), front2(3.8, 12.0, 0.75, 20)),
+          mix(
+            clap([-1.2, -12.1], [2.0, -12.2], 0.9),
+            front(-3.0, 12.2, 0.8, -190),
+            front2(3.8, 12.0, 0.75, 20),
+          ),
           { ease: 'out' },
         ),
         key(12, undefined, { swaps: { ...LOOK_UP, ...WINGS, fx1: 'fxFeather', fx2: 'fxFeather' } }),
@@ -716,7 +720,7 @@ export const attacks: Record<string, Take> = {
           ease: 'linear',
           swaps: { ...PECK, ...WINGS, ...LUNGED },
         }),
-        key(4, undefined, { swaps: { ...PECK, ...WINGS } }),
+        key(5, undefined, { swaps: { ...PECK, ...WINGS } }),
         key(6, mix(LOW, { head: { x: LOW.head!.x! + 0.08 } }), { ease: 'out' }),
         key(8, undefined, { swaps: { ...ANGRY, ...WINGS } }),
         key(
@@ -794,7 +798,7 @@ export const attacks: Record<string, Take> = {
         }),
         key(12, undefined, { swaps: { ...ANGRY, ...WINGS, fxBack: 'fxSpeed' } }),
         key(15, mix(ram(68, -6), back(-1.4, 5.4, 1.0), front(-6, 1.2, 0.4)), { ease: 'linear' }),
-        key(20, mix(ram(62, 4), back(-2.4, 5.2, 0.6), front(2.2, puffY(0.3), 0.3)), { ease: 'inOut' }),
+        key(20, mix(ram(62, 4), back(-2.4, 5.2, 0.6), front(2.2, puffY(0.3), 0.3)), { ease: 'linear' }),
         key(21, undefined, { swaps: { ...STRAIN, ...WINGS, fx1: 'fxPuff' } }),
         key(
           26,
@@ -1488,9 +1492,17 @@ export const attacks: Record<string, Take> = {
             swaps: { ...ANGRY, ...WINGS },
           },
         ),
-        key(35, mix(wings(PROUD, [150, 0.9], [184, 0.9]), { base: { sx: -1 } })),
-        key(36, undefined, { swaps: {} }),
-        key(41, mix(STAND, { base: { sx: -1 } })),
+        key(34, mix(wings(PROUD, [150, 0.9], [184, 0.9]), { base: { sx: -1 } })),
+        // A hop back round to the way the engine has him facing.
+        key(36, mix(wings(PROUD, [170, 0.95], [184, 0.9]), { base: { sx: -0.45, y: -0.35 } }), {
+          ease: 'linear',
+          swaps: { ...BLINK, ...WINGS },
+        }),
+        key(37, mix(wings(PROUD, [178, 0.95], [184, 0.9]), { base: { sx: 0.45, y: -0.35 } }), {
+          ease: 'out',
+        }),
+        key(39, PROUD, { swaps: {} }),
+        key(41, STAND),
       ],
     },
     { floor: 'feet' },
@@ -1821,6 +1833,8 @@ export const attacks: Record<string, Take> = {
             swaps: { ...LOOK_UP, ...WINGS, fxBack: 'fxSpeed', ...(i && { fx1: 'fxFeather' }) },
           }),
           key(f + 4, mix(climb('low', 1.0), front(-3.4, -1.5, 0.95, 60 + i * 20)), { ease: 'linear' }),
+          // Gone before the next beat throws a new one.
+          key(f + 5, undefined, { swaps: { ...LOOK_UP, ...WINGS, fxBack: 'fxSpeed' } }),
         ]),
         key(42, mix(climb('top', 0.7), front(-3.6, -4, 0.5, 200)), {
           ease: 'inOut',
@@ -2022,16 +2036,16 @@ export const attacks: Record<string, Take> = {
         key(52, fly(0, 1.2), { ease: 'linear' }),
         key(53, mix(slide(1.3, 0.8), { body: { sy: 0.68, sx: 1.32, y: 2.5, rot: 18 } }), {
           ease: 'out',
-          swaps: { ...SHOUT, ...WINGS, ...WEB, fxBack: 'fxSpeed', fx1: 'fxSplash', fx2: 'fxPuff' },
+          swaps: { ...BLINK, ...WINGS, ...WEB, fx1: 'fxSplashEnd', fx2: 'fxPuff' },
         }),
         key(57, mix(slide(1.2, 1.2), { body: { sy: 0.8, sx: 1.18, y: 1.8 } }), { ease: 'inOut' }),
         key(64, slide(0.9, 1.0), {
           ease: 'inOut',
-          swaps: { ...STRAIN, ...WINGS, ...WEB, fxBack: 'fxSpeed', fx1: 'fxSplash', fx2: 'fxPuff' },
+          swaps: { ...STRAIN, ...WINGS, ...WEB, fx2: 'fxPuff' },
         }),
         key(70, slide(0.5, 0.7), {
           ease: 'inOut',
-          swaps: { ...STRAIN, ...WINGS, ...WEB, fx1: 'fxSplashEnd', fx2: 'fxPuff' },
+          swaps: { ...STRAIN, ...WINGS, ...WEB, fx2: 'fxPuff' },
         }),
         key(
           72,

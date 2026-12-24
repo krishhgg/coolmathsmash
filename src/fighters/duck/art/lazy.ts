@@ -1,6 +1,6 @@
 /**
  * Puts `make`'s value in `table` under `name`, worked out the first time something reads it. A match shows a few of the
- * Duck's drawings and clips at a time, so none of them are made while the game loads.
+ * Duck's drawings and clips at a time, so the game loads without making the rest.
  */
 export function lazy<T>(table: Record<string, T>, name: string, make: () => T): void {
   let made: T | undefined;

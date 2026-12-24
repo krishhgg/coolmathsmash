@@ -167,7 +167,7 @@ export const scar = (): PathShape[] => [
   ),
 ];
 
-/** Crazy Red's headband, with a lightning flash, and its two loose ends. */
+/** Crazy Red's headband, and its two loose ends. */
 const BAND: Node[] = [
   [-2.62, -1.0, 1],
   [-1.7, -1.95],

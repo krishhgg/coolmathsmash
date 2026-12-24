@@ -292,7 +292,7 @@ export const glows: Record<string, PathShape[]> = {
   fxGlow3: glow(0.9, 0.55),
 };
 
-/** Stars and a tiny duck going round a dazed head (radius 1, the ring drawn flat). */
+/** Three stars going round a dazed head (radius 1, the ring drawn flat). */
 export const daze = (turn: number): PathShape[] =>
   [0, 1, 2].flatMap((i) => {
     const a = rad(turn + i * 120);
@@ -316,7 +316,7 @@ export const sweat = (): PathShape[] => [
   ...drop(0.9, 0, 0.2, -30),
 ];
 
-/** A musical war cry: three arcs of sound off his beak, along +x. */
+/** A musical war cry: two arcs of sound off his beak, along +x. */
 export const quack = (): PathShape[] => [
   stroke(
     path(

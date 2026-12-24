@@ -42,9 +42,9 @@ export const BODY_Y = -4.62;
 export const HEAD_X = 0.5;
 export const HEAD_Y = -3.06;
 /** Hips, in belly space, a little apart so both legs show. */
-export const HIP_Y = 1.9;
-export const HIP_B = 0.75;
-export const HIP_F = -0.35;
+const HIP_Y = 1.9;
+const HIP_B = 0.75;
+const HIP_F = -0.35;
 
 const loops: Record<string, ArtSymbol> = {
   /** Feathers fluffing up while Running Ram charges, flickering through three drawings. */
@@ -148,9 +148,11 @@ export const rig: Rig = {
     { name: 'fx2', parent: 'root', x: 0, y: 0 },
     { name: 'fx3', parent: 'root', x: 0, y: 0 },
   ],
+  /** Big drawings first, then a run of small ones that Pixi draws in one call, up to `headLine` (`spare` in draw.ts). */
   slots: [
     { name: 'fxBack', bone: 'fx3', symbol: null, decor: true },
     { name: 'wingB', bone: 'wingB', symbol: null },
+    { name: 'hatTail', bone: 'hatTail', symbol: null },
     { name: 'wearTail', bone: 'wearTail', symbol: null },
     { name: 'tail', bone: 'tail', symbol: 'tail' },
     { name: 'shinB', bone: 'shinB', symbol: 'shin' },
@@ -159,7 +161,6 @@ export const rig: Rig = {
     { name: 'shinF', bone: 'shinF', symbol: 'shin' },
     { name: 'footF', bone: 'footF', symbol: 'foot' },
     { name: 'legF', bone: 'legF', symbol: 'thigh' },
-    { name: 'hatTail', bone: 'hatTail', symbol: null },
     /** The evolved Duck's mane. */
     { name: 'plume', bone: 'head', symbol: null },
     { name: 'bodyLine', bone: 'body', symbol: 'bodyLine' },
@@ -168,12 +169,14 @@ export const rig: Rig = {
     { name: 'tuft', bone: 'tuft', symbol: 'tuft' },
     { name: 'body', bone: 'body', symbol: 'body' },
     { name: 'neck', bone: 'neck', symbol: 'neck' },
-    { name: 'wear', bone: 'body', symbol: null },
     /** The evolved Duck's chest. */
     { name: 'ruff', bone: 'body', symbol: null },
+    { name: 'wear', bone: 'body', symbol: null },
     { name: 'head', bone: 'head', symbol: 'head' },
     { name: 'mark', bone: 'head', symbol: null },
     { name: 'face', bone: 'face', symbol: 'face' },
+    /** The dark boss's spikes, which the evolved Duck's mane takes the place of. */
+    { name: 'crest', bone: 'hat', symbol: null },
     { name: 'hat', bone: 'hat', symbol: null },
     { name: 'wingF', bone: 'wingF', symbol: 'wingFold' },
     { name: 'fx1', bone: 'fx1', symbol: null, decor: true },

@@ -20,7 +20,7 @@ import { WING } from './wings';
 export type Pt = readonly [number, number];
 export const DEG = 180 / Math.PI;
 
-export function locals(pose: Pose, bones = rig.bones): Record<string, BoneTransform> {
+function locals(pose: Pose, bones = rig.bones): Record<string, BoneTransform> {
   const out: Record<string, BoneTransform> = {};
   for (const bone of bones) {
     const p = pose[bone.name] ?? {};
@@ -174,7 +174,7 @@ export function wingTo(pose: Pose, side: 'B' | 'F', to: Pt, frac = 0.6, thick = 
 }
 
 /** Both wings at once: [angle, reach, thickness?] each, or null to leave one alone. */
-export type W = [number, number, number?];
+type W = [number, number, number?];
 export const wings = (pose: Pose, f: W | null, b: W | null) => {
   let p = pose;
   if (f) p = wing(p, 'F', f[0], f[1], f[2]);
@@ -244,7 +244,6 @@ export const PUFF = { face: 'facePuff' };
 export const LOOK_UP = { face: 'faceUp' };
 export const LOOK_DOWN = { face: 'faceDown' };
 export const WINGS = { wingF: 'wingOpen', wingB: 'wingOpen' };
-export const WING_F = { wingF: 'wingOpen' };
 export const CURLED = { wingF: 'wingCurl', wingB: 'wingCurl' };
 export const WEB = { footF: 'footWeb', footB: 'footWeb' };
 export const WEB_F = { footF: 'footWeb' };
@@ -267,15 +266,15 @@ export function air(extra: Pose = {}, toeB = 55, toeF = 40): Pose {
   return leg(leg(pose, 'B', [hbx - 0.55, hby + 2.35], toeB), 'F', [hfx - 0.1, hfy + 2.5], toeF);
 }
 
-/** Balled up for rolls and spins: knees to the belly, feet flat under it, head pulled down. */
-export function tucked(extra: Pose = {}): Pose {
+/** Balled up for rolls and spins: knees to the belly, feet flat under it and `closer` to it, head pulled down. */
+export function tucked(extra: Pose = {}, closer = 0): Pose {
   const pose = mix({ head: { y: 0.55, x: 0.35, rot: 12 } }, extra);
   const down = angle(world(pose, 'body').body!);
   const [c, s] = [Math.cos(down / DEG), Math.sin(down / DEG)];
   let p = pose;
   for (const [side, x, y] of [
-    ['B', 0.35, 1.25],
-    ['F', 0.15, 1.35],
+    ['B', 0.35 + closer * 0.45, 1.25 - closer],
+    ['F', 0.15 + closer * 0.45, 1.35 - closer],
   ] as const) {
     const [hx, hy] = at(pose, `leg${side}`);
     p = leg(p, side, [hx + x * c - y * s, hy + x * s + y * c], down);

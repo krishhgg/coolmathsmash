@@ -3,20 +3,21 @@ import { symbolsToSvg } from '../../../render/rig/svg';
 import type { AnimClip, ArtSymbol, FighterArt, PathShape } from '../../../render/rig/types';
 import { STOMP, WAVE } from '../finalSmashData';
 import { LEDGE_GRIP, clips } from './clips';
+import { lazily } from './lazy';
 import { palettes } from './palettes';
 import { rig } from './rig';
 
-/** What each costume wears, slot by slot. The champion's crown takes the place of the tuft on his head. */
+/** What each costume wears, slot by slot. Whatever sits on his head takes the place of the tuft there. */
 const costumeSwaps: Record<string, Record<string, string | null>> = {
   crown: { hat: 'crown', wear: 'medal', tuft: null },
-  evil: { hat: 'crest', mark: 'scar', tuft: null, face: 'faceEvil' },
-  red: { hat: 'headband', hatTail: 'headbandTail' },
-  blue: { hat: 'goggles' },
+  evil: { crest: 'crest', mark: 'scar', tuft: null, face: 'faceEvil' },
+  red: { hat: 'headband', hatTail: 'headbandTail', tuft: null },
+  blue: { hat: 'goggles', tuft: null },
   black: { wear: 'scarf', wearTail: 'scarfTail' },
 };
 
 /** The head as the HUD and the character select show it, back to front, by slot. */
-const PORTRAIT = ['hatTail', 'headLine', 'tuft', 'head', 'mark', 'face', 'hat'];
+const PORTRAIT = ['hatTail', 'headLine', 'tuft', 'head', 'mark', 'face', 'crest', 'hat'];
 
 /** `symbol` moved to where its slot sits on the head, without soft see-through shapes, which an icon draws solid. */
 function onHead(slot: string, symbol: string): PathShape[] {
@@ -61,7 +62,9 @@ function iconOf(costume: string): string {
   ]);
 }
 
-const icons = Object.fromEntries(Object.keys(palettes).map((name) => [name, iconOf(name)]));
+const icons = lazily(
+  Object.fromEntries(Object.keys(palettes).map((name): [string, () => string] => [name, () => iconOf(name)])),
+);
 
 /** The Duck (Duck Life, Wix Games, 2010), drawn from scratch. Plain data: no Pixi imports. */
 export const art: FighterArt = {

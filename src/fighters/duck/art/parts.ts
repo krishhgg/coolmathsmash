@@ -1,6 +1,19 @@
 import { KEY_LIGHT, RIM_SIDE, SHADE_SIDE } from '../../../render/rig/shade';
 import type { Paint, PathShape } from '../../../render/rig/types';
-import { fill, ink, line, path, place, quill, solid, strip, type Material, type Node, type Pt } from './draw';
+import {
+  crease,
+  fill,
+  ink,
+  line,
+  path,
+  place,
+  quill,
+  solid,
+  strip,
+  type Material,
+  type Node,
+  type Pt,
+} from './draw';
 
 /**
  * The Duck's body: a big soft head flowing down a short neck into a puffed-out chest, a round belly and a perky tail,
@@ -8,9 +21,6 @@ import { fill, ink, line, path, place, quill, solid, strip, type Material, type 
  * (he stands 11 tall). His face is in face.ts, his wings in wings.ts.
  */
 
-/** Half the size of the belly and the head, for whatever sits on them. */
-export const BODY_R = 2.9;
-export const HEAD_R = 2.7;
 /** Hip to knee, knee to ankle, and how far the ankle sits above the sole. */
 export const THIGH = 1.15;
 export const SHIN = 1.2;
@@ -43,11 +53,11 @@ const tufts = (specs: readonly Tuft[]) =>
 /** A form's outline with its tufts, and its plumage under any shading. */
 const outlined = (form: Node[], loose: Node[][]): PathShape[] => [
   fill(ink(form, 0.2, 0.36), 'ring'),
-  ...loose.map((t) => fill(ink(t, 0.2, 0.3), 'ring')),
+  ...loose.map((t) => fill(ink(t, 0.2, 0.3, undefined, true), 'ring')),
 ];
 
 /** The body: the back of the neck, the rump, a round belly and the chest he sticks out. */
-export const BODY: Node[] = [
+const BODY: Node[] = [
   [-1.75, -2.2],
   [-2.6, -1.1],
   [-2.92, 0.15],
@@ -289,10 +299,10 @@ const FOOT: Node[] = [
   [0.6, sole],
 ];
 export const foot: PathShape[] = [
-  ...solid(FOOT, WEBBED, { shade: 0.2, light: 0.1, ink: [0.2, 0.24] }),
+  ...solid(FOOT, WEBBED, { shade: 0.2, light: 0.1, ink: [0.2, 0.24], spare: true }),
   fill(
-    line([1.12, 0.12], [1.32, 0.18], [1.42, sole], 0.16, 0.3) +
-      line([0.52, 0.08], [0.7, 0.18], [0.78, sole], 0.14, 0.3),
+    crease([1.1, 0.06], [1.32, 0.16], [1.44, sole + 0.06], 0.2) +
+      crease([0.5, 0.02], [0.7, 0.16], [0.8, sole + 0.06], 0.18),
     'legLine',
   ),
 ];
@@ -339,14 +349,13 @@ const SPREAD_LO: Node[][] = [
   ],
 ];
 export const footWeb: PathShape[] = [
-  ...solid(SPREAD, WEBBED, { shade: 0, light: 0.14, ink: [0.22, 0.26] }),
+  ...solid(SPREAD, WEBBED, { shade: 0, ink: [0.22, 0.26], spare: true }),
   fill(SPREAD_LO.map((n) => path(n)).join(''), 'legLo'),
   fill(
-    line([0.4, -0.28], [1.1, -0.6], [1.62, -0.88], 0.2, 0.2) +
-      line([0.45, 0], [1.2, 0], [2.05, 0.03], 0.22, 0.2) +
-      line([0.4, 0.28], [1.1, 0.6], [1.56, 0.86], 0.2, 0.2),
+    crease([0.35, -0.24], [1.1, -0.6], [1.7, -0.92], 0.24) + crease([0.4, 0], [1.2, 0], [2.15, 0.03], 0.26),
     'legLo',
   ),
+  fill(crease([0.1, -0.32], [0.9, -0.66], [1.6, -1.02], 0.16), 'legHi'),
 ];
 
 /** The foot hanging loose in the air, toes folded together and trailing. */
@@ -362,8 +371,8 @@ const LIMP: Node[] = [
   [-0.4, 0.2],
 ];
 export const footLimp: PathShape[] = [
-  ...solid(LIMP, WEBBED, { shade: 0.24, light: 0.1, ink: [0.2, 0.24] }),
-  fill(line([0.7, 0.02], [1.3, 0.02], [1.86, 0.06], 0.16, 0.2), 'legLine'),
+  ...solid(LIMP, WEBBED, { shade: 0.24, light: 0.1, ink: [0.2, 0.24], spare: true }),
+  fill(crease([0.6, 0.02], [1.3, 0.02], [1.94, 0.06], 0.2), 'legLine'),
 ];
 
 /** One fluffed-up feather pointing out from the belly's centre at `deg`, its root hidden under the belly. */

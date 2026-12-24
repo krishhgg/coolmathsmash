@@ -24,6 +24,7 @@ const EVOLVED = {
   plume: 'plume',
   ruff: 'ruff',
   tuft: null,
+  crest: null,
   head: 'evoHead',
   face: 'evoFace',
   footF: 'evoFoot',

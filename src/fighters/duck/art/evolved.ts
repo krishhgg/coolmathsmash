@@ -74,7 +74,7 @@ export const plume = (): PathShape[] => [
   ...blade(0.8, -2.1, -102, 1.7, 0.8, -0.8),
 ];
 
-/** The tail: a fan of five long feathers (tail bone). */
+/** The tail: a fan of long feathers (tail bone). */
 export const evoTail = (): PathShape[] => [
   ...blade(0.2, 0.5, 168, 2.8, 1.15, 0.2),
   ...blade(0.2, 0.3, -174, 3.3, 1.2, 0.3),
@@ -536,7 +536,9 @@ const FLOOR = 4.3;
  */
 function curtain(heights: readonly number[], w: number, drops: number): PathShape[] {
   const step = 40 / (heights.length - 1);
-  const nodes: Node[] = [[14, -FLOOR]];
+  // A low curtain's foot sits lower, so the ends of it don't fold over.
+  const foot = Math.min(FLOOR, heights[0]! * 0.72);
+  const nodes: Node[] = [[14, -foot]];
   heights.forEach((h, i) => {
     const x = 14 + i * step;
     const lean = (i / (heights.length - 1) - 0.5) * h * 0.55;
@@ -545,9 +547,9 @@ function curtain(heights: readonly number[], w: number, drops: number): PathShap
       [x + lean, -h - 2, 1],
       [x + lean * 0.5 + w * 0.4, -h * 0.55 - 2],
     );
-    if (i < heights.length - 1) nodes.push([x + step / 2, -FLOOR - Math.min(h, heights[i + 1]!) * 0.22]);
+    if (i < heights.length - 1) nodes.push([x + step / 2, -foot - Math.min(h, heights[i + 1]!) * 0.22]);
   });
-  nodes.push([54, -FLOOR]);
+  nodes.push([54, -foot]);
   const safe = nodes.map(([x, y, k]): Node => {
     const [u, v] = within(SLAM, [x, y], 1.6);
     return [u, v, k ?? 0];

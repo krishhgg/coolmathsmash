@@ -6,7 +6,7 @@ import { DOWN } from './parts';
 /**
  * The Duck's wings, which are his hands. A wing's bone is his shoulder, and the wing lies back along -x from it. The
  * open wing has a drawing for each way it can point, so its light stays upper left and its long feathers stay on the
- * trailing side (`wingFacing` in finish.ts picks one).
+ * trailing side (`quarter` in finish.ts picks one).
  */
 
 /** Shoulder to the tip of the longest feather. */

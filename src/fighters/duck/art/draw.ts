@@ -12,7 +12,7 @@ export type Node = readonly [x: number, y: number, sharp?: number];
 
 export const rad = (deg: number) => (deg * Math.PI) / 180;
 const num = (v: number) => String(Math.round(v * 1000) / 1000 || 0);
-export const pt = ([x, y]: Pt | Node) => `${num(x)} ${num(y)}`;
+const pt = ([x, y]: Pt | Node) => `${num(x)} ${num(y)}`;
 export const fill = (d: string, color: Paint): PathShape => ({ d, fill: color });
 export const stroke = (d: string, color: ColorRef, width: number): PathShape => ({
   d,
@@ -115,17 +115,26 @@ function untangle(nodes: readonly Node[]): Node[] {
   return out;
 }
 
-/** The outline of `nodes` grown by `thin` towards the light and `thick` on the side in shadow. */
-export function ink(nodes: readonly Node[], thin = 0.24, thick = 0.4, shade = SHADE_SIDE): string {
+/**
+ * The outline of `nodes` grown by `thin` towards the light and `thick` on the side in shadow. A `spare` one has half the
+ * nodes, for a small part.
+ */
+export function ink(
+  nodes: readonly Node[],
+  thin = 0.24,
+  thick = 0.4,
+  shade = SHADE_SIDE,
+  spare = false,
+): string {
   const [lx, ly] = [Math.cos(rad(shade)), Math.sin(rad(shade))];
   const grown = edge(nodes, 2).map(({ p, out, sharp }): Node => {
     const w = (thin + (thick - thin) * (0.5 + 0.5 * (out[0] * lx + out[1] * ly))) * (sharp ? 1.25 : 1);
     return [p[0] + out[0] * w, p[1] + out[1] * w, sharp ? 1 : 0];
   });
-  return path(untangle(grown));
+  return path(untangle(spare ? grown.filter((_, i) => i % 2 === 0) : grown));
 }
 
-export interface Strip {
+interface Strip {
   /** The way its widest part faces, in degrees (y down, 0 = right). */
   towards: number;
   width: number;
@@ -208,6 +217,20 @@ export function line(a: Pt, c: Pt, b: Pt, w: number, ends = 0.2): string {
   return path([...one, ...two]);
 }
 
+/** A `line` for a small part, in four nodes: pointed at both ends and `w` thick in the middle. */
+export function crease(a: Pt, c: Pt, b: Pt, w: number): string {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const l = Math.hypot(dx, dy) || 1;
+  const [nx, ny] = [((-dy / l) * w) / 2, ((dx / l) * w) / 2];
+  const [mx, my] = [(a[0] + 2 * c[0] + b[0]) / 4, (a[1] + 2 * c[1] + b[1]) / 4];
+  return path([
+    [a[0], a[1], 1],
+    [mx + nx, my + ny],
+    [b[0], b[1], 1],
+    [mx - nx, my - ny],
+  ]);
+}
+
 /** A soft-tipped feather or tuft from the origin along +x, `len` long and `w` wide, bent `bend` across at its tip. */
 export const quill = (len: number, w: number, bend = 0, tip = 1): Node[] => [
   [0, -w * 0.36],
@@ -227,27 +250,36 @@ export interface Material {
   light?: ColorRef;
 }
 
-export interface Relief {
+interface Relief {
   ink?: readonly [number, number] | null;
   shade?: number;
   light?: number;
   spread?: number;
   /** How far the drawing will be turned from this angle when it is seen, so the light stays put. */
   turned?: number;
+  /**
+   * Fewer nodes, for a small part that sits between others in the draw order: Pixi draws neighbours in one call as long
+   * as each has under 200 points.
+   */
+  spare?: boolean;
 }
 
 /** A small modelled form: outline, base, shadow and highlight. */
 export function solid(
   nodes: readonly Node[],
   m: Material,
-  { ink: weight = [0.18, 0.3], shade = 0.4, light = 0, spread = 95, turned = 0 }: Relief = {},
+  { ink: weight = [0.18, 0.3], shade = 0.4, light = 0, spread = 95, turned = 0, spare = false }: Relief = {},
 ): PathShape[] {
   const out: PathShape[] = [];
-  if (weight) out.push(fill(ink(nodes, weight[0], weight[1], SHADE_SIDE - turned), m.line));
+  if (weight) out.push(fill(ink(nodes, weight[0], weight[1], SHADE_SIDE - turned, spare), m.line));
   out.push(fill(path(nodes), m.base));
+  const per = spare ? 2 : 3;
   const add = (d: string, color: ColorRef) => d && out.push(fill(d, color));
-  if (shade) add(strip(nodes, { towards: SHADE_SIDE - turned, width: shade, spread }), m.shade);
+  if (shade) add(strip(nodes, { towards: SHADE_SIDE - turned, width: shade, spread, per }), m.shade);
   if (light && m.light)
-    add(strip(nodes, { towards: KEY_LIGHT - turned, width: light, spread: 60, inset: light * 0.8 }), m.light);
+    add(
+      strip(nodes, { towards: KEY_LIGHT - turned, width: light, spread: 60, inset: light * 0.8, per }),
+      m.light,
+    );
   return out;
 }

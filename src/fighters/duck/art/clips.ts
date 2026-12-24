@@ -243,10 +243,10 @@ const tumble = (deg: number, kick: number): Pose => {
   };
   return wings(
     leg(
-      leg(pose, 'B', out('legB', 1.0 + kick * 0.5, 1.9), deg - 14),
+      leg(pose, 'B', out('legB', 0.95 + kick * 0.5, 2.6), deg + 26),
       'F',
-      out('legF', -0.5 - kick * 0.5, 2.1),
-      deg + 52,
+      out('legF', -0.55 - kick * 0.5, 2.7),
+      deg + 74,
     ),
     [deg - 160 + kick * 12, 1.08],
     [deg - 34 - kick * 12, 1.14],
@@ -255,7 +255,7 @@ const tumble = (deg: number, kick: number): Pose => {
 
 /** A roll: balled up with the near wing wrapped over, the belly spun `deg` about its middle. */
 const ball = (deg: number): Pose =>
-  tucked({ body: { rot: deg, y: 1.35, sx: 1.03, sy: 0.99 }, wingF: { rot: -10 } });
+  tucked({ body: { rot: deg, y: 1.35, sx: 1.03, sy: 0.99 }, wingF: { rot: -10 } }, 0.45);
 
 /** Shield: hunkered down behind both wings, which cross in front of him. */
 const guard = (push: number): Pose =>
@@ -820,7 +820,7 @@ const takes: Record<string, Take> = {
       keys: [
         key(0, HANG, { ease: 'linear' }),
         key(6, pull(6, 40, 0.6), { ease: 'linear' }),
-        key(11, mix(ball(120), { base: { y: -belowFloor(11, 40) } }), { ease: 'linear', swaps: BLINK }),
+        key(10, mix(ball(120), { base: { y: -belowFloor(10, 40) } }), { ease: 'linear', swaps: BLINK }),
         key(18, mix(ball(260), { base: { y: -belowFloor(18, 40) } }), { ease: 'linear' }),
         key(26, mix(ball(400), { base: { y: -belowFloor(26, 40) } }), { ease: 'linear' }),
         key(34, ball(560), { ease: 'linear' }),
@@ -1059,7 +1059,7 @@ function ROLL_BACK(): AnimClip {
   return {
     length: 34,
     keys: [
-      key(0, CROUCH, { ease: 'in', swaps: STRAIN }),
+      key(0, CROUCH, { ease: 'linear', swaps: STRAIN }),
       key(4, ball(-80), { ease: 'linear', swaps: BLINK }),
       key(10, ball(-200), { ease: 'linear' }),
       key(16, ball(-300), { ease: 'linear' }),
