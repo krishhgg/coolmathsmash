@@ -29,7 +29,12 @@ function chevron(x: number, y: number, s: number): PathShape[] {
       color,
     );
   };
-  return [glow(x, y, s * 1.1, 'coinHi', 0.5), arrow(1.24, 0, 'coinLine'), arrow(1, 0, 'coinLo'), arrow(0.86, -0.08 * s, 'coinHi')];
+  return [
+    glow(x, y, s * 1.1, 'coinHi', 0.5),
+    arrow(1.24, 0, 'coinLine'),
+    arrow(1, 0, 'coinLo'),
+    arrow(0.86, -0.08 * s, 'coinHi'),
+  ];
 }
 
 /** A ray from `r0` to `r1` out from the middle at `deg`, `w` wide at its foot, fading as it goes. */
