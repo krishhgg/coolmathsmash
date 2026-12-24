@@ -70,6 +70,10 @@ closest regular camera zoom, so a strip under 0.1 units wide is half a pixel and
 
 Lines inside the silhouette, such as the eye's edge, are 0.2.
 
+Every fighter needs a dark line round the whole figure, 0.3 to 0.4 units wide on average, which is 1.6 to 2.1 pixels in a
+match. The Duck's 0.19 and 0.38 come out at 1.9 pixels. A thinner or paler line breaks up against the sky, and a thicker
+one stands out next to the rest of the cast.
+
 Papa Louie's, as widths for the shadow, highlight and rim. 0 leaves a strip out.
 
 | Part        | Shadow            | Highlight | Rim  |
@@ -96,12 +100,12 @@ or white are the costume's swatch on the character select screen, so add new key
   costume goes to crimson and his blue one to a deeper blue.
 - **Highlight.** A pale tint of the base, `#fffbd0` on yellow. Leave room for it: on the Duck's old pure yellow, `#ffff00`,
   the highlight barely showed at match size, so the base is now a little deeper.
-- **Rim.** Cooler than the base, `#d8f4ff` on yellow, and always dimmer than the highlight. On a form with no highlight, such as
-  Watergirl's face, keep it between the shadow and the base. On a dark costume use a mid blue, because near-white looks
-  like a scratch.
+- **Rim.** Cooler than the base, `#d8f4ff` on yellow. A bright one is fine if it is thin, up to 0.2 units, and stays on the
+  lower right. A bright rim that runs on round the form looks like a second outline, and a wide one makes the fighter look
+  lit from the wrong side. On a dark costume use a mid blue, because near-white looks like a scratch.
 - **Outline.** A very dark version of the base, `#4a2c00` on yellow. Set it for every costume.
-- **Thin parts.** A part made only of line, like the Duck's legs, needs a lighter color than the outline. In the
-  outline's brown his legs vanished against a dark background.
+- **Thin parts.** Draw a thin leg or stalk as a form with its own outline, not as one line. In the outline's color a single
+  line vanishes against a dark background, and in a lighter color it has no edge against the sky.
 
 ## Eyes
 
@@ -134,13 +138,14 @@ parts never separate, one symbol is enough.
 
 ## Cost
 
-Every strip is another shape to fill on every frame, so spend them on large forms. The limit is 10 percent more frame
-cost for a whole four-fighter match, not for each fighter.
+Every strip is another shape to fill on every frame, so spend them on large forms. Four copies of a fighter on Battlefield
+may add at most 100,000 corners and 60 draw calls to a frame. Count them. Frame times vary more from run to run than the
+art changes them.
 
-Compare two builds, not two moments: build both versions, serve each on its own port, and step the same seeded match in
-one browser, the builds taking turns every few frames, for at least 300 frames each. Elapsed time is unreliable on a
-busy machine, so compare the processor time the browser used. Time a build against itself first. If that differs by more
-than a percent or two, the machine is too busy to measure.
+If you time it as well, compare two builds, not two moments: build both versions, serve each on its own port, and step
+the same seeded match in one browser, the builds taking turns every few frames, for at least 300 frames each. Elapsed
+time is unreliable on a busy machine, so compare the processor time the browser used. Time a build against itself first.
+If that differs by more than a percent or two, the machine is too busy to measure.
 
 ## Looking at the result
 
@@ -157,13 +162,13 @@ to be `true` before taking a picture.
 1. The fighter's `art/index.test.ts`, `src/fighters/swingChecks.test.ts` and `src/render/rig/svg.test.ts` pass
    unchanged.
 2. Every costume has been looked at, not only the default. Look at the darkest one first. A light outline that is heavier
-   on the shaded side, or a rim brighter than the highlight, makes it look lit from the wrong side.
+   on the shaded side, or a wide bright rim, makes it look lit from the wrong side.
 3. Every clip has been looked at facing both ways, enlarged and at match size.
 4. The portrait, the HUD icon and the stock icon have been checked. They come from the same symbols. See-through
    gradient stops show in all of them. End a radial gradient at alpha 0, because Pixi first fills the whole shape with
    its last color.
 5. Match-state hashes are the same before and after.
-6. The frame cost has been measured before and after, as above.
+6. The corners and draw calls have been counted before and after, as above.
 
 ## Mistakes to avoid
 
