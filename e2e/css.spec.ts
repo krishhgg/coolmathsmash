@@ -56,6 +56,34 @@ test('character select: pick, join a second keyboard as P2, add and remove a CPU
   expect(errors).toEqual([]);
 });
 
+test('Fireboy shows the chosen colour and fits above his name in every panel size', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.main-menu')).toBeVisible();
+  await page.keyboard.press('Enter');
+  const tile = page.locator('[data-key="tile:fireboy"]');
+  await tile.click();
+  const panel = page.locator('.css-panel').first();
+  const flame = panel.locator('.css-panel-portrait path').first();
+  const red = await flame.getAttribute('fill');
+  await page.locator('[data-key="panel:0:next"]').click();
+  await expect(flame).not.toHaveAttribute('fill', red!);
+  await expect(tile.locator('path').first()).toHaveAttribute('fill', red!);
+  for (const count of [2, 3, 4]) {
+    if (count > 2) await page.locator('.css-add').click();
+    await expect(page.locator('.css-panel')).toHaveCount(count);
+    const fits = await panel.evaluate((p) => {
+      const head = p.querySelector('.css-panel-portrait svg')!.getBoundingClientRect();
+      return (
+        head.top >= p.getBoundingClientRect().top &&
+        head.bottom <= p.querySelector('.css-name')!.getBoundingClientRect().top
+      );
+    });
+    expect(fits, `${count} players`).toBe(true);
+  }
+});
+
 test('special/B backs out: first undoes a pick, then leaves for the main menu', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');

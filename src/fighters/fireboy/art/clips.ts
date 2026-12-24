@@ -694,12 +694,12 @@ export const clips: Record<string, AnimClip> = {
   down: {
     length: 40,
     loop: true,
-    swaps: HURT,
+    swaps: { ...HURT, head: 'headDown' },
     keys: [key(0, DOWN), key(20, mix(DOWN, { head: { sx: 1.03, sy: 0.97 }, armF: { rot: -50 } }))],
   },
   getupStand: {
     length: 29,
-    swaps: HURT,
+    swaps: { ...HURT, head: 'headDown' },
     keys: [
       key(0, DOWN, { ease: 'in' }),
       key(10, mix(feet({ body: { rot: -40, y: 1.6 } }, [0.6, 0], [1.8, 0]), { armB: { rot: 90 } }), {
