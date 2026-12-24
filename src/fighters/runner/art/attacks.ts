@@ -12,6 +12,7 @@ import {
   FAR_ARM_IN_FRONT,
   HAPPY,
   HURT,
+  NEAR_LEG_IN_FRONT,
   P,
   SHOUT,
   STAND,
@@ -22,14 +23,15 @@ import {
   passing,
   key,
   mix,
+  somersault,
   type Pt,
 } from './poses';
-import { THIGH } from './parts';
-import { ANKLE, FOOT, HAND, rig } from './rig';
+import { THIGH } from './body';
+import { ANKLE, FOOT, rig } from './rig';
 
 /**
  * The Runner's moves, on her frame data: each clip is FAF - 1 frames long and its `active` windows are the move's
- * hit windows, so the renderer plays it frame for frame. Every strike shows a white speed streak from the limb
+ * hit windows, so the renderer plays it frame for frame. Every strike shows a pale speed streak from the limb
  * that throws it to the hitbox, so a still frame of the attack reads as a hit.
  */
 
@@ -45,11 +47,14 @@ function inRoot(pose: Pose, [x, y]: Pt): Pt {
   return toLocal({ a: ax - ox, b: ay - oy, c: cx - ox, d: cy - oy, tx: ox, ty: oy }, x, y);
 }
 
-/** A streak from the end of `limb` in `pose` to the hitbox at `to` (rig point), `r` wide at its head. */
+/**
+ * A streak behind `limb` in `pose`, from its knee or elbow out to the hitbox at `to` (rig point), `r` wide at its head:
+ * it follows the line of the strike and is always a good deal longer than it is wide.
+ */
 function trail(pose: Pose, limb: Limb, to: Pt, r: number): BonePose {
-  const [x, y] = inRoot(pose, pointOf(rig, pose, limb, 0, limb.startsWith('shin') ? FOOT : HAND));
+  const [x, y] = inRoot(pose, pointOf(rig, pose, limb));
   const [tx, ty] = inRoot(pose, to);
-  const len = Math.max(1.5, Math.hypot(tx - x, ty - y) + r);
+  const len = Math.max(2.2 * r, Math.hypot(tx - x, ty - y) + r);
   const rot = (Math.atan2(ty - y, tx - x) * 180) / Math.PI;
   return { x: tx, y: ty, rot, sx: len, sy: r };
 }
@@ -60,9 +65,14 @@ function hitting(pose: Pose, ...streaks: [Limb, Pt, number][]): Pose {
   return mix(pose, Object.fromEntries(streaks.map(([limb, to, r], i) => [fx[i]!, trail(pose, limb, to, r)])));
 }
 
-const STREAK1 = { fx1: 'streak' };
-const STREAK2 = { fx1: 'streak', fx2: 'streak' };
-const NO_FX = { fx1: null, fx2: null };
+const STREAK1 = { smear1: 'streak' };
+/** Every hit but the first jabs is an all-out effort: the face shouts and the eye blazes for as long as it lasts. */
+const HIT1 = { ...STREAK1, ...SHOUT };
+/** A swoosh round her for a sweeping kick, instead of a streak. */
+const SWEEP = { smear1: 'swoosh', ...SHOUT };
+const STREAK2 = { smear1: 'streak', smear2: 'streak' };
+const HIT2 = { ...STREAK2, ...SHOUT };
+const NO_FX = { smear1: null, smear2: null };
 
 /** Holds `pose` through an active window with its streaks shown, then hides them. */
 function strike(from: number, to: number, pose: Pose, swaps: Swaps, z?: Record<string, number>): Key[] {
@@ -79,11 +89,10 @@ function move(faf: number, active: [number, number][], keys: Key[], swaps: Swaps
 /** Arm stretch for punches: her arms are stubs, so they reach like rubber hoses. */
 const LONG_B: Pose = { armB: { sy: 1.6 }, foreB: { sy: 1.15 } };
 const LONG_F: Pose = { armF: { sy: 1.6 }, foreF: { sy: 1.15 } };
+/** Both arms stretched out in front from the front edge of her body, so neither crosses her eye. */
+const REACHING: Pose = mix(LONG_B, LONG_F, { armB: { x: 1.2, y: 0.6 }, armF: { x: 6.9, y: 1.7 } });
 const LONG_LEG_B: Pose = { thighB: { sy: 1.15 }, shinB: { sy: 1.15 } };
 const LONG_LEG_F: Pose = { thighF: { sy: 1.15 }, shinF: { sy: 1.15 } };
-
-/** Antennae swung out level to either side of her head (from their rest at -38 and 33 degrees). */
-const ANTENNAE_FLAT: Pose = { antB: { rot: -52 }, antF: { rot: 57 } };
 
 /** Vertical flip about her middle: upside down but still facing the same way (Gravity Switch, handstands). */
 const FLIP: Pose = { root: { sy: -1, y: -13 } };
@@ -99,13 +108,13 @@ const JAB1 = hitting(
       [-1.5, 0],
     ],
     arms: [
-      [6.2, -6.9],
+      [7.6, -6.8],
       [-4.6, -5.6],
     ],
-    raw: LONG_B,
+    raw: { ...LONG_B, armB: { x: 0.9, y: 0.2, sy: 1.7 } },
     ant: [16, 10],
   }),
-  ['foreB', [6, -7], 1.4],
+  ['foreB', [8.1, -6.9], 1.7],
 );
 /** Jab 2: the near arm swings across her front. */
 const JAB2 = hitting(
@@ -117,14 +126,15 @@ const JAB2 = hitting(
       [2.6, 0],
       [-1.4, 0],
     ],
-    raw: { ...LONG_F, armF: { x: 4.4, y: 0.5, sy: 1.6 } },
+    raw: { ...LONG_F, armF: { x: 7.3, y: 0.9, sy: 1.6 } },
     arms: [
       [4.6, -5.0],
-      [6.6, -6.0],
+      [7.9, -6.6],
     ],
+    look: [-0.35, -0.3, -10],
     ant: [20, 14],
   }),
-  ['foreF', [6.5, -7], 1.4],
+  ['foreF', [8.3, -6.9], 1.7],
 );
 /** The kick flurry: running in place, alternating feet thrust forward at hip height. */
 const KICK_B = hitting(
@@ -172,7 +182,7 @@ const SHOVE = hitting(
       [2.8, 0],
       [-2.0, 0],
     ],
-    raw: { ...LONG_B, ...LONG_F, armF: { x: 4.6, y: 0.5, sy: 1.6 } },
+    raw: { ...REACHING },
     arms: [
       [6.8, -6.8],
       [6.4, -5.3],
@@ -217,7 +227,12 @@ const flip = (rot: number, lift: number): Pose =>
     },
     ant: [0, 0],
   });
-const UTILT1 = hitting(flip(-125, 1.6), ['shinB', [3.5, -10], 2.0]);
+/** A swoosh on `fx1` round her middle in `pose`, `r` out, its bright end at `rot` degrees and its tail behind the way she turns. */
+const arc = (pose: Pose, r: number, rot: number, way: 1 | -1, fx = 'fx1'): Pose => {
+  const [x, y] = pointOf(rig, pose, 'body');
+  return mix(pose, { [fx]: { x, y, rot: rot - way * 62, sx: r, sy: way * r } });
+};
+const UTILT1 = arc(flip(-125, 1.6), 6.6, -42, -1);
 /** Crouched to spring into the Wall Flip. */
 const UTILT_CROUCH = P({
   y: 1.3,
@@ -232,7 +247,7 @@ const UTILT_CROUCH = P({
   ],
   ant: [-10, 10],
 });
-const UTILT2 = hitting(flip(-205, 2.2), ['shinB', [-2, -13.5], 2.0]);
+const UTILT2 = arc(flip(-205, 2.2), 6.6, -120, -1);
 
 /** Gap Trip: a low slide with the far foot along the floor. */
 const DTILT = hitting(
@@ -279,18 +294,21 @@ const DIVE = hitting(
     y: 1.2,
     rot: 62,
     raw: {
-      ...LONG_B,
-      ...LONG_F,
-      armF: { x: 5.0, y: -1.0, sy: 1.5 },
+      // Both arms thrown out past her crown, from the edge of her so neither crosses her eye.
+      armB: { x: -1.75, y: -4.4, sy: 1.6 },
+      foreB: { sy: 1.15 },
+      armF: { x: 5.7, y: -4.35, sy: 1.6 },
+      foreF: { sy: 1.15 },
       thighB: { rot: 30 },
       shinB: { rot: 20 },
       thighF: { rot: 40 },
       shinF: { rot: 30 },
     },
     arms: [
-      [7.4, -4.2],
-      [7.0, -3.4],
+      [8.6, -6.6],
+      [8.9, -5.1],
     ],
+    look: [-0.95, -0.1, -46],
     ant: [50, 44],
   }),
   ['foreB', [6, -5], 2.0],
@@ -311,6 +329,7 @@ const DROPKICK = hitting(
       armF: { rot: -81 },
       fx3: { x: 15.25, y: -5.7, sx: 1.05, sy: 0.97 },
     },
+    look: [-0.75, 0.55, 38],
     ant: [10, 10],
   }),
   ['shinB', [13.35, -6], 1.5],
@@ -348,23 +367,46 @@ const TUCKED_LEGS: Pose = {
 const DROPKICK_TUCK = mix(between(DROPKICK_DOWN, DROPKICK_SQUAT, 0.25), TUCKED_LEGS);
 
 /**
- * Handstand Flip: upside down on her hands, kicking both feet straight up. Her antennae splay out flat to either
- * side, since her head is nearly on the floor.
+ * Handstand Flip: upside down on her near hand, kicking both feet straight up while the far hand jabs out in front.
+ * Her antennae splay out flat to either side, since her head is nearly on the floor.
  */
-const HANDSTAND = (spread: number): Pose =>
-  mix(FLIP, ANTENNAE_FLAT, {
+const HANDSTAND = (spread: number, jab: Pt = [7.0, -4.6]): Pose => {
+  const pose = mix(FLIP, {
     root: { sy: -1, y: -13.3 },
-    body: { y: -1.6 },
+    body: { y: -1.35 },
+    // Nearer straight than flat, because the flip throws them back under her head.
+    antB: { rot: -10 },
+    antF: { rot: 22 },
     thighB: { rot: -spread },
     shinB: { rot: 0 },
     thighF: { rot: spread },
     shinF: { rot: 0 },
-    armB: { rot: 160, sy: 1.2 },
-    foreB: { rot: 10 },
-    armF: { rot: -160, sy: 1.2 },
-    foreF: { rot: -10 },
+    // The near shoulder slides up her side towards the floor, so the arm is a prop under her and not a belt.
+    armF: { x: -0.4, y: -2.2, sy: 1.5 },
+    foreF: { sy: 1.2 },
+    armB: { x: 0.6, sy: 1.5 },
+    foreB: { sy: 1.15 },
   });
-const USMASH1 = hitting(HANDSTAND(6), ['shinB', [0, -14], 2.8], ['foreB', [5, -6], 1.4]);
+  // `reach` takes the root to be upright. Drawn upside down, an arm ends up as far on the other side of its shoulder.
+  const over = (shoulder: string, [x, y]: Pt): Pt => [x, 2 * pointOf(rig, pose, shoulder)[1] - y];
+  return hands(pose, over('armB', jab), over('armF', [-4.7, -0.7]), 1, -1);
+};
+/** Loaded up for the Handstand Flip, hands low. */
+const USMASH_CROUCH = P({
+  y: 1.6,
+  sy: 0.86,
+  sx: 1.08,
+  legs: [
+    [2.0, 0],
+    [-1.8, 0],
+  ],
+  arms: [
+    [4.6, -2.6],
+    [-4.4, -2.6],
+  ],
+  ant: [-14, 14],
+});
+const USMASH1 = hitting(HANDSTAND(6, [7.6, -6.2]), ['shinB', [0, -14], 2.8], ['foreB', [5, -6], 1.4]);
 const USMASH2 = hitting(HANDSTAND(28), ['shinF', [0, -14], 2.6]);
 
 /** The hop into the Split Kick, feet tucked under her. */
@@ -462,15 +504,6 @@ function floorSpin(turn: number): Pose {
   const back: [Limb, Pt, number] = [side === 1 ? 'shinF' : 'shinB', [-8, -3], 2.2];
   return hitting(pose, front, back);
 }
-/** Her near leg drawn over her body, as it swings round in front of her seat. */
-const NEAR_LEG_IN_FRONT = {
-  thighFLine: 23.1,
-  shinFLine: 23.2,
-  footFLine: 23.3,
-  thighF: 23.4,
-  shinF: 23.5,
-  footF: 23.6,
-};
 const SPIN_FRONT = floorSpin(1);
 const SPIN_BACK = floorSpin(-1);
 
@@ -496,6 +529,13 @@ function floorSit(knees: [1 | -1, 1 | -1], feet: [Pt, Pt], lean: number): Pose {
 }
 /** Flat on her back as she lies down (clips.ts DOWN), lifted so nothing dips through the floor. */
 const LIE = mix(DOWN, { body: { y: 2.1 } });
+
+/** The Flip attack's ball at `rot` degrees, two swooshes chasing each other round it. */
+const whirl = (rot: number): Pose => {
+  const ball = mix(TUCK, { body: { rot } });
+  return arc(arc(ball, 5.9, rot + 20, 1), 5.9, rot + 200, 1, 'fx2');
+};
+const WHIRL = { smear1: 'swoosh', smear2: 'swoosh' };
 
 /** Scissor Kick: the far leg scoops up, then the near leg cuts across. */
 const SCISSOR1 = hitting(
@@ -720,7 +760,7 @@ const reach = (x: number): Pose =>
       [2.6 + x, 0],
       [-1.6, 0],
     ],
-    raw: { ...LONG_B, ...LONG_F, armF: { x: 4.6, y: 0.5, sy: 1.6 } },
+    raw: { ...REACHING },
     arms: [
       [6.4 + x, -6.4],
       [6.0 + x, -5.2],
@@ -737,12 +777,65 @@ const HOLD = P({
     [2.4, 0],
     [-1.6, 0],
   ],
-  raw: { ...LONG_B, ...LONG_F, armF: { x: 4.6, y: 0.5, sy: 1.6 } },
+  raw: { ...REACHING },
   arms: [
     [6.4, -6.6],
     [5.8, -5.2],
   ],
   ant: [6, 4],
+});
+
+/** Shoulders dropped while she holds a foe in a squat, so the arms pass under her eye. */
+const LOW_HOLD: Pose = mix(REACHING, { armB: { x: 1.2, y: 1.3 }, armF: { x: 6.7, y: 1.9 } });
+/** Up throw: loaded under the foe, upside down with them overhead, and planted again at the bottom. */
+const UTHROW_CROUCH = P({
+  x: 0.5,
+  y: 1.6,
+  sy: 0.85,
+  sx: 1.1,
+  legs: [
+    [2.4, 0],
+    [-1.8, 0],
+  ],
+  raw: { ...LOW_HOLD },
+  arms: [
+    [6.8, -3.9],
+    [6.4, -2.9],
+  ],
+  ant: [-14, 14],
+});
+const UTHROW_OVER = mix(
+  flipped(
+    P({
+      raw: {
+        ...REACHING,
+        thighB: { rot: -10 },
+        thighF: { rot: 10 },
+      },
+      arms: [
+        [6.0, -7.4],
+        [5.6, -6.6],
+      ],
+    }),
+  ),
+  { root: { sy: -1, y: -30 } },
+);
+const UTHROW_FALL = mix(UTHROW_OVER, { root: { sy: -1, y: -32 } });
+const UTHROW_LAND = P({
+  x: 1.0,
+  y: 1.8,
+  sy: 0.82,
+  sx: 1.14,
+  legs: [
+    [2.6, 0],
+    [-1.8, 0],
+  ],
+  raw: { ...LOW_HOLD },
+  arms: [
+    [7.6, -1.9],
+    [7.2, -1.1],
+  ],
+  ant: [24, 24],
 });
 
 export const attacks: Record<string, AnimClip> = {
@@ -828,7 +921,7 @@ export const attacks: Record<string, AnimClip> = {
         }),
         { ease: 'out' },
       ),
-      ...strike(RAPID_JAB.shove[0], RAPID_JAB.shove[1], SHOVE, { ...STREAK1, ...SHOUT }),
+      ...strike(RAPID_JAB.shove[0], RAPID_JAB.shove[1], SHOVE, HIT1),
       done(RAPID_JAB.shove[1] + 6, SHOVE),
       key(RAPID_JAB.faf - 1, READY),
     ],
@@ -857,7 +950,7 @@ export const attacks: Record<string, AnimClip> = {
         }),
         { swaps: AWAY },
       ),
-      ...strike(5, 8, FTILT, { ...STREAK1, ...SHOUT }),
+      ...strike(5, 8, FTILT, HIT1),
       done(12, FTILT),
       key(23, READY),
     ],
@@ -872,10 +965,9 @@ export const attacks: Record<string, AnimClip> = {
       key(0, READY, { ease: 'linear' }),
       // Already springing on frame 3, so the flip into the first hit turns at most 120 degrees in a frame.
       key(3, between(UTILT_CROUCH, UTILT1, 0.4)),
-      ...strike(4, 5, UTILT1, { ...STREAK1, ...SHOUT }),
-      ...strike(6, 10, UTILT2, STREAK1),
-      // The streaks stay where the second hit left them until they go out on 14.
-      done(14, mix(flip(-300, 1.6), { fx1: UTILT2.fx1!, fx2: UTILT2.fx2 ?? {} })),
+      ...strike(4, 5, UTILT1, SWEEP),
+      ...strike(6, 10, UTILT2, SWEEP),
+      done(14, arc(flip(-300, 1.6), 6.6, -215, -1)),
       key(20, mix(READY, { body: { rot: -360 } })),
     ],
   ),
@@ -887,7 +979,7 @@ export const attacks: Record<string, AnimClip> = {
       key(3, CROUCH, { ease: 'linear' }),
       // The near foot steps back over the floor into the slide, and forward again out of it.
       key(4, passing(CROUCH, DTILT, 0.5, 'F'), { ease: 'linear' }),
-      ...strike(5, 7, DTILT, STREAK1),
+      ...strike(5, 7, DTILT, HIT1),
       done(12, DTILT),
       key(16, passing(DTILT, CROUCH, 0.45, 'F'), { ease: 'linear' }),
       key(21, CROUCH),
@@ -904,7 +996,7 @@ export const attacks: Record<string, AnimClip> = {
       key(4, DIVE_STEP),
       // Her far foot pushes off and comes up over the floor into the dive.
       key(5, passing(DIVE_STEP, DIVE, 1 / 3, 'B'), { ease: 'linear' }),
-      ...strike(7, 12, DIVE, { ...STREAK1, ...SHOUT }),
+      ...strike(7, 12, DIVE, HIT1),
       // Rolling on the floor ball, antennae trailing, and up again a whole turn on, so she doesn't spin back.
       key(13, mix(ballAt(110), { body: { x: 2.4 } }), { ease: 'linear', swaps: NO_FX }),
       key(17, mix(ballAt(250), { body: { x: 2.4 } }), { ease: 'linear' }),
@@ -974,8 +1066,8 @@ export const attacks: Record<string, AnimClip> = {
         }),
         { ease: 'out' },
       ),
-      ...strike(12, 14, DROPKICK, { ...STREAK2, ...SHOUT, fxBack: 'contact' }),
-      ...strike(15, 18, DROPKICK_LATE, { ...STREAK1, fx2: null }),
+      ...strike(12, 14, DROPKICK, { ...HIT2, fxBack: 'contact' }),
+      ...strike(15, 18, DROPKICK_LATE, HIT1),
       { ...done(20, DROPKICK_DOWN), ease: 'linear' },
       // Knees pulled in to her chest on the way up from the floor, so her legs don't sweep through it.
       // Up off the floor: knees in on 22, feet coming down over the floor on 24, squatting on 26.
@@ -995,31 +1087,18 @@ export const attacks: Record<string, AnimClip> = {
     ],
     [
       key(0, READY, { ease: 'out' }),
-      key(
-        5,
-        P({
-          y: 1.6,
-          sy: 0.86,
-          sx: 1.08,
-          legs: [
-            [2.0, 0],
-            [-1.8, 0],
-          ],
-          arms: [
-            [4.6, -2.6],
-            [-4.4, -2.6],
-          ],
-          ant: [-14, 14],
-        }),
-        { ease: 'linear' },
-      ),
-      key(8, mix(HANDSTAND(40), { body: { rot: 30 }, antB: { rot: -82 }, antF: { rot: 27 } }), {
-        ease: 'out',
-      }),
-      ...strike(10, 12, USMASH1, { ...STREAK2, ...SHOUT }),
-      ...strike(13, 15, USMASH2, { ...STREAK1, fx2: null }),
-      done(22, HANDSTAND(45)),
-      key(30, mix(CROUCH, { body: { rot: 10 } })),
+      key(5, USMASH_CROUCH, { ease: 'step' }),
+      // Her near arm hangs back while she tips over, then reaches down for the floor.
+      ...somersault(5, USMASH_CROUCH, 8, HANDSTAND(40), TUCK).map((k, i) => ({
+        ...k,
+        pose: mix(k.pose!, { armF: { rot: [-7.5, 52][i] } }),
+      })),
+      key(8, mix(HANDSTAND(40), { body: { rot: 26 } }), { ease: 'out', swaps: {} }),
+      ...strike(10, 12, USMASH1, HIT2),
+      ...strike(13, 15, USMASH2, HIT1),
+      { ...done(22, HANDSTAND(45)), ease: 'step' },
+      ...somersault(22, HANDSTAND(45), 30, CROUCH, TUCK),
+      key(30, mix(CROUCH, { body: { rot: 10 } }), { swaps: {} }),
       key(43, READY),
     ],
   ),
@@ -1035,8 +1114,8 @@ export const attacks: Record<string, AnimClip> = {
       // Both feet shoot out over the floor, not through it.
       key(4, clearLeg(passing(SPLIT_HOP, SPLITS, 1 / 3, 'F'), 'B'), { ease: 'linear' }),
       key(5, clearLeg(passing(SPLIT_HOP, SPLITS, 2 / 3, 'F', 0.1), 'B', 0.1), { ease: 'linear' }),
-      ...strike(6, 8, SPLITS, { ...STREAK2, ...SHOUT }),
-      ...strike(9, 12, SPLITS, STREAK2),
+      ...strike(6, 8, SPLITS, HIT2),
+      ...strike(9, 12, SPLITS, HIT2),
       done(18, SPLITS),
       // Drawing her feet in from the splits, knees up, before she rises into the crouch.
       key(24, SPLITS_IN, { ease: 'linear' }),
@@ -1077,7 +1156,7 @@ export const attacks: Record<string, AnimClip> = {
         { ease: 'in' },
       ),
       // The seat spin: front on 16-17, three-quarters on 18 and 19 as the legs swing round, back on 20-21.
-      key(16, SPIN_FRONT, { ease: 'linear', swaps: { ...STREAK2, ...SHOUT } }),
+      key(16, SPIN_FRONT, { ease: 'linear', swaps: HIT2 }),
       key(17, SPIN_FRONT, { ease: 'linear' }),
       key(18, floorSpin(1 / 3), { ease: 'linear' }),
       key(19, floorSpin(-1 / 3), { ease: 'linear', swaps: { ...STREAK2, ...AWAY }, z: NEAR_LEG_IN_FRONT }),
@@ -1114,12 +1193,12 @@ export const attacks: Record<string, AnimClip> = {
       key(0, AIR, { ease: 'out' }),
       key(4, mix(TUCK, { body: { rot: 0 } }), { ease: 'linear', swaps: AWAY }),
       ...[6, 9, 12, 15, 18, 21, 24].map((f, i) =>
-        key(f, mix(TUCK, { body: { rot: 60 + i * 110 } }), {
+        key(f, whirl(60 + i * 110), {
           ease: 'linear',
-          swaps: i === 0 ? { ...AWAY } : {},
+          swaps: { ...WHIRL, ...(i === 0 ? AWAY : ANGRY) },
         }),
       ),
-      key(30, mix(AIR, { body: { rot: 720 + 30 } }), { swaps: FACE }),
+      key(30, mix(AIR, { body: { rot: 720 + 30 } }), { swaps: { ...FACE, ...NO_FX } }),
       key(43, mix(AIR, { body: { rot: 720 } })),
     ],
   ),
@@ -1143,9 +1222,9 @@ export const attacks: Record<string, AnimClip> = {
           ant: [-6, -6],
         }),
       ),
-      ...strike(7, 8, SCISSOR1, { ...STREAK1, ...SHOUT }),
+      ...strike(7, 8, SCISSOR1, HIT1),
       done(10, SCISSOR1),
-      ...strike(13, 15, SCISSOR2, STREAK1),
+      ...strike(13, 15, SCISSOR2, HIT1),
       done(20, SCISSOR2),
       key(39, AIR),
     ],
@@ -1170,8 +1249,8 @@ export const attacks: Record<string, AnimClip> = {
           ant: [-10, -6],
         }),
       ),
-      ...strike(6, 8, BAIR, { ...STREAK1, ...SHOUT }),
-      ...strike(9, 12, BAIR, STREAK1),
+      ...strike(6, 8, BAIR, HIT1),
+      ...strike(9, 12, BAIR, HIT1),
       done(18, BAIR),
       key(37, AIR),
     ],
@@ -1182,7 +1261,7 @@ export const attacks: Record<string, AnimClip> = {
     [
       key(0, AIR, { ease: 'linear' }),
       key(4, pedal(0)),
-      key(7, UAIR1, { ease: 'linear', swaps: { ...STREAK1, ...SHOUT } }),
+      key(7, UAIR1, { ease: 'linear', swaps: HIT1 }),
       key(9, UAIR2, { ease: 'linear' }),
       key(11, UAIR1, { ease: 'out' }),
       done(16, pedal(-20)),
@@ -1213,10 +1292,8 @@ export const attacks: Record<string, AnimClip> = {
           ant: [-14, -14],
         }),
       ),
-      ...[10, 13, 16, 19, 22].flatMap((f, i) =>
-        strike(f, f + 1, i % 2 ? STOMP_F : STOMP_B, i === 0 ? { ...STREAK1, ...SHOUT } : STREAK1),
-      ),
-      ...strike(26, 27, STAMP, STREAK1),
+      ...[10, 13, 16, 19, 22].flatMap((f, i) => strike(f, f + 1, i % 2 ? STOMP_F : STOMP_B, HIT1)),
+      ...strike(26, 27, STAMP, HIT1),
       done(32, STAMP),
       key(49, AIR),
     ],
@@ -1259,14 +1336,14 @@ export const attacks: Record<string, AnimClip> = {
         }),
         {
           ease: 'linear',
-          swaps: { ...SHOUT, fx1: 'tile', fx2: 'streak', fxBack: 'contact' },
+          swaps: { ...SHOUT, fx1: 'tile', smear2: 'streak', fxBack: 'contact' },
         },
       ),
       key(17, mix(SLAP, tileAt(-88), TILE_STREAK), {
-        swaps: { ...SHOUT, fx1: 'tile', fx2: 'streak' },
+        swaps: { ...SHOUT, fx1: 'tile', smear2: 'streak' },
       }),
-      // The streak and the flipped tile hold where they are until they go out, on 22 and 28.
       key(22, mix(TILE_BRACE, tileAt(-168), TILE_STREAK), { ease: 'in', swaps: { fx1: 'tile' } }),
+      // Flipped, the tile lies where it is until it goes out, on 28.
       key(25, mix(TILE_BRACE, tileAt(-180))),
       key(28, mix(TILE_BRACE, tileAt(-180)), { swaps: FACE }),
       key(39, READY, { swaps: FACE }),
@@ -1310,7 +1387,7 @@ export const attacks: Record<string, AnimClip> = {
           }),
           ['shinB', [6.5, -5], 2.0],
         ),
-        { ...STREAK1, ...SHOUT },
+        HIT1,
       ),
       done(14),
       key(29, AIR),
@@ -1491,7 +1568,7 @@ export const attacks: Record<string, AnimClip> = {
           }),
           ['shinB', [8.5, -6], 2.2],
         ),
-        { ...STREAK1, ...SHOUT },
+        HIT1,
       ),
       done(20),
       key(33, READY),
@@ -1514,12 +1591,11 @@ export const attacks: Record<string, AnimClip> = {
             shinB: { rot: 10 },
             thighF: { rot: 20 },
             shinF: { rot: 10 },
-            ...LONG_B,
-            ...LONG_F,
+            ...REACHING,
           },
           arms: [
-            [-2.0, -12.0],
-            [-3.4, -11.4],
+            [0.2, -14.8],
+            [1.2, -14.5],
           ],
           ant: [-30, -20],
         }),
@@ -1536,8 +1612,7 @@ export const attacks: Record<string, AnimClip> = {
             shinB: { rot: 10 },
             thighF: { rot: 30 },
             shinF: { rot: 10 },
-            ...LONG_B,
-            ...LONG_F,
+            ...REACHING,
           },
           arms: [
             [-8.0, -1.6],
@@ -1557,90 +1632,12 @@ export const attacks: Record<string, AnimClip> = {
     [[36, 36]],
     [
       key(0, HOLD, { z: FAR_ARM_IN_FRONT }),
-      key(
-        8,
-        P({
-          x: 0.5,
-          y: 1.6,
-          sy: 0.85,
-          sx: 1.1,
-          legs: [
-            [2.4, 0],
-            [-1.8, 0],
-          ],
-          raw: { ...LONG_B, ...LONG_F, armF: { x: 4.6, y: 0.5, sy: 1.6 } },
-          arms: [
-            [6.2, -5.0],
-            [5.8, -4.4],
-          ],
-          ant: [-14, 14],
-        }),
-        { ease: 'in' },
-      ),
-      key(
-        14,
-        mix(
-          flipped(
-            P({
-              raw: {
-                ...LONG_B,
-                ...LONG_F,
-                armF: { x: 4.6, y: 0.5, sy: 1.6 },
-                thighB: { rot: -10 },
-                thighF: { rot: 10 },
-              },
-              arms: [
-                [6.0, -7.4],
-                [5.6, -6.6],
-              ],
-            }),
-          ),
-          { root: { sy: -1, y: -30 } },
-        ),
-        { ease: 'inOut', swaps: SHOUT },
-      ),
-      key(
-        28,
-        mix(
-          flipped(
-            P({
-              raw: {
-                ...LONG_B,
-                ...LONG_F,
-                armF: { x: 4.6, y: 0.5, sy: 1.6 },
-                thighB: { rot: -10 },
-                thighF: { rot: 10 },
-              },
-              arms: [
-                [6.0, -7.4],
-                [5.6, -6.6],
-              ],
-            }),
-          ),
-          { root: { sy: -1, y: -32 } },
-        ),
-        { ease: 'in' },
-      ),
-      key(
-        36,
-        P({
-          x: 1.0,
-          y: 1.8,
-          sy: 0.82,
-          sx: 1.14,
-          legs: [
-            [2.6, 0],
-            [-1.8, 0],
-          ],
-          raw: { ...LONG_B, ...LONG_F, armF: { x: 4.6, y: 0.5, sy: 1.6 } },
-          arms: [
-            [6.6, -1.6],
-            [6.2, -1.0],
-          ],
-          ant: [24, 24],
-        }),
-        { ease: 'out' },
-      ),
+      key(8, UTHROW_CROUCH, { ease: 'step' }),
+      ...somersault(8, UTHROW_CROUCH, 14, UTHROW_OVER, TUCK),
+      key(14, UTHROW_OVER, { ease: 'inOut', swaps: SHOUT, z: FAR_ARM_IN_FRONT }),
+      key(28, UTHROW_FALL, { ease: 'step' }),
+      ...somersault(28, UTHROW_FALL, 36, UTHROW_LAND, TUCK),
+      key(36, UTHROW_LAND, { ease: 'out', swaps: SHOUT, z: FAR_ARM_IN_FRONT }),
       key(44, CROUCH, { swaps: ANGRY, z: {} }),
       key(57, READY),
     ],
@@ -1684,7 +1681,8 @@ export const attacks: Record<string, AnimClip> = {
     keys: [
       key(0, HANG, { ease: 'linear', z: FAR_ARM_IN_FRONT }),
       key(6, pull(6, LEDGE_ATTACK.moveEnd, 0.6), { ease: 'linear' }),
-      key(11, mix(CROUCH, { body: { rot: 12 } }), { ease: 'out', z: {} }),
+      key(7, undefined, { z: {} }),
+      key(11, mix(CROUCH, { body: { rot: 12 } }), { ease: 'out' }),
       key(
         16,
         P({
@@ -1703,7 +1701,9 @@ export const attacks: Record<string, AnimClip> = {
         }),
         { ease: 'linear' },
       ),
-      ...strike(19, 23, LEDGE_SWEEP, { ...STREAK1, ...SHOUT }),
+      ...strike(19, 23, LEDGE_SWEEP, HIT1),
+      // The engine's hit is out on frames 24 to 26.
+      key(27, undefined, { swaps: SHOUT }),
       done(30, LEDGE_SWEEP),
       key(42, CROUCH, { swaps: FACE }),
       key(LEDGE_ATTACK.faf - 1, STAND),
