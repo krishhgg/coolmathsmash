@@ -18,7 +18,7 @@ import {
   PALM_F,
   PIVOT,
   SHOUT,
-  SMIRK,
+  UNEASY,
   STANCE,
   aloft,
   between,
@@ -60,7 +60,7 @@ function swing(pose: Pose, side: 'B' | 'F', deg: number, reach = 4.3, bend: 1 | 
 function breath(sink: number, head: number, back: Pt, front: Pt): Pose {
   const lag = head - sink;
   const body = {
-    hip: { x: -0.2 - 0.08 * sink, y: 0.25 + 0.3 * sink },
+    hip: { x: -0.2 - 0.08 * sink, y: 0.35 + 0.3 * sink },
     body: { rot: -2 + 1.2 * sink },
     torso: { rot: -3 + 1.5 * sink, sy: 1 - 0.012 * sink },
     neck: { y: 0.3 * lag, rot: 4 + 1.6 * head - 1.4 * lag },
@@ -80,8 +80,8 @@ const WALK_LEG: [Pt, number][] = [
   [[3.0, -0.55], -4],
   [[1.5, -0.55], 0],
   [[0.0, -0.55], 0],
-  [[-1.5, -0.75], 6],
-  [[-3.0, -1.3], 24],
+  [[-1.5, -1.0], 6],
+  [[-3.0, -1.68], 24],
   [[-1.4, -1.9], 30],
   [[0.9, -2.1], 6],
   [[2.6, -1.1], -12],
@@ -352,9 +352,9 @@ const LAND_IMPACT = hands(
     IDLE_FEET,
   ),
   [6.6, -5.4],
-  [-5.6, -5.6],
+  [-5.2, -5.2],
   -1,
-  1,
+  -1,
 );
 /** Rising out of the landing: weight rolling onto the near leg, the fists coming back up into his guard. */
 const LAND_RISE = hands(
@@ -367,9 +367,9 @@ const LAND_RISE = hands(
     IDLE_FEET,
   ),
   [6.0, -7.2],
-  [-4.3, -7.0],
+  [-3.9, -5.8],
   -1,
-  1,
+  -1,
 );
 
 /** Jump take-off: the superhero launch, far fist thrust overhead, near fist at his hip, legs trailing. */
@@ -430,6 +430,33 @@ function flap(near: number, far: number, neck: number, splay: number): Pose {
   return aloft(swing(swing(legs, 'F', -90 - near, 4.2, 1), 'B', 90 + far, 4.2, -1));
 }
 const FALL: [Pose, Pose, Pose] = [flap(38, 34, 2, 0), flap(30, 44, -9, 3), flap(45, 31, 4, 1)];
+
+/**
+ * Out of jumps and falling: tipped back, both hands paddling the air at his sides and his legs pedalling, `turn` (0 to
+ * 1) of the way round.
+ */
+function flail(turn: number): Pose {
+  const [c, s] = [Math.cos(2 * Math.PI * turn), Math.sin(2 * Math.PI * turn)];
+  return aloft(
+    hands(
+      mix(AIR, {
+        body: { rot: -15 + 3 * c, x: -0.4 },
+        torso: { rot: 3 * s },
+        neck: { y: 0.2, rot: 12 - 3 * c },
+        thighF: { rot: -34 + 30 * s },
+        shinF: { rot: 62 - 22 * c },
+        thighB: { rot: -34 - 30 * s },
+        shinB: { rot: 62 + 22 * c },
+        footF: { rot: 22 },
+        footB: { rot: 22 },
+      }),
+      [7.3 + 1.3 * c, -13.0 + 2.6 * s],
+      [-7.0 + 1.3 * c, -11.6 - 2.6 * s],
+      -1,
+      1,
+    ),
+  );
+}
 
 /** The double jump's kick-off: fists flung up in a V, the near leg stamping down, the far knee coming up. */
 const DJ_OPEN = aloft(
@@ -578,10 +605,10 @@ export const clips: Record<string, AnimClip> = {
     loop: true,
     swaps: { ...GRIT, ...GUARD },
     keys: [
-      key(0, breath(0, 0.1, [6.6, -9.3], [-3.1, -5.9]), { ease: 'in' }),
-      key(12, breath(0.55, 0.25, [6.75, -9.0], [-3.15, -5.75]), { ease: 'out' }),
-      key(28, breath(1, 0.85, [6.45, -8.7], [-3.15, -5.6]), { ease: 'in' }),
-      key(40, breath(0.45, 0.75, [6.3, -9.1], [-3.1, -5.75]), { ease: 'out' }),
+      key(0, breath(0, 0.1, [5.25, -8.9], [-2.55, -6.05]), { ease: 'in' }),
+      key(12, breath(0.55, 0.25, [5.35, -8.65], [-2.6, -5.9]), { ease: 'out' }),
+      key(28, breath(1, 0.85, [5.15, -8.3], [-2.6, -5.75]), { ease: 'in' }),
+      key(40, breath(0.45, 0.75, [5.05, -8.7], [-2.55, -5.9]), { ease: 'out' }),
     ],
   },
   walk: {
@@ -745,11 +772,8 @@ export const clips: Record<string, AnimClip> = {
   helpless: {
     length: 32,
     loop: true,
-    swaps: { ...SMIRK, ...PALM_F, ...PALM_B },
-    keys: [
-      key(0, aloft(mix(FALL[0], { neck: { rot: 8 } }))),
-      key(16, aloft(mix(FALL[2], { neck: { rot: 4 } }))),
-    ],
+    swaps: { ...UNEASY, ...PALM_F, ...PALM_B },
+    keys: Array.from({ length: 9 }, (_, i) => key(i * 4, flail((i % 8) / 8), { ease: 'linear' })),
   },
   ...attacks,
   ...dodges,

@@ -1,7 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
 import {
   FAR,
-  FORE_ARM,
   NEAR,
   TURNS,
   boot,
