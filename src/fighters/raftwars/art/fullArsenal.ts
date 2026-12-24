@@ -3,7 +3,7 @@ import type { AnimClip, PropArt } from '../../../render/rig/types';
 import { ARSENAL } from '../fullArsenalData';
 import { STAND, air, bro, broArms, stand } from './clips';
 import { BRO_ARM } from './parts';
-import { GRIN, GRIT, HAPPY, SHOUT, aim, aloft, at, fx, key, mix, muzzle, shortTurns } from './poses';
+import { GRIN, GRIT, HAPPY, SHOUT, aim, aloft, at, between, fx, key, mix, muzzle, shortTurns } from './poses';
 import { rig } from './rig';
 
 /**
@@ -83,14 +83,15 @@ function poses(legs: Legs) {
     -10,
   );
   const CHEER = legs({ body: { y: 0.4, rot: 2 }, neck: { rot: -4 }, ...up(2.4, -8, -10, -150, -90) }, -24);
-  return { SWING, CLIMB, SPOT, LOAD, FIRE, BACK, CHEER };
+  const STOW = spotting(between(BACK, CHEER, 0.4), -10);
+  return { SWING, CLIMB, SPOT, LOAD, FIRE, BACK, STOW, CHEER };
 }
 
 /** Swap sets: a key's swaps replace the last key's, so each lists everything it shows. */
 const GLASS = { fx2: 'spyglass', fx1: null, flash: null };
 const SPOTTING = { ...GRIT, broFace: 'broFace', ...GLASS };
 const GLINTING = { ...SPOTTING, fx1: 'fxPower' };
-const FIRING = { ...SHOUT, broFace: 'broShout', ...GLASS, flash: 'fxPop' };
+const FIRING = { ...SHOUT, ...GLASS, flash: 'fxPop' };
 const LOADING = { ...GRIT, broFace: 'broShout', ...GLASS };
 
 function arsenalClip(legs: Legs): AnimClip {
@@ -100,7 +101,7 @@ function arsenalClip(legs: Legs): AnimClip {
   const last = ARSENAL.fire.length - 1;
   const shots = ARSENAL.fire.flatMap((f, i) => [
     key(f, P.FIRE, { ease: 'out', swaps: FIRING }),
-    key(f + 2, i === last ? P.BACK : P.LOAD, { ease: 'inOut', swaps: LOADING }),
+    key(f + 2, i === last ? P.BACK : P.LOAD, { ease: i === last ? 'in' : 'inOut', swaps: LOADING }),
   ]);
   return {
     length: ARSENAL.faf - 1,
@@ -115,6 +116,8 @@ function arsenalClip(legs: Legs): AnimClip {
       key(ARSENAL.reticle, P.SPOT(-8, 0.8), { ease: 'in', swaps: GLINTING }),
       key(ARSENAL.hold, P.LOAD, { ease: 'in', swaps: LOADING }),
       ...shots,
+      // The brother keeps the spyglass at his eye until he puts it away.
+      key(60, P.STOW, { ease: 'out', swaps: { ...GRIT, broFace: 'broShout' } }),
       key(62, P.CHEER, { ease: 'inOut', swaps: HAPPY }),
       key(ARSENAL.faf - 1, rest, { swaps: GRIN }),
     ]),
