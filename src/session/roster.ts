@@ -4,6 +4,7 @@ import { STAGES } from '../stages/registry';
 /** The parts of a fighter's art the menus use; the full type lives with the rig renderer. */
 interface ArtSummary {
   icon?: unknown;
+  costumeIcons?: Record<string, string>;
   palettes?: Record<string, Record<string, string>>;
 }
 
@@ -75,10 +76,12 @@ export function stageIds(): string[] {
   return Object.keys(STAGES);
 }
 
-/** The head icon SVG a fighter's art ships, if any. */
-export function fighterIcon(id: string): string | undefined {
-  const icon = art(id)?.icon;
-  return typeof icon === 'string' ? icon : undefined;
+/** Use the fighter's default portrait when the costume has no drawing of its own. */
+export function fighterIcon(id: string, costume = 'default'): string | undefined {
+  const drawing = art(id);
+  const variant = drawing?.costumeIcons?.[costume];
+  if (typeof variant === 'string') return variant;
+  return typeof drawing?.icon === 'string' ? drawing.icon : undefined;
 }
 
 /** Costume (palette) keys, `default` first; fighters without art have just `default`. */

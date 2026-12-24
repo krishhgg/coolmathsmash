@@ -1,11 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
 
-/**
- * The placeholder mannequin, drawn by hand on Fireboy's rig until his own drawing lands: wooden limbs with a
- * bright left edge, a dark right edge and a thick ink outline. Every limb hangs from its bone's origin down the
- * +y axis. Nothing here is traced or converted from original game files (docs/art.md).
- */
-
+/** The twins share limb drawings. Each segment hangs from its bone's origin along the +y axis. */
 const K = 0.5523;
 const n = (v: number) => String(Math.round(v * 1000) / 1000);
 
@@ -22,14 +17,14 @@ export function tube(x: number, y0: number, y1: number, r0: number, r1: number):
   ].join('');
 }
 
-/** Ellipse centred at (x, y). */
-export function ellipse(x: number, y: number, rx: number, ry: number): string {
+/** Ellipse centred at (x, y), with an optional taller top half for Watergirl. */
+export function ellipse(x: number, y: number, rx: number, ry: number, top = ry): string {
   return [
     `M${n(x + rx)} ${n(y)}`,
     `C${n(x + rx)} ${n(y + K * ry)} ${n(x + K * rx)} ${n(y + ry)} ${n(x)} ${n(y + ry)}`,
     `C${n(x - K * rx)} ${n(y + ry)} ${n(x - rx)} ${n(y + K * ry)} ${n(x - rx)} ${n(y)}`,
-    `C${n(x - rx)} ${n(y - K * ry)} ${n(x - K * rx)} ${n(y - ry)} ${n(x)} ${n(y - ry)}`,
-    `C${n(x + K * rx)} ${n(y - ry)} ${n(x + rx)} ${n(y - K * ry)} ${n(x + rx)} ${n(y)}Z`,
+    `C${n(x - rx)} ${n(y - K * top)} ${n(x - K * rx)} ${n(y - top)} ${n(x)} ${n(y - top)}`,
+    `C${n(x + K * rx)} ${n(y - top)} ${n(x + rx)} ${n(y - K * top)} ${n(x + rx)} ${n(y)}Z`,
   ].join('');
 }
 
@@ -88,109 +83,6 @@ export const torso = {
     { d: tube(-0.36, -1.2, -0.35, 0.2, 0.24), fill: 'skinHi' },
     { d: tube(0.4, -1.1, -0.3, 0.17, 0.2), fill: 'skinLo' },
   ],
-};
-
-const stroke = (d: string, width = 0.2): PathShape => ({ d, stroke: { color: 'line', width } });
-
-/**
- * The mannequin's head: a plain wooden egg drawn around the head centre, chin `HEAD_R` below it, with the
- * same inked outline as the limbs. Faces are drawn over it in head space, so a fighter's own head only has to
- * keep the head centre where the rig puts it.
- */
-const HEAD_RX = 3.7;
-/** The head reaches well above its centre, so the drawn fighter fills the 15-unit hurtbox. */
-const HEAD_TOP = 7.5;
-const HEAD_CHIN = 3.41;
-function egg(rx: number, top: number, chin: number): string {
-  const p = (x: number, y: number) => `${n(x)} ${n(y)}`;
-  return [
-    `M${p(rx, 0)}`,
-    `C${p(rx, K * chin)} ${p(K * rx, chin)} ${p(0, chin)}`,
-    `C${p(-K * rx, chin)} ${p(-rx, K * chin)} ${p(-rx, 0)}`,
-    `C${p(-rx, -K * top)} ${p(-K * rx, -top)} ${p(0, -top)}`,
-    `C${p(K * rx, -top)} ${p(rx, -K * top)} ${p(rx, 0)}Z`,
-  ].join('');
-}
-function head(dx: number): PathShape[] {
-  return [
-    { d: egg(HEAD_RX + LINE, HEAD_TOP + LINE, HEAD_CHIN + LINE), fill: 'line' },
-    { d: egg(HEAD_RX, HEAD_TOP, HEAD_CHIN), fill: 'skin' },
-    { d: ellipse(2.1 + dx, -0.6, 1.1, 3.2), fill: 'skinLo' },
-    { d: ellipse(-1.7 + dx, -4.2, 0.9, 1.6), fill: 'skinHi' },
-  ];
-}
-export const headFront = head(0);
-export const headSide = head(0.6);
-export const headUp = head(0);
-
-/** Eye line in head space: about two fifths of the way down the head. */
-const EYE_Y = -2.2;
-const MOUTH_Y = -0.3;
-const dot = (x: number, y: number, r = 0.32): PathShape => ({ d: ellipse(x, y, r, r * 1.25), fill: 'line' });
-const line = (pts: [number, number][], width = 0.22): PathShape =>
-  stroke(pts.map(([x, y], i) => `${i ? 'L' : 'M'}${n(x)} ${n(y)}`).join(''), width);
-const EYES_FRONT = [dot(-1.1, EYE_Y), dot(1.1, EYE_Y)];
-const BROWS_FRONT = [
-  line([
-    [-1.8, EYE_Y - 1.0],
-    [-0.6, EYE_Y - 0.6],
-  ]),
-  line([
-    [0.6, EYE_Y - 0.6],
-    [1.8, EYE_Y - 1.0],
-  ]),
-];
-const EYE_SIDE = [dot(2.2, EYE_Y)];
-const BROW_SIDE = line([
-  [1.5, EYE_Y - 0.6],
-  [2.9, EYE_Y - 1.0],
-]);
-const squint = (x: number, dir: 1 | -1): PathShape =>
-  line(
-    [
-      [x + 0.45 * dir, EYE_Y - 0.4],
-      [x - 0.4 * dir, EYE_Y],
-      [x + 0.45 * dir, EYE_Y + 0.4],
-    ],
-    0.26,
-  );
-const SMALL_O: PathShape = { d: ellipse(0, MOUTH_Y, 0.38, 0.32), fill: 'line' };
-
-/** Face drawings in head space (the head centre is the origin, facing right). */
-export const faces: Record<string, PathShape[]> = {
-  faceFront: EYES_FRONT,
-  faceFrontBlink: [
-    line([
-      [-1.5, EYE_Y],
-      [-0.7, EYE_Y],
-    ]),
-    line([
-      [0.7, EYE_Y],
-      [1.5, EYE_Y],
-    ]),
-  ],
-  faceFrontAngry: [...EYES_FRONT, ...BROWS_FRONT],
-  faceFrontShout: [...EYES_FRONT, ...BROWS_FRONT, { d: ellipse(0, MOUTH_Y, 0.75, 0.6), fill: 'line' }],
-  faceFrontHurt: [squint(-1.1, -1), squint(1.1, 1), SMALL_O],
-  faceFrontDazed: [...EYES_FRONT, SMALL_O],
-  faceFrontStrain: [
-    ...EYES_FRONT,
-    line([
-      [-0.65, MOUTH_Y],
-      [0.65, MOUTH_Y],
-    ]),
-  ],
-  faceSide: EYE_SIDE,
-  faceSideBlink: [
-    line([
-      [1.8, EYE_Y],
-      [2.6, EYE_Y],
-    ]),
-  ],
-  faceSideAngry: [...EYE_SIDE, BROW_SIDE],
-  faceSideShout: [...EYE_SIDE, BROW_SIDE, { d: ellipse(2.5, MOUTH_Y, 0.5, 0.45), fill: 'line' }],
-  faceSideHurt: [squint(2.2, 1)],
-  faceUp: [dot(-1.0, EYE_Y - 1.6), dot(1.0, EYE_Y - 1.6)],
 };
 
 /**

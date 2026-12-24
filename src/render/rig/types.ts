@@ -251,6 +251,8 @@ export interface FighterArt {
   costumeSwaps?: Record<string, Record<string, string | null>>;
   /** Standalone SVG markup (with viewBox) of the head, for HUD stocks and portraits. */
   icon: string;
+  /** Optional portraits for alternate colours. The roster tile always uses the default icon. */
+  costumeIcons?: Record<string, string>;
   projectiles?: Record<string, PropArt>;
   /**
    * The reticle of an aimed tether move (TetherDef.aimed), drawn by the renderer at the fighter's aim
