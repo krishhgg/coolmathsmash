@@ -48,6 +48,12 @@ export interface Overlays {
   events: boolean;
 }
 
+/** Has everything under `root` that shows from a cached texture draw that texture again on the next render. */
+function redrawCached(root: Container): void {
+  if (root.isCachedAsTexture) root.updateCacheTexture();
+  root.children.forEach(redrawCached);
+}
+
 export class Renderer {
   /** Screen-space stage backdrop, drawn into `backdrop` rather than straight to the screen. */
   readonly background = new Container();
@@ -132,6 +138,10 @@ export class Renderer {
     app.stage.addChild(this.turned, this.hud, this.debug);
     this.debug.addChild(this.inputDisplay.container, this.eventLog.container);
     this.hud.addChild(this.tags.container, this.matchHud.hud.container);
+    // A browser that loses the WebGL context loses the textures stages cache their still art in.
+    app.renderer.runners.contextChange.add({
+      contextChange: () => [this.background, this.world].forEach(redrawCached),
+    });
   }
 
   static async create(parent: HTMLElement, quality: RenderQuality = 'full'): Promise<Renderer> {
