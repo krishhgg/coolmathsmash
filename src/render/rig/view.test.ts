@@ -1,8 +1,16 @@
-import type { Container, FillInstruction, Graphics, GraphicsContext, Polygon } from 'pixi.js';
+import {
+  GraphicsPath,
+  type Container,
+  type FillInstruction,
+  type Graphics,
+  type GraphicsContext,
+  type Polygon,
+} from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { MAX_ZOOM } from '../camera';
+import { pointToSegmentSq } from './geometry';
 import type { FighterArt } from './types';
-import { createRigView, propView, rigPath, symbolContext } from './view';
+import { CURVE_ERROR, createRigView, propView, rigPath, symbolContext } from './view';
 
 const K = 0.5523;
 /** A circle as four curves, the fewest an artist would draw it with. */
@@ -89,5 +97,140 @@ describe('shared drawings', () => {
   it('count the size a prop is scaled to', () => {
     const view = propView(art, { symbols, symbol: 'dot', scale: 3 }, 'default', undefined, 10);
     expect(drawnBy(view)).toBe(symbolContext(symbols, 'dot', red, 30));
+  });
+
+  it('pick a finer cached context when a bone magnifies a symbol', () => {
+    const stretched: FighterArt = {
+      ...art,
+      clips: {
+        idle: { length: 1, keys: [{ frame: 0, pose: {} }] },
+        big: { length: 1, keys: [{ frame: 0, pose: { root: { sx: 4, sy: 1 } } }] },
+      },
+    };
+    const view = createRigView(stretched, 'default', MAX_ZOOM);
+    expect(drawnBy(view)).toBe(symbolContext(symbols, 'dot', red, MAX_ZOOM));
+    view.pose('big', 0, 0);
+    expect(drawnBy(view)).toBe(symbolContext(symbols, 'dot', red, MAX_ZOOM * 4));
+  });
+});
+
+type CubicSeg = [number, number, number, number, number, number, number, number];
+
+/** Dense points sampled along a sequence of cubic Béziers. */
+function denseCubics(segs: readonly CubicSeg[], perSeg = 200): number[] {
+  const pts: number[] = [];
+  for (const [x0, y0, x1, y1, x2, y2, x3, y3] of segs) {
+    for (let i = 0; i <= perSeg; i++) {
+      const t = i / perSeg;
+      const u = 1 - t;
+      pts.push(
+        u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3,
+        u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3,
+      );
+    }
+  }
+  return pts;
+}
+
+/** Max distance from any point in `samples` to the polyline `poly`, and from any step midpoint of `poly` to `samples`. */
+function maxStepDeviation(samples: readonly number[], poly: readonly number[]): number {
+  let worst = 0;
+  for (let p = 0; p < samples.length; p += 2) {
+    const x = samples[p]!;
+    const y = samples[p + 1]!;
+    let best = Infinity;
+    for (let i = 0; i + 3 < poly.length; i += 2) {
+      const d = pointToSegmentSq(x, y, poly[i]!, poly[i + 1]!, poly[i + 2]!, poly[i + 3]!);
+      if (d < best) best = d;
+    }
+    if (best > worst) worst = best;
+  }
+  for (let i = 0; i + 3 < poly.length; i += 2) {
+    const mx = (poly[i]! + poly[i + 2]!) * 0.5;
+    const my = (poly[i + 1]! + poly[i + 3]!) * 0.5;
+    let best = Infinity;
+    for (let p = 0; p + 3 < samples.length; p += 2) {
+      const d = pointToSegmentSq(mx, my, samples[p]!, samples[p + 1]!, samples[p + 2]!, samples[p + 3]!);
+      if (d < best) best = d;
+    }
+    if (best > worst) worst = best;
+  }
+  return Math.sqrt(worst);
+}
+
+/** Pixi's own smoothed path at the same tolerance and scale, for point-count comparison. */
+function pixiPath(d: string, scale: number): GraphicsPath {
+  const path = new GraphicsPath(d);
+  const smoothness = 1 - Math.min(0.5, CURVE_ERROR / scale);
+  for (const { action, data } of path.instructions) {
+    if (action === 'bezierCurveTo') data[6] = smoothness;
+    else if (action === 'quadraticCurveTo') data[4] = smoothness;
+  }
+  return path;
+}
+
+describe('curve flattening', () => {
+  it('emits only straight steps and preserves closed vs open subpaths', () => {
+    const closed = rigPath(round(3), MAX_ZOOM);
+    expect(
+      closed.instructions.every(
+        (i) => i.action === 'moveTo' || i.action === 'lineTo' || i.action === 'closePath',
+      ),
+    ).toBe(true);
+    expect((closed.shapePath.shapePrimitives[0]!.shape as Polygon).closePath).toBe(true);
+
+    const open = rigPath('M0 0C1 2 3 2 4 0', MAX_ZOOM);
+    expect(open.instructions.every((i) => i.action === 'moveTo' || i.action === 'lineTo')).toBe(true);
+    expect((open.shapePath.shapePrimitives[0]!.shape as Polygon).closePath).toBe(false);
+  });
+
+  it('keeps every step within tolerance for a circle, a sharp notch, a very short curve and an S curve', () => {
+    const R = 3;
+    const circleSegs: CubicSeg[] = [
+      [R, 0, R, K * R, K * R, R, 0, R],
+      [0, R, -K * R, R, -R, K * R, -R, 0],
+      [-R, 0, -R, -K * R, -K * R, -R, 0, -R],
+      [0, -R, K * R, -R, R, -K * R, R, 0],
+    ];
+    const cases: [string, string, CubicSeg[]][] = [
+      ['circle', round(R), circleSegs],
+      [
+        'sharp V notch',
+        'M0 0C0.4 0.3 0.8 0.4 1 0C1.2 0.4 1.6 0.3 2 0',
+        [
+          [0, 0, 0.4, 0.3, 0.8, 0.4, 1, 0],
+          [1, 0, 1.2, 0.4, 1.6, 0.3, 2, 0],
+        ],
+      ],
+      ['hairpin notch', 'M0 0C4 0.04 4 -0.04 0 0.08', [[0, 0, 4, 0.04, 4, -0.04, 0, 0.08]]],
+      ['very short curve', 'M0 0C0.01 0.01 0.02 0.01 0.03 0', [[0, 0, 0.01, 0.01, 0.02, 0.01, 0.03, 0]]],
+      ['S curve', 'M0 0C1 3 3 -3 4 0', [[0, 0, 1, 3, 3, -3, 4, 0]]],
+    ];
+
+    for (const [label, d, segs] of cases) {
+      const samples = denseCubics(segs);
+      for (const scale of [MAX_ZOOM, 12, 30]) {
+        const poly = (rigPath(d, scale).shapePath.shapePrimitives[0]!.shape as Polygon).points;
+        expect(maxStepDeviation(samples, poly) * scale, `${label} at scale ${scale}`).toBeLessThanOrEqual(
+          CURVE_ERROR * 1.02,
+        );
+      }
+    }
+
+    // A very short curve at match zoom becomes a single straight segment instead of Pixi's split.
+    const tinyPath = rigPath('M0 0C0.01 0.01 0.02 0.01 0.03 0', MAX_ZOOM);
+    const tiny = (tinyPath.shapePath.shapePrimitives[0]!.shape as Polygon).points;
+    expect(tiny).toEqual([0, 0, 0.03, 0]);
+  });
+
+  it('takes fewer points for a circle than Pixi at the same scale', () => {
+    for (const r of [1.4, 3]) {
+      const d = round(r);
+      for (const scale of [MAX_ZOOM, 12, 30]) {
+        const ours = (rigPath(d, scale).shapePath.shapePrimitives[0]!.shape as Polygon).points.length;
+        const pixi = (pixiPath(d, scale).shapePath.shapePrimitives[0]!.shape as Polygon).points.length;
+        expect(ours, `radius ${r} at scale ${scale}`).toBeLessThan(pixi);
+      }
+    }
   });
 });

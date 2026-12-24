@@ -295,3 +295,206 @@ export function evenOdd(d: string): string[][] {
     depth[i]! % 2 ? [] : [[s, ...subs.filter((_, k) => parent[k] === i && depth[k]! % 2)]],
   );
 }
+
+/** Squared distance from point (px, py) to the line segment from (ax, ay) to (bx, by). */
+export function pointToSegmentSq(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  const rx = px - ax;
+  const ry = py - ay;
+  if (lenSq <= 1e-18) return rx * rx + ry * ry;
+  const dot = rx * dx + ry * dy;
+  if (dot <= 0) return rx * rx + ry * ry;
+  if (dot >= lenSq) {
+    const qx = rx - dx;
+    const qy = ry - dy;
+    return qx * qx + qy * qy;
+  }
+  const cross = rx * dy - ry * dx;
+  return (cross * cross) / lenSq;
+}
+
+/**
+ * Appends points along a cubic Bézier after its start, ending at (x3, y3), so every point on the curve stays
+ * within `tol` of the resulting polyline.
+ */
+export function sampleCubic(
+  out: number[],
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  x3: number,
+  y3: number,
+  tol: number,
+  depth = 0,
+): void {
+  // Distance to a convex segment is convex, so max deviation from [P0, P3] is at most (3/4) * max(d1, d2).
+  const limitSq = (16 / 9) * tol * tol;
+  if (
+    depth >= 12 ||
+    (pointToSegmentSq(x1, y1, x0, y0, x3, y3) <= limitSq &&
+      pointToSegmentSq(x2, y2, x0, y0, x3, y3) <= limitSq)
+  ) {
+    out.push(x3, y3);
+    return;
+  }
+  const ax = x0 - 2 * x1 + x2;
+  const ay = y0 - 2 * y1 + y2;
+  const bx = x1 - 2 * x2 + x3;
+  const by = y1 - 2 * y2 + y3;
+  const m = Math.sqrt(Math.max(ax * ax + ay * ay, bx * bx + by * by));
+  // Wang's bound: n equal steps keep deviation at most (3 / (4 * n^2)) * m.
+  const n = Math.max(2, Math.ceil(Math.sqrt((0.75 * m) / tol)));
+  if (n > 64 && depth < 10) {
+    const x01 = (x0 + x1) * 0.5;
+    const y01 = (y0 + y1) * 0.5;
+    const x12 = (x1 + x2) * 0.5;
+    const y12 = (y1 + y2) * 0.5;
+    const x23 = (x2 + x3) * 0.5;
+    const y23 = (y2 + y3) * 0.5;
+    const x012 = (x01 + x12) * 0.5;
+    const y012 = (y01 + y12) * 0.5;
+    const x123 = (x12 + x23) * 0.5;
+    const y123 = (y12 + y23) * 0.5;
+    const mx = (x012 + x123) * 0.5;
+    const my = (y012 + y123) * 0.5;
+    sampleCubic(out, x0, y0, x01, y01, x012, y012, mx, my, tol, depth + 1);
+    sampleCubic(out, mx, my, x123, y123, x23, y23, x3, y3, tol, depth + 1);
+    return;
+  }
+  const steps = Math.min(n, 256);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const u = 1 - t;
+    out.push(
+      u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3,
+      u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3,
+    );
+  }
+  out.push(x3, y3);
+}
+
+/**
+ * Appends points along a quadratic Bézier after its start, ending at (x2, y2), so every point on the curve
+ * stays within `tol` of the resulting polyline.
+ */
+export function sampleQuadratic(
+  out: number[],
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  tol: number,
+  depth = 0,
+): void {
+  // Max deviation from [P0, P2] is at most (1/2) * dist(P1, [P0, P2]).
+  if (depth >= 12 || pointToSegmentSq(x1, y1, x0, y0, x2, y2) <= 4 * tol * tol) {
+    out.push(x2, y2);
+    return;
+  }
+  const m = Math.hypot(x0 - 2 * x1 + x2, y0 - 2 * y1 + y2);
+  // Constant second derivative: n equal steps keep deviation at most m / (4 * n^2).
+  const n = Math.max(2, Math.ceil(Math.sqrt(m / (4 * tol))));
+  if (n > 64 && depth < 10) {
+    const x01 = (x0 + x1) * 0.5;
+    const y01 = (y0 + y1) * 0.5;
+    const x12 = (x1 + x2) * 0.5;
+    const y12 = (y1 + y2) * 0.5;
+    const mx = (x01 + x12) * 0.5;
+    const my = (y01 + y12) * 0.5;
+    sampleQuadratic(out, x0, y0, x01, y01, mx, my, tol, depth + 1);
+    sampleQuadratic(out, mx, my, x12, y12, x2, y2, tol, depth + 1);
+    return;
+  }
+  const steps = Math.min(n, 256);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const u = 1 - t;
+    out.push(u * u * x0 + 2 * u * t * x1 + t * t * x2, u * u * y0 + 2 * u * t * y1 + t * t * y2);
+  }
+  out.push(x2, y2);
+}
+
+/** Whether every point of `pts` strictly between `i` and `j` stays within squared distance `tolSq` of segment i->j. */
+function spanFits(pts: readonly number[], i: number, j: number, tolSq: number): boolean {
+  const ax = pts[2 * i]!;
+  const ay = pts[2 * i + 1]!;
+  const dx = pts[2 * j]! - ax;
+  const dy = pts[2 * j + 1]! - ay;
+  const lenSq = dx * dx + dy * dy;
+  const crossLimit = tolSq * lenSq;
+  for (let k = i + 1; k < j; k++) {
+    const rx = pts[2 * k]! - ax;
+    const ry = pts[2 * k + 1]! - ay;
+    if (lenSq <= 1e-18) {
+      if (rx * rx + ry * ry > tolSq) return false;
+    } else {
+      const dot = rx * dx + ry * dy;
+      if (dot <= 0) {
+        if (rx * rx + ry * ry > tolSq) return false;
+      } else if (dot >= lenSq) {
+        const qx = rx - dx;
+        const qy = ry - dy;
+        if (qx * qx + qy * qy > tolSq) return false;
+      } else {
+        const cross = rx * dy - ry * dx;
+        if (cross * cross > crossLimit) return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Replaces a polyline (x, y pairs) with straight steps, each as long as it can be while every skipped point
+ * stays within `tol` of the step's segment. Keeps the first and last points unchanged.
+ */
+export function simplifySpan(pts: readonly number[], tol: number): number[] {
+  const n = pts.length / 2;
+  if (n <= 2) return pts.slice();
+  const tolSq = tol * tol;
+  const out = [pts[0]!, pts[1]!];
+  const last = n - 1;
+  let i = 0;
+  while (i < last) {
+    let lo = i + 1;
+    let hi = Math.min(last, i + 4);
+    while (lo < hi && spanFits(pts, i, lo + 1, tolSq)) lo++;
+    if (lo === hi && lo < last) {
+      let step = 4;
+      while (lo < last) {
+        const next = Math.min(last, lo + step);
+        if (spanFits(pts, i, next, tolSq)) {
+          lo = next;
+          step *= 2;
+        } else {
+          hi = next;
+          break;
+        }
+      }
+      if (lo < last) {
+        while (lo + 1 < hi) {
+          const mid = (lo + hi) >> 1;
+          if (spanFits(pts, i, mid, tolSq)) lo = mid;
+          else hi = mid;
+        }
+      }
+    }
+    out.push(pts[2 * lo]!, pts[2 * lo + 1]!);
+    i = lo;
+  }
+  return out;
+}

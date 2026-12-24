@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { flattenPath, poseBounds, slotsCovering, transformPath } from './geometry';
+import {
+  flattenPath,
+  pointToSegmentSq,
+  poseBounds,
+  sampleCubic,
+  sampleQuadratic,
+  simplifySpan,
+  slotsCovering,
+  transformPath,
+} from './geometry';
 import { samplePose } from './sample';
 import type { FighterArt } from './types';
 
@@ -72,5 +81,37 @@ describe('poseBounds', () => {
 
   it('still leaves decorations out of hit tests', () => {
     expect(slotsCovering(art, samplePose(art, 'brake', 0, 0), 0, 1)).toEqual([]);
+  });
+});
+
+describe('pointToSegmentSq and simplifySpan', () => {
+  it('measures distance to the finite segment, not the infinite line', () => {
+    expect(pointToSegmentSq(3, 0, 0, 0, 1, 0)).toBeCloseTo(4, 10);
+    expect(pointToSegmentSq(-2, 0, 0, 0, 1, 0)).toBeCloseTo(4, 10);
+    expect(pointToSegmentSq(0.5, 2, 0, 0, 1, 0)).toBeCloseTo(4, 10);
+    expect(pointToSegmentSq(3, 4, 0, 0, 0, 0)).toBeCloseTo(25, 10);
+  });
+
+  it('keeps a hairpin tip instead of dropping collinear points beyond the segment', () => {
+    const hairpin = [0, 0, 2, 0, 0.001, 0];
+    expect(simplifySpan(hairpin, 0.05)).toEqual(hairpin);
+  });
+
+  it('collapses collinear intermediate samples into one step', () => {
+    const pts: number[] = [];
+    for (let i = 0; i <= 50; i++) pts.push(i, 0);
+    expect(simplifySpan(pts, 0.01)).toEqual([0, 0, 50, 0]);
+  });
+
+  it('samples cubic and quadratic curves within tolerance', () => {
+    const cubic = [0, 0];
+    sampleCubic(cubic, 0, 0, 1, 3, 3, -3, 4, 0, 0.005);
+    expect(cubic.slice(-2)).toEqual([4, 0]);
+    expect(cubic.length).toBeGreaterThan(6);
+
+    const quad = [0, 0];
+    sampleQuadratic(quad, 0, 0, 1, 2, 2, 0, 0.005);
+    expect(quad.slice(-2)).toEqual([2, 0]);
+    expect(quad.length).toBeGreaterThan(6);
   });
 });
