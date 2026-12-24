@@ -1,7 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
-import { inked } from '../../../render/rig/shade';
 import { SKIN } from './head';
-import { fill, linear, modelled, ring, soled, strips, taper, type Light, type Tone } from './light';
+import { fill, linear, modelled, ring, soled, strips, taper, type Light, type Tone, inked } from './light';
 import { ellipse, place, poly, smooth, type P } from './shapes';
 
 /**
