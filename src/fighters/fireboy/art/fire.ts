@@ -1,116 +1,206 @@
-import type { PathShape } from '../../../render/rig/types';
-import { ellipse } from './parts';
-
-/** Fireboy's fire: the strike flame, the fireball and Fire Blast, drawn on the effect bones and as projectiles. */
-
-const K = 0.5523;
-const n = (v: number) => String(Math.round(v * 1000) / 1000);
-
-/**
- * A strike flame pointing up from its base at the origin, sized like the fireball (radius 3.6) so `flame()`
- * in poses.ts places it the same way: a pale core in an orange teardrop with three swept tongues and a thin
- * dark outline. `tips` nudges the left, middle and right tongues for the flicker drawings.
- */
-/** How far the jet's middle tongue reaches from its base centre, in ball units. */
-export const JET_TIP = 10.6;
-
-export function jet(s: number, dy: number, [l, m, r]: [number, number, number]): string {
-  const p = (x: number, y: number) => `${n(x * s)} ${n(y * s + dy)}`;
-  return [
-    `M${p(0, 3)}`,
-    `C${p(2.2, 3)} ${p(3.2, 1.4)} ${p(3, -0.6)}`,
-    `C${p(2.9, -2.4)} ${p(3.4, -3.8)} ${p(4 + r * 0.3, -5.6 - r)}`,
-    `C${p(2.6, -4.6)} ${p(2, -4.4)} ${p(1.5, -4.2)}`,
-    `C${p(1.6, -6.4)} ${p(1, -8.6)} ${p(m * 0.3, -10.6 - m)}`,
-    `C${p(-0.9, -8.4)} ${p(-1.3, -6.2)} ${p(-1.6, -4.4)}`,
-    `C${p(-2.2, -4.8)} ${p(-2.8, -5.2)} ${p(-3.6 - l * 0.3, -6.6 - l)}`,
-    `C${p(-3.2, -4)} ${p(-3.2, -2.2)} ${p(-3, -0.6)}`,
-    `C${p(-3.2, 1.4)} ${p(-2.2, 3)} ${p(0, 3)}Z`,
-  ].join('');
-}
-
-const FLICKER: [number, number, number][] = [
-  [0, 0, 0],
-  [0.5, -0.7, 0.4],
-  [-0.5, 0.6, -0.4],
-];
-
-export const jets: PathShape[][] = FLICKER.map((tips) => [
-  { d: jet(1, 0, tips), fill: 'fx', stroke: { color: 'fxLine', width: 0.35 } },
-  { d: jet(0.64, 1.0, tips), fill: 'fxHot' },
-  { d: jet(0.34, 1.75, tips), fill: 'fxCore' },
-]);
-
-/** A ball of radius `r` centred on the origin with a tail swept back towards -x, `t` nudging the tail tip. */
-function comet(r: number, t: number): string {
-  return [
-    `M${n(0)} ${n(-r)}`,
-    `C${n(K * r)} ${n(-r)} ${n(r)} ${n(-K * r)} ${n(r)} 0`,
-    `C${n(r)} ${n(K * r)} ${n(K * r)} ${n(r)} 0 ${n(r)}`,
-    `C${n(-0.8 * r)} ${n(r)} ${n(-1.5 * r)} ${n(0.5 * r)} ${n(-(2.2 + t * 0.2) * r)} ${n(t * 0.15 * r)}`,
-    `C${n(-1.5 * r)} ${n(-0.4 * r)} ${n(-0.8 * r)} ${n(-r)} 0 ${n(-r)}Z`,
-  ].join('');
-}
-
-/** Fireball drawings (radius 3.6 at scale 1, trailing towards -x). */
-export const balls: PathShape[][] = FLICKER.map(([l, m]) => [
-  { d: comet(3.6, l + m), fill: 'fx', stroke: { color: 'fxLine', width: 0.35 } },
-  { d: comet(2.5, m), fill: 'fxHot' },
-  { d: ellipse(0.5, 0, 1.3, 1.3), fill: 'fxCore' },
-]);
+import type { ArtSymbol, PathShape } from '../../../render/rig/types';
+import {
+  TAU,
+  circle,
+  crescent,
+  drawings,
+  fill,
+  inner,
+  lerp,
+  ribbonPath,
+  tearPath,
+  type Pt,
+  type Ribbon,
+  type Tear,
+} from './effects';
 
 /**
- * Fire Blast's fire (src/fighters/fireboy/finalSmash.ts), at world scale: one flame as big as the blast's two
- * radius-16 hitboxes, its round front leading towards +x and three swept tongues trailing back, with the two
- * fireballs (fire1 and fire2, as in Mario Finale) rolling round each other inside it. `tips` nudges the top, middle
- * and bottom tongues for the flicker drawings.
+ * Fireboy's fire: the strike flame, the fireball and Fire Blast, drawn on the effect bones and as projectiles. Every
+ * piece is a hot round head with pointed tongues swept back from it. The colors run from a white-yellow core in the head
+ * to a deep red edge at the tips, and a ripple travels from the head out along each tongue, so the fire streams one way
+ * instead of flickering in place.
  */
-function blastFlame(s: number, dx: number, [t, m, b]: [number, number, number]): string {
-  const p = (x: number, y: number) => `${n(x * s + dx)} ${n(y * s)}`;
-  return [
-    `M${p(0, -18)}`,
-    `C${p(10, -18)} ${p(18, -10)} ${p(18, 0)}`,
-    `C${p(18, 10)} ${p(10, 18)} ${p(0, 18)}`,
-    `C${p(-8, 18)} ${p(-15, 16)} ${p(-24 - b * 1.5, 13 + b)}`,
-    `C${p(-18, 11)} ${p(-15, 9)} ${p(-12, 6.5)}`,
-    `C${p(-18, 5.5)} ${p(-24, 3)} ${p(-30 - m * 1.5, m)}`,
-    `C${p(-24, -3)} ${p(-18, -5.5)} ${p(-12, -6.5)}`,
-    `C${p(-15, -9)} ${p(-18, -11)} ${p(-24 - t * 1.5, -13 - t)}`,
-    `C${p(-15, -16)} ${p(-8, -18)} ${p(0, -18)}Z`,
-  ].join('');
+
+/** Drawings in a flicker. The ripple moves one of them along at a time and lands back on the first. */
+const PHASES = [0, 1, 2, 3].map((i) => i / 4);
+
+interface Tongue {
+  /** Where it leaves the head and where its tip is, in the drawing's units. */
+  from: Pt;
+  to: Pt;
+  /** Half its width at the root. */
+  width: number;
+  /** How far the ripple swings it, its place in the ripple (0-1), and how far the tip stretches and falls back. */
+  sway: number;
+  at: number;
+  flick?: number;
 }
 
-/** A swirl line curling round the front of the blast, from angle a0 to a1 (degrees) at radius r. */
-function swirl(r: number, a0: number, a1: number): string {
-  const at = (a: number) => {
-    const t = (a * Math.PI) / 180;
-    return `${n(Math.cos(t) * r + 2)} ${n(Math.sin(t) * r)}`;
-  };
-  const mid = (a0 + a1) / 2;
-  return `M${at(a0)} Q${at(mid)} ${at(a1)}`;
+const POINTS = 7;
+
+/** A tongue of flame: widest just past its root, bending more towards its tip. */
+function tongue({ from, to, width, sway, at, flick = 0.06 }: Tongue, phase: number): Ribbon {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const len = Math.hypot(dx, dy);
+  const reach = 1 + flick * Math.sin(TAU * (phase + at));
+  const spine: Pt[] = [];
+  const widths: number[] = [];
+  for (let i = 0; i < POINTS; i++) {
+    const s = i / (POINTS - 1);
+    const bend = sway * s ** 1.4 * Math.sin(TAU * (0.85 * s - phase + at));
+    spine.push([from[0] + dx * s * reach - (dy / len) * bend, from[1] + dy * s * reach + (dx / len) * bend]);
+    widths.push(i === POINTS - 1 ? 0 : width * (1 - s) ** 0.8 * (0.82 + 1.1 * s));
+  }
+  return { spine, widths };
 }
 
-/** The whole blast with its fireballs rolled `turn` degrees round the centre line (y down). */
-function blastDrawing(turn: number, tips: [number, number, number]): PathShape[] {
-  const ball = (a: number): PathShape[] => {
-    const t = ((turn + a) * Math.PI) / 180;
-    const x = Math.cos(t) * 4 + 3;
-    const y = Math.sin(t) * 7.5;
-    return [
-      { d: ellipse(x, y, 7.2, 7.2), fill: 'fxHot', stroke: { color: 'fxLine', width: 0.45 } },
-      { d: ellipse(x + 1.4, y, 4.2, 4.2), fill: 'fxCore' },
-    ];
+/** A lick of flame torn off the fire, streaming from `from` to `to` and burning up on the way. */
+function lick(from: Pt, to: Pt, size: number, t: number, turn = 1): Tear {
+  const back = (Math.atan2(from[1] - to[1], from[0] - to[0]) * 180) / Math.PI;
+  return {
+    x: lerp(from[0], to[0], t),
+    y: lerp(from[1], to[1], t),
+    r: size * 0.55 * (1 - 0.6 * t),
+    deg: back,
+    tail: 2.8,
+    bend: turn * 0.7,
   };
-  const back = Math.sin((turn * Math.PI) / 180) > 0 ? 0 : 180;
+}
+
+/** Licks and embers with their outline and hot middle. */
+export function lickShapes(licks: readonly Tear[], line: number): PathShape[] {
   return [
-    { d: blastFlame(1, 0, tips), fill: 'fx', stroke: { color: 'fxLine', width: 0.7 } },
-    { d: blastFlame(0.7, 3.5, tips), fill: 'fxHot' },
-    ...ball(back),
-    { d: swirl(12.5, turn - 70, turn + 40), stroke: { color: 'fxLine', width: 0.5 } },
-    { d: swirl(12.5, turn + 110, turn + 220), stroke: { color: 'fxLine', width: 0.5 } },
-    ...ball(back + 180),
+    ...fill('fxLine', ...licks.map((t) => tearPath(t, line))),
+    ...fill('fx', ...licks.map((t) => tearPath(t))),
+    ...fill('fireGold', ...licks.map((t) => tearPath({ ...t, r: t.r * 0.55 }))),
   ];
 }
 
-/** Fire Blast drawings: the pair rolls a third of a turn between drawings. */
-export const blasts: PathShape[][] = FLICKER.map((tips, i) => blastDrawing(30 + i * 120, tips));
+interface Fire {
+  tongues: Ribbon[];
+  /** The round head, in front of the tongues' roots. */
+  head: { x: number; y: number; r: number };
+  licks: Tear[];
+  /** The outline's width. */
+  line: number;
+  /** The way the tongues stream, as a unit vector: the hot layers sit against the far side of the head. */
+  stream: Pt;
+}
+
+/** The layers of a fire, back to front: outline, red edge, orange body, yellow heart and white-hot core. */
+function burning({ tongues, head: { x, y, r }, licks, line, stream: [sx, sy] }: Fire): PathShape[] {
+  const heat = (k: number, back: number) => circle(x - sx * r * back, y - sy * r * back, r * k);
+  return [
+    ...fill('fxLine', ...tongues.map((t) => ribbonPath(t, line)), circle(x, y, r + line)),
+    ...fill('fireEdge', ...tongues.map((t) => ribbonPath(t)), circle(x, y, r)),
+    ...fill('fx', ...tongues.map((t) => ribbonPath(inner(t, 0.86, 0.74))), heat(0.88, 0.1)),
+    ...fill('fxHot', ...tongues.map((t) => ribbonPath(inner(t, 0.62, 0.52))), heat(0.7, 0.2)),
+    ...fill('fireGold', ...tongues.slice(0, 2).map((t) => ribbonPath(inner(t, 0.42, 0.4))), heat(0.52, 0.32)),
+    ...fill('fxCore', heat(0.34, 0.44)),
+    ...lickShapes(licks, line * 0.85),
+  ];
+}
+
+/** How far the jet's middle tongue reaches from its base centre, in ball units. */
+export const JET_TIP = 10.6;
+
+/**
+ * The strike flame, pointing up from its base at the origin, sized like the fireball (radius 3.6) so `flame()` in
+ * poses.ts places it the same way. As a strike its head is on the hitbox and its tongues trail back to the limb.
+ */
+export const jets: PathShape[][] = PHASES.map((p) =>
+  burning({
+    head: { x: 0, y: 0, r: 3 },
+    stream: [0, -1],
+    line: 0.34,
+    tongues: [
+      tongue({ from: [0.1, -0.2], to: [0, -JET_TIP], width: 2.5, sway: 1.1, at: 0 }, p),
+      tongue({ from: [-1.45, 0.7], to: [-3.6, -7.2], width: 1.65, sway: 0.8, at: 0.3, flick: 0.1 }, p),
+      tongue({ from: [1.5, 0.8], to: [3.9, -5.9], width: 1.55, sway: 0.7, at: 0.65, flick: 0.12 }, p),
+    ],
+    licks: [
+      lick([2.1, -6.6], [2.9, -10.4], 1.15, p, 1),
+      lick([-2.6, -7.9], [-2.7, -11], 0.85, (p + 0.5) % 1, -1),
+    ],
+  }),
+);
+
+/** The fireball (radius 3.6 at scale 1, trailing towards -x). */
+export const balls: PathShape[][] = PHASES.map((p) =>
+  burning({
+    head: { x: 0, y: 0, r: 3.6 },
+    stream: [-1, 0],
+    line: 0.36,
+    tongues: [
+      tongue({ from: [-0.4, 0], to: [-8.9, 0.1], width: 2.7, sway: 1, at: 0 }, p),
+      tongue({ from: [0.8, -1.75], to: [-6.6, -3.4], width: 1.8, sway: 0.7, at: 0.35, flick: 0.12 }, p),
+      tongue({ from: [0.8, 1.85], to: [-6.1, 3.5], width: 1.7, sway: 0.7, at: 0.7, flick: 0.12 }, p),
+    ],
+    licks: [lick([-6.2, -1.7], [-9.4, -2.3], 1.05, p, 1), lick([-6, 1.9], [-9, 2.4], 0.9, (p + 0.5) % 1, -1)],
+  }),
+);
+
+/** Drawings in Fire Blast's roll. Its two fireballs are half a turn apart, so half a turn brings them back round. */
+const ROLL = [0, 1, 2, 3, 4, 5].map((i) => i / 6);
+
+/** One of Fire Blast's fireballs at `turn` degrees round the blast's middle, dragging a tail of fire behind it. */
+function roller(turn: number): PathShape[] {
+  const at = (deg: number): Pt => {
+    const a = (deg * Math.PI) / 180;
+    return [Math.cos(a) * 6.4 + 2, Math.sin(a) * 8.6];
+  };
+  const tail: Ribbon = {
+    spine: [0, 1, 2, 3, 4, 5, 6].map((i) => at(turn - i * 24)),
+    widths: [4.4, 4.3, 3.7, 2.9, 2, 1, 0],
+  };
+  const [x, y] = at(turn);
+  return [
+    ...fill('fxLine', ribbonPath(tail, 0.45), circle(x, y, 5.45)),
+    ...fill('fx', ribbonPath(tail), circle(x, y, 5)),
+    ...fill('fxHot', ribbonPath(inner(tail, 0.85, 0.7)), circle(x + 0.3, y - 0.3, 4.1)),
+    ...fill('fireGold', ribbonPath(inner(tail, 0.62, 0.45)), circle(x + 0.5, y - 0.5, 3.2)),
+    ...fill('fxCore', circle(x + 0.7, y - 0.8, 2.1)),
+  ];
+}
+
+/**
+ * Fire Blast's fire (src/fighters/fireboy/finalSmash.ts), at world scale: one flame as big as the blast's two radius-16
+ * hitboxes, leading with its round front towards +x, with the two fireballs (fire1 and fire2, as in Mario Finale) rolling
+ * round each other inside it.
+ */
+export const blasts: PathShape[][] = ROLL.map((p) => {
+  const turn = 30 + p * 180;
+  const back = Math.sin((turn * Math.PI) / 180) > 0 ? turn + 180 : turn;
+  return [
+    ...burning({
+      head: { x: 0, y: 0, r: 17.4 },
+      stream: [-1, 0],
+      line: 0.75,
+      tongues: [
+        tongue({ from: [-3, 0], to: [-33, 0.5], width: 10, sway: 3.4, at: 0 }, p),
+        tongue({ from: [2, -9], to: [-27, -13.5], width: 8.2, sway: 2.6, at: 0.36, flick: 0.1 }, p),
+        tongue({ from: [2, 9.2], to: [-26, 13], width: 8, sway: 2.6, at: 0.72, flick: 0.1 }, p),
+        tongue({ from: [-6, -5], to: [-31, -7], width: 5.5, sway: 2.2, at: 0.1, flick: 0.12 }, p),
+        tongue({ from: [-6, 5.4], to: [-30, 7.6], width: 5.4, sway: 2.2, at: 0.55, flick: 0.12 }, p),
+      ],
+      licks: [
+        lick([-24, -9.5], [-37, -11], 4, p, 1),
+        lick([-25, 9.6], [-36, 11.5], 3.6, (p + 0.4) % 1, -1),
+        lick([-30, -2.5], [-40, -3], 3, (p + 0.7) % 1, 1),
+      ],
+    }),
+    ...roller(back),
+    ...roller(back + 180),
+    // The bright front it pushes ahead of it.
+    ...fill('fxCore', crescent(0, 0, 16.4, -62, 62, 1.5)),
+  ];
+});
+
+/** The fire in Fireboy's symbol table. Watergirl's water has the same names, so the clips they share draw either. */
+export const fireSymbols: Record<string, ArtSymbol> = {
+  ...drawings('fxBall', balls, 24),
+  ...drawings('fxJet', jets, 24),
+  /** The strike flame at a slower flicker, for flames that stand still. */
+  fxFlame: { loop: PHASES.map((_, i) => `fxJet${i}`), fps: 20 },
+  ...drawings('fxBlast', blasts, 20),
+};
