@@ -1,15 +1,35 @@
 import type { PathShape, Rig, Slot } from '../../../render/rig/types';
 import { conveyorSymbols } from './conveyor';
 import {
+  flourDust,
+  parmesanPuff,
+  parmesanSpray,
+  peelWake,
+  pepperBursts,
+  pepperDust,
+  rotorTrail,
+  sauceSquirt,
+  spinFade,
+  spinFar,
+  spinNear,
+  sweep,
+  sweepFade,
+  sweepHot,
+  sweepHotFade,
+  swish,
+  swoosh,
+  swooshFade,
+  swooshHot,
+  swooshHotFade,
+} from './effects';
+import {
   FORE_ARM,
   SHIN,
   THIGH,
   UPPER_ARM,
   apron,
-  boxes,
   cap,
   captainHat,
-  dough,
   faces,
   fist,
   foreArm,
@@ -19,27 +39,19 @@ import {
   hatChute,
   head,
   neckSkin,
-  oven,
   paddle,
-  parmesanPuff,
-  parmesanSpray,
-  pepperBomb,
-  pepperBurst,
-  pepperDust,
-  rotorTrail,
   royWaist,
   scarf,
-  shaker,
   shin,
   shoe,
   stache,
   stacheGrit,
   stacheShout,
-  swoosh,
   thigh,
   torso,
   upperArm,
 } from './parts';
+import { boxes, dough, ovenFire, ovenRoar, pepperBomb, shaker } from './props';
 
 /** Outline slots for both segments of a limb, then their fills, so the joint has no seam. */
 function limbSlots(upper: string, lower: string, upperSym: string, lowerSym: string): Slot[] {
@@ -60,6 +72,10 @@ const limbSymbols = (
       [`${name}Line`, part.line],
     ]),
   );
+
+/** A flipbook's drawings as symbols called `name` and their number. */
+const drawings = (name: string, list: PathShape[][]): Record<string, PathShape[]> =>
+  Object.fromEntries(list.map((shapes, i) => [name + i, shapes]));
 
 /** Hip height: the trousers are short, so his coat sits low and round. */
 export const HIP_Y = -(THIGH + SHIN + 1);
@@ -144,19 +160,38 @@ export const rig: Rig = {
     fist,
     paddle,
     pepperBomb,
-    pepperBurst,
     shaker,
     dough,
     boxes,
+    /** Smears: the peel's, wide end under its blade, and the two-pointed one for anything else. */
     swoosh,
+    swooshFade,
+    swooshHot,
+    swooshHotFade,
+    swish,
+    spinNear,
+    spinFar,
+    spinFade,
+    sweep,
+    sweepFade,
+    sweepHot,
+    sweepHotFade,
+    peelWake,
     rotorTrail,
-    oven,
+    ...drawings('flourDust', flourDust),
+    ...drawings('sauceSquirt', sauceSquirt),
+    /** The brick oven of his back throw, its fire licking at 12 fps, then roaring at 20. */
+    ...drawings('ovenFire', ovenFire),
+    ...drawings('ovenRoar', ovenRoar),
+    oven: { loop: ['ovenFire0', 'ovenFire1', 'ovenFire2'], fps: 12 },
+    ovenHot: { loop: ['ovenRoar0', 'ovenRoar1', 'ovenRoar2'], fps: 20 },
     pepperDust,
+    /** The burst's drawings by its age: it is put out at 0 and hits on 1 and 2, a wider hit each frame. */
+    ...drawings('pepperBurst', pepperBursts),
+    pepperBurst: { loop: ['pepperBurst0', 'pepperBurst0', 'pepperBurst1'], fps: 60 },
     parmesanPuff,
-    parmesanSpray0: parmesanSpray[0]!,
-    parmesanSpray1: parmesanSpray[1]!,
-    parmesanSpray2: parmesanSpray[2]!,
-    /** The spray's shreds streaming out, a third of a step every 3 frames. */
+    ...drawings('parmesanSpray', parmesanSpray),
+    /** The spray's curls streaming out, a third of a step every 3 frames. */
     parmesanSpray: { loop: ['parmesanSpray0', 'parmesanSpray1', 'parmesanSpray2'], fps: 20 },
     /** Conveyor Oven, the Final Smash: the belt, its flour cloud and the oven's flipbook (conveyor.ts). */
     ...conveyorSymbols,

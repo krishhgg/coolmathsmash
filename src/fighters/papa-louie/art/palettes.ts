@@ -60,6 +60,8 @@ const papa: Palette = {
   ovenDark: '#3a1d14',
   flame: '#ff8a1e',
   flameHi: '#ffe36a',
+  flameLo: '#d8420f',
+  flameCore: '#fff8d8',
   // Conveyor Oven (the Final Smash): the belt, the flour it throws up, and the oven's iron, stone and smoke.
   belt: '#3a3733',
   beltHi: '#7a746b',
@@ -79,6 +81,22 @@ const papa: Palette = {
   stone: '#c2b39e',
   stoneLo: '#8f8170',
   smoke: '#d9d5cf',
+  // What his effects (effects.ts) and props (props.ts) add: soft edges in place of ink, and lit and shaded sides.
+  smear: '#e3b777',
+  smearLo: '#b9803f',
+  flourEdge: '#a48a63',
+  cheeseEdge: '#a8741c',
+  cheeseMelt: '#ffc93c',
+  flakesHi: '#ff8a5e',
+  sauce: '#d92a1c',
+  sauceLo: '#7d120e',
+  sauceHi: '#ff9a80',
+  labelLo: '#1f6a34',
+  boxEdge: '#b3a88c',
+  brickMid: '#a34632',
+  stoneHi: '#ded2bf',
+  smokeEdge: '#8d8781',
+  smokeLo: '#b3ada6',
 };
 
 /**
