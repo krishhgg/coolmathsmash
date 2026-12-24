@@ -14,8 +14,8 @@ interface Eye {
   rx: number;
   ry: number;
 }
-const SIDE: Eye = { x: 1.6, y: -0.72, rx: 1.58, ry: 1.78 };
-const FRONT: Eye = { x: 0, y: -0.78, rx: 1.72, ry: 1.78 };
+export const SIDE: Eye = { x: 1.6, y: -0.72, rx: 1.58, ry: 1.78 };
+export const FRONT: Eye = { x: 0, y: -0.78, rx: 1.72, ry: 1.78 };
 
 /** Points along the eye's rim, grown by `by`, from `a0` to `a1` degrees (0 right, 90 down). */
 function rim({ x, y, rx, ry }: Eye, by: number, a0: number, a1: number, count = 11): [number, number][] {

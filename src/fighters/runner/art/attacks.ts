@@ -297,10 +297,10 @@ const DIVE = hitting(
     y: 1.2,
     rot: 62,
     raw: {
-      // Both arms thrown out past her crown, clear of her eye.
-      armB: { x: -1.55, y: -4.1, sy: 1.6 },
+      // Both arms thrown out past her crown, from the edge of her so neither crosses her eye.
+      armB: { x: -1.75, y: -4.4, sy: 1.6 },
       foreB: { sy: 1.15 },
-      armF: { x: 3.5, y: -4.5, sy: 1.6 },
+      armF: { x: 5.7, y: -4.35, sy: 1.6 },
       foreF: { sy: 1.15 },
       thighB: { rot: 30 },
       shinB: { rot: 20 },
@@ -308,10 +308,10 @@ const DIVE = hitting(
       shinF: { rot: 30 },
     },
     arms: [
-      [8.8, -6.5],
-      [8.5, -5.3],
+      [8.6, -6.6],
+      [8.9, -5.1],
     ],
-    look: [-0.6, -0.55, -46],
+    look: [-0.95, -0.1, -46],
     ant: [50, 44],
   }),
   ['foreB', [6, -5], 2.0],
@@ -1679,7 +1679,8 @@ export const attacks: Record<string, AnimClip> = {
     keys: [
       key(0, HANG, { ease: 'linear', z: FAR_ARM_IN_FRONT }),
       key(6, pull(6, LEDGE_ATTACK.moveEnd, 0.6), { ease: 'linear' }),
-      key(11, mix(CROUCH, { body: { rot: 12 } }), { ease: 'out', z: {} }),
+      key(7, undefined, { z: {} }),
+      key(11, mix(CROUCH, { body: { rot: 12 } }), { ease: 'out' }),
       key(
         16,
         P({

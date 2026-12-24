@@ -863,9 +863,8 @@ export const clips: Record<string, AnimClip> = {
       keys: [
         key(0, HANG, { ease: 'linear', z: FAR_ARM_IN_FRONT }),
         key(6, pull(6, 40, 0.6), { ease: 'linear' }),
-        ...roll(10, 34, 1, (f) => ({ body: { y: BALL_Y - belowFloor(f, 40) } })).map((k, i) =>
-          i === 0 ? { ...k, z: {} } : k,
-        ),
+        key(7, undefined, { z: {} }),
+        ...roll(10, 34, 1, (f) => ({ body: { y: BALL_Y - belowFloor(f, 40) } })),
         // A whole turn on from where the roll started, so she doesn't spin back round to stand up.
         key(40, spun(CROUCH, 1), { swaps: FACE }),
         key(50, spun(STAND, 1)),
@@ -879,7 +878,8 @@ export const clips: Record<string, AnimClip> = {
     swaps: HAPPY,
     keys: [
       key(0, HANG, { ease: 'in', z: FAR_ARM_IN_FRONT }),
-      key(4, mix(TUCK, { body: { rot: 60 } }), { ease: 'linear', z: {} }),
+      key(2, undefined, { z: {} }),
+      key(4, mix(TUCK, { body: { rot: 60 } }), { ease: 'linear' }),
       key(9, mix(TUCK, { body: { rot: 240 } }), { ease: 'out' }),
       key(20, ants(mix(AIR, { body: { rot: 360 } }), -12, -12)),
     ],

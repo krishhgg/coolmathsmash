@@ -3,6 +3,7 @@ import { toLocal, type Affine } from '../../../render/rig/sample';
 import type { AnimClip, BonePose } from '../../../render/rig/types';
 import { ANTENNA } from './body';
 import { CANE_TIP } from './costume';
+import { FRONT, SIDE } from './face';
 import { Frames, depth } from './frames';
 import { key } from './poses';
 import { rig } from './rig';
@@ -80,6 +81,61 @@ function facings(frames: Frames): { sides: Record<string, number>[]; turning: bo
   return { sides, turning };
 }
 
+/** Half the width of an arm and its outline. */
+const ARM = 0.95;
+/** The furthest a shoulder slides to get out of the way. */
+const SLIDE = 4;
+
+/** How near the arm on `side` comes to the middle of her eye on frame `f`: under 1, it covers some of it. */
+function overEye(frames: Frames, f: number, side: 'B' | 'F', x: number, y: number): number {
+  const eye = frames.faces[f]!.startsWith('faceFront') ? FRONT : SIDE;
+  const face = frames.at(f, 'face');
+  const body = frames.at(f, 'body');
+  const [dx, dy] = [body.a * x + body.c * y, body.b * x + body.d * y];
+  const points = [`arm${side}`, `fore${side}`, `hand${side}`].map((bone) => {
+    const { tx, ty } = frames.at(f, bone);
+    const [u, v] = toLocal(face, tx + dx, ty + dy);
+    return [(u - eye.x) / (eye.rx + ARM), (v - eye.y) / (eye.ry + ARM)] as const;
+  });
+  let near = Infinity;
+  for (let i = 0; i < 2; i++) {
+    const [[ax, ay], [bx, by]] = [points[i]!, points[i + 1]!];
+    const [ex, ey] = [bx - ax, by - ay];
+    const t = Math.min(1, Math.max(0, -(ax * ex + ay * ey) / (ex * ex + ey * ey || 1)));
+    near = Math.min(near, Math.hypot(ax + ex * t, ay + ey * t));
+  }
+  return near;
+}
+
+/**
+ * The eye does the acting, so no arm may hide it: wherever one drawn over the face would, its shoulder slides down her
+ * front until the arm passes under the eye, or up over the crown when that is nearer. Hands on a ledge (`gripping`) stay
+ * put until they let go, when the far arm drops back behind her.
+ */
+function clearEye(clip: AnimClip, frames: Frames, gripping: boolean): void {
+  const orders = clip.keys.filter((k) => k.z);
+  for (const side of SIDES) {
+    let way = 0;
+    for (let f = 0; f < frames.count; f++) {
+      const face = frames.faces[f];
+      const farInFront = orders.filter((k) => k.frame <= f).at(-1)?.z?.armB !== undefined;
+      const inFront = gripping ? side === 'F' && !farInFront : side === 'F' || farInFront;
+      if (!face || face === 'faceBack' || !inFront || overEye(frames, f, side, 0, 0) >= 1) {
+        way = 0;
+        continue;
+      }
+      const slide = (dir: number) => {
+        for (let by = 0.1; by <= SLIDE; by += 0.1) if (overEye(frames, f, side, 0, dir * by) >= 1) return by;
+        return Infinity;
+      };
+      const [down, up] = [slide(1), slide(-1)];
+      way ||= up < down ? -1 : 1;
+      const by = way > 0 ? down : up;
+      frames.nudge(f, `arm${side}`, 0, way * Math.min(by, SLIDE));
+    }
+  }
+}
+
 /** What the costumes wear on her head, by the bone that carries it. */
 const HEADWEAR = { crest: 'crest', hat: 'colander', antB: 'earLow', antF: 'earLow' };
 
@@ -108,13 +164,21 @@ function pushed(body: Affine, m: Affine, symbol: string): BonePose | undefined {
   return { x: x - x0, y: y - y0 };
 }
 
+/** What holds her up in a clip: `floored` ones are lifted out of the floor, and in `gripping` ones she hangs by her hands. */
+export interface Footing {
+  grounded: boolean;
+  floored: boolean;
+  gripping: boolean;
+}
+
 /**
  * `clip` keyed on every frame with its antennae swinging. `grounded` keeps the tips above the floor, and `floored` lifts
  * the whole of her wherever a tween between two planted poses would dip a foot into it. Swaps, draw orders and step
  * keys stay on their frames.
  */
-export function followThrough(clip: AnimClip, grounded: boolean, floored: boolean): AnimClip {
+export function followThrough(clip: AnimClip, { grounded, floored, gripping }: Footing): AnimClip {
   const frames = new Frames(clip);
+  clearEye(clip, frames, gripping);
   if (floored) frames.liftOffFloor();
   const { count, faces } = frames;
   const bodies = Array.from({ length: count }, (_, f) => frames.at(f, 'body'));

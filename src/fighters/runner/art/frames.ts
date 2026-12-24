@@ -190,6 +190,21 @@ export class Frames {
     return { a: w[i]!, b: w[i + 1]!, c: w[i + 2]!, d: w[i + 3]!, tx: w[i + 4]!, ty: w[i + 5]! };
   }
 
+  /** Moves `bone`, and everything hanging from it, by (x, y) in its parent's space on frame `f`. */
+  nudge(f: number, bone: string, x: number, y: number): void {
+    const [i, parent] = [BONE[bone]!, rig.bones[BONE[bone]!]!.parent!];
+    const { a, b, c, d } = this.at(f, parent);
+    this.local[(f * BONES + i) * 5]! += x;
+    this.local[(f * BONES + i) * 5 + 1]! += y;
+    const moved = new Set<number>();
+    for (let j = i; j < BONES; j++) {
+      if (j !== i && !moved.has(PARENT[j]!)) continue;
+      moved.add(j);
+      this.world[(f * BONES + j) * 6 + 4]! += a * x + c * y;
+      this.world[(f * BONES + j) * 6 + 5]! += b * x + d * y;
+    }
+  }
+
   /** The lowest point (rig y) of her and what she holds on frame `f`, effects aside. */
   lowest(f: number): number {
     let low = -Infinity;

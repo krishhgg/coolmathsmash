@@ -64,7 +64,12 @@ const drawn = Object.fromEntries(
     ([name, clip]) => {
       const short = () => ({ ...clip, keys: shortTurns(turnovers(clip.keys)) });
       if (name.startsWith('downB')) return [name, short()];
-      return [name, onDemand(clip, () => followThrough(short(), !AIRBORNE.test(name), FLOORED.has(name)))];
+      const footing = {
+        grounded: !AIRBORNE.test(name),
+        floored: FLOORED.has(name),
+        gripping: name.startsWith('ledge'),
+      };
+      return [name, onDemand(clip, () => followThrough(short(), footing))];
     },
   ),
 );
