@@ -34,7 +34,7 @@ const SIXTHS = [0, 1, 2, 3, 4, 5].map((i) => i / 6);
 const POINTS = 8;
 
 /** A drop flying towards `deg` (y down), its tail drawn out behind it. */
-export const drop = (x: number, y: number, r: number, deg: number, tail = 2.1): Tear => ({
+const drop = (x: number, y: number, r: number, deg: number, tail = 2.1): Tear => ({
   x,
   y,
   r,
@@ -92,7 +92,7 @@ function beside({ spine, widths }: Ribbon, by: number): Ribbon {
 }
 
 /** The strike jet: a round head with a braid of two strands running back from it, and drops thrown off its sides. */
-export const streams: PathShape[][] = PHASES.map((p) => {
+const streams: PathShape[][] = PHASES.map((p) => {
   const main = strand({ from: [0, -0.4], to: [0, -10.6], width: 2.45, tip: 0.35, sway: 0.75, at: 0 }, p);
   const back = strand({ from: [0.4, -0.6], to: [0.9, -9.2], width: 1.95, tip: 0.5, sway: 1.6, at: 0.5 }, p);
   const line = 0.32;
@@ -124,7 +124,7 @@ export const streams: PathShape[][] = PHASES.map((p) => {
 });
 
 /** The splash ball: a drop of radius 3.6 with a wake that curls off it in two strands. */
-export const splashes: PathShape[][] = SIXTHS.map((p) => {
+const splashes: PathShape[][] = SIXTHS.map((p) => {
   const r = 3.35;
   const wake = [
     strand({ from: [-0.2, 0.1], to: [-8.8, 0.2], width: 2.85, tip: 0.3, sway: 0.8, at: 0 }, p),
@@ -195,7 +195,7 @@ function curl(r: number, a0: number, a1: number, width: number): Ribbon {
  * the boxes' edges, so a fighter the drawing reaches is one the wave can hit (art/index.test.ts). `p` (0-1) runs the
  * water up its back, over the crest and off the lip.
  */
-export const waves: PathShape[][] = SIXTHS.map((p) => {
+const waves: PathShape[][] = SIXTHS.map((p) => {
   const lip = 0.3 * Math.sin(TAU * p);
   const k = (at: number) => 0.3 * Math.sin(TAU * (p + at));
   const body = closed([
@@ -338,7 +338,7 @@ export const waves: PathShape[][] = SIXTHS.map((p) => {
  * The swell she raises while she powers up: a mound of water on the floor round her feet (origin on the floor, y down,
  * about 13 wide and 4 high at scale 1) with a foam rim, a ring spreading over it and drops rising off it.
  */
-export const swells: PathShape[][] = PHASES.map((p) => {
+const swells: PathShape[][] = PHASES.map((p) => {
   const h = (at: number) => 0.3 * Math.sin(TAU * (p + at));
   const top: OutlinePt[] = [
     [-6.8, 0.3, 'tip'],

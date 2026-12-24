@@ -110,7 +110,7 @@ export const JET_TIP = 10.6;
  * The strike flame, pointing up from its base at the origin, sized like the fireball (radius 3.6) so `flame()` in
  * poses.ts places it the same way. As a strike its head is on the hitbox and its tongues trail back to the limb.
  */
-export const jets: PathShape[][] = PHASES.map((p) =>
+const jets: PathShape[][] = PHASES.map((p) =>
   burning({
     head: { x: 0, y: 0, r: 2.7 },
     stream: [0, -1],
@@ -128,7 +128,7 @@ export const jets: PathShape[][] = PHASES.map((p) =>
 );
 
 /** The fireball (radius 3.6 at scale 1, trailing towards -x). */
-export const balls: PathShape[][] = SIXTHS.map((p) =>
+const balls: PathShape[][] = SIXTHS.map((p) =>
   burning({
     head: { x: 0, y: 0, r: 3.35 },
     stream: [-1, 0],
@@ -167,7 +167,7 @@ function roller(turn: number): PathShape[] {
  * hitboxes, leading with its round front towards +x, with the two fireballs (fire1 and fire2, as in Mario Finale) rolling
  * round each other inside it.
  */
-export const blasts: PathShape[][] = SIXTHS.map((p) => {
+const blasts: PathShape[][] = SIXTHS.map((p) => {
   // The two fireballs are half a turn apart, so half a turn brings them back round.
   const turn = 30 + p * 180;
   const back = Math.sin((turn * Math.PI) / 180) > 0 ? turn + 180 : turn;

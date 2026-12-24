@@ -16,6 +16,7 @@ import {
   type Ribbon,
   type Tear,
 } from './effects';
+import { lickShapes } from './fire';
 
 /**
  * The swap's burst (down special, src/fighters/fireboy/swap.ts), drawn frame by frame round the figure in rig space. The
@@ -32,9 +33,9 @@ import {
 const SWITCH = 14;
 /** Clip frames that start a new drawing, winding up and then bursting. */
 const WIND = [1, 3, 5, 7, 9, 11, 12, 13];
-const BURST = [14, 15, 16, 17, 18, 20, 22, 24, 26, 28];
+const BURST = [14, 15, 16, 17, 18, 20, 22, 24, 26];
 /** The clip frame the last drawing is gone on. */
-const CLEAR = 30;
+const CLEAR = 28;
 const FRAMES = [...WIND, ...BURST];
 
 /** The middle of the shell, a little over the middle of the figure. */
@@ -46,26 +47,26 @@ const LINE = 0.3;
 const front = (i: number) => `fxSwap${i}`;
 const behind = (i: number) => `fxSwapBack${i}`;
 
-/** Adds the burst to the down special's keys, on the front effect slot and the one behind the figure. */
+/**
+ * The down special's keys with the burst added on the front effect slot and the one behind the figure. A key's swaps
+ * replace the ones before it, so every key gets all of them: `swapsAt` its frame, and the drawing showing then.
+ */
 export function withSwap(
   keys: readonly Key[],
   swapsAt: (frame: number) => Record<string, string | null>,
 ): Key[] {
-  const cues: Key[] = [
-    { frame: 0, swaps: swapsAt(0) },
-    ...FRAMES.map((frame, i) => ({
-      frame,
-      swaps: { ...swapsAt(frame), fx1: front(i), fxBack: behind(i) },
-    })),
-    { frame: CLEAR, swaps: swapsAt(CLEAR) },
-  ];
-  return [...keys, ...cues].sort((a, b) => a.frame - b.frame);
+  const frames = [...new Set([...keys.map((k) => k.frame), ...FRAMES, CLEAR])].sort((a, b) => a - b);
+  return frames.map((frame) => {
+    const i = frame < CLEAR ? FRAMES.filter((f) => f <= frame).length - 1 : -1;
+    const drawn = i < 0 ? {} : { fx1: front(i), fxBack: behind(i) };
+    return { frame, ...keys.find((k) => k.frame === frame), swaps: { ...swapsAt(frame), ...drawn } };
+  });
 }
 
 /** How one element draws the burst's parts. */
 export interface Element {
-  /** The ribbons winding round the figure, all on the same side of it. `k` (0-1) is how far the wind-up has come. */
-  ribbons(parts: readonly Ribbon[], line: number, k: number): PathShape[];
+  /** The ribbons winding round the figure, all on the same side of it. */
+  ribbons(parts: readonly Ribbon[], line: number): PathShape[];
   /** The shell closed over the figure, at `size` of its full size round MIDDLE. `t` moves its edge. */
   shell(size: number, t: number): PathShape[];
   /** The arms the shell breaks into. */
@@ -256,22 +257,21 @@ function drawSwap(own: Element, i: number): [PathShape[], PathShape[]] {
     return [
       [
         ...(size ? own.shell(size, i) : []),
-        ...own.ribbons([...a.front, ...b.front], LINE, k),
+        ...own.ribbons([...a.front, ...b.front], LINE),
         ...(closing < 1 ? own.bits(gathered(k, i), 0.2) : steam(0, false)),
       ],
-      [...(closing ? steam(0, true) : []), ...own.ribbons([...a.back, ...b.back], LINE, k)],
+      [...(closing ? steam(0, true) : []), ...own.ribbons([...a.back, ...b.back], LINE)],
     ];
   }
   const t = frame - SWITCH;
-  const flung = thrown(t, own.pull, 1, 1, 13.5);
   const driven = thrown(1.6 * t + 1.2, -own.pull * 0.4, 3, 1, 13);
   if (t === 0)
     return [
       [...own.driven(driven, 0.24), ...own.shell(1, i), ...steam(0, false)],
       [...steam(0, true), ...shock(0.3, own.ring, true)],
     ];
-  const reach = arms(t, own.tip, own.pull);
-  const open = t < 6.5 ? reach : [];
+  const flung = thrown(t, own.pull, 1, 1, 13.5);
+  const open = t < 6.5 ? arms(t, own.tip, own.pull) : [];
   return [
     [
       ...own.driven(
@@ -371,6 +371,9 @@ function fireShell(size: number, t: number): PathShape[] {
   ];
 }
 
+/** A bit flying off as flame, its point leading and its round end behind. */
+export const streaming = (t: Tear): Tear => ({ ...t, deg: t.deg + 180, bend: 0.5 });
+
 const fire: Element = {
   tip: 0,
   pull: -0.075,
@@ -390,11 +393,7 @@ const fire: Element = {
     ...fill('fireGold', ...parts.map((r) => ribbonPath(inner(r, 0.7, 0.54, 0.05)))),
     ...fill('fxCore', ...parts.map((r) => ribbonPath(inner(r, 0.48, 0.3, 0.07)))),
   ],
-  bits: (parts, line) => [
-    ...fill('fxLine', ...parts.map((t) => tearPath({ ...t, deg: t.deg + 180, bend: 0.5 }, line))),
-    ...fill('fx', ...parts.map((t) => tearPath({ ...t, deg: t.deg + 180, bend: 0.5 }))),
-    ...fill('fireGold', ...parts.map((t) => tearPath({ ...t, r: t.r * 0.55, deg: t.deg + 180, bend: 0.5 }))),
-  ],
+  bits: (parts, line) => lickShapes(parts.map(streaming), line),
   driven: (parts, line) => [
     ...fill('waterDeep', ...parts.map((t) => tearPath(t, line))),
     ...fill('waterBody', ...parts.map((t) => tearPath(t))),

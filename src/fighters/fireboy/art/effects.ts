@@ -11,7 +11,7 @@ export type Pt = readonly [number, number];
 export type OutlinePt = readonly [number, number, 'tip'?];
 
 export const TAU = Math.PI * 2;
-/** Every number written so far, by its hundredths. The effects write over 100,000 on import, few of them different. */
+/** Every number written so far, by its hundredths. The effects write some 80,000 on import, few of them different. */
 const WRITTEN: string[] = new Array<string>(12_001).fill('');
 /** `v` to two decimals. */
 export function num(v: number): string {
@@ -72,7 +72,7 @@ export function ribbonPath({ spine, widths }: Ribbon, grow = 0): string {
     const [dx, dy] = direction(spine, i);
     const w = widths[i]!;
     const end = i === 0 ? -1 : i === last ? 1 : 0;
-    if (end && w === 0) {
+    if (end && w < 1e-6) {
       const p: OutlinePt = [x + dx * end * grow * 1.8, y + dy * end * grow * 1.8, 'tip'];
       if (end < 0) head = p;
       else tail = p;
@@ -162,7 +162,7 @@ export function crescent(
   const steps = 6;
   const edge = (k: number, w: number): OutlinePt => {
     const a = (lerp(a0, a1, k) * Math.PI) / 180;
-    const [px, py] = [x + Math.cos(a) * (r - w), y + Math.sin(a) * (ry - w)];
+    const [px, py] = [x + Math.cos(a) * Math.max(0, r - w), y + Math.sin(a) * Math.max(0, ry - w)];
     return k === 0 || k === 1 ? [px, py, 'tip'] : [px, py];
   };
   const out = Array.from({ length: steps + 1 }, (_, i) => edge(i / steps, 0));

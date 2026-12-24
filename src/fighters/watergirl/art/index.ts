@@ -16,7 +16,7 @@ import { waterSymbols } from './water';
 
 const frames = (name: string, drawings: readonly ArtSymbol[]) =>
   Object.fromEntries(drawings.map((d, i) => [`${name}${i}`, d]));
-const loop = (name: string, fps: number, count = 3) => ({
+const loop = (name: string, fps: number, count: number) => ({
   loop: Array.from({ length: count }, (_, i) => `${name}${i}`),
   fps,
 });

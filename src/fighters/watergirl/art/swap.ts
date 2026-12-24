@@ -9,7 +9,7 @@ import {
   tearPath,
   type OutlinePt,
 } from '../../fireboy/art/effects';
-import { glow, onShell, swapSymbols, type Element } from '../../fireboy/art/swap';
+import { glow, onShell, streaming, swapSymbols, type Element } from '../../fireboy/art/swap';
 import type { PathShape } from '../../../render/rig/types';
 import { dropShapes } from './water';
 
@@ -58,17 +58,20 @@ const water: Element = {
     ...fill(
       'fxCore',
       ...parts.map(({ spine, widths }) => {
-        const [[x, y], w] = [spine[5]!, widths[5]!];
+        const [[x, y], w] = [spine.at(-1)!, widths.at(-1)!];
         return circle(x - w * 0.3, y - w * 0.35, w * 0.32);
       }),
     ),
   ],
   bits: dropShapes,
-  driven: (parts, line) => [
-    ...fill('fireEdge', ...parts.map((t) => tearPath({ ...t, deg: t.deg + 180, bend: 0.5 }, line))),
-    ...fill('fireBody', ...parts.map((t) => tearPath({ ...t, deg: t.deg + 180, bend: 0.5 }))),
-    ...fill('fireGold', ...parts.map((t) => tearPath({ ...t, r: t.r * 0.5, deg: t.deg + 180, bend: 0.5 }))),
-  ],
+  driven: (parts, line) => {
+    const embers = parts.map(streaming);
+    return [
+      ...fill('fireEdge', ...embers.map((t) => tearPath(t, line))),
+      ...fill('fireBody', ...embers.map((t) => tearPath(t))),
+      ...fill('fireGold', ...embers.map((t) => tearPath({ ...t, r: t.r * 0.5 }))),
+    ];
+  },
 };
 
 export const waterSwap = swapSymbols(water);
