@@ -2,7 +2,7 @@ import type { Pose } from '../../../render/rig/author';
 import type { AnimClip, Key } from '../../../render/rig/types';
 import { LEDGE_ATTACK, LEDGE_CLIMB, LEDGE_ROLL } from '../../../sim/constants';
 import { stats } from '../stats';
-import { HIT, star, trail } from './attacks';
+import { AIR_GUARD, HIT, star, trail } from './attacks';
 import {
   AIR,
   BACK_LEG_IN_FRONT,
@@ -84,17 +84,19 @@ const HANG_SAG = dangling({
 });
 
 /** The fists let go and the arms sweep up as he leaves the ledge, legs tucking under. */
-const RELEASE: Pose = mix(AIR, {
-  body: { y: -2 },
-  armF: { rot: -150 },
-  armB: { rot: 150 },
-  foreF: { rot: -20 },
-  foreB: { rot: 20 },
-  thighF: { rot: -52 },
-  shinF: { rot: 40 },
-  thighB: { rot: -16 },
-  shinB: { rot: 48 },
-});
+const RELEASE: Pose = hands(
+  mix(AIR, {
+    body: { y: -2 },
+    thighF: { rot: -52 },
+    shinF: { rot: 40 },
+    thighB: { rot: -16 },
+    shinB: { rot: 48 },
+  }),
+  [6.4, -18.2],
+  [-5.6, -17.4],
+  -1,
+  1,
+);
 
 /** A ledge getup's path (src/sim/actions/ledge.ts): it slides him `distance` past the corner by frame `moveEnd`. */
 interface Getup {
@@ -128,14 +130,14 @@ function pullUp([cx, cy]: Pt, lift: number): Pose {
     body: { x: -0.5 + cx - GX - 0.6 * lift, y: -0.2 + cy - GY - 7.5 * lift },
     neck: { rot: 5 - 12 * lift },
     armF: { x: 6.4 * (1 - 0.6 * lift), y: -1.0, sy: 1.05 },
-    armB: { x: 1.8 * (1 - lift), y: 0.6, sy: 1.2 - 0.2 * lift },
+    armB: { x: 1.1 * (1 - lift), y: 0.4, sy: 1.2 - 0.2 * lift },
     thighF: { rot: -12 - 70 * lift },
     shinF: { rot: 24 + 76 * lift },
     thighB: { rot: 14 - 30 * lift },
     shinB: { rot: 18 + 30 * lift },
   });
   return sole(
-    sole(hands(base, [cx, cy], [cx - 0.3, cy - 0.1], 1, 1), 'B', 42 - 20 * lift),
+    sole(hands(base, [cx - 0.45, cy - 0.4], [cx - 0.6, cy - 0.4], 1, 1), 'B', 42 - 20 * lift),
     'F',
     24 + 20 * lift,
   );
@@ -146,8 +148,8 @@ function pullUp([cx, cy]: Pt, lift: number): Pose {
  * near leg still hanging down the wall.
  */
 function mantle([cx, cy]: Pt): Pose {
-  const base = { body: { x: cx + 1.0, y: cy + 3.2, rot: 24 }, neck: { rot: -12 } };
-  const legs = leg(tuck(base, 'B', [cx + 2.6, cy - 0.55], 0), 'F', [cx - 0.4, cy + 3.0], 70);
+  const base = { body: { x: cx + 0.4, y: cy + 2.5, rot: 24 }, neck: { rot: -12 } };
+  const legs = leg(tuck(base, 'B', [cx + 2.6, cy - 0.55], 0), 'F', [cx - 1.3, cy + 2.4], 74);
   return hands(legs, [cx + 3.0, cy - 1.6], [cx + 1.4, cy - 1.4], 1, 1);
 }
 
@@ -191,21 +193,20 @@ function onFloorFrom(start: number, end: number, keys: Key[]): Key[] {
   return clip.keys.map((k) => ({ ...k, frame: k.frame + start }));
 }
 
-/** The ledge attack's wind-up: weight back, the far fist cocked up by his ear, the near fist out as a guard. */
+/** The ledge attack's wind-up: weight back, the far fist cocked up by his ear, the near elbow drawn back. */
 const PUNCH_WIND = fist(
   fist(
-    mix(feet({ body: { rot: -8, x: -0.6 }, hip: { y: 1.4 }, neck: { rot: 6 } }, [3.4, 0], [-2.6, 0]), {
+    mix(feet({ body: { rot: -12, x: -0.8 }, hip: { y: 1.4 }, neck: { rot: 6 } }, [3.4, 0], [-2.6, 0]), {
       footF: { sx: -1 },
     }),
     'B',
-    [0.6, -12.6],
-    1,
-    1,
+    [4.4, -12.0],
+    1.05,
   ),
   'F',
-  [3.6, -9.4],
+  [-3.8, -6.6],
   1,
-  1,
+  -1,
 );
 /** The punch: a lunge onto the front boot, the far fist driven straight out past the lip. */
 const PUNCH = fist(
@@ -216,11 +217,11 @@ const PUNCH = fist(
     1.3,
   ),
   'F',
-  [0.4, -8.8],
+  [0.2, -7.4],
   1,
   1,
 );
-const PUNCH_HIT = mix(PUNCH, { fx1: star([10.9, -9.6], 1.3), fx2: trail([4.6, -9.6], [10.4, -9.6], 1.2) });
+const PUNCH_HIT = mix(PUNCH, { fx1: star([10.9, -9.6], 1.3), fx3: trail([4.6, -9.6], [11.2, -9.6], 1.9) });
 
 export const ledge: Record<string, AnimClip> = {
   ledgeCatch: {
@@ -344,8 +345,8 @@ export const ledge: Record<string, AnimClip> = {
           swaps: { ...GRIT, ...FISTS },
         },
       ),
-      key(8, RELEASE, { ease: 'out', z: {} }),
-      key(20, mix(AIR, { body: { y: -3 } })),
+      key(8, RELEASE, { ease: 'out' }),
+      key(20, mix(AIR_GUARD, { body: { y: -3 } })),
     ]),
   },
 };

@@ -1,8 +1,9 @@
 import { pointOf, reach, type Pose } from '../../../render/rig/author';
-import { flattenPath, poseBounds } from '../../../render/rig/geometry';
-import { samplePose, worldTransforms, type Affine, type BoneTransform } from '../../../render/rig/sample';
-import type { AnimClip, BonePose, FighterArt, Key } from '../../../render/rig/types';
-import { GRIP_FRONT, GRIP_REAR, MUZZLE, shoes } from './parts';
+import { flattenPath } from '../../../render/rig/geometry';
+import { worldTransforms, type Affine, type BoneTransform } from '../../../render/rig/sample';
+import type { BonePose, Key, Rig } from '../../../render/rig/types';
+import { shoes } from './big';
+import { GRIP_FRONT, GRIP_REAR, MUZZLE } from './parts';
 import { FOOT, HAND, rig } from './rig';
 
 /**
@@ -14,9 +15,23 @@ import { FOOT, HAND, rig } from './rig';
 export type Pt = readonly [number, number];
 const DEG = 180 / Math.PI;
 
-function worldOf(pose: Pose): Record<string, Affine> {
+const chains = new Map<string, Rig>();
+/** The rig cut down to `bone` and the bones it hangs from: all it takes to say where that bone is. */
+function chain(bone: string): Rig {
+  let cut = chains.get(bone);
+  if (!cut) {
+    const kept = new Set<string>();
+    for (let b = rig.bones.find((x) => x.name === bone); b; b = rig.bones.find((x) => x.name === b!.parent))
+      kept.add(b.name);
+    cut = { ...rig, bones: rig.bones.filter((b) => kept.has(b.name)) };
+    chains.set(bone, cut);
+  }
+  return cut;
+}
+
+function worldOf(pose: Pose, of: Rig = rig): Record<string, Affine> {
   const local: Record<string, BoneTransform> = {};
-  for (const bone of rig.bones) {
+  for (const bone of of.bones) {
     const p = pose[bone.name] ?? {};
     local[bone.name] = {
       x: bone.x + (p.x ?? 0),
@@ -26,18 +41,18 @@ function worldOf(pose: Pose): Record<string, Affine> {
       sy: (bone.sy ?? 1) * (p.sy ?? 1),
     };
   }
-  return worldTransforms(rig, local);
+  return worldTransforms(of, local);
 }
 
 /** World rotation of a bone in `pose`, degrees. */
 export function rotOf(pose: Pose, bone: string): number {
-  const m = worldOf(pose)[bone]!;
+  const m = worldOf(pose, chain(bone))[bone]!;
   return Math.atan2(m.b, m.a) * DEG;
 }
 
 /** Rig point of a bone's origin, or of a point in its space, in `pose`. */
 export function at(pose: Pose, bone: string, x = 0, y = 0): [number, number] {
-  return pointOf(rig, pose, bone, x, y);
+  return pointOf(chain(bone), pose, bone, x, y);
 }
 
 const round = (v: number) => Math.round(v * 1000) / 1000;
@@ -53,42 +68,86 @@ export function key(frame: number, pose?: Pose, extra: Omit<Key, 'frame' | 'pose
   return pose ? { frame, pose, ...extra } : { frame, ...extra };
 }
 
-/** An effect bone: its symbol centred on rig point (x, y), scaled by `s` and turned by `rot`. */
-export function fx(x: number, y: number, s: number, rot = 0, sy = s): BonePose {
+/** An effect bone: its symbol centred on rig point (x, y), scaled by `s` (negative: mirrored) and turned by `rot`. */
+export function fx(x: number, y: number, s: number, rot = 0, sy = Math.abs(s)): BonePose {
   return { x, y, rot, sx: s, sy };
 }
 
-/** The lowest drawn point of `pose` (rig y, down positive) and the slot that reaches it. */
-export function lowest(pose: Pose): [number, string] {
-  const world = worldOf(pose);
-  let low = -Infinity;
-  let which = '';
-  for (const slot of rig.slots) {
-    const sym = slot.symbol ? rig.symbols[slot.symbol] : undefined;
-    if (slot.decor || !Array.isArray(sym)) continue;
-    const m = world[slot.bone]!;
+const hulls = new Map<string, number[]>();
+/** The corners of the convex outline round a drawing, as x, y pairs: whichever way it turns, one of them is lowest. */
+function hull(name: string): number[] {
+  const known = hulls.get(name);
+  if (known) return known;
+  const sym = rig.symbols[name];
+  const pts: [number, number][] = [];
+  if (Array.isArray(sym))
     for (const shape of sym)
-      for (const pts of flattenPath(shape.d, 4))
-        for (let i = 0; i < pts.length; i += 2) {
-          const y = m.b * pts[i]! + m.d * pts[i + 1]! + m.ty;
-          if (y > low) [low, which] = [y, slot.name];
-        }
-  }
-  return [low, which];
+      for (const flat of flattenPath(shape.d, 4))
+        for (let i = 0; i < flat.length; i += 2) pts.push([flat[i]!, flat[i + 1]!]);
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const half = (points: [number, number][]) => {
+    const out: [number, number][] = [];
+    for (const p of points) {
+      while (out.length > 1) {
+        const [a, b] = [out.at(-2)!, out.at(-1)!];
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    return out;
+  };
+  const out = [...half(pts), ...half([...pts].reverse())].flat();
+  hulls.set(name, out);
+  return out;
 }
+
+/** The limbs drawn as two slots, `name` for the fill and `nameLine` for the ink. */
+const INKED = new Set(
+  rig.slots.map((s) => s.name.replace(/Line$/, '')).filter((name, i, all) => all.indexOf(name) !== i),
+);
+/**
+ * Slots left out when a frame is measured against the floor: the effects, which cross it freely, and each limb's
+ * fill, which its ink goes all the way round.
+ */
+const UNMEASURED = new Set(
+  rig.slots.filter((s) => s.decor || /^(hit|rocket)/.test(s.name) || INKED.has(s.name)).map((s) => s.name),
+);
+
+function lowestIn(world: Record<string, Affine>, symbols: Record<string, string | null>): number {
+  let low = -Infinity;
+  for (const { name, bone } of rig.slots) {
+    const symbol = symbols[name];
+    if (!symbol || UNMEASURED.has(name)) continue;
+    const m = world[bone]!;
+    const pts = hull(symbol);
+    for (let i = 0; i < pts.length; i += 2) low = Math.max(low, m.b * pts[i]! + m.d * pts[i + 1]! + m.ty);
+  }
+  return low;
+}
+
+/** The lowest point the kids draw (rig y, down positive), from their bones and the drawings they show. */
+export const lowestDrawn = (
+  local: Record<string, BoneTransform>,
+  symbols: Record<string, string | null>,
+): number => lowestIn(worldTransforms(rig, local), symbols);
+
+const REST = Object.fromEntries(rig.slots.map((s) => [s.name, s.symbol]));
+/** The lowest drawn point of `pose` (rig y, down positive), in the rig's own drawings. */
+export const lowest = (pose: Pose): number => lowestIn(worldOf(pose), REST);
 
 /**
  * Lifts an airborne drawing (through `body`) until nothing hangs below the rig root, the floor they land on, so the
  * kids never sink into a platform in the air and pop up when they touch down.
  */
 export function aloft(pose: Pose, clearance = 0): Pose {
-  const lift = lowest(pose)[0] + clearance;
+  const lift = lowest(pose) + clearance;
   return lift <= 0 ? pose : mix(pose, { body: { y: round((pose.body?.y ?? 0) - lift) } });
 }
 
 /** Moves a drawing on the ground (through `body`) up or down until its lowest point rests on the floor. */
 export function grounded(pose: Pose): Pose {
-  const low = lowest(pose)[0];
+  const low = lowest(pose);
   return mix(pose, { body: { y: round((pose.body?.y ?? 0) - low) } });
 }
 
@@ -100,15 +159,17 @@ export function sole(pose: Pose, side: 'B' | 'F', deg: number): Pose {
 
 /** Puts one ankle on a rig point with its sole at `deg`; `bend` 1 puts the knee forward. */
 export function leg(pose: Pose, side: 'B' | 'F', ankle: Pt, deg = 0, bend: 1 | -1 = 1): Pose {
-  return sole(reach(rig, pose, `thigh${side}`, `shin${side}`, FOOT, ankle, bend), side, deg);
+  return sole(reach(chain(`shin${side}`), pose, `thigh${side}`, `shin${side}`, FOOT, ankle, bend), side, deg);
 }
 
 /** Outline points of the sneaker, ink included, in foot space (ankle at the origin). */
-const SHOE_PTS: [number, number][] = shoes.shoe.flatMap((shape) =>
-  flattenPath(shape.d, 4).flatMap((pts) =>
-    pts.flatMap((_, i) => (i % 2 ? [] : [[pts[i]!, pts[i + 1]!] as [number, number]])),
-  ),
-);
+const SHOE_PTS: [number, number][] = shoes
+  .shoe()
+  .flatMap((shape) =>
+    flattenPath(shape.d, 4).flatMap((pts) =>
+      pts.flatMap((_, i) => (i % 2 ? [] : [[pts[i]!, pts[i + 1]!] as [number, number]])),
+    ),
+  );
 
 /** How far the sneaker's lowest point hangs below the ankle with its sole turned `deg` degrees toes-down. */
 export function drop(deg: number): number {
@@ -135,8 +196,8 @@ export function hands(
   bendF: 1 | -1 = -1,
 ): Pose {
   let p = pose;
-  if (back) p = reach(rig, p, 'armB', 'foreB', HAND, back, bendB);
-  if (front) p = reach(rig, p, 'armF', 'foreF', HAND, front, bendF);
+  if (back) p = reach(chain('foreB'), p, 'armB', 'foreB', HAND, back, bendB);
+  if (front) p = reach(chain('foreF'), p, 'armF', 'foreF', HAND, front, bendF);
   return p;
 }
 
@@ -216,38 +277,47 @@ export function between(a: Pose, b: Pose, t: number): Pose {
   return out;
 }
 
-/** Slots left out when a frame is measured against the floor: the effects, which cross it freely. */
-const EFFECTS = new Set(rig.slots.filter((s) => s.decor || /^(hit|rocket)/.test(s.name)).map((s) => s.name));
-
 /**
- * `clip` keyed on every frame, each one lifted (through `body`) wherever its lowest drawn part (effects left out)
- * would sit under the floor, so a tween between two planted poses can't dip a sneaker or a knee into it. Swaps,
- * draw orders and step keys stay on their frames.
+ * Clips whose tweens would dip a sneaker, a knee, the ring or a hat below the kids' feet: lifted clear frame by frame
+ * (life.ts). Most stand on the floor; the tumble and the neutral air spin just above it.
  */
-export function onFloor(clip: AnimClip): AnimClip {
-  const art: FighterArt = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
-  const measure: FighterArt = {
-    ...art,
-    rig: { ...rig, slots: rig.slots.filter((s) => !EFFECTS.has(s.name)) },
-  };
-  const keys = Array.from({ length: clip.length + 1 }, (_, frame) => {
-    const sampled = samplePose(art, 'clip', frame, frame);
-    const lift = Math.max(0, poseBounds(measure, sampled)[3]);
-    const pose: Pose = Object.fromEntries(
-      rig.bones.map(({ name, x, y, rot = 0, sx = 1, sy = 1 }) => {
-        const p = sampled.local[name]!;
-        const dy = name === 'body' ? lift : 0;
-        return [name, { x: p.x - x, y: p.y - y - dy, rot: p.rot - rot, sx: p.sx / sx, sy: p.sy / sy }];
-      }),
-    );
-    const authored = clip.keys.filter((k) => k.frame === frame).reverse();
-    const swaps = authored.find((k) => k.swaps)?.swaps;
-    const z = authored.find((k) => k.z)?.z;
-    const step = authored.find((k) => k.pose)?.ease === 'step';
-    return key(frame, pose, { ease: step ? 'step' : 'linear', ...(swaps && { swaps }), ...(z && { z }) });
-  });
-  return { ...clip, keys };
-}
+export const LIFTED = new Set([
+  'tumble',
+  'nair',
+  'idle',
+  'walk',
+  'run',
+  'dash',
+  'land',
+  'crouch',
+  'jumpSquat',
+  'shield',
+  'spotDodge',
+  'rollForward',
+  'rollBack',
+  'getupStand',
+  'getupRoll',
+  'getupRollBack',
+  'grabHold',
+  'techRoll',
+  'techRollBack',
+  'jab',
+  'dtilt',
+  'dashAttack',
+  'fsmash',
+  'usmash',
+  'dsmash',
+  'getupAttack',
+  'pivotGrab',
+  'dashGrab',
+  'pummel',
+  'uthrow',
+  'fthrow',
+  'bthrow',
+  'dthrow',
+  'runBrake',
+  'down',
+]);
 
 /** Draw orders that move `slots` (in order) just above slot `over`; slot i draws at z = i. */
 export function above(over: string, slots: string[]): Record<string, number> {
@@ -255,22 +325,40 @@ export function above(over: string, slots: string[]): Record<string, number> {
   return Object.fromEntries(slots.map((name, i) => [name, z + (i + 1) / 20]));
 }
 
-/** Faces: the big kid's (`face`) and his brother's (`broFace`). */
+/**
+ * Faces: the big kid's (`face`) and his brother's (`broFace`). They share a moment but never a face: when one grits his
+ * teeth the other is having the time of his life.
+ */
 export const GRIN = { face: 'face', broFace: 'broFace' };
 export const BLINK = { face: 'faceBlink', broFace: 'broBlink' };
-export const SMILE = { face: 'faceSmile' };
-export const HAPPY = { face: 'faceHappy', broFace: 'broCheer' };
-export const SHOUT = { face: 'faceShout', broFace: 'broShout' };
-export const GRIT = { face: 'faceGrit', broFace: 'broShout' };
-export const HURT = { face: 'faceHurt', broFace: 'broHurt' };
-export const SCARED = { face: 'faceScared', broFace: 'broScared' };
+export const SMILE = { face: 'faceSmile', broFace: 'broFace' };
+export const HAPPY = { face: 'faceHappy', broFace: 'broShout' };
+export const SHOUT = { face: 'faceShout', broFace: 'broAwe' };
+export const GRIT = { face: 'faceGrit', broFace: 'broCheer' };
+export const AIM = { face: 'faceAim', broFace: 'broAwe' };
+export const HURT = { face: 'faceHurt', broFace: 'broScared' };
+export const SCARED = { face: 'faceScared', broFace: 'broHurt' };
 export const DIZZY = { face: 'faceDizzy', broFace: 'broHurt' };
-export const LOOK_UP = { face: 'faceUp', broFace: 'broUp' };
+export const LOOK_UP = { face: 'faceUp', broFace: 'broAwe' };
+
+/** The brother behind his goggles (`GOGGLES_DOWN` pulls them over his eyes). */
+export const RACING = { broFace: 'broGoggled' };
 
 /** Hands. The rig's defaults are a fist in front and behind; mittens are the open hands. */
 export const OPEN_F = { foreF: 'mitten', foreFLine: 'mittenLine' };
 export const OPEN_B = { foreB: 'mittenFar', foreBLine: 'mittenFarLine' };
 export const OPEN = { ...OPEN_F, ...OPEN_B };
+
+/** The brother's hands: the near one pointing the way, or both open. */
+export const POINT = { broArmF: 'broPoint', broArmFLine: 'broPointLine' };
+export const WAVE = {
+  broArmF: 'broHand',
+  broArmFLine: 'broHandLine',
+  broArmB: 'broHandFar',
+  broArmBLine: 'broHandFarLine',
+};
+/** Draw order with his far arm in front of his face, for when he hides behind his hands. */
+export const HIDING = above('goggles', ['broArmBLine', 'broArmB']);
 
 /** The rocket and the effect symbols switched on by name. */
 export const ROCKET = { rocket: 'rocket' };

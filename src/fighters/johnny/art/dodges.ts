@@ -124,7 +124,7 @@ function corkscrew(start: number, end: number): Key[] {
   const keys: Key[] = [];
   for (let f = start; f <= end; f++) {
     const c = Math.cos((2 * Math.PI * (f - start)) / (end - start));
-    const sx = Math.sign(c || 1) * Math.max(0.2, Math.abs(c));
+    const sx = Math.sign(c || 1) * Math.max(0.42, Math.abs(c));
     keys.push(key(f, aloft(mix(PENCIL, { body: { sx, rot: -6 * c } })), { ease: 'linear' }));
   }
   return keys;

@@ -103,11 +103,11 @@ export const duckRaftClips: Record<string, AnimClip> = {
       key(0, STAND, { ease: 'linear' }),
       key(2, PULL, { ease: 'in', swaps: { ...GRIT, held: 'raftBundle' } }),
       key(DUCK_RAFT.place - 1, SLING, { ease: 'linear', swaps: { ...SHOUT, held: 'raftBundle' } }),
-      key(DUCK_RAFT.place, mix(LET_GO, puffs([13.0, -6.0, 1.6], [1.0, -1.0, 0.9])), {
+      key(DUCK_RAFT.place, mix(LET_GO, puffs([13.0, -6.0, 1.6], [1.0, -1.1, 0.9])), {
         ease: 'out',
         swaps: { ...SHOUT, broFace: 'broCheer', ...OPEN_F, held: null, fx1: 'fxPuff', fx2: 'fxPuff' },
       }),
-      key(7, mix(LET_GO, puffs([13.8, -7.2, 2.2], [0.6, -1.4, 1.3])), { ease: 'in', swaps: { ...HAPPY } }),
+      key(7, mix(LET_GO, puffs([13.8, -7.2, 2.2], [0.6, -1.65, 1.3])), { ease: 'in', swaps: { ...HAPPY } }),
       key(10, mix(SETTLE, puffs([14.2, -8.4, 0.6], [0.4, -1.9, 0.4])), { ease: 'inOut' }),
       key(11, undefined, { swaps: { ...HAPPY, fx1: null, fx2: null } }),
       key(DUCK_RAFT.faf - 1, STAND, { swaps: {} }),

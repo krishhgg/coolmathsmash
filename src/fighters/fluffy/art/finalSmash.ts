@@ -1,17 +1,25 @@
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
 import { FUZZ_FRENZY } from '../finalSmash';
 import {
+  AWAY,
   BRISTLE,
+  CALM,
+  DELIGHT,
+  EFFORT,
+  FEET,
   FIERCE,
+  FLAT_FUR,
   HALF,
   HAPPY,
   PUFF,
   RUN_FUR,
   SAD,
   SHOCK,
+  YELL,
   at,
   ball,
   centreOf,
+  coil,
   key,
   type Aim,
   type Ball,
@@ -24,11 +32,13 @@ import {
  * along the lash's boxes on 29-34; a whiff goes slack and reels in, and he sags. The cinematic: the grabber coils
  * twice round the catch (held 10 units in front, the engine's hold), he rams it with 18 fuzzy bumps, grinds into it
  * with 13 spins of the fur, then unwinds the line, hooks the spiked ball under it and swings it up through the catch
- * on 139, the release, and bounces happily while it reels back in. The caught foe draws its own `grabbed` clip.
+ * on 139, the release, and bounces happily once it is home. The caught foe draws its own `grabbed` clip.
  * Rig points are y down; FRONT is where the coil sits, on a 15-unit foe's middle.
  */
 
 const STAND: Ball = {};
+/** Feet dug in against the line. */
+const PLANTED: Ball = { footB: [-2.7, 0], footF: [2.4, 0] };
 
 /** The line's height in the lash: the boxes' centres, 10 up (rig y -10). */
 const LASH_Y = -10;
@@ -43,13 +53,6 @@ const HOOK_Y = -1.9;
 const lineFrom = (b: Ball, to: Pt, near = 0, lift = 0.6): Aim => {
   const [cx, cy] = centreOf(b);
   return { from: [cx + 1.2, cy - lift], to, near };
-};
-
-/** The grabber coiled short at the ball's centre, pointing `dir` degrees (0 forward, -90 up), `len` long. */
-const coil = (b: Ball, dir: number, len: number): Aim => {
-  const [cx, cy] = centreOf(b);
-  const r = (dir * Math.PI) / 180;
-  return { from: [cx, cy], to: [cx + Math.cos(r) * len, cy + Math.sin(r) * len], near: dir };
 };
 
 /**
@@ -82,26 +85,45 @@ const wrapAt = (s = 1): BonePose => ({ x: FRONT[0], y: FRONT[1], sx: s, sy: 1 + 
 /* Swap sets. A key's swaps replace the last key's whole set (slots it leaves out fall back to the clip's swaps). */
 const POWER = { ...SHOCK, ...PUFF, fxBack: 'aura' };
 const POWER_BRISTLE = { ...FIERCE, ...BRISTLE, fxBack: 'aura' };
-const COILED = { ...FIERCE, ...BRISTLE, fxBack: 'aura', grabLine: 'line', tip: 'tipSpin' };
-const LASH = { ...FIERCE, ...RUN_FUR, grabLine: 'line', tip: 'tip' };
-const SLACK = { ...SHOCK, grabLine: 'lineWaveBig', tip: 'tip' };
-const REEL = { ...SAD, grabLine: 'line', tip: 'tip' };
-const SAG = { ...SAD, sweat: 'sweat' };
+const COILED = {
+  ...FIERCE,
+  ...BRISTLE,
+  fxBack: 'aura',
+  grabLine: 'line',
+  tip: 'tipSpin',
+  pawB: 'pawFist',
+  ...FEET,
+};
+const LASH = { ...YELL, ...RUN_FUR, grabLine: 'line', tip: 'tip', pawB: 'pawFist', ...FEET };
+const SLACK = { ...SHOCK, grabLine: 'lineWaveBig', tip: 'tipHalf', pawB: 'pawFist', ...FEET };
+const REEL = { ...SAD, ...FLAT_FUR, grabLine: 'line', tip: 'tipHalf', pawB: 'pawFist' };
+const SAG = { ...SAD, ...FLAT_FUR, sweat: 'sweat' };
 
-const HOLD = { ...FIERCE, ...PUFF, grabLine: 'line', prop: 'wrap' };
+const HOLD = { ...FIERCE, ...PUFF, grabLine: 'line', prop: 'wrap', pawB: 'pawFist', ...FEET };
 const flashOn = (i: number) => ({ burst: `burst${i % 3}` });
-const ROLL = { ...FIERCE, fur: 'furRoll', grabLine: 'line', prop: 'wrap', fx: 'dust' };
-const HOOK = { ...FIERCE, ...PUFF, grabLine: 'line', tip: 'tipSpin' };
+/** Eyes screwed up, then shouting, as he rams home. */
+const RAM = [YELL, EFFORT, FIERCE];
+const ROLL = {
+  ...EFFORT,
+  fur: 'furRoll',
+  coat: 'coatRoll',
+  whirl: 'whirl',
+  grabLine: 'line',
+  prop: 'wrap',
+  fx: 'dust',
+  pawB: 'pawFist',
+};
+const HOOK = { ...FIERCE, ...PUFF, grabLine: 'line', tip: 'tipSpin', pawB: 'pawFist', ...FEET };
 const SWING = {
-  mouth: 'mouthO',
-  lids: 'lidsAngry',
+  ...YELL,
   ...BRISTLE,
   grabLine: 'line',
   tip: 'tip',
+  pawB: 'pawFist',
+  ...FEET,
   burst: 'burst2',
 };
-const FOLLOW = { ...HAPPY, grabLine: 'lineWave', tip: 'tip' };
-const CHEER = { ...HAPPY, grabLine: 'line', tip: 'tip' };
+const FOLLOW = { ...DELIGHT, grabLine: 'lineWave', tip: 'tip', pawB: 'pawFist' };
 
 /** The activation: the hold, the lash on 29-34, and a whiff's recovery to frame 99 (FAF 100). */
 function lash(): AnimClip {
@@ -110,11 +132,20 @@ function lash(): AnimClip {
     i % 2
       ? { sx: 1.04, sy: 0.97, puff: 1.16, look: [0.45, -0.15] }
       : { sx: 1.14, sy: 0.88, puff: 1.1, look: [0.45, 0.05], face: { y: 0.25 } };
-  const wind: Ball = { x: -1, sx: 0.9, sy: 1.1, tilt: -14, look: [0.5, -0.1] };
-  const back: Ball = { x: -1.4, sx: 0.85, sy: 1.15, tilt: -18, look: [0.55, -0.15] };
-  const strike: Ball = { x: 1.8, sx: 1.16, sy: 0.88, tilt: 12, face: { x: 0.6 }, look: [0.6, 0] };
+  const wind: Ball = { ...PLANTED, x: -1, sx: 0.9, sy: 1.1, tilt: -14, look: [0.5, -0.1] };
+  const back: Ball = { ...PLANTED, x: -1.4, sx: 0.85, sy: 1.15, tilt: -18, look: [0.55, -0.15] };
+  const strike: Ball = {
+    ...PLANTED,
+    pawB: [4.6, LASH_Y + 0.1, -38, 1.05],
+    x: 1.8,
+    sx: 1.16,
+    sy: 0.88,
+    tilt: 12,
+    face: { x: 0.6 },
+    look: [0.6, 0],
+  };
   const out = (b: Ball, reach: number): Aim => ({
-    from: [centreOf(b)[0] - 1.2, LASH_Y],
+    from: [centreOf(b)[0] + 2.4, LASH_Y],
     to: [reach, LASH_Y],
   });
   const keys: Key[] = [
@@ -145,7 +176,10 @@ function lash(): AnimClip {
     // A whiff: the line goes slack, falls and is reeled back in.
     key(
       to + 4,
-      pose({ x: 1, sx: 1.04, sy: 0.97, look: [0.5, 0.2] }, { grab: lineFrom({ x: 1 }, [31, -5]) }),
+      pose(
+        { ...PLANTED, x: 1, sx: 1.04, sy: 0.97, look: [0.5, 0.2] },
+        { grab: lineFrom({ x: 1 }, [31, -5]) },
+      ),
       {
         ease: 'inOut',
         swaps: SLACK,
@@ -160,9 +194,9 @@ function lash(): AnimClip {
     key(to + 30, ball({ sx: 1.1, sy: 0.92, tilt: -4, look: [0.1, 0.4], puff: 0.96 }), { ease: 'inOut' }),
     key(84, ball({ sx: 1.06, sy: 0.95, look: [0.2, 0.3] }), {
       ease: 'inOut',
-      swaps: { ...HALF, mouth: null },
+      swaps: { ...HALF, mouth: 'mouthSet' },
     }),
-    key(94, undefined, { swaps: { lids: null, mouth: null } }),
+    key(94, undefined, { swaps: { ...CALM, ...AWAY } }),
     key(FUZZ_FRENZY.whiffFaf - 1, ball(STAND)),
   );
   return { length: FUZZ_FRENZY.whiffFaf - 1, active: [FUZZ_FRENZY.lash], swaps: FIERCE, keys };
@@ -177,7 +211,7 @@ function frenzy(): AnimClip {
 
   // The catch: yanked in on the line, the coil snaps tight round the foe, and the catch's hit flashes on it. The
   // flash holds still until it goes on 3, instead of sliding down to its bone's rest at his feet.
-  const yank: Ball = { x: -1.2, sx: 0.86, sy: 1.14, tilt: -16, puff: 1.1, look: [0.5, -0.05] };
+  const yank: Ball = { ...PLANTED, x: -1.2, sx: 0.86, sy: 1.14, tilt: -16, puff: 1.1, look: [0.5, -0.05] };
   const caught = at(FRONT[0], FRONT[1], 1.35, 12);
   keys.push(
     key(0, holding({ ...yank, x: -0.6 }, wrapAt(1.3)), { ease: 'out', swaps: { ...HOLD, ...SHOCK } }),
@@ -185,8 +219,11 @@ function frenzy(): AnimClip {
       ease: 'out',
       swaps: { ...HOLD, ...flashOn(0) },
     }),
-    key(3, holding({ x: -0.3, sx: 1.04, sy: 0.97 }, wrapAt(), caught), { ease: 'inOut', swaps: HOLD }),
-    key(bumps.from - 1, holding({ x: -0.8, sx: 0.93, sy: 1.07, tilt: -6 }), { ease: 'in' }),
+    key(3, holding({ ...PLANTED, x: -0.3, sx: 1.04, sy: 0.97 }, wrapAt(), caught), {
+      ease: 'inOut',
+      swaps: HOLD,
+    }),
+    key(bumps.from - 1, holding({ ...PLANTED, x: -0.8, sx: 0.93, sy: 1.07, tilt: -6 }), { ease: 'in' }),
   );
 
   // The bumps: rammed home on each hit frame (the hitlag holds it there), bounced back off two frames later.
@@ -196,6 +233,8 @@ function frenzy(): AnimClip {
     // The flash holds still while it shows; it only turns between hits.
     const flash = at(7.3, -6.5 + high * 1.6, 0.55 + 0.1 * (i % 2), i * 23);
     const hit: Ball = {
+      footB: [-1.6, 0, 26],
+      footF: [3.4, 0],
       x: 2.5,
       y: high === 1 ? -0.9 : 0,
       sx: 0.84,
@@ -207,12 +246,16 @@ function frenzy(): AnimClip {
     keys.push(
       key(f, holding(hit, wrapAt(1.03), flash), {
         ease: 'out',
-        swaps: { ...HOLD, ...flashOn(i) },
+        swaps: { ...HOLD, ...RAM[i % 3], ...flashOn(i) },
       }),
-      key(f + 2, holding({ x: -0.7, sx: 1.08, sy: 0.94, tilt: -6, puff: 1.04 }, wrapAt(), flash), {
-        ease: 'in',
-        swaps: HOLD,
-      }),
+      key(
+        f + 2,
+        holding({ ...PLANTED, x: -0.7, sx: 1.08, sy: 0.94, tilt: -6, puff: 1.04 }, wrapAt(), flash),
+        {
+          ease: 'in',
+          swaps: HOLD,
+        },
+      ),
     );
   }
 
@@ -253,10 +296,12 @@ function frenzy(): AnimClip {
   // The Spiked Ball: the coil unwinds, the ball hooks under the foe, and swings up through it on the release.
   // Six whole turns: the fur ends the grind upright again.
   const last = 2160;
-  const squat: Ball = { x: -1.5, sx: 1.2, sy: 0.82, tilt: -6, spin: last, look: [0.5, 0.2] };
-  const deep: Ball = { x: -1.7, sx: 1.25, sy: 0.78, tilt: -4, spin: last, look: [0.5, 0.25] };
-  const rise: Ball = { x: -0.5, sx: 0.96, sy: 1.06, tilt: 6, spin: last, look: [0.5, -0.2] };
+  const squat: Ball = { ...PLANTED, x: -1.5, sx: 1.2, sy: 0.82, tilt: -6, spin: last, look: [0.5, 0.2] };
+  const deep: Ball = { ...PLANTED, x: -1.7, sx: 1.25, sy: 0.78, tilt: -4, spin: last, look: [0.5, 0.25] };
+  const rise: Ball = { ...PLANTED, x: -0.5, sx: 0.96, sy: 1.06, tilt: 6, spin: last, look: [0.5, -0.2] };
   const swing: Ball = {
+    footB: [-1.6, -0.6, 40],
+    footF: [1.8, -0.4, 40],
     x: 0.6,
     y: -1.8,
     sx: 0.84,
@@ -266,7 +311,17 @@ function frenzy(): AnimClip {
     puff: 1.12,
     look: [0.4, -0.6],
   };
-  const over: Ball = { x: 0.4, y: -2.4, sx: 0.86, sy: 1.16, tilt: 4, spin: last, look: [0.2, -0.6] };
+  const over: Ball = {
+    footB: [-1.8, -1.2, 30],
+    footF: [1.4, -1.0, 30],
+    x: 0.4,
+    y: -2.4,
+    sx: 0.86,
+    sy: 1.16,
+    tilt: 4,
+    spin: last,
+    look: [0.2, -0.6],
+  };
   const struck = at(10.5, -9, 1.5, 8);
   keys.push(
     // The coil stays round the foe until it goes on 132, and the release's flash stays where it struck until it goes
@@ -298,7 +353,7 @@ function frenzy(): AnimClip {
     ),
   );
 
-  // Lands and bounces happily while the line comes home.
+  // The claw drops home into his fur, and he bounces happily.
   const bounce: [number, Ball][] = [
     [150, { sx: 1.16, sy: 0.85, spin: last }],
     [158, { y: -1.6, sx: 0.94, sy: 1.08, spin: last }],
@@ -308,16 +363,16 @@ function frenzy(): AnimClip {
   ];
   bounce.forEach(([f, b], i) =>
     keys.push(
-      key(f, pose(b, { grab: coil(b, -100 + i * 16, 5 - i * 0.6) }), {
+      key(f, pose(b, i ? {} : { grab: coil(b, -100, 5) }), {
         ease: b.y ? 'in' : 'out',
-        swaps: i ? undefined : CHEER,
+        swaps: i ? undefined : HAPPY,
       }),
     ),
   );
   keys.push(
-    key(194, pose({ spin: last }, { grab: coil(STAND, -20, 1.5) }), { ease: 'out', swaps: { ...HAPPY } }),
-    key(196, undefined, { swaps: { ...HALF, mouth: null } }),
-    key(204, undefined, { swaps: { lids: null, mouth: null } }),
+    key(194, pose({ spin: last }), { ease: 'out' }),
+    key(196, undefined, { swaps: { ...HALF, mouth: 'mouthSmile' } }),
+    key(204, undefined, { swaps: CALM }),
     key(FUZZ_FRENZY.cinematicFaf - 1, ball({ spin: last })),
   );
   return { length: FUZZ_FRENZY.cinematicFaf - 1, active: [[release, release]], swaps: FIERCE, keys };

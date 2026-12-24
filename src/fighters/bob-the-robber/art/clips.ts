@@ -33,13 +33,16 @@ import {
   hands,
   key,
   lift,
+  limp,
   mix,
   worldRot,
   type Pt,
 } from './poses';
+import type { Grounded } from './finish';
 import { attacks, crouchWith, ledgeSweep } from './attacks';
 import { finalSmashClips } from './finalSmash';
-import { FORE_ARM, SHIN, THIGH, UPPER_ARM, shoe } from './parts';
+import { FORE_ARM, SHIN, THIGH, UPPER_ARM } from './parts';
+import { shoe } from './body';
 import { rig } from './rig';
 import { shadowStepClips } from './shadowStep';
 import { stunGunClips } from './stunGun';
@@ -65,7 +68,7 @@ function corner(frame: number, moveEnd: number, inward: number): Pt {
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
-const shoeOutline = flattenPath(shoe[0]!.d, 12)[0]!;
+const shoeOutline = shoe().flatMap(({ d }) => flattenPath(d, 6).flat());
 
 /** How far the rotated shoe extends below the ankle. */
 function soleDepth(deg: number): number {
@@ -349,10 +352,13 @@ const FALL = hands(
     shinB: { rot: 10 },
     footF: { rot: 15 },
   }),
-  [-3.6, -8.73],
-  [3.4, -9.18],
+  [-4.3, -7.5],
+  [4.3, -7.9],
 );
-const FALL_2 = hands(FALL, [-3.8, -8.05], [3.6, -8.5]);
+const FALL_2 = hands(FALL, [-4.4, -6.7], [4.4, -7.1]);
+
+/** Squashed down to jump or as he lands, the front elbow bent the way it is in READY so it doesn't flip through. */
+const SQUAT = hands(mix(CROUCH, { body: { sy: 0.92 } }), null, [2.9, -2.9], -1);
 
 /** Rising out of a jump: stretched tall, arms thrown up, legs trailing. */
 const RISE = hands(
@@ -365,8 +371,8 @@ const RISE = hands(
     footF: { rot: 30 },
     footB: { rot: 40 },
   }),
-  [-3.9, -9.81],
-  [3.9, -10.11],
+  [-4.1, -4.9],
+  [4.0, -8.4],
 );
 
 /** Jump apex: weightless, knees up, arms floating. */
@@ -490,7 +496,7 @@ function floorBackRoll(length: number, start: number, end: number, crouch: numbe
         key(0, READY, { ease: 'out' }),
         key(4, TUCKING, { ease: 'linear' }),
         ...rollKeys(start, end, -1),
-        key(crouch, grounded(mix(CROUCH, { body: { rot: -344 } })), { ease: 'out' }),
+        key(crouch, grounded(mix(CROUCH, { body: { rot: -344 } })), { ease: 'linear' }),
         key(length, mix(READY, { body: { rot: -356 } })),
       ],
       { onScreen: true },
@@ -569,20 +575,48 @@ const sway = (side: 1 | -1): Pose =>
       true,
     ),
     {
-      fx2: fx(0.6 * side, -15.4, 6 * side, -side, 1),
+      fx2: fx(0.6 * side, -15.4, 6 * side),
     },
   );
 
-export const clips: Record<string, AnimClip> = {
+/** Standing on the lookout: his weight moved to `x`, his knees bent by `drop`, his head turned back by `glance` degrees. */
+const lurk = (x: number, drop: number, glance = 0): Pose =>
+  limp(
+    hands(
+      feet(
+        {
+          body: { rot: 5 + x * 2.4, x: x * 0.5 },
+          hip: { x: x * 0.4, y: drop },
+          neck: { rot: -4 - x * 2 + glance },
+        },
+        floor(-1.8),
+        floor(1.7),
+      ),
+      [-3.05 + x * 0.6, -4.45 + drop * 0.5 - Math.max(0, x) * 0.5],
+      [2.65 + x * 0.6, -4.9 + drop * 0.5 + Math.min(0, x) * 0.6],
+      -1,
+    ),
+    -48 + x * 24,
+    28 + x * 24,
+  );
+
+export const clips: Record<string, Grounded> = {
+  /** On the lookout: he shifts from foot to foot, checks over his shoulder, and smirks. */
   idle: {
     length: 96,
     loop: true,
-    swaps: FRONT,
+    swaps: SIDE,
     keys: [
-      key(0, STAND),
-      key(48, BREATHE),
-      key(70, undefined, { swaps: FRONT_BLINK }),
-      key(75, undefined, { swaps: {} }),
+      key(0, READY),
+      key(20, lurk(0.5, 0.42)),
+      key(27, undefined, { swaps: BLINK }),
+      key(30, undefined, { swaps: {} }),
+      key(38, lurk(0.1, 0.24)),
+      key(50, lurk(-0.45, 0.4, -7)),
+      key(51, undefined, { swaps: { face: 'face3qGlance' } }),
+      key(72, lurk(-0.5, 0.36, -8)),
+      key(75, undefined, { swaps: BLINK }),
+      key(79, undefined, { swaps: {} }),
     ],
   },
   // Settled on the floor every frame: the tweened frames would let the planted foot dip.
@@ -603,25 +637,40 @@ export const clips: Record<string, AnimClip> = {
     keys: [
       key(
         0,
-        carry(stance({ body: { rot: 22 }, hip: { y: 0.75 } }, { x: -2.1, tilt: 28 }, { x: 1.3 }), 8, 0.02, 0),
+        carry(
+          hands(
+            stance({ body: { rot: 22 }, hip: { y: 0.75 } }, { x: -2.1, tilt: 28 }, { x: 1.3 }),
+            null,
+            [3.6, -3.7],
+            -1,
+          ),
+          8,
+          0.02,
+          0,
+        ),
         {
-          ease: 'out',
+          ease: 'linear',
           z: CARRY_ORDER,
         },
       ),
       key(
         2,
         carry(
-          stance(
-            { body: { rot: 24, x: 0.4 }, hip: { y: 0.55 } },
-            { x: -2.15, tilt: 40 },
-            { x: 2.2, up: 0.35 },
+          hands(
+            stance(
+              { body: { rot: 24, x: 0.4 }, hip: { y: 0.55 } },
+              { x: -2.15, tilt: 40 },
+              { x: 2.2, up: 0.35 },
+            ),
+            null,
+            [3.7, -2.2],
+            -1,
           ),
           31,
           0.68,
           0.6,
         ),
-        { ease: 'out' },
+        { ease: 'linear' },
       ),
       key(4, stride(0), { ease: 'linear' }),
       key(6, stride(2), { ease: 'linear' }),
@@ -719,7 +768,7 @@ export const clips: Record<string, AnimClip> = {
   jumpSquat: {
     length: 3,
     swaps: SIDE,
-    keys: [key(0, READY, { ease: 'out' }), key(3, mix(CROUCH, { body: { sy: 0.92 } }))],
+    keys: [key(0, READY, { ease: 'out' }), key(3, SQUAT)],
   },
   jump: {
     length: 40,
@@ -768,7 +817,7 @@ export const clips: Record<string, AnimClip> = {
   land: {
     length: 4,
     swaps: SIDE,
-    keys: [key(0, mix(CROUCH, { body: { sx: 1.06, sy: 0.9 } }), { ease: 'out' }), key(4, READY)],
+    keys: [key(0, mix(SQUAT, { body: { sx: 1.06, sy: 0.98 } }), { ease: 'out' }), key(4, READY)],
   },
   shield: {
     length: 6,

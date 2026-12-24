@@ -1,49 +1,16 @@
-import type { PathShape, Rig, Slot } from '../../../render/rig/types';
-import {
-  BRO_ARM,
-  FORE_ARM,
-  MUZZLE,
-  SHIN,
-  THIGH,
-  UPPER_ARM,
-  broBody,
-  broFaces,
-  broHead,
-  broParts,
-  faces,
-  fxBall,
-  fxBoom,
-  fxFlames,
-  fxPop,
-  fxPowers,
-  fxPuff,
-  fxSpark,
-  fxSpeed,
-  fxSplash,
-  fxStar,
-  fxSweat,
-  grenade,
-  gun,
-  hat,
-  head,
-  parts,
-  ringBack,
-  ringFront,
-  rocket,
-  shoes,
-  shotBalls,
-  torso,
-  type Part,
-} from './parts';
-import {
-  blastSymbols,
-  grenadeSpin,
-  lockSymbols,
-  reticleSymbols,
-  rocketSymbols,
-  spyglass,
-} from './arsenalParts';
-import { raftSymbols } from './raft';
+import type { ArtSymbol, PathShape, Rig, Slot } from '../../../render/rig/types';
+import * as big from './big';
+import { hats } from './badges';
+import * as bro from './bro';
+import { gun } from './launcher';
+import { arsenalDrawings } from './arsenalParts';
+import { effects } from './effects';
+import { lazily, lazy } from './lazy';
+import { lean } from './lean';
+import { BRO_ARM, FORE_ARM, GRIP_FRONT, MUZZLE, SHIN, THIGH, UPPER_ARM } from './parts';
+import { popDrawings, raftDrawings } from './raft';
+import { type Pattern, ringSymbols } from './ring';
+import { toys } from './toys';
 
 /** Ink slots for both segments of a limb, then their fills, so joints have no seam. */
 function limbSlots(upper: string, lower: string, upperSym: string, lowerSym: string): Slot[] {
@@ -63,14 +30,42 @@ function oneSlots(bone: string, sym: string): Slot[] {
   ];
 }
 
-function partSymbols(all: Record<string, Part>): Record<string, PathShape[]> {
+/** Each part of `all` as two drawings, its fill and its ink, worked out together once. */
+function partSymbols(all: Record<string, () => big.Part>): Record<string, () => PathShape[]> {
+  const parts = lazily(all);
   return Object.fromEntries(
-    Object.entries(all).flatMap(([name, part]) => [
-      [name, part.fill],
-      [`${name}Line`, part.line],
+    Object.keys(all).flatMap((name) => [
+      [name, () => parts[name]!.fill],
+      [`${name}Line`, () => parts[name]!.line],
     ]),
   );
 }
+
+/** Drawings that loop on the match clock. */
+const loops: Record<string, ArtSymbol> = {
+  /** The rocket's exhaust flickering. */
+  fxFlame: { loop: ['fxFlameA', 'fxFlameB'], fps: 20 },
+  /** Aimed Shot's charge twinkling at the muzzle while they hold it. */
+  fxPower: { loop: ['fxPowerA', 'fxPowerB', 'fxPowerC'], fps: 15 },
+  /** Aimed Shot's ball spinning in flight (art.projectiles). */
+  shotBall: { loop: ['shotBallA', 'shotBallB'], fps: 20 },
+  /** The raft popping when it breaks, wears out or is replaced: once through on the pop entity's age. */
+  duckRaftPop: { loop: Object.keys(popDrawings), fps: 20 },
+  /** Full Arsenal's crosshair, marks and shots. */
+  fxReticle: { loop: ['fxReticleA', 'fxReticleB', 'fxReticleC'], fps: 15 },
+  fxLock1: { loop: ['fxLock1A', 'fxLock1B'], fps: 8 },
+  fxLock2: { loop: ['fxLock2A', 'fxLock2B'], fps: 8 },
+  fxLock3: { loop: ['fxLock3A', 'fxLock3B'], fps: 8 },
+  fxLock4: { loop: ['fxLock4A', 'fxLock4B'], fps: 8 },
+  fxLock5: { loop: ['fxLock5A', 'fxLock5B'], fps: 8 },
+  volleyRocket: { loop: ['volleyRocketA', 'volleyRocketB'], fps: 20 },
+  volleyGrenade: {
+    loop: ['volleyGrenadeA', 'volleyGrenadeB', 'volleyGrenadeC', 'volleyGrenadeD'],
+    fps: 20,
+  },
+  /** The burst plays once over its 19 frames: four drawings, five frames each (the first four). */
+  fxBlast: { loop: ['fxBlastA', 'fxBlastB', 'fxBlastC', 'fxBlastD'], fps: 12 },
+};
 
 /**
  * The kids' skeleton (rest pose: standing, facing right). `body` is the pair's centre of mass, so rotating it turns
@@ -101,11 +96,14 @@ export const rig: Rig = {
     { name: 'thighF', parent: 'hip', x: -0.35, y: 0.3, localScale: true },
     { name: 'shinF', parent: 'thighF', x: 0, y: THIGH, localScale: true },
     { name: 'footF', parent: 'shinF', x: 0, y: SHIN },
-    { name: 'ring', parent: 'hip', x: 0.1, y: -0.5 },
-    { name: 'gun', parent: 'torso', x: 1.0, y: -1.55 },
-    { name: 'bro', parent: 'torso', x: -3.1, y: -1.05 },
-    { name: 'broHead', parent: 'bro', x: 0.15, y: -2.0 },
+    { name: 'ring', parent: 'hip', x: 0.1, y: -0.6 },
+    { name: 'gun', parent: 'torso', x: 0.62, y: -1.45 },
+    { name: 'fingers', parent: 'gun', x: GRIP_FRONT[0], y: GRIP_FRONT[1] },
+    { name: 'bro', parent: 'torso', x: -2.68, y: -1.05 },
+    { name: 'broHead', parent: 'bro', x: 0.05, y: -2.2, sx: 0.92, sy: 0.92 },
     { name: 'broFace', parent: 'broHead', x: 0, y: 0 },
+    { name: 'broHair', parent: 'broHead', x: 0, y: 0 },
+    { name: 'goggles', parent: 'broHead', x: 0, y: 0 },
     { name: 'broArmB', parent: 'bro', x: -0.65, y: -1.6, rot: -40 },
     { name: 'broArmF', parent: 'bro', x: 0.75, y: -1.65, rot: -68 },
     { name: 'broLeg', parent: 'bro', x: 0.3, y: -0.1, rot: -15 },
@@ -124,8 +122,6 @@ export const rig: Rig = {
     { name: 'ringBack', bone: 'ring', symbol: 'ringBack' },
     ...oneSlots('broArmB', 'broArmFar'),
     { name: 'broBody', bone: 'bro', symbol: 'broBody' },
-    { name: 'broHead', bone: 'broHead', symbol: 'broHead' },
-    { name: 'broFace', bone: 'broFace', symbol: 'broFace' },
     ...limbSlots('armB', 'foreB', 'upperArmFar', 'fistFar'),
     ...limbSlots('thighB', 'shinB', 'thighFar', 'shinFar'),
     { name: 'footB', bone: 'footB', symbol: 'shoeFar' },
@@ -134,12 +130,17 @@ export const rig: Rig = {
     { name: 'torso', bone: 'torso', symbol: 'torso' },
     { name: 'ringFront', bone: 'ring', symbol: 'ringFront' },
     ...oneSlots('broLeg', 'broLeg'),
-    ...oneSlots('broArmF', 'broArm'),
     { name: 'head', bone: 'head', symbol: 'head' },
-    { name: 'face', bone: 'face', symbol: 'face' },
     { name: 'hat', bone: 'hat', symbol: 'hat' },
+    { name: 'face', bone: 'face', symbol: 'face' },
+    { name: 'broHead', bone: 'broHead', symbol: 'broHead' },
+    { name: 'broHair', bone: 'broHair', symbol: 'broHair' },
+    { name: 'broFace', bone: 'broFace', symbol: 'broFace' },
+    { name: 'goggles', bone: 'goggles', symbol: 'goggles' },
     { name: 'gun', bone: 'gun', symbol: 'gun' },
+    { name: 'fingers', bone: 'fingers', symbol: 'fingers' },
     ...limbSlots('armF', 'foreF', 'upperArm', 'fist'),
+    ...oneSlots('broArmF', 'broArm'),
     { name: 'held', bone: 'handF', symbol: null },
     { name: 'fx1', bone: 'fx1', symbol: null, decor: true },
     { name: 'fx2', bone: 'fx2', symbol: null, decor: true },
@@ -147,65 +148,48 @@ export const rig: Rig = {
     { name: 'hit1', bone: 'hit1', symbol: null },
     { name: 'hit2', bone: 'hit2', symbol: null },
   ],
-  symbols: {
-    head,
-    ...faces,
-    hat,
-    torso,
-    ...shoes,
-    ...partSymbols(parts),
-    ringBack,
-    ringFront,
-    gun,
-    broBody,
-    broHead,
-    ...broFaces,
-    ...partSymbols(broParts),
-    rocket,
-    fxPuff,
-    fxSpeed,
-    fxStar,
-    fxSpark,
-    fxSweat,
-    fxBall,
-    fxPop,
-    fxSplash,
-    fxBoom,
-    grenade,
-    ...fxFlames,
-    /** The rocket's exhaust flickering on the match clock. */
-    fxFlame: { loop: ['fxFlameA', 'fxFlameB'], fps: 20 },
-    ...fxPowers,
-    /** Aimed Shot's charge twinkling at the muzzle while they hold it. */
-    fxPower: { loop: ['fxPowerA', 'fxPowerB', 'fxPowerC'], fps: 15 },
-    ...shotBalls,
-    /** Aimed Shot's ball spinning in flight (art.projectiles). */
-    shotBall: { loop: ['shotBallA', 'shotBallB'], fps: 20 },
-    /** Duck Raft: the raft (art.projectiles) and the folded raft in the hand. */
-    ...raftSymbols,
-    /** Full Arsenal (Final Smash): the brother's spyglass, and the props (art.projectiles) with their loops. */
-    spyglass,
-    ...reticleSymbols,
-    fxReticle: { loop: ['fxReticleA', 'fxReticleB', 'fxReticleC'], fps: 15 },
-    ...lockSymbols,
-    fxLock1: { loop: ['fxLock1A', 'fxLock1B'], fps: 8 },
-    fxLock2: { loop: ['fxLock2A', 'fxLock2B'], fps: 8 },
-    fxLock3: { loop: ['fxLock3A', 'fxLock3B'], fps: 8 },
-    fxLock4: { loop: ['fxLock4A', 'fxLock4B'], fps: 8 },
-    fxLock5: { loop: ['fxLock5A', 'fxLock5B'], fps: 8 },
-    ...rocketSymbols,
-    volleyRocket: { loop: ['volleyRocketA', 'volleyRocketB'], fps: 20 },
-    ...grenadeSpin,
-    volleyGrenade: {
-      loop: ['volleyGrenadeA', 'volleyGrenadeB', 'volleyGrenadeC', 'volleyGrenadeD'],
-      fps: 20,
-    },
-    ...blastSymbols,
-    /** The burst plays once over its 19 frames: four drawings, five frames each (the first four). */
-    fxBlast: { loop: ['fxBlastA', 'fxBlastB', 'fxBlastC', 'fxBlastD'], fps: 12 },
-  },
+  symbols: { ...loops },
 };
 
+/** The kids' own drawings, smooth, for the portrait. */
+export const figure: Record<string, () => PathShape[]> = {
+  head: big.head,
+  ...big.faces,
+  hat: big.hat,
+  ...hats,
+  torso: big.torso,
+  ...big.shoes,
+  fingers: big.fingers,
+  ...partSymbols(big.limbs),
+  gun,
+  broBody: bro.broBody,
+  broHead: bro.broHead,
+  broHair: bro.broHair,
+  goggles: bro.goggles,
+  ...bro.broFaces,
+  ...partSymbols(bro.broParts),
+};
+
+/** Each costume's ring has its own print, under this ending. */
+const RINGS: Record<string, Pattern> = {
+  '': 'stripes',
+  Sunset: 'dots',
+  Lagoon: 'waves',
+  Night: 'stars',
+  Cherry: 'sprinkles',
+};
+
+const symbols = rig.symbols as Record<string, PathShape[]>;
+for (const [name, draw] of Object.entries(figure)) lazy(symbols, name, () => lean(draw()));
+for (const [suffix, pattern] of Object.entries(RINGS)) {
+  lazy(symbols, `ringBack${suffix}`, () => lean(ringSymbols(pattern).back));
+  lazy(symbols, `ringFront${suffix}`, () => lean(ringSymbols(pattern).front));
+}
+/** The clips draw some effects at up to this many times their own size. */
+const EFFECT_SIZE = 2;
+for (const [name, draw] of Object.entries({ ...effects, ...toys, ...arsenalDrawings }))
+  lazy(symbols, name, name.startsWith('fxLock') ? draw : () => lean(draw(), EFFECT_SIZE));
+for (const [name, draw] of Object.entries(raftDrawings)) lazy(symbols, name, draw);
 /** Lengths the IK helpers need: hand points are this far down the forearm, ankles this far down the shin. */
 export const HAND = FORE_ARM;
 export const FOOT = SHIN;

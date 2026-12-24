@@ -9,6 +9,7 @@ import {
   FIST_B,
   FRONT_LEG_IN_FRONT,
   GRIT,
+  HEAD_IN_FRONT,
   SHOUT,
   SMIRK,
   STANCE,
@@ -112,7 +113,7 @@ const TOUCHDOWN = fist(
 const BRAKE = fist(
   fist(feet({ body: { rot: -12, x: -0.8 }, hip: { y: 1.1 } }, [5.0, 0], [-1.6, 0]), 'B', [6.2, -9.0]),
   'F',
-  [1.0, -10.0],
+  [1.4, -8.0],
   1,
   1,
 );
@@ -139,7 +140,11 @@ function dashClip(): AnimClip {
       { ...GRIT, ...FISTS, ...JETS },
       'in',
     ),
-    at(dash.from - 1, FLIGHT_FX(0), { ...SHOUT, ...FISTS, ...JETS, fxBack: 'smear' }, 'linear'),
+    // His face leads past the arm he flies behind.
+    {
+      ...at(dash.from - 1, FLIGHT_FX(0), { ...SHOUT, ...FISTS, ...JETS, fxBack: 'smear' }, 'linear'),
+      z: HEAD_IN_FRONT,
+    },
   );
   for (let f = dash.from + 3, i = 0; f < dash.to; f += 4, i++)
     keys.push(key(f, FLIGHT_FX(i % 2 ? 2 : -2), { ease: 'inOut' }));
@@ -154,7 +159,7 @@ function dashClip(): AnimClip {
       'linear',
     ),
     key(dash.to + 3, TOUCHDOWN, { ease: 'out' }),
-    key(dash.to + 5, BRAKE, { ease: 'out' }),
+    key(dash.to + 5, BRAKE, { ease: 'out', z: {} }),
     at(dash.to + 9, BRAKE, { ...GRIT, ...FISTS }, 'inOut'),
     key(length, STANCE, { swaps: {} }),
   );
