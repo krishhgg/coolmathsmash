@@ -3,13 +3,14 @@ import type { Palette } from '../../../render/rig/types';
 /**
  * IQ Ball (Coolmath, 2011): the blue-violet Fluffy. Each step down in tone turns bluer, each step up warmer and paler.
  * The claw is steel with brass joints on an orange cord, so it shows against his fur and against the sky.
+ * Each costume's swatch on the select screen uses the first colors here, so the fur comes first.
  */
 const iqBall: Palette = {
-  line: '#1c0f4a',
-  furDeep: '#2f1c86',
-  furDark: '#452ca8',
   fur: '#6044d2',
   furLight: '#8165ee',
+  furDark: '#452ca8',
+  furDeep: '#2f1c86',
+  line: '#1c0f4a',
   furHi: '#b3a0ff',
   furGlint: '#ddd2ff',
   rim: '#8fd8ff',
@@ -70,11 +71,11 @@ export const palettes = {
   default: iqBall,
   candy: {
     ...iqBall,
-    line: '#0b1646',
-    furDeep: '#15307e',
-    furDark: '#1c46ac',
     fur: '#2468da',
     furLight: '#4590f6',
+    furDark: '#1c46ac',
+    furDeep: '#15307e',
+    line: '#0b1646',
     furHi: '#8fc6ff',
     furGlint: '#d6ecff',
     rim: '#9ff6f0',
@@ -93,11 +94,11 @@ export const palettes = {
   },
   xmas: {
     ...iqBall,
-    line: '#42071c',
-    furDeep: '#7c0b30',
-    furDark: '#a81230',
     fur: '#d52435',
     furLight: '#f04c48',
+    furDark: '#a81230',
+    furDeep: '#7c0b30',
+    line: '#42071c',
     furHi: '#ff9683',
     furGlint: '#ffdcd0',
     rim: '#ffc9e0',
@@ -119,11 +120,11 @@ export const palettes = {
   },
   halloween: {
     ...iqBall,
-    line: '#3a1206',
-    furDeep: '#8c2f0a',
-    furDark: '#b94a08',
     fur: '#ea7312',
     furLight: '#ff9a2e',
+    furDark: '#b94a08',
+    furDeep: '#8c2f0a',
+    line: '#3a1206',
     furHi: '#ffc86e',
     furGlint: '#fff0c4',
     rim: '#ffe9a0',
@@ -152,11 +153,11 @@ export const palettes = {
   },
   lime: {
     ...iqBall,
-    line: '#0c2c1c',
-    furDeep: '#14603a',
-    furDark: '#1f8240',
     fur: '#43ac3c',
     furLight: '#7cd048',
+    furDark: '#1f8240',
+    furDeep: '#14603a',
+    line: '#0c2c1c',
     furHi: '#baf070',
     furGlint: '#ecffc0',
     rim: '#b8fff0',
