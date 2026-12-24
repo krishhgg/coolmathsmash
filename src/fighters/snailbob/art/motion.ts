@@ -6,8 +6,8 @@ import { rig } from './rig';
 
 /**
  * What happens to a clip after it is keyed: his weight kept on the floor, his shell and eyestalks trailing the rest of
- * him, and dust that opens and thins out. All but the dust bake a key on every frame, so clips.ts runs them on a clip
- * the first time it plays.
+ * him, the light held on the upper left of his shell, and dust that opens and thins out. Most of these bake a key on
+ * every frame, so clips.ts runs them on a clip the first time it plays.
  */
 
 const asArt = (clip: AnimClip): FighterArt => ({
@@ -195,6 +195,51 @@ export function trailing(
     for (const [bone, by] of Object.entries(lag[f]!)) out[bone] = { ...out[bone], rot: out[bone]!.rot! + by };
     return out;
   });
+}
+
+type Light = NonNullable<Key['swaps']>;
+/** His shell as drawn, turned back on its edge, upside down and tipped forward, each lit from the screen's upper left. */
+const UPRIGHT: Light = {};
+const HUNG: Light = { shell: 'shellHung', gloss: 'glossHung' };
+const OVER: Light = { shell: 'shellOver', gloss: 'glossOver' };
+const TIPPED: Light = { shell: 'shellTipped', gloss: null };
+/** The same with the gloss left hidden. */
+const BARE = new Map([HUNG, OVER, TIPPED].map((light) => [light, { shell: light.shell! }] as const));
+/** The drawing whose light fits a shell turned `turn` degrees. Each limit is about half way between two drawings. */
+const fitting = (turn: number): Light => {
+  if (turn > 135 || turn < -110) return OVER;
+  return turn > 45 ? TIPPED : turn < -39 ? HUNG : UPRIGHT;
+};
+/**
+ * Swaps in the drawing of the shell whose light fits the way it is turned, so the light stays where it is while he
+ * hangs or plunges. No pose changes. A spin hides the gloss and its shell keeps one drawing, unless `partWay` says that
+ * the clip hides the gloss but only turns the shell part of the way round.
+ */
+export function lit(clip: AnimClip, partWay = false): AnimClip {
+  const art = asArt(clip);
+  const lightAt = (f: number) => {
+    const pose = samplePose(art, 'c', f, f);
+    const { c, d } = pose.world.shell!;
+    const light = fitting((Math.atan2(-c * facing(pose), d) * 180) / Math.PI);
+    if (pose.symbols.gloss === 'gloss') return light;
+    return partWay ? (BARE.get(light) ?? UPRIGHT) : UPRIGHT;
+  };
+  const whole = Array.from({ length: clip.length + (clip.loop ? 0 : 1) }, (_, f) => f);
+  const frames = [...new Set([...clip.keys.map((k) => k.frame), ...whole])].sort((a, b) => a - b);
+  let own: Key['swaps'];
+  let light = UPRIGHT;
+  return {
+    ...clip,
+    keys: frames.flatMap((f): Key[] => {
+      const keys = clip.keys.filter((k) => k.frame === f);
+      const swapped = keys.some((k) => k.swaps);
+      for (const k of keys) own = k.swaps ?? own;
+      const was = light;
+      light = lightAt(f);
+      if (light === was && (light === UPRIGHT || !swapped)) return keys;
+      return [...keys.slice(0, -1), { ...(keys.at(-1) ?? { frame: f }), swaps: { ...own, ...light } }];
+    }),
+  };
 }
 
 /**

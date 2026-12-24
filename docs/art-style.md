@@ -132,6 +132,8 @@ parts never separate, one symbol is enough.
 - Don't move a bone, a clip key or a hit frame to suit the shading.
 - An outline drawn as a fill counts in `poseBounds`, and a `stroke` does not add its width. Changing one to the other can
   move a fighter off the floor in the tests. Keep whichever the part uses.
+- Some clips work out where the floor is from the drawn parts, as Snail Bob's `motion.ts` does. There, shading that passes
+  a form by a hundredth of a unit moves him. Compare every frame's pose and `poseBounds` before and after.
 - Coverage tests count filled paths. Shading inside a form can't break them, but shrinking a form can.
 - One light for the whole fighter. Shading turns with its bone, so in a roll the shadow is briefly on the wrong side.
   Leave it. A few frames of that cost less than a second set of drawings.
@@ -184,5 +186,8 @@ to be `true` before taking a picture.
 - **A strip on a thin limb.** On a limb less than about 0.35 units in radius, a strip comes out lumpy at the joints. Draw
   the limb in its shadow color and lay a slimmer one in the base color over it, moved towards the light. `litTube` in
   Fireboy's `parts.ts` does that.
+- **A strip on a small round form.** On an eye or a short, uneven blob, the inner edge of a strip comes out wavy when the
+  fighter is drawn large. Fill the form with its shadow color and draw the lit part over it as a smooth shape of its own.
+  Snail Bob's shell, head and eyes do that in his `parts.ts`. It also takes fewer points than a strip.
 - **Capturing from the dev server.** On a busy machine the page is still loading and the picture is blank, and it serves
   edits made since. Capture each version from its own build.
