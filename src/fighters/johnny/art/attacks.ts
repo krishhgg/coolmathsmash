@@ -14,6 +14,7 @@ import {
   PALM_F,
   SHOUT,
   STANCE,
+  aloft,
   between,
   elbows,
   feet,
@@ -294,6 +295,8 @@ const DSMASH_2_HIT = mix(DSMASH_2, {
 
 // --- Aerials. ----------------------------------------------------------------------------------------------
 export const AIR_GUARD = fist(fist(AIR, 'B', [6.0, -9.4]), 'F', [1.5, -7.6], 1, 1);
+/** The guard with nothing below the rig root, as he falls and jumps: how every move in the air starts and ends. */
+export const AIR_READY = aloft(AIR_GUARD);
 /** Nair: Double Kick, the near boot then the far one. */
 const NAIR_1 = leg(mix(AIR_GUARD, { body: { rot: -10 } }), 'F', [4.6, -7.4], -8, 1.25);
 const NAIR_1_HIT = mix(NAIR_1, { fx1: star([5.4, -8], 1.2), fx3: trail([1.0, -6.8], [5.8, -8.2], 1.9) });
@@ -564,7 +567,11 @@ const BOOT_KNEE_HIT = mix(BOOT_KNEE, {
 });
 const ROCKET = fist(
   fist(
-    soles(feet({ body: { rot: -4, y: -1.6, sy: 1.05 }, armB: { x: 0.9 } }, [1.2, -1.2], [0.0, -1.2]), 50, 50),
+    soles(
+      feet({ body: { rot: -4, y: -1.6, sy: 1.05 }, armB: { x: 0.9 } }, [1.2, -1.2], [0.0, -1.2], 1),
+      50,
+      50,
+    ),
     'B',
     [5.8, -18.45],
     1.5,
@@ -762,7 +769,7 @@ const clips: Record<string, AnimClip> = {
     ],
     swaps: { ...GRIT, ...FISTS },
     keys: [
-      key(0, AIR_GUARD, { ease: 'linear' }),
+      key(0, AIR_READY, { ease: 'linear' }),
       key(4, leg(AIR_GUARD, 'F', [2.0, -4.4], 20, 1.0), { ease: 'in', z: FRONT_LEG }),
       ...strike(6, 8, NAIR_1_HIT, HIT, undefined, 'linear'),
       done(9),
@@ -785,7 +792,7 @@ const clips: Record<string, AnimClip> = {
       ...strike(12, 15, NAIR_2_HIT, { ...HIT, ...SHOUT }, BACK_LEG),
       done(16),
       key(24, NAIR_2, { ease: 'inOut' }),
-      key(39, AIR_GUARD, { z: {} }),
+      key(39, AIR_READY, { z: {} }),
     ],
   },
   fair: {
@@ -796,13 +803,13 @@ const clips: Record<string, AnimClip> = {
     ],
     swaps: { ...GRIT, ...FISTS },
     keys: [
-      key(0, AIR_GUARD, { ease: 'out' }),
+      key(0, AIR_READY, { ease: 'out' }),
       key(10, KNEE_WIND, { ease: 'in' }),
       ...strike(13, 14, KNEE_HIT, { ...HIT, ...SHOUT }, BACK_LEG),
       key(15, KNEE, { ease: 'linear', swaps: {}, z: BACK_LEG }),
       key(30, KNEE, { ease: 'inOut' }),
       key(31, undefined, { z: {} }),
-      key(45, AIR_GUARD),
+      key(45, AIR_READY),
     ],
   },
   bair: {
@@ -813,12 +820,12 @@ const clips: Record<string, AnimClip> = {
     ],
     swaps: { ...GRIT, ...FISTS },
     keys: [
-      key(0, AIR_GUARD, { ease: 'out' }),
+      key(0, AIR_READY, { ease: 'out' }),
       key(7, fist(mix(AIR_GUARD, { body: { rot: -8 } }), 'F', [1.4, -9.0]), { ease: 'linear' }),
       ...strike(9, 15, BAIR_HIT, { ...HIT, ...SHOUT }),
       done(16),
       key(22, BACKHAND, { ease: 'inOut' }),
-      key(35, AIR_GUARD),
+      key(35, AIR_READY),
     ],
   },
   uair: {
@@ -829,13 +836,13 @@ const clips: Record<string, AnimClip> = {
     ],
     swaps: { ...GRIT, ...FISTS },
     keys: [
-      key(0, AIR_GUARD, { ease: 'linear' }),
+      key(0, AIR_READY, { ease: 'linear' }),
       key(4, mix(FLIP, { body: { rot: -90, x: -0.4, y: -0.8 } }), { ease: 'linear' }),
       key(5, UAIR_HIT, { ease: 'linear', swaps: { fx1: 'impact', fxBack: 'swoosh', ...SHOUT } }),
       key(12, UAIR_LATE, { ease: 'linear' }),
       done(13),
-      key(20, mix(AIR_GUARD, { body: { rot: -360 } }), { ease: 'out' }),
-      key(31, mix(AIR_GUARD, { body: { rot: -360 } })),
+      key(20, mix(AIR_READY, { body: { rot: -360 } }), { ease: 'out' }),
+      key(31, mix(AIR_READY, { body: { rot: -360 } })),
     ],
   },
   dair: {
@@ -846,12 +853,12 @@ const clips: Record<string, AnimClip> = {
     ],
     swaps: { ...GRIT, ...FISTS },
     keys: [
-      key(0, AIR_GUARD, { ease: 'out' }),
+      key(0, AIR_READY, { ease: 'out' }),
       key(12, STOMP_WIND, { ease: 'in' }),
       ...strike(15, 22, STOMP_HIT, { ...HIT, ...SHOUT }),
       done(23),
       key(30, STOMP, { ease: 'inOut' }),
-      key(44, AIR_GUARD),
+      key(44, AIR_READY),
     ],
   },
   getupAttack: {
@@ -1031,7 +1038,7 @@ const clips: Record<string, AnimClip> = {
       done(18),
       key(28, ROCKET, { ease: 'out' }),
       key(36, undefined, { z: {} }),
-      key(45, AIR_GUARD),
+      key(45, AIR_READY),
     ],
   },
 };

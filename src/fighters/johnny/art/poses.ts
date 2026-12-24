@@ -178,19 +178,16 @@ const legUnder = (pose: Pose, side: 'B' | 'F'): number =>
 
 /**
  * `pose` with one leg lifted to clear the floor by `clear`: its ankle raised (only) as far as the leg's lowest point
- * reaches under the floor, the knee on the side that turns the leg least, the boot at the angle it had.
+ * reaches under the floor, the knee still bent the way it was, the boot at the angle it had.
  */
 export function clearLeg(pose: Pose, side: 'B' | 'F', clear = 0.1): Pose {
   const raise = legUnder(pose, side) + clear;
   if (raise <= 0) return pose;
   const [thigh, shin, foot] = [`thigh${side}`, `shin${side}`, `foot${side}`];
   const [ax, ay] = pointOf(rig, pose, foot);
-  const [wasThigh, wasShin] = [worldRot(pose, thigh), worldRot(pose, shin)];
-  const [one, other] = ([1, -1] as const).map((bend) =>
-    reach(rig, pose, thigh, shin, FOOT, [ax, ay - raise], bend),
-  ) as [Pose, Pose];
-  const off = (q: Pose) => Math.abs(nearest(worldRot(q, thigh) - wasThigh, 0));
-  const legs = off(one) <= off(other) ? one : other;
+  const wasShin = worldRot(pose, shin);
+  const bend = nearest(wasShin - worldRot(pose, thigh), 0) < 0 ? -1 : 1;
+  const legs = reach(rig, pose, thigh, shin, FOOT, [ax, ay - raise], bend);
   return mix(legs, {
     [foot]: { rot: (pose[foot]?.rot ?? 0) - nearest(worldRot(legs, shin) - wasShin, 0) },
   });
@@ -399,7 +396,7 @@ export const HURT = { face: 'hurt' };
 export const UNEASY = { face: 'uneasy' };
 export const DAZED = { face: 'dazed' };
 
-export const FIST_F = { foreF: 'fist', foreFLine: 'fistLine' };
+const FIST_F = { foreF: 'fist', foreFLine: 'fistLine' };
 export const FIST_B = { foreB: 'fistFar', foreBLine: 'fistFarLine' };
 export const PALM_F = { foreF: 'palm', foreFLine: 'palmLine' };
 export const PALM_B = { foreB: 'palmFar', foreBLine: 'palmFarLine' };
@@ -484,6 +481,31 @@ export const LOOSE: Pose = {
 
 /** Airborne: the far knee up ahead, the near leg trailing, so the legs never cross. */
 export const AIR: Pose = soles(LOOSE, 14, 48);
+
+/** Jump take-off: the superhero launch, far fist thrust overhead, near fist at his hip, far knee driven up. */
+export const RISE = aloft(
+  fist(
+    fist(
+      mix(LOOSE, {
+        body: { rot: -6, sx: 0.96, sy: 1.04 },
+        armB: { x: 0.7 },
+        thighF: { rot: 24 },
+        shinF: { rot: 26 },
+        thighB: { rot: -62 },
+        shinB: { rot: 74 },
+        footF: { rot: 34 },
+        footB: { rot: 12 },
+      }),
+      'B',
+      [6.0, -16.1],
+      1.45,
+    ),
+    'F',
+    [-3.2, -6.2],
+    1,
+    -1,
+  ),
+);
 
 /**
  * Rolled up for a somersault: chin on his chest, knees hugged in, fists wrapped round his shins. `somersault` turns

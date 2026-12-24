@@ -86,7 +86,7 @@ function aura(k: number): PathShape[] {
   return shapes;
 }
 
-export const AURA_DRAWINGS = 3;
+const AURA_DRAWINGS = 3;
 
 /**
  * A boot's flame jet, in foot space: the sole at y = ANKLE under the ankle, the flame pouring out of it down +y, `len`

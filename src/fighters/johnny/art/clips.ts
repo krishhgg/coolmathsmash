@@ -18,6 +18,7 @@ import {
   PALM_B,
   PALM_F,
   PIVOT,
+  RISE,
   SHOUT,
   UNEASY,
   STANCE,
@@ -142,7 +143,7 @@ const RUN_LEG: [Pt, number, number][] = [
   [[-2.0, -2.4], 55, 1.05],
   [[-4.4, -2.7], 130, 1.15],
   [[-5.0, -2.3], 160, 1.15],
-  [[-1.8, -4.3], 95, 1.1],
+  [[-2.2, -2.9], 40, 1.1],
   [[2.0, -2.8], 20, 1.0],
   [[3.4, -1.1], -12, 1.05],
 ];
@@ -373,31 +374,6 @@ const LAND_RISE = hands(
   -1,
 );
 
-/** Jump take-off: the superhero launch, far fist thrust overhead, near fist at his hip, far knee driven up. */
-const RISE = aloft(
-  fist(
-    fist(
-      mix(LOOSE, {
-        body: { rot: -6, sx: 0.96, sy: 1.04 },
-        armB: { x: 0.7 },
-        thighF: { rot: 24 },
-        shinF: { rot: 26 },
-        thighB: { rot: -62 },
-        shinB: { rot: 74 },
-        footF: { rot: 34 },
-        footB: { rot: 12 },
-      }),
-      'B',
-      [6.0, -16.1],
-      1.45,
-    ),
-    'F',
-    [-3.2, -6.2],
-    1,
-    -1,
-  ),
-);
-
 /** Jump apex, after the game's jump drawing: knees tucked, fists up in front of him. */
 const APEX = aloft(
   hands(
@@ -544,7 +520,7 @@ function recoil(k: number, neck: number, back: Pt, front: Pt): Pose {
 
 /** Launched: spread-eagle like the game's knocked-back frame, then balled up on the spin, then flung open again. */
 const TUMBLE_OPEN = hands(
-  mix(LOOSE, { thighF: { rot: -70 }, shinF: { rot: 80 }, thighB: { rot: 40 }, shinB: { rot: 10 } }),
+  mix(LOOSE, { thighF: { rot: 40 }, shinF: { rot: 10 }, thighB: { rot: -70 }, shinB: { rot: 80 } }),
   [6.4, -13.2],
   [-6.0, -10.4],
   -1,
@@ -554,10 +530,10 @@ const TUMBLE_CURL = hands(
   mix(LOOSE, {
     torso: { rot: 12 },
     neck: { y: 0.4, rot: 12 },
-    thighF: { rot: -104, x: 0.8 },
-    shinF: { rot: 124 },
-    thighB: { rot: -26, x: -1.2 },
-    shinB: { rot: 58 },
+    thighF: { rot: -26, x: -1.2 },
+    shinF: { rot: 58 },
+    thighB: { rot: -104, x: 0.8 },
+    shinB: { rot: 124 },
   }),
   [3.8, -7.0],
   [1.4, -7.6],

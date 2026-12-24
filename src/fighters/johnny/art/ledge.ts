@@ -1,18 +1,19 @@
 import type { Pose } from '../../../render/rig/author';
 import type { AnimClip, Key } from '../../../render/rig/types';
-import { LEDGE_ATTACK, LEDGE_CLIMB, LEDGE_ROLL } from '../../../sim/constants';
+import { LEDGE_ATTACK, LEDGE_CLIMB, LEDGE_JUMP, LEDGE_ROLL } from '../../../sim/constants';
 import { stats } from '../stats';
-import { AIR_GUARD, HIT, star, trail } from './attacks';
+import { AIR_READY, HIT, star, trail } from './attacks';
 import {
+  BACK_ARM_OVER_HEAD,
   BACK_LEG_IN_FRONT,
   CROUCH,
   FISTS,
   GRIT,
   GUARD,
   HEAD_IN_FRONT,
-  LOOSE,
   PALM_B,
   PALM_F,
+  RISE,
   SHOUT,
   SMIRK,
   STANCE,
@@ -27,6 +28,7 @@ import {
   onFloor,
   shortTurns,
   soles,
+  stanceWith,
   tuck,
   type Pt,
 } from './poses';
@@ -49,13 +51,13 @@ function hang(extra: Pose = {}): Pose {
         body: { x: -0.5, y: -0.2 },
         neck: { rot: 5 },
         armF: { x: 6.4, y: -1.0, sy: 1.05 },
-        armB: { x: 1.8, y: 0.6, sy: 1.2 },
+        armB: { x: 1.1, y: 0.4, sy: 1.2 },
       },
       extra,
     ),
     [GX, GY],
     [GX - 0.3, GY - 0.1],
-    -1,
+    1,
     1,
   );
 }
@@ -78,21 +80,6 @@ const HANG_SAG = dangling({
   shinF: { rot: 18 },
   thighB: { rot: -10 },
 });
-
-/** The fists let go and the arms sweep up as he leaves the ledge, legs tucking under. */
-const RELEASE: Pose = hands(
-  mix(LOOSE, {
-    body: { y: -2 },
-    thighF: { rot: -4 },
-    shinF: { rot: 56 },
-    thighB: { rot: -58 },
-    shinB: { rot: 74 },
-  }),
-  [6.4, -18.2],
-  [-5.6, -17.4],
-  -1,
-  1,
-);
 
 /** A ledge getup's path (src/sim/actions/ledge.ts): it slides him `distance` past the corner by frame `moveEnd`. */
 interface Getup {
@@ -119,20 +106,25 @@ const atFloor = (pose: Pose, y: number): Pose => mix(pose, { body: { y: (pose.bo
 
 /**
  * Pulling himself up the wall with both fists on corner `c`: `lift` 0 is the hang (`dangling`), 1 has his chest up at
- * the lip and the near knee drawn up under him. The far shoulder tucks in off the wall as he rises.
+ * the lip and the far knee drawn up under him, ready to plant that boot on top (`mantle`), the near leg still down the
+ * wall unless `near` (0 to 1) folds it up too, for the roll. The far shoulder tucks in off the wall as he rises.
  */
-function pullUp([cx, cy]: Pt, lift: number): Pose {
+function pullUp([cx, cy]: Pt, lift: number, near = 0): Pose {
   const base = mix({
     body: { x: -0.5 + cx - GX - 0.6 * lift, y: -0.2 + cy - GY - 7.5 * lift },
     neck: { rot: 5 - 12 * lift },
     armF: { x: 6.4 * (1 - 0.6 * lift), y: -1.0, sy: 1.05 },
     armB: { x: 1.1 * (1 - lift), y: 0.4, sy: 1.2 - 0.2 * lift },
-    thighF: { rot: 12 - 94 * lift },
-    shinF: { rot: 26 + 74 * lift },
-    thighB: { rot: -16 },
-    shinB: { rot: 34 + 14 * lift },
+    thighF: { rot: 12 + 6 * lift - 90 * near },
+    shinF: { rot: 26 + 14 * lift + 60 * near },
+    thighB: { rot: -16 - 74 * lift },
+    shinB: { rot: 34 + 66 * lift },
   });
-  return soles(hands(base, [cx - 0.45, cy - 0.4], [cx - 0.6, cy - 0.4], 1, 1), 22, 44);
+  // The fists close in over the lip early on, which keeps the far forearm off the wall.
+  const over = Math.min(1, 4 * lift);
+  const far: Pt = [cx - 0.45 * over, cy - 0.4 * over];
+  const by: Pt = [cx - 0.3 - 0.3 * over, cy - 0.1 - 0.3 * over];
+  return soles(hands(base, far, by, 1, 1), 22, 44);
 }
 
 /**
@@ -185,6 +177,10 @@ function onFloorFrom(start: number, end: number, keys: Key[]): Key[] {
   return clip.keys.map((k) => ({ ...k, frame: k.frame + start }));
 }
 
+/** The ledge attack's hit (src/sim/sharedMoves.ts): the last three frames of its intangibility. */
+const HIT_TO = LEDGE_ATTACK.intangible[1];
+const HIT_FROM = HIT_TO - 2;
+
 /** The ledge attack's wind-up: weight back, the far fist cocked up by his ear, the near elbow drawn back. */
 const PUNCH_WIND = fist(
   fist(
@@ -200,20 +196,22 @@ const PUNCH_WIND = fist(
   1,
   -1,
 );
-/** The punch: a lunge onto the front boot, the far fist driven straight out past the lip. */
+/** The punch: a low lunge onto the front boot, the far fist driven straight out past the lip at knee height. */
 const PUNCH = fist(
   fist(
-    mix(feet({ body: { rot: 14, x: 1.8 }, hip: { y: 0.8 } }, [5.2, 0], [-2.0, 0]), { footF: { sx: -1 } }),
+    mix(feet({ body: { rot: 24, x: 2.6 }, neck: { rot: -14 }, hip: { y: 1.9 } }, [6.4, 0], [-3.0, 0]), {
+      footF: { sx: -1 },
+    }),
     'B',
-    [10.2, -9.6],
-    1.3,
+    [12.0, -6.0],
+    1.45,
   ),
   'F',
   [0.2, -7.4],
   1,
   1,
 );
-const PUNCH_HIT = mix(PUNCH, { fx1: star([10.9, -9.6], 1.3), fx3: trail([4.6, -9.6], [11.2, -9.6], 1.9) });
+const PUNCH_HIT = mix(PUNCH, { fx1: star([12.8, -6.0], 1.7), fx3: trail([4.0, -7.2], [13.0, -6.0], 2.3) });
 
 export const ledge: Record<string, AnimClip> = {
   ledgeCatch: {
@@ -276,7 +274,7 @@ export const ledge: Record<string, AnimClip> = {
     swaps: { ...GRIT, ...FISTS },
     keys: shortTurns([
       key(0, HANG, { ease: 'linear', z: HEAD_IN_FRONT }),
-      ...each(1, 6, (f) => pullUp(corner(ROLL, f), smooth(f / 6))),
+      ...each(1, 6, (f) => pullUp(corner(ROLL, f), smooth(f / 6), smooth(f / 6))),
       key(7, tuckAt(corner(ROLL, 7), -60, -1.4, 3.4), { ease: 'linear', z: {} }),
       key(8, tuckAt(corner(ROLL, 8), -20, 0.8, 1.2), { ease: 'linear' }),
       ...each(9, 33, (f) => tuckAt(corner(ROLL, f), (360 * (f - 9)) / 25)),
@@ -290,6 +288,7 @@ export const ledge: Record<string, AnimClip> = {
 
   ledgeAttack: {
     length: LEDGE_ATTACK.faf - 1,
+    active: [[HIT_FROM, HIT_TO]],
     swaps: { ...GRIT, ...FISTS },
     keys: shortTurns([
       key(0, HANG, { ease: 'linear', z: HEAD_IN_FRONT }),
@@ -307,11 +306,12 @@ export const ledge: Record<string, AnimClip> = {
       }),
       ...onFloorFrom(12, LEDGE_ATTACK.faf - 1, [
         key(12, CROUCHED, { ease: 'inOut' }),
-        key(16, PUNCH_WIND, { ease: 'in' }),
-        key(18, PUNCH_HIT, { ease: 'linear', swaps: { ...HIT, ...SHOUT, ...FISTS } }),
-        key(21, PUNCH_HIT, { ease: 'out' }),
-        key(22, undefined, { swaps: { ...SMIRK, ...FISTS } }),
-        key(32, mix(PUNCH, { body: { rot: 6, x: 1.0 } }), { ease: 'inOut' }),
+        key(19, PUNCH_WIND, { ease: 'inOut' }),
+        key(21, stanceWith(PUNCH_WIND, { body: { rot: -4 }, hip: { y: 0.3 } }), { ease: 'in' }),
+        key(HIT_FROM - 1, PUNCH_HIT, { ease: 'linear', swaps: { ...HIT, ...SHOUT, ...FISTS } }),
+        key(HIT_TO, PUNCH_HIT, { ease: 'out' }),
+        key(HIT_TO + 1, undefined, { swaps: { ...SMIRK, ...FISTS } }),
+        key(36, PUNCH, { ease: 'inOut' }),
         key(LEDGE_ATTACK.faf - 1, STANCE, { swaps: { ...GRIT, ...GUARD } }),
       ]),
     ]),
@@ -333,12 +333,13 @@ export const ledge: Record<string, AnimClip> = {
           shinB: { rot: 52 },
         }),
         {
-          ease: 'out',
+          ease: 'linear',
           swaps: { ...GRIT, ...FISTS },
         },
       ),
-      key(8, RELEASE, { ease: 'out' }),
-      key(20, mix(AIR_GUARD, { body: { y: -3 } })),
+      // He shoves off the lip into the jump clip's first drawing, which takes over after frame 6 (LEDGE_JUMP.rise).
+      key(LEDGE_JUMP.rise + 1, RISE, { ease: 'out', swaps: { ...SHOUT, ...FISTS }, z: BACK_ARM_OVER_HEAD }),
+      key(20, AIR_READY, { swaps: { ...GRIT, ...FISTS }, z: {} }),
     ]),
   },
 };
