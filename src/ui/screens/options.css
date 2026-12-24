@@ -1,3 +1,22 @@
+.options-screen.is-overlay {
+  animation: opt-fade 160ms ease-out both;
+  background:
+    linear-gradient(
+      180deg,
+      rgb(8 11 22 / 0.9) 0%,
+      rgb(8 11 22 / 0.8) 14%,
+      rgb(8 11 22 / 0.8) 86%,
+      rgb(8 11 22 / 0.92) 100%
+    ),
+    radial-gradient(ellipse at 15% 0%, rgb(48 34 114 / 0.5) 0%, transparent 55%),
+    radial-gradient(ellipse at 100% 100%, rgb(14 78 148 / 0.45) 0%, transparent 55%);
+  backdrop-filter: blur(8px);
+}
+
+.options-screen.is-overlay .bg-rays {
+  display: none;
+}
+
 .options-screen .opt-list {
   position: absolute;
   left: 34px;

@@ -140,7 +140,7 @@ export const screen: ScreenDef = {
  * keys; confirm on a row listens for the next key (or pad button) and makes it that action's only binding, taking it
  * off any other action. The selected action lights up on a keyboard or controller picture beside the list.
  */
-export function controlsScreen(flow: Flow): Screen {
+export function controlsScreen(flow: Flow, onBack: () => void = () => flow.go('main')): Screen {
   let tab: Tab = openTab;
   let selected: ControlAction | 'reset' = 'up';
   let notice = '';
@@ -176,7 +176,7 @@ export function controlsScreen(flow: Flow): Screen {
     'div',
     { class: 'controls-screen bg-menu', on: { mousedown: (e) => e.preventDefault() } },
     h('div', { class: 'bg-rays' }),
-    backTab(() => flow.go('main')),
+    backTab(onBack),
     headerPlate('Controls'),
     h('div', { class: 'ctl-tabs' }, tabs),
     list,
@@ -526,7 +526,7 @@ export function controlsScreen(flow: Flow): Screen {
         const f = focus.current;
         if (f?.dataset.tab) focus.set(list.querySelector<HTMLElement>('.ctl-row'));
         else if (f) f.click();
-      } else if (e.action === 'back') flow.go('main');
+      } else if (e.action === 'back') onBack();
       else if (e.action === 'prev' || e.action === 'next') stepTab(e.action === 'next' ? 1 : -1);
     },
     update(now) {

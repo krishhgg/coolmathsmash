@@ -118,7 +118,7 @@ const fullscreenOn = () => typeof document !== 'undefined' && document.fullscree
  * Options: volume sliders (the audio module keeps those), tap jump, fullscreen and a reset with a confirm step. Up and
  * down pick a row; left and right change it; confirm flips a switch or opens the reset dialog.
  */
-export function optionsScreen(flow: Flow): Screen {
+export function optionsScreen(flow: Flow, onBack: () => void = () => flow.go('main')): Screen {
   let selected: OptionId = 'master';
   let notice = '';
   let dialog: { el: HTMLElement; focus: Focus } | null = null;
@@ -130,7 +130,7 @@ export function optionsScreen(flow: Flow): Screen {
     'div',
     { class: 'options-screen bg-menu', on: { mousedown: (e) => e.preventDefault() } },
     h('div', { class: 'bg-rays' }),
-    backTab(() => flow.go('main')),
+    backTab(onBack),
     headerPlate('Options'),
     list,
     side,
@@ -329,7 +329,7 @@ export function optionsScreen(flow: Flow): Screen {
       if (e.action === 'up' || e.action === 'down') focus.move(e.action);
       else if (e.action === 'left' || e.action === 'right') change(selected, e.action === 'right' ? 1 : -1);
       else if (e.action === 'confirm' || e.action === 'start') activate(selected);
-      else if (e.action === 'back') flow.go('main');
+      else if (e.action === 'back') onBack();
     },
     enter() {
       document.addEventListener('fullscreenchange', onFullscreen);
