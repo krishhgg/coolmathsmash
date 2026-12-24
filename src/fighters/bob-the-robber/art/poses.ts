@@ -141,6 +141,9 @@ export function aim(pose: Pose, bone: string, deg: number): Pose {
   const rest = rig.bones.find((b) => b.name === bone)?.rot ?? 0;
   return mix(pose, { [bone]: { rot: Math.round((deg - base - rest) * 100) / 100 } });
 }
+/** The front arm by the way each half of it points on screen (0 ahead, 90 down), where its path matters more than its hand. */
+export const armTo = (pose: Pose, upper: number, fore: number): Pose =>
+  aim(aim(pose, 'armF', upper - 90), 'foreF', fore - 90);
 
 /** A planted foot: the ankle's rig point for a sole at (x, y). */
 export const floor = (x: number, y = 0): Pt => [x, y - ANKLE];
@@ -162,6 +165,12 @@ export function hands(pose: Pose, back: Pt | null, front: Pt | null, bend: 1 | -
   if (back) p = reach(rig, p, 'armB', 'foreB', HAND, back, bend);
   if (front) p = reach(rig, p, 'armF', 'foreF', HAND, front, bend);
   return p;
+}
+
+/** "Shh": the front hand's pointing finger held upright, its tip across the lips and the cuff below the chin. */
+export function fingerToLips(pose: Pose, back: Pt): Pose {
+  const [x, y] = pointOf(rig, pose, 'face', 0.62, 2.03);
+  return aim(hands(pose, back, [x + 0.15, y + 1.98], -1), 'handF', 180);
 }
 
 /** Effect bone pose (fx bones hang from the root, so this is rig space): at (x, y), turned `rot`, scaled. */
@@ -196,8 +205,9 @@ export const SPREAD = { handF: 'handSpread', handB: 'handSpread' };
 export const SACK = { sack: 'sack0', handB: null };
 /** The loot sack slung over his shoulder. */
 export const SACK_ON_BACK = { sackBack: 'swag0', handB: 'fist' };
+export const OPEN_HANDS = { handF: 'handOpen', handB: 'handOpen' };
 /** Both hands open and empty, on the last key of a move that held something: a slot left out would show it again. */
-export const EMPTY_HANDED = { ...SIDE, baton: null, sack: null, handF: 'handOpen', handB: 'handOpen' };
+export const EMPTY_HANDED = { ...SIDE, ...OPEN_HANDS, baton: null, sack: null };
 
 const index = (slot: string) => rig.slots.findIndex((s) => s.name === slot);
 /** Draw orders: the front arm (and what it holds) over the head, the back arm in front of the body, and so on. */

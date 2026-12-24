@@ -10,6 +10,7 @@ import {
   EMPTY_HANDED,
   FRONT_ARM_OVER_HEAD,
   GRIN,
+  OPEN_HANDS,
   HURT,
   READY,
   SACK,
@@ -18,6 +19,7 @@ import {
   SIDE,
   TUCK,
   aim,
+  armTo,
   between,
   continuous,
   feet,
@@ -393,13 +395,14 @@ const UTHROW_REACH = stanceWith({ body: { rot: -6, sy: 1.04 } });
 // Specials ---------------------------------------------------------------------------------------------------
 
 const HOOK_DIR = -66;
-const hookAt = (pose: Pose, dist: number): Pose => {
+/** The hook `dist` out from his fist towards `dir`, on its rope. */
+const hookAt = (pose: Pose, dist: number, dir = HOOK_DIR): Pose => {
   const [hx, hy] = pointOf(rig, pose, 'handF', 0, 0.6);
-  const r = (HOOK_DIR * Math.PI) / 180;
+  const r = (dir * Math.PI) / 180;
   const tip: Pt = [hx + Math.cos(r) * dist, hy + Math.sin(r) * dist];
   return mix(pose, {
-    fx1: fx(tip[0], tip[1], HOOK_DIR),
-    fx2: fx(hx, hy, HOOK_DIR, Math.max(0.01, dist - 0.8), 1),
+    fx1: fx(tip[0], tip[1], dir),
+    fx2: fx(hx, hy, dir, Math.max(0.01, dist - 0.8), 1),
   });
 };
 /** The rope comes out of his fist, not over it. */
@@ -408,6 +411,12 @@ const HOOK_THROW = reachF(
   hands(mix(AIR, { body: { rot: -10 }, ...CLEAR }), [-1.0, -6.0], [4.2, -10.6]),
   [4.2, -10.6],
 );
+/** Winding up for the throw: the hook in his fist, low behind his front hip. */
+const HOOK_LOW = (lean: number, hand: Pt) => hands(mix(AIR, { body: { rot: lean } }), [-1.0, -6.0], hand, -1);
+const HOOK_BACK = HOOK_LOW(8, [-1.6, -5.0]);
+/** The throw `t` of the way from there to its release, his arm pointing `upper` and `fore`. */
+const HOOK_SWING = (t: number, upper: number, fore: number) =>
+  armTo(between(HOOK_BACK, HOOK_THROW, t), upper, fore);
 const ZIP = reachF(
   hands(
     mix(AIR, { body: { rot: -22, sy: 1.06 }, thighF: { rot: 10 }, thighB: { rot: 20 }, ...CLEAR }),
@@ -606,7 +615,7 @@ export const attacks: Record<string, AnimClip> = {
     keys: continuous(
       [
         key(0, BATON_READY, { ease: 'inOut' }),
-        key(4, DTILT_BACK, { ease: 'linear' }),
+        key(4, DTILT_BACK, { ease: 'step' }),
         key(5, DTILT_MID, { ease: 'step', swaps: FORESHORTENED }),
         strikeKey(6, DTILT_SWEEP, { ...SHOUT, ...BATON, smear: 'smear90' }),
         key(7, DTILT_SWEEP, { ease: 'out' }),
@@ -1015,11 +1024,15 @@ export const attacks: Record<string, AnimClip> = {
           strikeKey(
             16,
             reachBoth(UTHROW_REACH, [4.3, -11.8], [-3.6, -11.6]),
-            { ...SHOUT, handF: 'handOpen', handB: 'handOpen' },
+            { ...SHOUT, ...OPEN_HANDS },
             { z: FRONT_ARM_OVER_HEAD },
           ),
           key(20, reachBoth(UTHROW_REACH, [4.3, -12.1], [-3.6, -11.9]), { ease: 'inOut' }),
-          key(28, hands(STANCE, [-3.8, -7.2], [4.2, -7.8]), { ease: 'inOut', swaps: GRIN, z: {} }),
+          key(28, hands(STANCE, [-3.8, -7.2], [4.2, -7.8]), {
+            ease: 'inOut',
+            swaps: { ...GRIN, ...OPEN_HANDS },
+            z: {},
+          }),
           key(37, READY, { swaps: EMPTY_HANDED }),
         ],
         { onScreen: true },
@@ -1039,12 +1052,15 @@ export const attacks: Record<string, AnimClip> = {
             ease: 'in',
             z: FRONT_ARM_OVER_HEAD,
           }),
-          strikeKey(18, hands(lowWith({ body: { rot: 30 } }), [4.2, -1.8], [5.0, -1.6], -1), SHOUT, {
-            z: {},
-          }),
+          strikeKey(
+            18,
+            hands(lowWith({ body: { rot: 30 } }), [4.2, -1.8], [5.0, -1.6], -1),
+            { ...SHOUT, ...OPEN_HANDS },
+            { z: {} },
+          ),
           key(22, hands(lowWith({ body: { rot: 28 } }), [4.2, -1.6], [5.0, -1.4], -1), {
             ease: 'inOut',
-            swaps: GRIN,
+            swaps: { ...GRIN, ...OPEN_HANDS },
           }),
           key(37, READY, { swaps: EMPTY_HANDED }),
         ],
@@ -1101,20 +1117,11 @@ export const attacks: Record<string, AnimClip> = {
     swaps: { ...ANGRY, handF: 'fist', fx1: 'hook' },
     keys: continuous(
       [
-        key(
-          0,
-          mix(hands(mix(AIR, { body: { rot: 6 } }), [-1.0, -6.0], [-0.6, -4.6], -1), {
-            fx1: fx(-0.4, -3.6, 120),
-          }),
-          { ease: 'in' },
-        ),
-        key(
-          6,
-          mix(hands(mix(AIR, { body: { rot: 8 } }), [-1.0, -6.0], [-1.6, -5.0], -1), {
-            fx1: fx(-1.8, -4.0, 150),
-          }),
-          { ease: 'in' },
-        ),
+        key(0, hookAt(HOOK_LOW(6, [-0.6, -4.6]), 0.8, 110), { ease: 'in' }),
+        key(6, hookAt(HOOK_BACK, 0.8, 125), { ease: 'linear' }),
+        // Underhand: out low in front of him with the hook in his fist, then up past his face.
+        key(7, hookAt(HOOK_SWING(0.33, 120, 115), 0.8, 75), { ease: 'linear' }),
+        key(8, hookAt(HOOK_SWING(0.67, 40, 8), 0.8, 5), { ease: 'linear' }),
         key(9, hookAt(HOOK_THROW, 1.2), {
           ease: 'linear',
           swaps: { ...SHOUT, handF: 'handOpen', fx1: 'hook', fx2: 'rope' },

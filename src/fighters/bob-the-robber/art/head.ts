@@ -6,7 +6,7 @@ import { blob, crease, ellipse, fill, glow, model, sides, taper, type P } from '
  * tilt, its brows push its top edge up under the cap or down over the eyes, and his lids and mouth follow.
  */
 
-export type View = 'front' | '3q';
+type View = 'front' | '3q';
 
 // The bare head -----------------------------------------------------------------------------------------------
 
@@ -193,7 +193,7 @@ interface Spot {
   ry: number;
 }
 /** Each eye hole, left then right on screen. */
-export const EYES: Record<View, readonly [Spot, Spot]> = {
+const EYES: Record<View, readonly [Spot, Spot]> = {
   '3q': [
     { x: -0.62, y: -0.42, rx: 1.02, ry: 0.94 },
     { x: 1.96, y: -0.44, rx: 0.84, ry: 0.9 },

@@ -15,10 +15,12 @@ import {
   SIDE,
   WIDE,
   aim,
+  armTo,
   between,
   FLOOR_DECALS,
   continuous,
   feet,
+  fingerToLips,
   floorContact,
   floor,
   fx,
@@ -28,6 +30,7 @@ import {
   type Pt,
   worldRot,
 } from './poses';
+import { FORESHORTENING } from './props';
 import { rig } from './rig';
 
 /**
@@ -235,13 +238,12 @@ const batonAsIn = (from: Pose, pose: Pose): Pose => aim(pose, 'baton', worldRot(
 
 /** Bonking the foe on the catch: lunging, the baton angled down onto its middle. */
 const CATCH_HIT = reachF(swing(mix(LUNGE, { body: { rot: 12, x: 1.2 } }), [5.0, -7.6], 12), [5.0, -7.6]);
-/** Upright, the baton put away, a finger to his lips: "shh". */
-const SHUSH = hands(
-  feet({ body: { rot: -2 }, hip: { y: 0.2 }, neck: { rot: 4 } }, floor(-1.4), floor(1.4)),
-  [-1.0, -4.0],
-  [1.7, -7.9],
-  -1,
-);
+/** Upright, the baton put away, a finger to his lips and his head tipped by `tilt`: "shh". */
+const SHUSH = (tilt = 4): Pose =>
+  fingerToLips(
+    feet({ body: { rot: -2 }, hip: { y: 0.2 }, neck: { rot: tilt } }, floor(-1.4), floor(1.4)),
+    [-1.0, -4.0],
+  );
 /** His face in SHUSH, where the iris closes. */
 const FACE: Pt = [0.7, -9.6];
 /** The iris over the dark: `s` scales the hole's radius of 10 (0.32 leaves a pinhole of 3.2 on his face). */
@@ -335,6 +337,7 @@ const CLOUD = { ...EYES, fx2: 'fightCloud' };
 const DIZZY = { ...EYES, fx2: 'stars' };
 const LIT_BATON = { ...DIZZY, ...BATON };
 const SPOT = { ...GRIN, ...BATON, ...SACK_ON_BACK, dark: 'darkSpot', fx1: 'spotBeam', fx2: 'stars' };
+const WINDUP = { ...SPOT, ...ANGRY };
 const FINISH = { ...SHOUT, ...BATON, smear: 'smear90', fx3: 'spark' };
 
 /** The ring of stars over the dizzy foe, swaying side to side on beat `k` as Bob's own dizzy clip does. */
@@ -396,6 +399,11 @@ const UPPERCUT = reachF(
   ),
   [5.0, -9.4],
 );
+/** The upswing on the way to it: the baton comes round low past his knees, pointing at the viewer, then out in front. */
+const UPSWING_LOW = mix(aim(armTo(between(BACKSWING, UPPERCUT, 0.4), 145, 50), 'baton', 85), {
+  baton: { sx: FORESHORTENING },
+});
+const UPSWING_OUT = aim(armTo(between(BACKSWING, UPPERCUT, 0.75), 35, 0), 'baton', 10);
 /** The home-run bonk down onto the dizzy foe: lunging, the baton angled down onto its head. */
 const UPPERCUT_DOWN = reachF(swing(mix(LUNGE, { body: { rot: 18, x: 1.4 } }), [5.2, -9.8], 24), [5.2, -9.8]);
 
@@ -426,14 +434,14 @@ function cinematic(): AnimClip {
     key(3, mix(CATCH_HIT, spark(FOE, 0.8, 20)), { ease: 'inOut', swaps: { ...CATCH, smear: null } }),
     // "Shh": the lights go out in an iris closing on his face. He straightens up out of the bonk over five frames
     // (SHUSHING), the baton in his fist until the finger comes up to his lips on 7.
-    key(SCENE.dark - 1, between(CATCH_HIT, SHUSH, SHUSHING[0]!), {
+    key(SCENE.dark - 1, between(CATCH_HIT, SHUSH(), SHUSHING[0]!), {
       ease: 'linear',
       swaps: { ...SHOUT, ...BATON },
     }),
     // The hole's radius shrinks by about the same factor each key, so the close reads at an even pace.
     ...IRIS_STEPS.map((s, i) => {
       const rise = SHUSHING[i + 1] ?? 1;
-      const pose = rise < 1 ? between(CATCH_HIT, SHUSH, rise) : SHUSH;
+      const pose = rise < 1 ? between(CATCH_HIT, SHUSH(), rise) : SHUSH();
       const swaps = i === 0 ? { ...SHOUT, ...BATON, dark: IRIS.dark } : IRIS;
       return key(SCENE.dark + 2 * i, mix(pose, iris(s)), {
         ease: 'linear',
@@ -441,7 +449,7 @@ function cinematic(): AnimClip {
         ...(i === 1 ? { z: FRONT_ARM_OVER_HEAD } : {}),
       });
     }),
-    key(22, mix(SHUSH, { neck: { rot: 6 } }, iris(0.3)), { ease: 'step' }),
+    key(22, mix(SHUSH(6), iris(0.3)), { ease: 'step' }),
     // In the dark: only his eyes, blinking, then creeping round the foe.
     key(23, creep(0), { ease: 'inOut', swaps: EYES, z: EYES_UP }),
     key(30, creep(0, 0.2), { ease: 'step', swaps: { ...EYES, face: null } }),
@@ -481,12 +489,12 @@ function cinematic(): AnimClip {
       swaps: { ...EYES, fx2: 'shadowBurst' },
     }),
     key(298, mix(creep(-0.4, 2.0, -4), stars(1)), { ease: 'inOut', swaps: DIZZY }),
-    key(302, mix(swing(creep(-0.8, 1.8, -10), [-1.0, -6.4], -170), stars(2)), {
+    key(302, mix(swing(creep(-0.8, 1.8, -10), [4.4, -6.4], -80), stars(2)), {
       ease: 'inOut',
       swaps: LIT_BATON,
       z: FLASH_UP,
     }),
-    key(finish - 4, mix(swing(creep(0, 2.6, 0), [1.4, -12.6], -90), stars(3)), { ease: 'in' }),
+    key(finish - 4, mix(swing(creep(0, 2.6, 0), [5.6, -12.0], -98), stars(3)), { ease: 'in' }),
     key(finish, mix(trail(UPPERCUT_DOWN, false, 0.4), stars(4), spark([8.8, -12.6], 2.6, 10)), {
       ease: 'out',
       swaps: { ...LIT_BATON, smear: 'smear150', fx3: 'spark' },
@@ -498,7 +506,7 @@ function cinematic(): AnimClip {
     key(
       finish + 6,
       // He raises the baton as he lowers out of the bonk, before the dark hides it, so it points up, not into the floor.
-      mix(swing(creep(0.6, 0.2, 10), [2.4, -10.0], -80), stars(6), spark([8.8, -12.6], 0.4, 40)),
+      mix(swing(creep(0.6, 0.2, 10), [5.0, -6.2], -60), stars(6), spark([8.8, -12.6], 0.4, 40)),
       {
         ease: 'inOut',
         swaps: DIZZY,
@@ -513,11 +521,13 @@ function cinematic(): AnimClip {
     key(368, mix(BOW(), stars(6)), { ease: 'inOut' }),
     key(374, mix(BOW(16), stars(7)), { ease: 'inOut' }),
     key(380, mix(BOW(), stars(8)), { ease: 'inOut' }),
-    key(400, mix(swing(STANCE, [2.4, -6.2], -40), stars(10)), { ease: 'in', swaps: { ...SPOT, ...ANGRY } }),
+    key(400, mix(swing(STANCE, [2.4, -6.2], -40), stars(10)), { ease: 'in', swaps: WINDUP }),
     key(410, mix(RAISE, stars(11)), { ease: 'in' }),
     key(415, mix(LOWER, stars(11)), { ease: 'linear', z: {} }),
     key(418, mix(TUCK_UNDER, stars(12)), { ease: 'linear' }),
-    key(launch - 4, mix(BACKSWING, stars(12)), { ease: 'in' }),
+    key(launch - 4, mix(BACKSWING, stars(12)), { ease: 'step' }),
+    key(launch - 2, mix(UPSWING_LOW, stars(12)), { ease: 'step', swaps: { ...WINDUP, baton: 'batonShort' } }),
+    key(launch - 1, mix(UPSWING_OUT, stars(12)), { ease: 'linear', swaps: WINDUP }),
     // Lights on: the launch. The stars go out where they are, over the foe.
     key(launch, mix(trail(UPPERCUT, true, 0.4, LAUNCH_SWEEP), spark([9.0, -10.4], 2.2, -30), stars(12)), {
       ease: 'out',

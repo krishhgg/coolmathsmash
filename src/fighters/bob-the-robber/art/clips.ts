@@ -26,6 +26,7 @@ import {
   aim,
   continuous,
   feet,
+  fingerToLips,
   floor,
   floorContact,
   between,
@@ -456,7 +457,7 @@ function rollKeys(start: number, end: number, direction: 1 | -1): Key[] {
   );
 }
 
-/** Tiptoe shush: hold the point finger vertical, with its tip crossing the lips and the cuff below the chin. */
+/** Tiptoe shush, sunk `depth` into the knees. */
 function shush(depth: number): Pose {
   const base = stance(
     { body: { rot: 18, x: 0.25 }, hip: { y: depth - 0.34 }, neck: { rot: -21, y: 1.59 } },
@@ -464,9 +465,7 @@ function shush(depth: number): Pose {
     { x: 1.9, tilt: 25 },
     true,
   );
-  const [x, y] = pointOf(rig, base, 'face', 0.62, 2.03);
-  const wrists = hands(base, [-2.4, -3.55], [x + 0.15, y + 1.98], -1);
-  return aim(wrists, 'handF', 180);
+  return fingerToLips(base, [-2.4, -3.55]);
 }
 
 /** A turn along the floor from frame 4 to `turned`, a crouch on `crouch`, standing on the last frame. */

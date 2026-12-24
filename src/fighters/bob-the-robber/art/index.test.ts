@@ -17,6 +17,7 @@ import {
 } from '../../../sim/constants';
 import { fighter } from '..';
 import { MUZZLE, STUN_GUN } from '../entities';
+import { finished } from './finish';
 import { TASER_TIP } from './parts';
 import { MUZZLE_LEAD } from './stunGun';
 import { art } from '.';
@@ -236,6 +237,23 @@ describe('bob the robber art', () => {
         const { sx, sy } = samplePose(art, name, frame, frame).local.body!;
         expect(Math.abs(sx), `${name}@${frame}`).toBeCloseTo(sy, 5);
       }
+  });
+
+  it("holds a stepped pose until the clip's next key", () => {
+    const { held } = finished({
+      held: {
+        length: 4,
+        keys: [
+          { frame: 0, pose: { body: { x: 1 } }, ease: 'step' },
+          { frame: 4, pose: { body: { x: 9 } } },
+        ],
+      },
+    });
+    const xs = [0, 1, 2, 3, 3.9, 4].map((frame) => {
+      const pose = samplePose({ ...art, clips: { held: held! } }, 'held', frame, frame);
+      return pose.local.body!.x - pose.local.root!.x;
+    });
+    expect(xs).toEqual([1, 1, 1, 1, 1, 9]);
   });
 
   it('has both hands open and empty once a move has put its prop away', () => {

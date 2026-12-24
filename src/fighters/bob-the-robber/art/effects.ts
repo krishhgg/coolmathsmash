@@ -347,7 +347,7 @@ const puff = (x: number, y: number, r: number, turn: number): PathShape[] => {
 };
 
 /** The shadow bursting as he springs out of it: a ring of smoke round his middle, with specks thrown clear. */
-export const shadowBurst = (): PathShape[] => [
+const shadowBurst = (): PathShape[] => [
   ...Array.from({ length: 9 }, (_, i) => {
     const [x, y] = polar(i * 40 + (i % 2 ? 8 : -5), i % 3 === 1 ? 5.0 : 4.4);
     return puff(x, -6 + y * 1.05, [1.8, 1.4, 1.6][i % 3]!, i * 23);

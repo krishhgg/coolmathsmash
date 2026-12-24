@@ -9,7 +9,7 @@ import { band, inked, KEY_LIGHT, RIM_SIDE, SHADE_SIDE } from '../../../render/ri
 export type P = readonly [number, number];
 
 const K = 0.5523;
-export const n = (v: number) => String(Math.round(v * 1000) / 1000);
+const n = (v: number) => String(Math.round(v * 1000) / 1000);
 const pt = ([x, y]: P) => `${n(x)} ${n(y)}`;
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
@@ -232,7 +232,7 @@ export const glow = (
 });
 
 /** How one form is shaded: palette keys, and the width of each strip in rig units (0 leaves one out). */
-export interface Shading {
+interface Shading {
   base: string;
   lo?: string;
   hi?: string;

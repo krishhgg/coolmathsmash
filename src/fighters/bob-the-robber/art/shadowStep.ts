@@ -162,9 +162,13 @@ export const shadowStepClips: Record<string, AnimClip> = {
           key(1, mix(DUCK_ARMED, shade(1, 1), { fx1: fx(0, 0, 0, 0.95) }), {
             ease: 'linear',
             swaps: { ...SHOUT, ...BATON, fxBack: 'shadowPool', fx1: 'shadowBurst' },
+            // His arm comes up behind his head, and is in front of it once it's clear of his face.
+            z: {},
+          }),
+          key(3, mix(WIND, shade(0.8, 1), { fx1: fx(0, -0.6, 0, 1.3) }), {
+            ease: 'linear',
             z: FRONT_ARM_OVER_HEAD,
           }),
-          key(3, mix(WIND, shade(0.8, 1), { fx1: fx(0, -0.6, 0, 1.3) }), { ease: 'linear' }),
           key(4, undefined, { swaps: { ...SHOUT, ...BATON, fxBack: 'shadowPool' } }),
           key(5, mix(TOP, shade(0.5, 1)), { ease: 'linear' }),
           strikeKey(hitFrom, trail(STRIKE(), false, 0.6), { ...SHOUT, ...BATON, smear: 'smear150' }),

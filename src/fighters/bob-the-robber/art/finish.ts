@@ -197,14 +197,14 @@ function bake(name: string, clip: Grounded): Key[] {
   const widths = Array.from({ length: count }, (_, f) => samplePose(art, 'it', f, f).local.body!.sx);
   widths.forEach((w, f) => {
     const next = widths[f + 1] ?? w;
-    if (w * next < 0) edges.push(f + w / (w - next));
+    if (w === 0 || w * next < 0) edges.push(f + (w && w / (w - next)));
   });
   /** His width on each frame with the narrowing of a turn left out: whatever else sizes him, as rolling up does, stays. */
   const full = widths.map(Math.abs);
   for (const edge of edges)
     for (const [from, way] of [
       [Math.floor(edge), -1],
-      [Math.ceil(edge), 1],
+      [Math.floor(edge) + 1, 1],
     ] as const) {
       let to = from;
       while (full[to + way]! > full[to]!) to += way;
@@ -219,7 +219,7 @@ function bake(name: string, clip: Grounded): Key[] {
     const near = Math.min(...edges.map((e) => Math.abs(e - f)), TURNING.frames);
     if (edges.length) {
       const wide = TURNING.body + (1 - TURNING.body) * (near / TURNING.frames) ** 2;
-      body!.sx = Math.sign(body!.sx) * wide * full[f]!;
+      body!.sx = (body!.sx < 0 ? -1 : 1) * wide * full[f]!;
       head!.sx *= Math.max(wide, TURNING.head) / wide;
       pose.world = worldTransforms(rig, pose.local);
     }
@@ -418,8 +418,9 @@ function bake(name: string, clip: Grounded): Key[] {
   let order = '';
   const authored = [...clip.keys];
   let [worn, over]: [Key['swaps'], Key['z']] = [undefined, undefined];
+  /** Whether the pose is held until the clip's next key. */
+  let step = false;
   const keys: Key[] = poses.map((sampled, f) => {
-    let step = false;
     for (const k of authored)
       if (k.frame === f) {
         if (k.swaps) worn = k.swaps;
