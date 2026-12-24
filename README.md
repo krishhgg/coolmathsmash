@@ -8,7 +8,7 @@ Play online at [https://krishhgg.github.io/coolmathsmash/](https://krishhgg.gith
 
 ## Play offline
 
-Unzip `Coolmath-Smash.zip` and open `Coolmath-Smash.html` in Chrome, Edge, or Firefox. The HTML file embeds the code, styles, fonts, and all 87 audio files, so the game runs from disk with no internet connection. `Controls.txt` sits beside it in the ZIP.
+Unzip `Coolmath-Smash.zip` and open `Coolmath-Smash.html` in Chrome or Edge. The HTML file embeds the code, styles, fonts, and all 87 audio files, so the game runs from disk with no internet connection. `Controls.txt` sits beside it in the ZIP.
 
 To build the offline package from this checkout:
 

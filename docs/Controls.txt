@@ -1,6 +1,6 @@
 Coolmath Smash
 
-Unzip the folder and open Coolmath-Smash.html in Chrome, Edge, or Firefox.
+Unzip the folder and open Coolmath-Smash.html in Chrome or Edge.
 No internet connection is needed.
 
 Getting started
