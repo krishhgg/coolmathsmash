@@ -30,9 +30,9 @@
   "duck-life-world": {
     "file": "music/duck-life-world.mp3",
     "title": "Duck Life",
-    "evokes": "Duck Life (Wix Games): an original sunny countryside training two-step",
+    "evokes": "Duck Life (Wix Games): an original hyper-kinetic country-rock championship sprint",
     "loopStart": 0,
-    "loopEnd": 43.636372
+    "loopEnd": 62.117642
   },
   "forest-temple": {
     "file": "music/forest-temple.mp3",
@@ -65,9 +65,9 @@
   "raft-wars-water": {
     "file": "music/raft-wars-water.mp3",
     "title": "Raft War Lagoon",
-    "evokes": "Raft Wars (Martijn Kunst): an original sunny calypso-ska water fight in the spirit of the game's music",
+    "evokes": "Raft Wars (Martijn Kunst): an original ferocious pirate-calypso ska-punk horn battle theme",
     "loopStart": 0,
-    "loopEnd": 36.455692
+    "loopEnd": 62.857143
   },
   "run-tunnel": {
     "file": "music/run-tunnel.mp3",
@@ -93,8 +93,8 @@
   "worlds-hardest-game": {
     "file": "music/worlds-hardest-game.mp3",
     "title": "World's Hardest Stage",
-    "evokes": "The World's Hardest Game (Snubby Land): an original tense electro-house loop in the spirit of its Flash soundtrack",
+    "evokes": "The World's Hardest Game (Snubby Land): an original razor-sharp electro-chip gauntlet battle theme",
     "loopStart": 0,
-    "loopEnd": 40.563379
+    "loopEnd": 63.448277
   }
 }
