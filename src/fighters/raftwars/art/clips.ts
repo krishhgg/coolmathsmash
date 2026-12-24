@@ -768,7 +768,7 @@ export const clips: Record<string, AnimClip> = {
         ),
         { ease: 'inOut' },
       ),
-      key(16, undefined, { swaps: { ...DIZZY, ...OPEN, fx2: null } }),
+      key(11, undefined, { swaps: { ...DIZZY, ...OPEN, fx2: null } }),
       key(
         26,
         aloft(
@@ -1050,7 +1050,7 @@ export const clips: Record<string, AnimClip> = {
       key(32, tauntPose(1)),
       key(40, tauntPose(0)),
       key(48, tauntPose(1), { ease: 'in' }),
-      key(52, undefined, { swaps: GRIN }),
+      key(50, undefined, { swaps: GRIN }),
       key(60, STAND, { swaps: GRIN }),
     ],
   },

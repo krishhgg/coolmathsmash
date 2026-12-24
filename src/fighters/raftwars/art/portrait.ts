@@ -3,10 +3,11 @@ import { symbolsToSvg } from '../../../render/rig/svg';
 import type { Palette, PathShape } from '../../../render/rig/types';
 import { freckles } from './big';
 import { freckles as broFreckles } from './bro';
+import { lazily } from './lazy';
 import { lean } from './lean';
 import { outline } from './outline';
 import { EDGE } from './parts';
-import { figure } from './rig';
+import { smooth } from './rig';
 
 /** The portrait and stock icon: the older brother's head with the little one leaning in over his shoulder. */
 
@@ -24,25 +25,31 @@ const beside = (shapes: PathShape[]): PathShape[] =>
 /** The portrait is drawn at up to this many times the size of the heads in a match. */
 const SIZE = 3;
 
-function drawings(hat: string): Record<string, PathShape[]> {
-  const [head, brim] = [figure.head!(), figure[hat]!()];
-  const bro = beside([
-    ...['broHead', 'broHair', 'broFace'].flatMap((name) => figure[name]!()),
-    ...broFreckles(),
-    ...figure.goggles!(),
-  ]);
-  return {
-    // The two of them as one shape, as in a match.
-    edge: outline([...head, ...brim, ...bro], EDGE, 'line', SIZE),
-    big: lean([...head, ...brim, ...figure.face!(), ...freckles()], SIZE),
-    bro: lean(bro, SIZE),
-  };
-}
+/** What every costume's portrait has in common, worked out once. */
+const shared = lazily<PathShape[]>({
+  bro: () =>
+    beside([
+      ...['broHead', 'broHair', 'broFace'].flatMap((name) => smooth[name]!),
+      ...broFreckles(),
+      ...smooth.goggles!,
+    ]),
+  edge: () => outline([...smooth.head!, ...shared.bro!], EDGE, 'line', SIZE),
+  leanHead: () => lean(smooth.head!, SIZE),
+  leanFace: () => lean([...smooth.face!, ...freckles()], SIZE),
+  leanBro: () => lean(shared.bro!, SIZE),
+});
+
+const drawings = (hat: string): Record<string, PathShape[]> => ({
+  // The two of them as one shape, as in a match.
+  edge: [...shared.edge!, ...outline(smooth[hat]!, EDGE, 'line', SIZE)],
+  big: [...shared.leanHead!, ...lean(smooth[hat]!, SIZE), ...shared.leanFace!],
+  bro: shared.leanBro!,
+});
 
 export function portrait(palette: Palette, hat = 'hat'): string {
   const symbols = drawings(hat);
   // Every costume's portrait is framed alike, whatever it wears on the hat.
-  const [x0, y0, x1, y1] = shapesBounds([...figure.head!(), ...figure.hat!(), ...symbols.bro!]);
+  const [x0, y0, x1, y1] = shapesBounds([...smooth.head!, ...smooth.hat!, ...symbols.bro!]);
   const size = Math.max(x1 - x0, y1 - y0) + 2 * EDGE;
   return symbolsToSvg(symbols, Object.keys(symbols), palette, [
     (x0 + x1 - size) / 2,

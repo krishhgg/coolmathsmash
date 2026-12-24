@@ -1,6 +1,5 @@
 import type { PathShape } from '../../../render/rig/types';
-import { inked } from '../../../render/rig/shade';
-import { blob, fill, flat, oval, pen, shadow, type Pt } from './ink';
+import { blob, fill, inkRound, flat, oval, pen, shadow, type Pt } from './ink';
 
 /**
  * The kids' effects, in the effect bones' space (about a unit across at scale 1): pool water thrown up from the floor in
@@ -12,7 +11,7 @@ const polar = (r: number, deg: number, x = 0, y = 0, ry = r): Pt => [
   x + Math.cos(deg * RAD) * r,
   y + Math.sin(deg * RAD) * ry,
 ];
-const line = (d: string, color: string, thin: number, thick: number) => fill(inked(d, thin, thick), color);
+const line = (d: string, color: string, thin: number, thick: number) => fill(inkRound(d, thin, thick), color);
 
 /** Shapes that touch, drawn as one: every outline first, then every fill, then their shading. */
 const merged = (ds: string[], color: string, ink: string, by: readonly [number, number]): PathShape[] => [

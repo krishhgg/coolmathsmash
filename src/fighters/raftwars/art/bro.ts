@@ -1,8 +1,7 @@
 import type { PathShape } from '../../../render/rig/types';
 import type { Part } from './big';
 import { brow, eyeball, mouth, shut, wince, type Eye, type Look } from './eyes';
-import { INNER, PART, blob, fill, mat, oval, pen, shaded, shadow, tube, type Pt } from './ink';
-import { inked } from '../../../render/rig/shade';
+import { INNER, PART, blob, fill, inkRound, mat, oval, pen, shaded, shadow, tube, type Pt } from './ink';
 import { BRO_ARM, BRO_LEG } from './parts';
 
 /**
@@ -13,7 +12,7 @@ import { BRO_ARM, BRO_LEG } from './parts';
 const SKIN = mat('skin');
 const HAIR = mat('broHair');
 const VEST = mat('vest');
-const line = (d: string, color: string, by = PART) => fill(inked(d, ...by), color);
+const line = (d: string, color: string, by = PART) => fill(inkRound(d, ...by), color);
 
 // ---------------------------------------------------------------------------------------------------------
 // The head.

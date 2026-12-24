@@ -16,31 +16,47 @@ const SPECK = 0.004;
 export type Loop = readonly number[];
 const num = (v: number) => String(Math.round(v * 1000) / 1000);
 
-/** Whether the points between `i` and `j` of `pts` all stay within `by` of the straight step from one to the other. */
-function near(pts: Loop, i: number, j: number, by: number): boolean {
-  const [x, y] = [pts[2 * i]!, pts[2 * i + 1]!];
-  const [ex, ey] = [pts[2 * j]! - x, pts[2 * j + 1]! - y];
-  const len = ex * ex + ey * ey;
-  const point = len < 1e-18;
-  const most = by * by * (point ? 1 : len);
-  for (let k = i + 1; k < j; k++) {
-    const px = pts[2 * k]! - x;
-    const py = pts[2 * k + 1]! - y;
-    const off = px * ey - py * ex;
-    if ((point ? px * px + py * py : off * off) > most) return false;
-  }
-  return true;
-}
-
-/** The closed outline `loop` in straight steps, each as long as it can be. */
+/**
+ * The closed outline `loop` in straight steps, each as long as it can be with every point it skips within `by` of it.
+ * Each point a step skips narrows the fan of directions the step may take, from (lx, ly) round to (hx, hy).
+ */
 export function straight(loop: Loop, by: number): number[] {
   const pts = [...loop, loop[0]!, loop[1]!];
   const last = pts.length / 2 - 1;
   const out: number[] = [];
   for (let i = 0; i < last;) {
-    out.push(pts[2 * i]!, pts[2 * i + 1]!);
+    const [x, y] = [pts[2 * i]!, pts[2 * i + 1]!];
+    out.push(x, y);
+    let [lx, ly, hx, hy] = [0, 0, 0, 0];
+    let open = true;
+    let most = 0;
     let j = i + 1;
-    while (j < last && near(pts, i, j + 1, by)) j++;
+    let dx = pts[2 * j]! - x;
+    let dy = pts[2 * j + 1]! - y;
+    for (; j < last; j++) {
+      const far = Math.sqrt(dx * dx + dy * dy);
+      if (far > by) {
+        // The two directions that pass this point `by` away on either side.
+        const sin = by / far;
+        const cos = Math.sqrt(1 - sin * sin);
+        const [ax, ay, bx, by_] = [
+          dx * cos + dy * sin,
+          dy * cos - dx * sin,
+          dx * cos - dy * sin,
+          dy * cos + dx * sin,
+        ];
+        if (open || lx * ay - ly * ax > 0) [lx, ly] = [ax, ay];
+        if (open || bx * hy - by_ * hx > 0) [hx, hy] = [bx, by_];
+        open = false;
+        most = Math.max(most, far);
+      }
+      dx = pts[2 * j + 2]! - x;
+      dy = pts[2 * j + 3]! - y;
+      if (open) continue;
+      // A step that turned back would cut off the furthest point it skips.
+      const back = dx * dx + dy * dy < (most - by) ** 2;
+      if (back || lx * dy - ly * dx < 0 || dx * hy - dy * hx < 0) break;
+    }
     i = j;
   }
   return out;
@@ -67,6 +83,20 @@ export function inside(inner: Loop, outer: Loop): boolean {
   return true;
 }
 
+type Box = readonly [x0: number, y0: number, x1: number, y1: number];
+function box(loops: Loop[]): Box {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const loop of loops)
+    for (let i = 0; i < loop.length; i += 2) {
+      x0 = Math.min(x0, loop[i]!);
+      x1 = Math.max(x1, loop[i]!);
+      y0 = Math.min(y0, loop[i + 1]!);
+      y1 = Math.max(y1, loop[i + 1]!);
+    }
+  return [x0, y0, x1, y1];
+}
+const fits = (a: Box, b: Box) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+
 /** The closed outline `loop` as path data. */
 export const path = (loop: Loop): string =>
   `M${Array.from({ length: loop.length / 2 }, (_, k) => `${num(loop[2 * k]!)} ${num(loop[2 * k + 1]!)}`).join('L')}Z`;
@@ -81,17 +111,18 @@ export function lean(shapes: PathShape[], size = 1): PathShape[] {
           .map((loop) => straight(loop, TOLERANCE / size))
           .filter((loop) => loop.length >= 6 && area(loop) > SPECK / size ** 2),
   }));
+  const boxes = drawn.map(({ loops }) => box(loops));
   return drawn.flatMap(({ shape, loops }, i) => {
     if (shape.stroke) return [shape];
     if (!loops.length) return [];
-    const covered = drawn
-      .slice(i + 1)
-      .some(
-        (s) =>
-          s.loops.length === 1 &&
-          typeof s.shape.fill === 'string' &&
-          loops.every((loop) => inside(loop, s.loops[0]!)),
-      );
+    const covered = drawn.some(
+      (s, k) =>
+        k > i &&
+        s.loops.length === 1 &&
+        typeof s.shape.fill === 'string' &&
+        fits(boxes[i]!, boxes[k]!) &&
+        loops.every((loop) => inside(loop, s.loops[0]!)),
+    );
     if (covered) return [];
     return [{ ...shape, d: loops.map(path).join('') }];
   });

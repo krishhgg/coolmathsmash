@@ -1210,7 +1210,8 @@ export const attacks: Record<string, AnimClip> = {
       }),
       key(17, mix(GETUP_FRONT, place('fx3', 4.4, -6.4, 0.9, 30)), { ease: 'linear' }),
       key(18, mix(GETUP_FRONT, place('fx3', 4.0, -6.8, 0.6, 30)), { ease: 'linear' }),
-      key(21, GETUP_PASS_FRONT, { ease: 'linear', swaps: { ...SHOUT, broFace: 'broScared' } }),
+      key(19, undefined, { swaps: { ...SHOUT, broFace: 'broScared' } }),
+      key(21, GETUP_PASS_FRONT, { ease: 'linear' }),
       key(22, between(GETUP_OVER, GETUP_PASS_BACK, 0.5), { ease: 'linear' }),
       key(23, between(GETUP_PASS_BACK, GETUP_BACK, 0.4), { ease: 'linear' }),
       key(24, mix(GETUP_BACK, place('fx3', -4.6, -6.0, -0.6, -30, 0.6)), {

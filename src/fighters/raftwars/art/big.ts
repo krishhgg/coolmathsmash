@@ -1,7 +1,6 @@
 import type { PathShape } from '../../../render/rig/types';
 import { brow, eyeball, mouth, shut, spiral, wince, type Eye, type Look } from './eyes';
-import { INNER, PART, blob, fill, mat, oval, pen, shaded, shadow, tube, type Pt } from './ink';
-import { inked } from '../../../render/rig/shade';
+import { INNER, PART, blob, fill, inkRound, mat, oval, pen, shaded, shadow, tube, type Pt } from './ink';
 import { FORE_ARM, SHIN, THIGH, UPPER_ARM } from './parts';
 
 /**
@@ -549,7 +548,7 @@ const FAR_TONE: Tone = {
   shortsLo: 'shortsFar',
 };
 
-const line = (d: string, color: string, by = PART) => fill(inked(d, ...by), color);
+const line = (d: string, color: string, by = PART) => fill(inkRound(d, ...by), color);
 
 function upperArm(t: Tone): Part {
   const skin = tube(0, 0.2, UPPER_ARM, 0.46, 0.42);

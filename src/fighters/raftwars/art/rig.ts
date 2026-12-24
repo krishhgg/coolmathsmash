@@ -131,12 +131,16 @@ export const EDGED = new Set([
   'foreFLine',
   'broArmFLine',
   'held',
+  'fx2',
 ]);
-/** The slot behind them all with the dark line round part `s` (outline.ts). */
-const edgeSlot = ({ name, bone, symbol }: Slot): Slot => ({
+/** The dark line round `symbol`. An effect has none, unlike the spyglass that takes an effect's place. */
+const edgeOf = (symbol: string | null) => (symbol && !symbol.startsWith('fx') ? `${symbol}Edge` : null);
+/** The slot behind them all with the dark line round a part (outline.ts). */
+const edgeSlot = ({ name, bone, symbol, decor }: Slot): Slot => ({
   name: `${name}Edge`,
   bone,
-  symbol: symbol && `${symbol}Edge`,
+  symbol: edgeOf(symbol),
+  ...(decor && { decor }),
 });
 /** `swaps` with the dark line of every part they swap. */
 export const edged = (swaps: Record<string, string | null>): Record<string, string | null> => ({
@@ -144,7 +148,7 @@ export const edged = (swaps: Record<string, string | null>): Record<string, stri
   ...Object.fromEntries(
     Object.entries(swaps)
       .filter(([slot]) => EDGED.has(slot))
-      .map(([slot, symbol]) => [`${slot}Edge`, symbol && `${symbol}Edge`]),
+      .map(([slot, symbol]) => [`${slot}Edge`, edgeOf(symbol)]),
   ),
 });
 
@@ -201,8 +205,7 @@ export const rig: Rig = {
   symbols: { ...loops },
 };
 
-/** The kids' own drawings, smooth, for the portrait. */
-export const figure: Record<string, () => PathShape[]> = {
+const figure: Record<string, () => PathShape[]> = {
   head: big.head,
   ...big.faces,
   hat: big.hat,
@@ -230,9 +233,13 @@ const RINGS: Record<string, Pattern> = {
 };
 
 const symbols = rig.symbols as Record<string, PathShape[]>;
-const smooth = lazily(figure);
+/** The kids' own drawings before they are simplified for a match: the portraits use them as they are. */
+export const smooth = lazily(figure);
+const INSIDE = new Set(['fingers', ...Object.keys(big.faces), ...Object.keys(bro.broFaces)]);
 for (const name of Object.keys(figure)) {
   lazy(symbols, name, () => lean(smooth[name]!));
+  // Faces and gripping fingers never reach the outside, and a limb's ink goes all the way round its fill.
+  if (INSIDE.has(name) || `${name}Line` in figure) continue;
   lazy(symbols, `${name}Edge`, () => outline(smooth[name]!, EDGE, 'line'));
 }
 for (const [suffix, pattern] of Object.entries(RINGS)) {
@@ -251,6 +258,7 @@ for (const [name, draw] of Object.entries({
   rocket: toys.rocket!,
   grenade: toys.grenade!,
   raftBundle: raftDrawings.raftBundle!,
+  spyglass: arsenalDrawings.spyglass!,
 }))
   lazy(symbols, `${name}Edge`, () => outline(draw(), EDGE, 'line'));
 /** Lengths the IK helpers need: hand points are this far down the forearm, ankles this far down the shin. */

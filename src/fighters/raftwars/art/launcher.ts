@@ -1,6 +1,5 @@
 import type { PathShape } from '../../../render/rig/types';
-import { inked } from '../../../render/rig/shade';
-import { INNER, PART, arc, blob, fill, mat, oval, pen, shaded, shadow } from './ink';
+import { INNER, PART, arc, blob, fill, inkRound, mat, oval, pen, shaded, shadow } from './ink';
 
 /**
  * The tennis ball launcher, a big plastic toy: an air tank at the back, a barrel with an orange mouth, a clear hopper of
@@ -44,7 +43,7 @@ export function ball(x: number, y: number, r: number, deg: number, ink: number):
       [0.8, 0.8],
     );
   return [
-    fill(inked(d, ink * 0.8, ink * 1.3), 'ballInk'),
+    fill(inkRound(d, ink * 0.8, ink * 1.3), 'ballInk'),
     fill(d, 'ball'),
     shadow(d, 'ballLo', r * 0.62),
     fill(oval(x - r * 0.4, y - r * 0.44, r * 0.32, r * 0.22, -38), 'ballHi'),
@@ -119,7 +118,7 @@ export const gun = (): PathShape[] => [
   ...shaded(slab(1.12, 0.3, 2.02, 1.12, 0.22), GRIP, { ink: INNER, shade: 0.22, light: 0.1 }),
   ...shaded(TANK, mat('tank'), { ink: PART, shade: 0.44, light: 0.2 }),
   // The hopper: balls behind clear plastic.
-  fill(inked(DOME, ...PART), 'gunInk'),
+  fill(inkRound(DOME, ...PART), 'gunInk'),
   fill(DOME, 'hopper'),
   ...[
     [-0.3, -0.8],
@@ -127,7 +126,7 @@ export const gun = (): PathShape[] => [
     [0.16, -1.12],
   ].flatMap(([x, y]) => {
     const d = oval(x!, y!, 0.46);
-    return [fill(inked(d, 0.06, 0.1), 'ballInk'), fill(d, 'ball'), shadow(d, 'ballLo', 0.26)];
+    return [fill(inkRound(d, 0.06, 0.1), 'ballInk'), fill(d, 'ball'), shadow(d, 'ballLo', 0.26)];
   }),
   ...shaded(BARREL, GUN, { ink: PART, shade: 0.44, light: 0.2 }),
   ...shaded(CUP, TIP, { ink: PART, shade: 0.42, light: 0.16 }),

@@ -1,9 +1,8 @@
 import { transformPath } from '../../../render/rig/geometry';
-import { inked } from '../../../render/rig/shade';
 import type { PathShape } from '../../../render/rig/types';
 import { BLAST } from '../fullArsenalData';
 import { burst, cloud, flame } from './effects';
-import { FINE, blob, fill, flat, mat, oval, shaded } from './ink';
+import { FINE, blob, fill, inkRound, flat, mat, oval, shaded } from './ink';
 import { grenade, rocket } from './toys';
 
 /**
@@ -216,7 +215,7 @@ const smoke = (grow: number, every = 1, size = 1): PathShape[] =>
   );
 /** The fireball: spikes of radius `r`, its yellow core `core` across and a white middle. */
 const fireball = (r: number, core: number, deg: number, spikes = 13): PathShape[] => [
-  fill(inked(burst(0, 0, r, 0.66, spikes, deg, r, 0.16), 0.5, 0.8), 'flameInk'),
+  fill(inkRound(burst(0, 0, r, 0.66, spikes, deg, r, 0.16), 0.5, 0.8), 'flameInk'),
   fill(burst(0, 0, r, 0.66, spikes, deg, r, 0.16), 'flame'),
   fill(burst(0, 0, r * 0.76, 0.68, spikes, deg + 14, r * 0.76, 0.14), 'flameHi'),
   fill(burst(0, 0, core, 0.7, 9, deg + 30, core, 0.1), 'white'),

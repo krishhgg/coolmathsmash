@@ -1,5 +1,5 @@
 import { flattenPath } from '../../../render/rig/geometry';
-import { SHADE_SIDE, band, form, type FormOptions, type Material } from '../../../render/rig/shade';
+import { SHADE_SIDE, band, form, inked, type FormOptions, type Material } from '../../../render/rig/shade';
 import type { Paint, PathShape } from '../../../render/rig/types';
 
 /**
@@ -35,12 +35,24 @@ export const FINE: readonly [number, number] = [0.13, 0.2];
 export const PART: readonly [number, number] = [0.12, 0.2];
 export const INNER: readonly [number, number] = [0.09, 0.15];
 
+/** How many points to shade `d` from: one every seventh of a unit, so a drop of water costs less than a hat. */
+function points(d: string): number {
+  const flat = flattenPath(d, 3)[0] ?? [];
+  let round = 0;
+  for (let i = 2; i < flat.length; i += 2)
+    round += Math.hypot(flat[i]! - flat[i - 2]!, flat[i + 1]! - flat[i - 1]!);
+  return Math.max(16, Math.min(48, Math.ceil(round * 7)));
+}
+
+/** The closed form `d` grown by its outline: `thin` towards the light, `thick` on the shaded side. */
+export const inkRound = (d: string, thin: number, thick: number): string => inked(d, thin, thick, points(d));
+
 export const shaded = (d: string, material: Material, options: FormOptions = {}): PathShape[] =>
-  form(d, material, { ink: BOLD, shade: 0.6, light: 0.22, rim: 0, ...options });
+  form(d, material, { ink: BOLD, shade: 0.6, light: 0.22, rim: 0, samples: points(d), ...options });
 
 /** Only the shadow side of `d`, in `color`. */
 export const shadow = (d: string, color: string, width: number, towards = SHADE_SIDE, spread = 95) =>
-  fill(band(d, { towards, width, spread }), color);
+  fill(band(d, { towards, width, spread, samples: points(d) }), color);
 
 /** A closed smooth curve through `points`. */
 export function blob(points: readonly Pt[]): string {

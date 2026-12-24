@@ -1,6 +1,5 @@
 import type { PathShape } from '../../../render/rig/types';
-import { inked } from '../../../render/rig/shade';
-import { FINE, MID, blob, fill, flat, mat, oval, pen, shaded, shadow, type Pt } from './ink';
+import { FINE, MID, blob, fill, inkRound, flat, mat, oval, pen, shaded, shadow, type Pt } from './ink';
 import { ball } from './launcher';
 
 /** What the kids throw and ride: tennis balls, the big toy rocket and the grenade. */
@@ -125,7 +124,7 @@ export const rocket = (): PathShape[] => {
     ),
     ...shaded(fin(1), TRIM, { ink: MID, shade: 0.4, light: 0 }),
     ...shaded(fin(-1), TRIM, { ink: MID, shade: 0.24, light: 0.14 }),
-    fill(inked(HULL, 0.2, 0.34), 'rocketInk'),
+    fill(inkRound(HULL, 0.2, 0.34), 'rocketInk'),
     fill(HULL, 'rocket'),
     fill(band(-1.6, -1.05, 0.9), 'trim'),
     fill(NOSE, 'trim'),
@@ -211,7 +210,7 @@ export const grenade = (): PathShape[] => [
     mat('buckle'),
     { ink: FINE, shade: 0.14, light: 0 },
   ),
-  fill(inked(oval(-0.66, -1.16, 0.34), 0.1, 0.14), 'buckleInk'),
+  fill(inkRound(oval(-0.66, -1.16, 0.34), 0.1, 0.14), 'buckleInk'),
   fill(oval(-0.66, -1.16, 0.34) + oval(-0.66, -1.16, 0.18), 'buckle'),
   pen(
     [

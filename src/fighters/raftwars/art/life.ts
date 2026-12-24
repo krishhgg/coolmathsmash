@@ -1,8 +1,14 @@
-import { samplePose, toLocal, type Affine, type BoneTransform } from '../../../render/rig/sample';
+import {
+  samplePose,
+  toLocal,
+  worldTransforms,
+  type Affine,
+  type BoneTransform,
+} from '../../../render/rig/sample';
 import type { Pose } from '../../../render/rig/author';
-import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
+import type { AnimClip, Bone, BonePose, FighterArt, Key } from '../../../render/rig/types';
 import { FORE_ARM, GRIP_FRONT, GRIP_REAR } from './parts';
-import { DIPS, keepGrip, lowestDrawn } from './poses';
+import { DIPS, MEASURED, keepGrip, lowestDrawn } from './poses';
 import { edged, rig } from './rig';
 
 /**
@@ -98,6 +104,8 @@ const WIND: Record<string, Pt> = {
   ledgeJump: [0, 0.6],
 };
 
+const RESTS = SPRINGS.map((s) => rig.bones.find((b) => b.name === s.bone)!);
+
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const on = (m: Affine, [x, y]: Pt): Pt => [m.a * x + m.c * y + m.tx, m.b * x + m.d * y + m.ty];
 
@@ -136,7 +144,7 @@ function sway(
     if (far > most)
       for (const k of [0, 1] as const) end.at[k] = rest[k] + ((end.at[k] - rest[k]) * most) / far;
     if (Math.abs(m.a * m.d - m.b * m.c) < 0.3) return;
-    const def = rig.bones.find((b) => b.name === s.bone)!;
+    const def = RESTS[i]!;
     const posed = local[s.bone]!;
     const used =
       Math.hypot(posed.x - def.x, posed.y - def.y) + Math.abs(posed.sx - 1) + Math.abs(posed.sy - 1);
@@ -163,10 +171,31 @@ function sway(
   return out;
 }
 
-/** The free bones the effects hang on. */
-const FREE = ['fx1', 'fx2', 'fx3', 'hit1', 'hit2'];
+/** How far a hand is from its grip on the launcher. */
+function offGrip(world: Record<string, Affine>, side: 'B' | 'F'): number {
+  const hand = on(world[`fore${side}`]!, [0, FORE_ARM]);
+  const grip = on(world.gun!, side === 'B' ? GRIP_FRONT : GRIP_REAR);
+  return Math.hypot(hand[0] - grip[0], hand[1] - grip[1]);
+}
+/** A hand this close needs no moving: a twentieth of a pixel in a match. */
+const ON_GRIP = 0.01;
 
-/** Keeps each effect where a key put it until another key moves it, so it never drifts off before it is hidden. */
+const round = (v: number) => Math.round(v * 1e4) / 1e4;
+/** How far a bone is from its rest, or nothing: a clip has a key for every frame, so it leaves out what doesn't move. */
+function offRest(p: BoneTransform, { x, y, rot = 0, sx = 1, sy = 1 }: Bone): BonePose | null {
+  const out: BonePose = {};
+  if (round(p.x - x)) out.x = round(p.x - x);
+  if (round(p.y - y)) out.y = round(p.y - y);
+  if (round(p.rot - rot)) out.rot = round(p.rot - rot);
+  if (round(p.sx / sx - 1)) out.sx = round(p.sx / sx);
+  if (round(p.sy / sy - 1)) out.sy = round(p.sy / sy);
+  return Object.keys(out).length ? out : null;
+}
+
+/** The free bones the effects and the rocket hang on. */
+const FREE = ['rocket', 'fx1', 'fx2', 'fx3', 'hit1', 'hit2'];
+
+/** Keeps each of them where a key put it until another key moves it, so it never drifts off before it is hidden. */
 function pinned(keys: Key[]): Key[] {
   const at: Pose = {};
   return keys.map((k) => {
@@ -180,7 +209,7 @@ export function alive(name: string, authored: AnimClip): AnimClip {
   const clip = { ...authored, keys: pinned(authored.keys) };
   const { length, loop } = clip;
   const art: FighterArt = {
-    rig,
+    rig: { ...rig, slots: MEASURED },
     clips: { clip, last: { ...clip, loop: false } },
     palettes: { default: {} },
     height: 0,
@@ -203,12 +232,8 @@ export function alive(name: string, authored: AnimClip): AnimClip {
 
   /** Whether the hand is on the launcher at both of the posed keys round a frame, and so all the way between them. */
   const posedAt = clip.keys.filter((k) => k.pose).map((k) => k.frame);
-  const gripping = (side: 'B' | 'F', grip: Pt) => {
-    const at = (f: number) => {
-      const { world } = samples[Math.min(length, Math.round(f))]!;
-      const [hand, held] = [on(world[`fore${side}`]!, [0, FORE_ARM]), on(world.gun!, grip)];
-      return Math.hypot(hand[0] - held[0], hand[1] - held[1]) < 0.4;
-    };
+  const gripping = (side: 'B' | 'F') => {
+    const at = (f: number) => offGrip(samples[Math.min(length, Math.round(f))]!.world, side) < 0.4;
     // A key that brushes the grip between two that don't is no hold: the fingers would blink shut for a frame.
     const holds = posedAt.map(at);
     const held = posedAt.filter((_, i) => holds[i] && (holds[i - 1] !== false || holds[i + 1] !== false));
@@ -216,11 +241,12 @@ export function alive(name: string, authored: AnimClip): AnimClip {
       held.includes(posedAt.filter((f) => f <= frame).at(-1) ?? posedAt[0]!) &&
       held.includes(posedAt.find((f) => f >= frame) ?? posedAt.at(-1)!);
   };
-  const grips = { B: gripping('B', GRIP_FRONT), F: gripping('F', GRIP_REAR) };
+  const grips = { B: gripping('B'), F: gripping('F') };
 
   let swaps: Key['swaps'];
   let held = true;
   let step = false;
+  let next = 0;
   const keys = samples.map((sample, frame): Key => {
     const local = { ...sample.local };
     for (const [bone, o] of Object.entries(offsets[frame]!)) {
@@ -233,27 +259,36 @@ export function alive(name: string, authored: AnimClip): AnimClip {
         sy: p.sy * (o.sy ?? 1),
       };
     }
+    const world = worldTransforms(rig, local);
     if (name !== DIPS) {
-      const sunk = lowestDrawn(local, sample.symbols);
+      const sunk = lowestDrawn(world, sample.symbols);
       if (sunk > 0) local.body = { ...local.body!, y: local.body!.y - sunk };
     }
     const pose: Pose = {};
-    for (const { name: bone, x, y, rot = 0, sx = 1, sy = 1 } of rig.bones) {
-      const p = local[bone]!;
-      pose[bone] = { x: p.x - x, y: p.y - y, rot: p.rot - rot, sx: p.sx / sx, sy: p.sy / sy };
+    for (const bone of rig.bones) {
+      const p = offRest(local[bone.name]!, bone);
+      if (p) pose[bone.name] = p;
     }
-    const now = clip.keys.filter((k) => k.frame > frame - 1 && k.frame <= frame);
-    const swapped = now.filter((k) => k.swaps).at(-1)?.swaps;
-    const z = now.filter((k) => k.z).at(-1)?.z;
-    const posed = now.filter((k) => k.pose).at(-1);
-    if (posed) step = posed.ease === 'step';
-    if (swapped) swaps = swapped;
-    const holds = grips.B(frame) && !sample.symbols.foreB?.startsWith('mitten');
+    let swapped = false;
+    let z: Key['z'];
+    for (; next < clip.keys.length && clip.keys[next]!.frame <= frame; next++) {
+      const k = clip.keys[next]!;
+      if (k.pose) step = k.ease === 'step';
+      if (k.z) z = k.z;
+      if (!k.swaps) continue;
+      swaps = k.swaps;
+      swapped = true;
+    }
+    const holds = grips.B(frame) && !sample.symbols.foreBLine?.startsWith('mitten');
     const changed = holds !== held;
     held = holds;
     return {
       frame,
-      pose: keepGrip(pose, holds, grips.F(frame)),
+      pose: keepGrip(
+        pose,
+        holds && offGrip(world, 'B') > ON_GRIP,
+        grips.F(frame) && offGrip(world, 'F') > ON_GRIP,
+      ),
       ease: step ? 'step' : 'linear',
       ...((swapped || changed) && { swaps: edged({ ...swaps, ...(!holds && { fingers: null }) }) }),
       ...(z && { z }),

@@ -1,7 +1,7 @@
 import { pointOf, reach, type Pose } from '../../../render/rig/author';
 import { flattenPath } from '../../../render/rig/geometry';
 import { worldTransforms, type Affine, type BoneTransform } from '../../../render/rig/sample';
-import type { BonePose, Key, Rig } from '../../../render/rig/types';
+import type { BonePose, Key, PathShape, Rig } from '../../../render/rig/types';
 import { hats } from './badges';
 import { shoes } from './big';
 import { EDGE, GRIP_FRONT, GRIP_REAR, MUZZLE } from './parts';
@@ -76,14 +76,13 @@ export function fx(x: number, y: number, s: number, rot = 0, sy = Math.abs(s)): 
 }
 
 const hulls = new Map<string, number[]>();
-/** The corners of the convex outline round a drawing, as x, y pairs: whichever way it turns, one of them is lowest. */
-function hull(name: string): number[] {
-  const known = hulls.get(name);
+/** The corners of the convex outline round some drawings, as x, y pairs: whichever way they turn, one is lowest. */
+function hull(names: string): number[] {
+  const known = hulls.get(names);
   if (known) return known;
-  const sym = rig.symbols[name];
   const pts: [number, number][] = [];
-  if (Array.isArray(sym))
-    for (const shape of sym) {
+  for (const name of names.split(' '))
+    for (const shape of rig.symbols[name] as PathShape[]) {
       // A lamp's glow fades to nothing, so it has no edge to land on.
       if (typeof shape.fill === 'object') continue;
       for (const flat of flattenPath(shape.d, 4))
@@ -103,7 +102,7 @@ function hull(name: string): number[] {
     return out;
   };
   const out = [...half(pts), ...half([...pts].reverse())].flat();
-  hulls.set(name, out);
+  hulls.set(names, out);
   return out;
 }
 
@@ -121,30 +120,33 @@ const UNMEASURED = new Set(
     .map((s) => s.name),
 );
 
+/** The slots a frame is measured by. */
+export const MEASURED = rig.slots.filter((s) => !UNMEASURED.has(s.name));
+
+/** The lowest point of `names` on the bone at `m`, with the dark line round them if they have one. */
+function lowestOf(names: string, m: Affine, edged: boolean): number {
+  const pts = hull(names);
+  let low = -Infinity;
+  for (let i = 0; i < pts.length; i += 2) low = Math.max(low, m.b * pts[i]! + m.d * pts[i + 1]!);
+  return low + m.ty + (edged ? EDGE * Math.hypot(m.b, m.d) : 0);
+}
+
 function lowestIn(world: Record<string, Affine>, symbols: Record<string, string | null>): number {
   let low = -Infinity;
-  for (const { name, bone } of rig.slots) {
+  for (const { name, bone } of MEASURED) {
     const symbol = symbols[name];
-    if (!symbol || UNMEASURED.has(name)) continue;
-    const m = world[bone]!;
-    const pts = hull(symbol);
-    const foot = m.ty + (EDGED.has(name) ? EDGE * Math.hypot(m.b, m.d) : 0);
-    for (let i = 0; i < pts.length; i += 2) low = Math.max(low, m.b * pts[i]! + m.d * pts[i + 1]! + foot);
+    if (symbol) low = Math.max(low, lowestOf(symbol, world[bone]!, EDGED.has(name)));
   }
   return low;
 }
 
-const HATS = Object.keys(hats);
+const HATS = Object.keys(hats).join(' ');
 /**
- * The lowest point the kids draw (rig y, down positive), from their bones and the drawings they show, whichever
+ * The lowest point the kids draw (rig y, down positive), from where their bones are and the drawings they show, whichever
  * costume's hat the big kid has on: a head torch reaches further than a plain brim.
  */
-export function lowestDrawn(
-  local: Record<string, BoneTransform>,
-  symbols: Record<string, string | null>,
-): number {
-  const world = worldTransforms(rig, local);
-  return Math.max(lowestIn(world, symbols), ...HATS.map((hat) => lowestIn(world, { hat })));
+export function lowestDrawn(world: Record<string, Affine>, symbols: Record<string, string | null>): number {
+  return Math.max(lowestIn(world, symbols), lowestOf(HATS, world.hat!, true));
 }
 
 const REST = Object.fromEntries(rig.slots.map((s) => [s.name, s.symbol]));
