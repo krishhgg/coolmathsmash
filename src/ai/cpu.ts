@@ -9,6 +9,7 @@ import {
   GRAB,
   INPUT_BUFFER_FRAMES,
   SHIELD_DROP_FRAMES,
+  SPECIAL_REVERSE,
   TECH_WINDOW,
 } from '../sim/constants';
 import { buffered, type ControlState } from '../sim/control';
@@ -20,7 +21,16 @@ import { groundSpan, surfaceY } from '../sim/movement';
 import { STICK, TURNING_MOVES, press } from './inputs';
 import { actionable, knowledge, type FighterKnowledge } from './knowledge';
 import { cpuLevel, type CpuLevel } from './levels';
-import { overlaps, run, runAmong, soloMatch, type Driver, type OwnFrame, type Sample } from './look';
+import {
+  overlaps,
+  run,
+  runAmong,
+  sameState,
+  soloMatch,
+  type Driver,
+  type OwnFrame,
+  type Sample,
+} from './look';
 import { findAttacks, groundEndX, type Attack, type Self, type Target } from './options';
 import {
   airAerial,
@@ -43,7 +53,18 @@ import {
   wait,
   type Program,
 } from './programs';
-import { chooseDI, planRecovery, recoveryDriver, targetLedge, type RecoveryPlan } from './recovery';
+import {
+  chooseDI,
+  choosePlan,
+  planAims,
+  planRecovery,
+  planStart,
+  planWork,
+  recoveryDriver,
+  targetLedge,
+  type PlanWork,
+  type RecoveryPlan,
+} from './recovery';
 import {
   clampToStage,
   driftBack,
@@ -115,6 +136,14 @@ export class Cpu {
   private rolls = new Map<string, boolean>();
   private fastFallAir = -1;
   private wantFastFall = false;
+  /**
+   * A recovery plan worked out ahead, during hitstun (planAhead): the frame it is for, the match it starts from then
+   * as predicted (planStart), the plans played so far, and the fighter as predicted on each frame until then.
+   */
+  private ahead: { frame: number; start: MatchState; work: PlanWork; path: Map<number, string> } | null =
+    null;
+  /** The frame planAhead last predicted on. */
+  private aheadAt = -Infinity;
 
   constructor(
     readonly port: number,
@@ -129,9 +158,60 @@ export class Cpu {
     this.remember(state);
     const me = state.fighters[this.port];
     const out = me ? this.act(state, me) : neutralInput();
-    const q = (v: number) => Math.max(-100, Math.min(100, Math.round(v))) || 0;
-    this.last = { x: q(out.x), y: q(out.y), cx: q(out.cx), cy: q(out.cy), buttons: out.buttons };
+    this.last = quantize(out);
+    if (me) this.planAhead(state, me);
     return { ...this.last };
+  }
+
+  /**
+   * In hitstun off the stage, the CPU's inputs until it can act are known: its DI while the launch lasts, then nothing.
+   * So the match on the frame hitstun ends, when the CPU plans its recovery (recover), can be predicted, and the plans
+   * played out from it on the frames before, PLAN_AHEAD_FRAMES of simulation a frame. On that frame recover() uses
+   * them only if the match is exactly as predicted, and plans from scratch otherwise, so the plan is the same either
+   * way. The prediction is dropped as soon as the fighter strays from it (hit again, say), and made again.
+   */
+  private planAhead(state: Readonly<MatchState>, me: Readonly<FighterState>): void {
+    const a = this.ahead;
+    if (a && (state.frame >= a.frame || a.path.get(state.frame) !== motion(me))) this.ahead = null;
+    if (this.ahead) {
+      this.ahead.work.run.advance(PLAN_AHEAD_FRAMES);
+      return;
+    }
+    if (me.ground !== null || !(me.launch || me.hitstun > 0)) return;
+    if (state.frame - this.aheadAt < PREDICT_EVERY) return;
+    this.aheadAt = state.frame;
+    this.ahead = this.predictPlan(state, me);
+  }
+
+  /** planAhead's prediction: step a copy with this frame's input, then the DI while launched and nothing after. */
+  private predictPlan(state: Readonly<MatchState>, me: Readonly<FighterState>): typeof this.ahead {
+    // Whoever holds a ledge comes too, with no input, as the planner has them (planStart).
+    const m = planStart(state, me, state.players[this.port]!.control);
+    const di = this.diStick ? quantize(this.diStick) : NEUTRAL;
+    const path = new Map<number, string>();
+    let input: InputFrame = this.last;
+    for (let n = 0; n < PREDICT_FRAMES; n++) {
+      stepMatch(m, [input]);
+      const g = m.fighters[0]!;
+      if (g.ground !== null || g.action === 'ko' || g.action === 'out') return null;
+      path.set(m.frame, motion(g));
+      if (
+        g.launch ||
+        g.action === 'hitstun' ||
+        (g.action === 'tumble' && g.hitstun > 0) ||
+        BUSY.has(g.action)
+      ) {
+        input = g.launch ? di : NEUTRAL;
+        continue;
+      }
+      // The first frame the CPU acts for itself again: act() plans a recovery then if the fighter is off the stage.
+      const info = stageInfo(m);
+      if (g.action.startsWith('ledge') || floorBelow(info, g.pos.x, g.pos.y) !== null) return null;
+      const start = planStart(m, g, m.players[0]!.control);
+      const k = knowledge(g.fighter, m.config.stage);
+      return { frame: m.frame, start: structuredClone(start), work: planWork(start, g, info, k), path };
+    }
+    return null;
   }
 
   private rand(): number {
@@ -547,7 +627,19 @@ export class Cpu {
       if (me.action !== 'helpless' && !actionable(me) && plan) return this.recoveryDrive!(t, me);
       const control = state.players[this.port]!.control;
       this.recoveryBusy = !free;
-      this.recovery = planRecovery(state, me, control, info, k, this.lv, this.rng);
+      // Plans worked out ahead for this frame (planAhead) count only if the match is exactly as they took it to be, ledge
+      // holders and all, and they aim at the same ledge and gap corner.
+      const ahead = this.ahead;
+      this.ahead = null;
+      const work =
+        ahead?.frame === state.frame &&
+        sameState(ahead.start, planStart(state, me, control)) &&
+        sameState(ahead.work.aims, planAims(info, k, me))
+          ? ahead.work
+          : null;
+      this.recovery = work
+        ? choosePlan(work, state.frame, this.lv, this.rng)
+        : planRecovery(state, me, control, info, k, this.lv, this.rng);
       this.recoveryDrive = recoveryDriver(info, k, this.recovery.params);
       return this.recoveryDrive(0, me);
     }
@@ -883,15 +975,106 @@ export class Cpu {
     const ff =
       this.rand() < this.lv.fastFall && floorBelow(info, pick.endX, pick.endY + 1, true, true) !== null;
     if (pick.kind === 'ground') {
+      const facing = TURNING_MOVES.has(pick.move) ? pick.facing : me.facing;
+      const ground = () => groundMove(pick.move, facing, pick.held ?? 0);
       this.start(
-        groundMove(pick.move, TURNING_MOVES.has(pick.move) ? pick.facing : me.facing, pick.held ?? 0),
+        (this.takesOff(state, me, pick.move) ? this.steerAttack(state, me, ground, pick.move) : ground)(),
       );
       return true;
     }
-    const make = () => (pick.kind === 'jump' ? jumpAerial(pick, ff, info) : airAerial(pick, ff, info));
+    const aerial = () => (pick.kind === 'jump' ? jumpAerial(pick, ff, info) : airAerial(pick, ff, info));
+    const make = this.steerAttack(state, me, aerial, pick.move);
     if (!info.calm && !this.landsClear(state, me, make())) return false;
     this.start(make());
     return true;
+  }
+
+  /**
+   * Whether grounded move `move` takes the CPU into the air: it takes off or ends helpless (MoveDef), or its probe
+   * hops or rises.
+   */
+  private takesOff(state: Readonly<MatchState>, me: Readonly<FighterState>, move: string): boolean {
+    const def = getFighter(me.fighter).moves?.[move];
+    if (def?.leavesGround || def?.helpless) return true;
+    const p = this.knowledge(state, me).ground[move];
+    return (
+      p !== undefined && (!p.endsGrounded || Math.abs(p.endDy) > 0.5 || p.active.some((a) => a.dy > 0.5))
+    );
+  }
+
+  /**
+   * A chosen attack whose move takes the CPU into the air, played out on a copy of the match first (playOut). One that
+   * comes down on the stage without leaving it is left as it is. Otherwise, when holding the stick toward the stage
+   * while in the air brings it down there, the program holds it from the latest step that does: from just after the
+   * move's last active hitbox frame or shot when that is enough, so the hit plays as chosen, else as late as still lands,
+   * giving up where the rest of the hit goes to stay on the stage. A move that locks drift, or one no steering saves,
+   * is left as it is. `make` builds the program, fresh for each play, as programs keep state; the result does too.
+   */
+  private steerAttack(
+    state: Readonly<MatchState>,
+    me: Readonly<FighterState>,
+    make: () => Program,
+    move: string,
+  ): () => Program {
+    const base = this.playOut(state, me, make());
+    if (base.end === 'stage') return make;
+    // The move's last active hitbox frame, or the frame it puts out its last shot: steering after it can't move them.
+    const def = getFighter(me.fighter).moves?.[move];
+    const last = Math.max(
+      0,
+      ...(def?.hits ?? []).map((h) => h.frames[1]),
+      ...(def?.spawn ?? []).map((s) => s.frame),
+    );
+    // Never inside a special's B-reverse window, where the stick behind turns the move round instead of drifting it.
+    const air = base.steps.findIndex((s) => s.move === move && s.air && s.frame >= SPECIAL_REVERSE.window[1]);
+    if (air < 0) return make;
+    const after = base.steps.findIndex((s, t) => t >= air && (s.move !== move || s.frame >= last));
+    const latest = after < 0 ? base.steps.length - 1 : after;
+    const info = stageInfo(state);
+    for (let from = latest; from >= air; from -= STEER_STEP) {
+      const dir = Math.sign(info.centerX - base.steps[from]!.x) || -me.facing;
+      const steered = () => steerFrom(make(), from, dir);
+      if (this.playOut(state, me, steered()).end === 'stage') return steered;
+    }
+    return make;
+  }
+
+  /**
+   * Play `program` out on a copy of the match, then let it fall as airIdle steers (idleStick), until the CPU comes
+   * down: 'stage' when it lands somewhere it can stand without having left the stage, 'off' when it goes out over no
+   * ground first (where the real CPU drops the program for its recovery) or doesn't come down, 'ko' when it is KO'd.
+   * `steps` is the fighter before each step: its move and frame, x, and whether it was in the air.
+   */
+  private playOut(
+    state: Readonly<MatchState>,
+    me: Readonly<FighterState>,
+    program: Program,
+  ): {
+    end: 'stage' | 'off' | 'ko';
+    steps: { move: string | null; frame: number; x: number; air: boolean }[];
+  } {
+    const m = soloMatch(state, me, state.players[this.port]!.control);
+    const g = m.fighters[0]!;
+    const steps: { move: string | null; frame: number; x: number; air: boolean }[] = [];
+    let running = true;
+    let flew = false;
+    for (let t = 0; t < ATTACK_PLAYOUT; t++) {
+      const info = stageInfo(m);
+      steps.push({ move: g.move, frame: g.actionFrame, x: g.pos.x, air: g.ground === null });
+      const i: InputFrame | null = running ? program.step(t, g, info) : null;
+      running &&= i !== null;
+      stepMatch(m, [i ?? (g.ground === null ? press({ x: idleStick(g, info) }) : NEUTRAL)]);
+      if (g.action === 'ko' || g.action === 'out') return { end: 'ko', steps };
+      const after = stageInfo(m);
+      if (g.ground === null) {
+        flew = true;
+        if (floorBelow(after, g.pos.x, g.pos.y) === null && !g.action.startsWith('ledge'))
+          return { end: 'off', steps };
+      } else if (flew || !running) {
+        return { end: standSafe(after, g.fighter, g.pos.x, g.pos.y) ? 'stage' : 'off', steps };
+      }
+    }
+    return { end: 'off', steps };
   }
 
   /**
@@ -1079,13 +1262,38 @@ export class Cpu {
       if (me.airFrames <= 1) this.wantFastFall = this.rand() < this.lv.fastFall * 0.5;
     }
     this.fastFallAir = me.airFrames;
-    const toward =
-      me.pos.x < info.left + 10 || me.pos.x > info.right - 10 ? Math.sign(info.centerX - me.pos.x) * 100 : 0;
-    const back = me.action === 'helpless' || actionable(me) ? driftBack(info, me) : null;
-    const x = back ?? (info.calm ? toward : steer(me, info, toward));
     const ff = this.wantFastFall && actionable(me) && canFastFall(me, info) && this.last.y > -30;
-    return press({ x, y: ff ? -100 : 0 });
+    return press({ x: idleStick(me, info), y: ff ? -100 : 0 });
   }
+}
+
+/**
+ * Stick x for a CPU in the air with nothing else to do (airIdle): steer a helpless or free fall back over the stage
+ * when it would come down past an edge (driftBack), else push toward the middle within 10 units of the stage's ends
+ * (and round damage zones on a stage with hazards).
+ */
+function idleStick(me: Readonly<FighterState>, info: StageInfo): number {
+  const toward =
+    me.pos.x < info.left + 10 || me.pos.x > info.right - 10 ? Math.sign(info.centerX - me.pos.x) * 100 : 0;
+  const back = me.action === 'helpless' || actionable(me) ? driftBack(info, me) : null;
+  return back ?? (info.calm ? toward : steer(me, info, toward));
+}
+
+/** Frames steerAttack plays an attack out for: long enough for a helpless fall from a high up special to land. */
+const ATTACK_PLAYOUT = 240;
+/** Steps between the steering starts steerAttack tries, from the latest back. */
+const STEER_STEP = 2;
+
+/** `program`, holding the stick full toward `dir` (-1 or 1) from its step `from` on while the fighter is in the air. */
+function steerFrom(program: Program, from: number, dir: number): Program {
+  return {
+    ...program,
+    step(t, f, stage) {
+      const i = program.step(t, f, stage);
+      if (!i || t < from || f.ground !== null) return i;
+      return { ...i, x: dir * STICK.full };
+    },
+  };
 }
 
 type LedgeOption = 'climb' | 'jump' | 'roll' | 'attack' | 'drop';
@@ -1127,6 +1335,23 @@ function techPress(
   const end = path.at(-1)?.action;
   if (end !== 'techInPlace' && end !== 'techRoll') return null;
   return dodged ? 'dodge' : 'tech';
+}
+
+/** Simulated frames a frame of hitstun spends on plans worked out ahead (planAhead). */
+const PLAN_AHEAD_FRAMES = 300;
+/** How far ahead planAhead predicts the end of hitstun, and how often it predicts again after straying. */
+const PREDICT_FRAMES = 240;
+const PREDICT_EVERY = 8;
+
+/** An input as the CPU hands it over: sticks rounded into -100..100. */
+function quantize(i: InputFrame): InputFrame {
+  const q = (v: number) => Math.max(-100, Math.min(100, Math.round(v))) || 0;
+  return { x: q(i.x), y: q(i.y), cx: q(i.cx), cy: q(i.cy), buttons: i.buttons };
+}
+
+/** Where a fighter is and what it is doing, exactly, to tell when it strays from a prediction. */
+function motion(f: Readonly<FighterState>): string {
+  return [f.pos.x, f.pos.y, f.vel.x, f.vel.y, f.kb.x, f.kb.y, f.action, f.actionFrame, f.hitstun].join();
 }
 
 /** Knocked down, getting up, or in a grab: nothing to input until it ends. */
