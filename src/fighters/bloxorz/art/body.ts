@@ -330,6 +330,11 @@ function headFace(): PathShape[] {
   const panel = box(-HALF_W + CHAMFER, -HALF_H + CHAMFER, HALF_W - CHAMFER, -COLLAR - 0.55);
   const w = HALF_W - RECESS;
   return [
+    // The whole front out to its edges, under the bevels that `cubeRelief<k>` draws along them.
+    area(
+      EDGES.flatMap((edge) => edge.slice(0, -1)),
+      'line',
+    ),
     {
       d: poly(panel),
       fill: {
@@ -498,8 +503,8 @@ const flipped = (shapes: PathShape[]): PathShape[] =>
   });
 
 /**
- * Every drawing of the block: whole (`bevel<k>`, `face`, `relief<k>`) and as the two cubes it parts into
- * (`headBevel<k>`, `headFace`, `headRelief<k>` and the same for `foot`), in the block's space either way.
+ * Every drawing of the block, in its own space: whole (`bevel<k>`, `face`), as the two cubes it parts into
+ * (`cubeBevel<k>`, `headFace`, `footFace`), and the light on one cube's front (`cubeRelief<k>`).
  */
 export function bodySymbols(): Record<string, PathShape[]> {
   const table: Record<string, PathShape[]> = {};
