@@ -91,7 +91,7 @@ function poses(air: boolean) {
   /** Pitched forward, both arms swept out in front and down, palms open towards the wave. */
   const push = (lean: number, jet: number) =>
     mix(hands(legs(air, lean, 0.6, -1.7, 1.7), [3.2, -2.0], [3.8, -2.6], -1), reaching(1.45), runoff(jet));
-  return { call, lift, push };
+  return { call, lift, push, water };
 }
 
 /**
@@ -106,7 +106,7 @@ const FORMING = { ...SHOUT, ...MITTENS, fx1: 'fxWave' };
 const PUSH = { ...SHOUT, ...MITTENS, fx2: 'fxJet', fx3: 'fxJet' };
 
 function tidalWave(air: boolean, length: number): AnimClip {
-  const { call, lift, push } = poses(air);
+  const { call, lift, push, water } = poses(air);
   const end = length - 16;
   const CALL = swellSet(air);
   const keys: Key[] = [
@@ -121,8 +121,9 @@ function tidalWave(air: boolean, length: number): AnimClip {
     key(44, lift(1.2, 0.6, 1.2, -4), { ease: 'out', swaps: lifted(air), z: BEHIND }),
     key(52, lift(1.15, 1.3, 2.2, -10), { ease: 'inOut' }),
     // The sweep from the lift into the push takes three even frames (the arms turn about 50 degrees in each).
+    // Pose fx4 shrinking in place at RELEASE - 3 so fxBack doesn't widen or drop toward rest pose on frames 60-61.
     key(RELEASE - 6, lift(1.05, 1.6, 2.8, -14), { ease: 'linear' }),
-    key(RELEASE - 3, mix(push(6, 0.2), forming(4.2, 0.3)), {
+    key(RELEASE - 3, mix(push(6, 0.2), forming(4.2, 0.3), water(0.1, 1)), {
       ease: 'linear',
       swaps: FORMING,
       z: { ...ARMS_IN_FRONT, fx1: 0.5 },
