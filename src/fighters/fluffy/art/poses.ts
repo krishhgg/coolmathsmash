@@ -374,7 +374,7 @@ export function turnFace(clip: AnimClip): AnimClip {
       between.push({ frame, pose: { ...pose, face: turned } });
     }
     // The frame it turns on is a step, so a clip played at another speed never tweens through the slit.
-    const into = (k: Key, next: Key) => (side(k) === side(next) ? 'linear' : 'step');
+    const into = (k: Key, next: Key): Key['ease'] => (side(k) === side(next) ? 'linear' : 'step');
     eased.set(a, into(a, between[0] ?? b));
     baked.push(...between.map((k, j) => ({ ...k, ease: into(k, between[j + 1] ?? b) })));
   });
