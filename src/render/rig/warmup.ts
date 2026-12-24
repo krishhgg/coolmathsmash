@@ -85,8 +85,9 @@ const TIER2_EXACT = new Set([
  */
 export function clipTier(name: string): 0 | 1 | 2 | 3 {
   if (/^(finalSmash|taunt)/.test(name)) return 3;
+  if (TIER2_EXACT.has(name)) return 2;
   if (/^(neutralB|sideB|upB|downB)/.test(name)) return 1;
-  if (TIER2_EXACT.has(name) || /^(ledge|getup|hitstun|tumble|dizzy|shieldBreak|down)/.test(name)) return 2;
+  if (/^(ledge|getup|hitstun|tumble|dizzy|shieldBreak|down)/.test(name)) return 2;
   if (
     TIER0_EXACT.has(name) ||
     /^(jab|ftilt|utilt|dtilt|dashAttack|nair|fair|bair|uair|dair|fsmash|usmash|dsmash|grab|dashGrab|pivotGrab|pummel|[fbu]throw|dthrow|roll|techRoll|airDodge|spotDodge|shield|jump|run)/.test(

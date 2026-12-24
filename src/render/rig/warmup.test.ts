@@ -7,7 +7,7 @@ import { clipTier, createMatchWarmup, warmupKey } from './warmup';
 
 const BOX: PathShape[] = [{ d: 'M0 0L2 0L2 2L0 2Z', fill: 'main' }];
 
-function makeSpyFighter(id: string, opts: { transformInto?: string } = {}) {
+function makeSpyFighter(id: string, opts: { transformInto?: string; onClip?: (entry: string) => void } = {}) {
   const clipsRead: string[] = [];
   const symsRead: string[] = [];
   const propRead: string[] = [];
@@ -45,6 +45,7 @@ function makeSpyFighter(id: string, opts: { transformInto?: string } = {}) {
       get: () => {
         if (!made) {
           clipsRead.push(name);
+          opts.onClip?.(`${id}:${name}`);
           made = clip;
         }
         return made;
@@ -149,10 +150,12 @@ describe('MatchWarmup', () => {
   });
 
   it('visits only the match fighters, transforms, props and worn costumes, and orders tiers across fighters', () => {
-    const alpha = makeSpyFighter('alpha', { transformInto: 'alphaForm' });
-    const alphaForm = makeSpyFighter('alphaForm');
-    const beta = makeSpyFighter('beta');
-    const benched = makeSpyFighter('benched');
+    const log: string[] = [];
+    const onClip = (entry: string) => log.push(entry);
+    const alpha = makeSpyFighter('alpha', { transformInto: 'alphaForm', onClip });
+    const alphaForm = makeSpyFighter('alphaForm', { onClip });
+    const beta = makeSpyFighter('beta', { onClip });
+    const benched = makeSpyFighter('benched', { onClip });
     const roster: Record<string, FighterDef> = {
       alpha: alpha.def,
       alphaForm: alphaForm.def,
@@ -160,23 +163,6 @@ describe('MatchWarmup', () => {
       benched: benched.def,
     };
     const lookup = (id: string) => roster[id];
-
-    const log: string[] = [];
-    const wrapClips = (id: string, art: FighterArt) => {
-      for (const name of Object.keys(art.clips)) {
-        const desc = Object.getOwnPropertyDescriptor(art.clips, name)!;
-        Object.defineProperty(art.clips, name, {
-          enumerable: true,
-          get: () => {
-            log.push(`${id}:${name}`);
-            return desc.get!.call(art.clips);
-          },
-        });
-      }
-    };
-    wrapClips('alpha', alpha.art);
-    wrapClips('alphaForm', alphaForm.art);
-    wrapClips('beta', beta.art);
 
     const warmup = createMatchWarmup(
       [
