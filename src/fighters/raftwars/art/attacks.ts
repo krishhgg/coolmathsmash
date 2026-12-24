@@ -4,6 +4,7 @@ import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
 import {
   APEX,
   BRO_CHEER,
+  GOGGLES_DOWN,
   BRO_DUCK,
   BRO_FLUNG,
   CROUCH,
@@ -25,6 +26,7 @@ import {
   HAPPY,
   HURT,
   LOOK_UP,
+  RACING,
   OPEN,
   OPEN_F,
   SCARED,
@@ -164,7 +166,7 @@ function reachGrips(pose: Pose): Pose {
 /**
  * Points the launcher at world angle `deg` (0 forwards, -90 up) with its muzzle on rig point `to`, and grips it.
  */
-function shoot(pose: Pose, deg: number, to: Pt): Pose {
+export function shoot(pose: Pose, deg: number, to: Pt): Pose {
   let dx = 0;
   let dy = 0;
   for (let i = 0; i < 3; i++) {
@@ -818,37 +820,37 @@ const GRENADE_FOLLOW = lob(
 
 /** Rocket Ride: the pair astride the big rocket, leaning `lean` degrees off vertical, legs either side of it. */
 const RIDE_S = 1.4;
+/** Riding the rocket: hugging its nose with both arms, the launcher on its strap behind it. */
 function ride(lean: number, extra: Pose = {}): Pose {
-  const pose = aim(
-    mix(
-      air(
-        {
-          body: { rot: lean, y: -2.2 },
-          neck: { rot: -10 },
-          thighF: { rot: -60 },
-          shinF: { rot: 80 },
-          thighB: { rot: -50 },
-          shinB: { rot: 70 },
-          ...BRO_CHEER,
-        },
-        -40,
-        0,
-      ),
-      extra,
+  const pose = mix(
+    air(
+      {
+        body: { rot: lean, y: -2.2 },
+        neck: { rot: -10, x: -0.35 },
+        thighF: { rot: -60 },
+        shinF: { rot: 80 },
+        thighB: { rot: -50 },
+        shinB: { rot: 70 },
+        ...BRO_CHEER,
+        ...GOGGLES_DOWN,
+      },
+      lean + 40,
+      -0.2,
     ),
-    lean - 30,
+    extra,
   );
   const [hx, hy] = at(pose, 'hip');
   const t = lean / DEG;
-  const [ox, oy] = [1.7, 4.4];
+  const [ox, oy] = [1.75, 4.9];
   const tail: Pt = [
     round(hx + ox * Math.cos(t) - oy * Math.sin(t)),
     round(hy + ox * Math.sin(t) + oy * Math.cos(t)),
   ];
-  return placeAt(pose, 'rocket', tail, lean, { sx: RIDE_S, sy: RIDE_S });
+  const on = placeAt(pose, 'rocket', tail, lean, { sx: RIDE_S, sy: RIDE_S });
+  return grab(on, at(on, 'rocket', 1.0, -4.6), at(on, 'rocket', -0.1, -3.4));
 }
-/** The rocket drawn between the legs, so the pair straddles it. */
-const ROCKET_RIDDEN = above('footB', ['rocket']);
+/** The rocket drawn in front of them, under the near arm and leg, with the launcher behind it. */
+const ROCKET_RIDDEN = above('ringFront', ['gun', 'rocket']);
 /** The rocket's nozzle in `pose` (where the flame comes out). */
 const nozzle = (pose: Pose): Pt => at(pose, 'rocket', 0, 0.3);
 function flameAt(pose: Pose, s: number, bone = 'fx3'): Pose {
@@ -1411,7 +1413,7 @@ export const attacks: Record<string, AnimClip> = {
       key(0, STAND, { ease: 'out', swaps: { ...GRIT } }),
       key(4, mix(RIDE_LIGHT, place('fx2', ...nozzle(RIDE_LIGHT), 0.4)), {
         ease: 'inOut',
-        swaps: { face: 'faceGrit', broFace: 'broBlink', rocket: 'rocket', fx2: 'fxSpark' },
+        swaps: { face: 'faceGrit', ...RACING, rocket: 'rocket', fx2: 'fxSpark' },
         z: ROCKET_RIDDEN,
       }),
       key(10, mix(RIDE_LIGHT, place('fx2', ...nozzle(RIDE_LIGHT), 0.7, 30)), { ease: 'in' }),
@@ -1419,7 +1421,7 @@ export const attacks: Record<string, AnimClip> = {
         ease: 'inOut',
         swaps: {
           ...SHOUT,
-          broFace: 'broCheer',
+          ...RACING,
           rocket: 'rocket',
           fxBack: 'fxFlame',
           fx1: 'fxSpeed',

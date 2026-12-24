@@ -14,6 +14,7 @@ import {
   OPEN,
   OPEN_B,
   POINT,
+  RACING,
   ROCKET,
   SCARED,
   SHOUT,
@@ -157,11 +158,11 @@ export const APEX = air({ neck: { rot: 2 }, ...bro(2, -4, -60, 0, -20) }, -6, 0.
 export const FALL = air({ body: { sy: 1.02 }, neck: { rot: 6 }, ...bro(-10, -10, -140, -12, -55) }, 4, 0.1);
 const FALL_2 = air({ body: { sy: 1.01 }, neck: { rot: 4 }, ...bro(-6, -6, -125, -8, -40) }, 2, 0.05);
 
-/** Falling with the near hand on top of his hat and the far one flailing at `far`, the launcher on its strap. */
-function holdHat(extra: Pose, far: Pt): Pose {
+/** Falling with the far hand clamped on the brim of his hat and the near one flailing at `near`, the launcher loose. */
+function holdHat(extra: Pose, near: Pt): Pose {
   const pose = air(extra, 70);
-  const hung = mix(pose, { gun: extra.gun!, armF: { sy: 1.5 }, foreF: { sy: 1.5 } });
-  return aloft(hands(hung, far, at(hung, 'hat', -1.5, -4.9), 1, -1));
+  const hung = mix(pose, { gun: extra.gun!, armB: { sy: 1.35 }, foreB: { sy: 1.35 } });
+  return aloft(hands(hung, at(hung, 'hat', 3.3, -3.0), near, -1, 1));
 }
 
 /** Balled up for rolls: knees to the chest, the launcher hugged in, the brother squashed against the back. */
@@ -242,15 +243,24 @@ const WALK: [Pose, Pose, Pose, Pose] = [
   ),
 ];
 
+/** The brother's goggles pulled down over his eyes, for anything fast (with the `RACING` faces). */
+export const GOGGLES_DOWN: Pose = { goggles: { x: 0.1, y: 1.12 } };
+
 /**
- * Run: leaning in with long strides, the ring riding up on every bound, the launcher pumping, and the brother pointing
- * the way like a jockey.
+ * Run: leaning in with long strides, the ring riding up on every bound, the launcher pumping, and the brother with his
+ * goggles down, riding it like a rollercoaster.
  */
 const LEAN: Pose = { body: { rot: 15 }, neck: { rot: -13 } };
 const CONTACT = (pose: Pose): Pose =>
-  mix(LEAN, { body: { y: 0.85, sy: 0.97 }, ring: { y: 0.12 } }, broPoints(-92, 3, 2), pose);
+  mix(LEAN, { body: { y: 1.05, sy: 0.97 }, ring: { y: 0.12 } }, GOGGLES_DOWN, bro(8, 2, -120, 0, 18), pose);
 const BOUND = (pose: Pose): Pose =>
-  mix(LEAN, { body: { y: -0.75, rot: 13, sy: 1.02 }, ring: { y: -0.3 } }, broPoints(-106, -4, -8), pose);
+  mix(
+    LEAN,
+    { body: { y: -0.75, rot: 13, sy: 1.02 }, ring: { y: -0.3 } },
+    GOGGLES_DOWN,
+    bro(-4, -8, -150, 0, -12, 0.25),
+    pose,
+  );
 const RUN: [Pose, Pose, Pose, Pose] = [
   step(CONTACT({}), [-2.5, 1.5, 62], [2.7, 0, -12], 6),
   step(BOUND({}), [2.0, 2.1, 6], [-1.5, 1.5, 62], -2),
@@ -574,11 +584,12 @@ export const clips: Record<string, AnimClip> = {
   walk: cycle(32, WALK),
   dash: {
     length: 10,
-    swaps: { fx1: 'fxPuff' },
+    swaps: { face: 'faceGrit', ...RACING, fx1: 'fxPuff' },
     keys: [
       key(
         0,
         mix(step({ body: { rot: 16, y: 0.6 }, ...bro(14, 8, -60, 0, 30) }, [-1.6, 0, 20], [1.0, 0, 0], 6), {
+          goggles: { y: 0.5 },
           fx1: fx(-2.4, -0.8, 0.9),
         }),
         {
@@ -589,7 +600,7 @@ export const clips: Record<string, AnimClip> = {
       key(10, mix(RUN[2], { fx1: fx(-4.6, -1.4, 0.2) })),
     ],
   },
-  run: cycle(16, RUN, { swaps: { face: 'faceGrit', broFace: 'broShout', ...POINT } }),
+  run: cycle(16, RUN, { swaps: { face: 'faceGrit', ...RACING } }),
   runBrake: {
     length: 14,
     swaps: { ...GRIT, fx1: 'fxPuff' },
@@ -660,10 +671,10 @@ export const clips: Record<string, AnimClip> = {
     loop: true,
     swaps: { ...SCARED, broFace: 'broScared', ...OPEN_B, ...WAVE },
     keys: [
-      key(0, holdHat({ body: { rot: -8 }, neck: { rot: 4 }, gun: { rot: 70 }, ...BRO_HIDE }, [4.0, -10.2]), {
+      key(0, holdHat({ body: { rot: -8 }, neck: { rot: 4 }, gun: { rot: 70 }, ...BRO_HIDE }, [-3.6, -6.6]), {
         z: HIDING,
       }),
-      key(16, holdHat({ body: { rot: 6 }, neck: { rot: -4 }, gun: { rot: 88 }, ...BRO_HIDE }, [4.6, -7.6])),
+      key(16, holdHat({ body: { rot: 6 }, neck: { rot: -4 }, gun: { rot: 88 }, ...BRO_HIDE }, [-3.4, -4.6])),
     ],
   },
   /** They land like a dropped pool toy: the ring flattens and slides up, and water jumps out either side. */

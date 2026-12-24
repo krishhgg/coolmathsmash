@@ -1,5 +1,3 @@
-import { shapesBounds } from '../../../render/rig/geometry';
-import { symbolsToSvg } from '../../../render/rig/svg';
 import type { FighterArt, PropArt } from '../../../render/rig/types';
 import { aimedShotClips, aimedShotProp } from './aimedShot';
 import { attacks, frameData } from './attacks';
@@ -8,17 +6,10 @@ import { fullArsenalClips, fullArsenalProps } from './fullArsenal';
 import { LEDGE_GRIP, clips } from './clips';
 import { lazily } from './lazy';
 import { alive } from './life';
-import { hat, head } from './big';
 import { palettes } from './palettes';
+import { portrait } from './portrait';
 import { shortTurns } from './poses';
 import { rig } from './rig';
-
-/** Square viewBox around the head and bucket hat, for the HUD icon. */
-function iconBox(): [number, number, number, number] {
-  const [x0, y0, x1, y1] = shapesBounds([...head(), ...hat()]);
-  const size = Math.max(x1 - x0, y1 - y0) + 0.6;
-  return [(x0 + x1 - size) / 2, (y0 + y1 - size) / 2, size, size];
-}
 
 /**
  * The thrown things, for the lab's sheets of the moves that fire them (a match draws its own entities): each
@@ -63,12 +54,32 @@ const drawn = lazily(
   ),
 );
 
+/** Each costume's own hat and ring. */
+const DRESSED = ['Sunset', 'Lagoon', 'Night', 'Cherry'] as const;
+const costumeSwaps = Object.fromEntries(
+  DRESSED.map((name) => [
+    name.toLowerCase(),
+    { hat: `hat${name}`, ringBack: `ringBack${name}`, ringFront: `ringFront${name}` },
+  ]),
+);
+
+const portraits = lazily({
+  default: () => portrait(palettes.default),
+  ...Object.fromEntries(
+    DRESSED.map((name) => [
+      name.toLowerCase(),
+      () => portrait(palettes[name.toLowerCase() as Lowercase<typeof name>], `hat${name}`),
+    ]),
+  ),
+});
+
 /** The Raft Wars kids, two kids of our own design drawn by hand in a Flash cartoon style. Plain data. */
 export const art: FighterArt = {
   height: 13,
   rig,
   clips: drawn,
   palettes,
+  costumeSwaps,
   ledgeGrip: LEDGE_GRIP,
   projectiles: {
     ...projectiles,
@@ -77,5 +88,9 @@ export const art: FighterArt = {
     duckRaftPop: duckRaftPopProp,
     ...fullArsenalProps,
   },
-  icon: symbolsToSvg(rig.symbols, ['head', 'face', 'hat'], palettes.default, iconBox()),
+  /** Drawn when a menu or a match first asks for it. */
+  get icon() {
+    return portraits.default!;
+  },
+  costumeIcons: portraits,
 };

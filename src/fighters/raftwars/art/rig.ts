@@ -1,5 +1,6 @@
 import type { ArtSymbol, PathShape, Rig, Slot } from '../../../render/rig/types';
 import * as big from './big';
+import { hats } from './badges';
 import * as bro from './bro';
 import { gun } from './launcher';
 import { arsenalDrawings } from './arsenalParts';
@@ -154,6 +155,7 @@ export const figure: Record<string, () => PathShape[]> = {
   head: big.head,
   ...big.faces,
   hat: big.hat,
+  ...hats,
   torso: big.torso,
   ...big.shoes,
   fingers: big.fingers,

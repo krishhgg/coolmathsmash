@@ -316,6 +316,9 @@ export const SCARED = { face: 'faceScared', broFace: 'broHurt' };
 export const DIZZY = { face: 'faceDizzy', broFace: 'broHurt' };
 export const LOOK_UP = { face: 'faceUp', broFace: 'broAwe' };
 
+/** The brother behind his goggles (`GOGGLES_DOWN` pulls them over his eyes). */
+export const RACING = { broFace: 'broGoggled' };
+
 /** Hands. The rig's defaults are a fist in front and behind; mittens are the open hands. */
 export const OPEN_F = { foreF: 'mitten', foreFLine: 'mittenLine' };
 export const OPEN_B = { foreB: 'mittenFar', foreBLine: 'mittenFarLine' };
