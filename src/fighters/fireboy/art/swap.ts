@@ -207,7 +207,7 @@ const PUFFS: readonly (readonly ['front' | 'back', number, number, number, numbe
 ];
 
 /** Steam where fire meets water, `t` frames after the burst: it rolls out fast, then hangs and thins away. */
-function rolling(t: number, back: boolean): PathShape[] {
+function steam(t: number, back: boolean): PathShape[] {
   const out = 1 - Math.exp(-0.3 * t);
   const blobs = PUFFS.filter(([side]) => (side === 'back') === back).flatMap(
     ([, x0, y0, dx, dy, size], i) => {
@@ -230,12 +230,6 @@ function rolling(t: number, back: boolean): PathShape[] {
   ];
 }
 
-/** The steam behind the figure and in front of it, on each frame of the burst. Both twins' bursts use these. */
-const STEAM = new Map(
-  BURST.map((frame) => [frame - SWITCH, [rolling(frame - SWITCH, true), rolling(frame - SWITCH, false)]]),
-);
-const steam = (t: number, back: boolean): PathShape[] => STEAM.get(t)![back ? 0 : 1]!;
-
 /** Half of the ring the burst throws out round the figure, seen from a little above. */
 function shock(t: number, [edge, middle]: [ColorRef, ColorRef], back: boolean): PathShape[] {
   const k = clamp01(t / 7);
@@ -251,74 +245,85 @@ function shock(t: number, [edge, middle]: [ColorRef, ColorRef], back: boolean): 
   ];
 }
 
-/** The burst's drawings for one element, in front of the figure and behind it. */
-export function swapSymbols(own: Element): Record<string, ArtSymbol> {
-  const drawn: [PathShape[], PathShape[]][] = FRAMES.map((frame, i) => {
-    if (frame < SWITCH) {
-      const k = frame / (SWITCH - 1);
-      const [a, b] = [helix(k, 0), helix(k, 180)];
-      const size = frame < 11 ? 0 : lerp(0.76, 1, (frame - 11) / (SWITCH - 1 - 11));
-      const closing = clamp01((frame - 11) / 2);
-      return [
-        [
-          ...(size ? own.shell(size, i) : []),
-          ...own.ribbons([...a.front, ...b.front], LINE, k),
-          ...(closing < 1 ? own.bits(gathered(k, i), 0.2) : steam(0, false)),
-        ],
-        [...(closing ? steam(0, true) : []), ...own.ribbons([...a.back, ...b.back], LINE, k)],
-      ];
-    }
-    const t = frame - SWITCH;
-    const flung = thrown(t, own.pull, 1, 1, 13.5);
-    const driven = thrown(1.6 * t + 1.2, -own.pull * 0.4, 3, 1, 13);
-    if (t === 0)
-      return [
-        [...own.driven(driven, 0.24), ...own.shell(1, i), ...steam(0, false)],
-        [...steam(0, true), ...shock(0.3, own.ring, true)],
-      ];
-    const reach = arms(t, own.tip, own.pull);
-    const open = t < 6.5 ? reach : [];
+/** Drawing `i` of the burst for one element: in front of the figure, and behind it. */
+function drawSwap(own: Element, i: number): [PathShape[], PathShape[]] {
+  const frame = FRAMES[i]!;
+  if (frame < SWITCH) {
+    const k = frame / (SWITCH - 1);
+    const [a, b] = [helix(k, 0), helix(k, 180)];
+    const size = frame < 11 ? 0 : lerp(0.76, 1, (frame - 11) / (SWITCH - 1 - 11));
+    const closing = clamp01((frame - 11) / 2);
     return [
       [
-        ...own.driven(
-          driven.filter((_, j) => j % 2 === 0),
-          0.24,
-        ),
-        ...own.arms(
-          open.filter((_, j) => j % 2 === 0),
-          LINE,
-        ),
-        ...shock(t, own.ring, false),
-        ...own.bits(
-          flung.filter((_, j) => j % 2 === 0),
-          0.24,
-        ),
-        ...steam(t, false),
+        ...(size ? own.shell(size, i) : []),
+        ...own.ribbons([...a.front, ...b.front], LINE, k),
+        ...(closing < 1 ? own.bits(gathered(k, i), 0.2) : steam(0, false)),
       ],
-      [
-        ...shock(t, own.ring, true),
-        ...steam(t, true),
-        ...own.arms(
-          open.filter((_, j) => j % 2 === 1),
-          LINE,
-        ),
-        ...own.driven(
-          driven.filter((_, j) => j % 2 === 1),
-          0.24,
-        ),
-        ...own.bits(
-          flung.filter((_, j) => j % 2 === 1),
-          0.24,
-        ),
-      ],
+      [...(closing ? steam(0, true) : []), ...own.ribbons([...a.back, ...b.back], LINE, k)],
     ];
+  }
+  const t = frame - SWITCH;
+  const flung = thrown(t, own.pull, 1, 1, 13.5);
+  const driven = thrown(1.6 * t + 1.2, -own.pull * 0.4, 3, 1, 13);
+  if (t === 0)
+    return [
+      [...own.driven(driven, 0.24), ...own.shell(1, i), ...steam(0, false)],
+      [...steam(0, true), ...shock(0.3, own.ring, true)],
+    ];
+  const reach = arms(t, own.tip, own.pull);
+  const open = t < 6.5 ? reach : [];
+  return [
+    [
+      ...own.driven(
+        driven.filter((_, j) => j % 2 === 0),
+        0.24,
+      ),
+      ...own.arms(
+        open.filter((_, j) => j % 2 === 0),
+        LINE,
+      ),
+      ...shock(t, own.ring, false),
+      ...own.bits(
+        flung.filter((_, j) => j % 2 === 0),
+        0.24,
+      ),
+      ...steam(t, false),
+    ],
+    [
+      ...shock(t, own.ring, true),
+      ...steam(t, true),
+      ...own.arms(
+        open.filter((_, j) => j % 2 === 1),
+        LINE,
+      ),
+      ...own.driven(
+        driven.filter((_, j) => j % 2 === 1),
+        0.24,
+      ),
+      ...own.bits(
+        flung.filter((_, j) => j % 2 === 1),
+        0.24,
+      ),
+    ],
+  ];
+}
+
+/**
+ * The burst's symbols for one element. Each pair of drawings is made the first time either is shown, which takes one to
+ * four milliseconds. Made on import, all of them would cost more than the rest of the twins' effects together.
+ */
+export function swapSymbols(own: Element): Record<string, ArtSymbol> {
+  const symbols: Record<string, ArtSymbol> = {};
+  FRAMES.forEach((_, i) => {
+    let drawn: [PathShape[], PathShape[]] | undefined;
+    const layer = (n: 0 | 1) => ({
+      enumerable: true,
+      configurable: true,
+      get: () => (drawn ??= drawSwap(own, i))[n],
+    });
+    Object.defineProperties(symbols, { [front(i)]: layer(0), [behind(i)]: layer(1) });
   });
-  return Object.fromEntries(
-    drawn.flatMap(([a, b], i) => [
-      [front(i), a],
-      [behind(i), b],
-    ]),
-  );
+  return symbols;
 }
 
 /** A shell point `deg` round it at `k` of its width, `size` of full size. Its outer edge (k = 1.1) rests on the floor. */

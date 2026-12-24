@@ -2,6 +2,7 @@ import { shapesBounds, transformPath } from '../../../render/rig/geometry';
 import { symbolsToSvg } from '../../../render/rig/svg';
 import type { ArtSymbol, FighterArt, PathShape, Rig } from '../../../render/rig/types';
 import { art as fireboy } from '../../fireboy/art';
+import { merged } from '../../fireboy/art/effects';
 import { limbSymbols, sharedSymbols } from '../../fireboy/art/rig';
 import { WAVE } from '../finalSmashData';
 import { body } from './body';
@@ -24,9 +25,8 @@ const loop = (name: string, fps: number, count = 3) => ({
 const onTie = (shapes: PathShape[]) =>
   shapes.map((s) => ({ ...s, d: transformPath(s.d, { a: 1, b: 0, c: 0, d: 1, tx: -TIE.x, ty: -TIE.y }) }));
 
-/** Her water replaces Fireboy's fire under the same names (water.ts). */
-const symbols: Record<string, ArtSymbol> = {
-  ...sharedSymbols,
+/** Her own drawings. Her water replaces Fireboy's fire under the same names (water.ts). */
+const own: Record<string, ArtSymbol> = {
   ...limbSymbols(body),
   headFront: front,
   headSide: side,
@@ -40,8 +40,8 @@ const symbols: Record<string, ArtSymbol> = {
     ]),
   ),
   ...waterSymbols,
-  ...waterSwap,
 };
+const symbols = merged(sharedSymbols, own, waterSwap);
 
 /** The twins' skeleton with her ponytail on it, in the backmost slot (Fireboy's `aura`, which no clip draws in). */
 const rig: Rig = {

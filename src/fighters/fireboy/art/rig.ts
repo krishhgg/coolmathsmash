@@ -1,4 +1,5 @@
 import type { ArtSymbol, PathShape, Rig, Slot } from '../../../render/rig/types';
+import { merged } from './effects';
 import { fireSymbols } from './fire';
 import { down, faces, front, side } from './head';
 import {
@@ -45,11 +46,10 @@ const loop = (name: string, fps: number, order: number[]) => ({
 });
 
 /** The twins share limbs and effect loops. Watergirl supplies her own water drawings. */
-export const sharedSymbols = {
-  ...limbSymbols({ upperArm, foreArm, mitten, fist, thigh, shin, torso }),
-  ...fireSymbols,
-  ...fireSwap,
-};
+export const sharedSymbols = merged(
+  { ...limbSymbols({ upperArm, foreArm, mitten, fist, thigh, shin, torso }), ...fireSymbols },
+  fireSwap,
+);
 
 const headOrder = front.map((_, i) => i);
 const frontLoop = loop('headFront', 15, headOrder);
@@ -101,8 +101,7 @@ export const rig: Rig = {
     { name: 'fx2', bone: 'fx2', symbol: null },
     { name: 'fx3', bone: 'fx3', symbol: null },
   ],
-  symbols: {
-    ...sharedSymbols,
+  symbols: merged(sharedSymbols, {
     ...frames('headFront', front),
     ...frames('headSide', side),
     ...frames('headDown', down),
@@ -111,7 +110,7 @@ export const rig: Rig = {
     headDown: loop('headDown', 15, headOrder),
     headUp: frontLoop,
     ...faces,
-  },
+  }),
 };
 
 /** Lengths the IK helpers need: hand and foot points are this far down their lower bone. */

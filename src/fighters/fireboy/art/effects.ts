@@ -187,3 +187,10 @@ export function drawings(
     [name]: { loop: frames.map((_, i) => `${name}${i}`), fps },
   };
 }
+
+/** One table from several, later ones winning. Unlike a spread it doesn't make the drawings that wait for their first use. */
+export function merged(...tables: readonly Record<string, ArtSymbol>[]): Record<string, ArtSymbol> {
+  const all: Record<string, ArtSymbol> = {};
+  for (const table of tables) Object.defineProperties(all, Object.getOwnPropertyDescriptors(table));
+  return all;
+}
