@@ -1,5 +1,5 @@
 import type { Pose } from '../../../render/rig/author';
-import { flattenPath } from '../../../render/rig/geometry';
+import { poseBounds } from '../../../render/rig/geometry';
 import { samplePose, type RigPose } from '../../../render/rig/sample';
 import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
 import { rig } from './rig';
@@ -26,46 +26,13 @@ const CARRIED = new Set(
     })
     .map((b) => b.name),
 );
-const HIS_SLOTS = rig.slots.filter((s) => CARRIED.has(s.bone));
-
-const HULLS = new Map<string, readonly number[]>();
-/** The convex hull of a drawing, as x, y pairs: the only points of it that can be its lowest, however it is turned. */
-function hull(name: string): readonly number[] {
-  const known = HULLS.get(name);
-  if (known) return known;
-  const shapes = rig.symbols[name];
-  const pts: [number, number][] = [];
-  for (const { d } of Array.isArray(shapes) ? shapes : [])
-    for (const p of flattenPath(d, 4)) for (let i = 0; i < p.length; i += 2) pts.push([p[i]!, p[i + 1]!]);
-  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const side = (from: readonly [number, number][]) => {
-    const out: [number, number][] = [];
-    for (const p of from) {
-      while (out.length > 1) {
-        const [a, b] = [out.at(-2)!, out.at(-1)!];
-        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
-        out.pop();
-      }
-      out.push(p);
-    }
-    return out;
-  };
-  const points = [...side(pts), ...side([...pts].reverse())].flat();
-  HULLS.set(name, points);
-  return points;
-}
+/** The rig without its effects. */
+const HIM: FighterArt = {
+  ...asArt({ length: 0, keys: [] }),
+  rig: { ...rig, slots: rig.slots.filter((s) => CARRIED.has(s.bone)) },
+};
 /** How far down the lowest thing he is made of reaches in `pose` (y down, the floor at 0), effects left out. */
-function lowest(pose: RigPose): number {
-  let low = -Infinity;
-  for (const slot of HIS_SLOTS) {
-    const name = pose.symbols[slot.name];
-    if (!name) continue;
-    const { b, d, ty } = pose.world[slot.bone]!;
-    const pts = hull(name);
-    for (let i = 0; i < pts.length; i += 2) low = Math.max(low, b * pts[i]! + d * pts[i + 1]! + ty);
-  }
-  return low;
-}
+const lowest = (pose: RigPose): number => poseBounds(HIM, pose)[3];
 
 /** A sampled pose back as the offsets from rest that a key holds. */
 const offsets = (p: RigPose): Pose =>
