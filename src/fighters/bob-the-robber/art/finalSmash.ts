@@ -80,7 +80,7 @@ function base(air: boolean, lean = 0, x = 0, drop = 0.3, back = -1.7, front = 1.
 const PALM: Pt = [4.2, -4.6];
 /** The baton in the front fist up at the shoulder, `deg` down into (or up off) the back palm held out in front. */
 const tap = (air: boolean, deg: number) =>
-  hands(reachB(swing(base(air, 2), [1.6, -7.6], deg), PALM), PALM, null);
+  hands(reachB(swing(base(air, 2), [3.0, -6.1], deg), PALM), PALM, null);
 
 /** Crouched low over the pooling shadow, the baton cocked back over his shoulder; `coil` sinks and leans back. */
 function crouch(air: boolean, coil: number): Pose {
@@ -340,7 +340,7 @@ const FINISH = { ...SHOUT, ...BATON, smear: 'smear90', fx3: 'spark' };
 /** The ring of stars over the dizzy foe, swaying side to side on beat `k` as Bob's own dizzy clip does. */
 const stars = (k: number): Pose => {
   const side = k % 2 ? 1 : -1;
-  return { fx2: fx(FOE_HEAD[0] + 0.6 * side, FOE_HEAD[1], 6 * side, -1.3 * side, 1.3) };
+  return { fx2: fx(FOE_HEAD[0] + 0.6 * side, FOE_HEAD[1], 6 * side, 1.3) };
 };
 
 /** Stood tall in the spotlight, the baton held upright at his chest, `tap` tipping it forward. */

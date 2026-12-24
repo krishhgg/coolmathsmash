@@ -1,6 +1,7 @@
 import type { Pose } from '../../../render/rig/author';
 import type { AnimClip, PropArt } from '../../../render/rig/types';
 import { AIMED_SHOT } from '../aimedShot';
+import { shoot } from './attacks';
 import { BRO_CHEER, STAND, air, bro, stand } from './clips';
 import { GRIN, GRIT, HAPPY, SHOUT, aim, aloft, fx, key, mix, muzzle, shortTurns, type Pt } from './poses';
 import { rig } from './rig';
@@ -27,12 +28,20 @@ const inAir: Legs = (extra, gun, dx = 0, dy = 0) => aloft(aim(air(extra, gun, 0.
 /** The brother peering up at the launcher as it goes up. */
 const BRO_PEEK = bro(-6, -14, -40, -10, -20, 0.3);
 /** The brother hunched behind his brother's head with his hands over his ears for the bang. */
-const BRO_EARS = bro(16, 12, -150, -150, 14);
+const BRO_EARS = mix(bro(2, 14, -150, -150, 14), { bro: { x: -0.4 } });
 /** The brother thrown back by the kick. */
 const BRO_KICKED = bro(-20, -16, -160, -120, -40, 0.15);
 
+/** Where the muzzle sits as the ball leaves: a little behind the spot where it appears, along the barrel. */
+const BEHIND = 1.5;
+const firesFrom = ({ x, y }: { x: number; y: number }, dx = 0): Pt => {
+  const t = (AIM * Math.PI) / 180;
+  return [x - BEHIND * Math.cos(t) + dx, -y - BEHIND * Math.sin(t)];
+};
+
 /** The big kid's body through the move; `legs` puts it on the ground or in the air. */
 function poses(legs: Legs) {
+  const spawn = legs === onGround ? AIMED_SHOT.muzzle : AIMED_SHOT.airMuzzle;
   const HOIST = legs(
     { body: { y: 0.35, rot: -5 }, neck: { rot: -4 }, ...BRO_PEEK },
     -32,
@@ -49,21 +58,15 @@ function poses(legs: Legs) {
     [1.8, 0],
     [-1.2, 0],
   );
-  const HOLD = legs(
-    { body: { y: 0.9, rot: -2 }, neck: { rot: 5 }, ...BRO_EARS },
+  const HOLD = shoot(
+    legs({ body: { y: 0.9, rot: -2 }, neck: { rot: 5 }, ...BRO_EARS }, AIM, 0, 0, [2.0, 0], [-1.4, 0]),
     AIM,
-    0.25,
-    0,
-    [2.0, 0],
-    [-1.4, 0],
+    firesFrom(spawn, -0.15),
   );
-  const SQUEEZE = legs(
-    { body: { y: 1.05, rot: -1 }, neck: { rot: 6 }, ...BRO_EARS },
+  const SQUEEZE = shoot(
+    legs({ body: { y: 1.05, rot: -1 }, neck: { rot: 6 }, ...BRO_EARS }, AIM, 0, 0, [2.0, 0], [-1.4, 0]),
     AIM,
-    0.35,
-    0,
-    [2.0, 0],
-    [-1.4, 0],
+    firesFrom(spawn),
   );
   const KICK = legs(
     { body: { y: 0.7, rot: -10, x: -0.3 }, neck: { rot: -8 }, hat: { rot: -8, y: -0.25 }, ...BRO_KICKED },
@@ -91,8 +94,8 @@ function atMuzzle(pose: Pose, ahead: number, s: number, gun: number): Pose {
   return mix(pose, { fx1: fx(mx + Math.cos(t) * ahead, my + Math.sin(t) * ahead, s, gun) });
 }
 
-/** Big kid gritting his teeth, his brother scared of the bang. */
-const BRACE = { face: 'faceGrit', broFace: 'broScared' };
+/** The big kid with one eye shut over the sights, his brother screwing his face up for the bang. */
+const BRACE = { face: 'faceAim', broFace: 'broHurt' };
 
 function shotClip(legs: Legs, faf: number): AnimClip {
   const P = poses(legs);

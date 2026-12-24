@@ -8,13 +8,18 @@ import {
   GRIN,
   GRIT,
   HAPPY,
+  HIDING,
   HURT,
   LOOK_UP,
   OPEN,
   OPEN_B,
+  POINT,
+  RACING,
   ROCKET,
   SCARED,
   SHOUT,
+  SMILE,
+  WAVE,
   aim,
   aloft,
   at,
@@ -57,7 +62,8 @@ const round = (v: number) => Math.round(v * 1000) / 1000;
 /** The brother's offsets: lean (degrees, + leans forwards), head tilt, far arm, near arm and leg swing. */
 export function bro(lean = 0, head = 0, armB = 0, armF = 0, leg = 0, lift = 0): Pose {
   return {
-    bro: { rot: lean, y: -lift },
+    // Leaning forwards he slides back, so his head never covers his brother's face.
+    bro: { rot: lean, x: round(-0.045 * Math.max(0, lean)), y: -lift },
     broHead: { rot: head },
     broArmB: { rot: armB },
     broArmF: { rot: armF },
@@ -65,19 +71,30 @@ export function bro(lean = 0, head = 0, armB = 0, armF = 0, leg = 0, lift = 0): 
   };
 }
 
-/** The brother hanging on with both hands, his far arm up and waving, as he cheers. */
+/** The brother hanging on with one hand, his far arm up and waving, as he cheers. */
 export const BRO_CHEER = bro(4, -8, -150, 0, -20, 0.2);
 /** The brother ducking behind his brother's head, head down and both arms holding on. */
-export const BRO_DUCK = bro(18, 14, 30, 6, 10);
+export const BRO_DUCK = bro(8, 8, 30, 6, 10, -0.25);
 /** Thrown about: leaning back, far arm flung up, leg kicking out. */
 export const BRO_FLUNG = bro(-26, -18, -165, -40, -50, 0.2);
+/** Pointing the way with his near arm, `deg` of the world's degrees from straight down (90 is forwards). */
+const broPoints = (deg = -98, lean = 4, head = 0): Pose => ({
+  ...bro(lean, head, -20, 0, -4),
+  broArmF: { rot: deg + 68, x: 0.1, y: -0.2, sy: 1.12 },
+});
+/** Hiding: both hands clapped over his eyes (with the `HIDING` draw order). */
+const BRO_HIDE: Pose = {
+  ...bro(12, 10, 0, 0, 14),
+  broArmF: { rot: 226, x: 0.1, y: -0.35, sy: 1.12 },
+  broArmB: { rot: 216, x: 0.3, y: -0.35, sy: 1.12 },
+};
 
 // ---------------------------------------------------------------------------------------------------------
 // Standing, crouching and the air.
 
 /** Feet apart, the far sneaker a step ahead. */
-const FAR_FOOT: Pt = [1.3, 0];
-const NEAR_FOOT: Pt = [-0.6, 0];
+const FAR_FOOT: Pt = [1.65, 0];
+const NEAR_FOOT: Pt = [-1.0, 0];
 
 /** Plants the feet and aims the launcher (`gun` degrees, 0 forwards, negative up). */
 export function stand(extra: Pose, gun = -6, back: Pt = FAR_FOOT, front: Pt = NEAR_FOOT): Pose {
@@ -87,15 +104,19 @@ export function stand(extra: Pose, gun = -6, back: Pt = FAR_FOOT, front: Pt = NE
 /** Standing: feet apart, the launcher held level across the ring. */
 export const STAND = stand({});
 /** The ledge attack's wind-up on the lip, the launcher drawn back, and its swing, stepping in. */
-const LEDGE_WIND = stand({ body: { rot: -10 }, ...bro(-6, -10, -120, 0, -10) }, -80, [0.4, 0], [-1.2, 0]);
+const LEDGE_WIND = stand({ body: { rot: -10 }, ...bro(-6, -10, -120, 0, -10) }, -36, [0.4, 0], [-1.2, 0]);
 const LEDGE_SWING = stand({ body: { rot: 14 }, ...bro(12, 8, -40, 0, 20) }, 40, [2.4, 0], [-0.8, 0]);
 /** The idle breath: shoulders sink, the head nods and the brother leans in. */
 const BREATHE = stand(
-  { body: { y: 0.12 }, neck: { rot: 3 }, torso: { rot: 1.5 }, ...bro(4, 5, 6, 3, 8) },
-  -3,
+  { body: { y: 0.2, sx: 1.012, sy: 0.985 }, neck: { rot: 3 }, torso: { rot: 1.5 }, ...bro(4, 5, 6, 3, 8) },
+  -2,
 );
-/** Looking about: the head turns up, the brother peeks out further. */
-const LOOK = stand({ neck: { rot: -6 }, ...bro(-4, -10, -12, -4, -10) }, -10);
+/** The brother spots something up ahead and points; the big kid follows his finger. */
+const SPOTS = stand({ body: { y: -0.08 }, neck: { rot: -5 }, ...broPoints(-112, 2, -12) }, -9);
+const SPOTS_2 = stand({ body: { y: 0.02 }, neck: { rot: -8 }, ...broPoints(-120, 5, -9) }, -11);
+
+/** How wide the pair still is on the frame a turn flips them: never a sliver, so they keep their bulk. */
+export const TURNING = 0.56;
 
 /** Knees bent, head pulled down, the launcher held low and the brother ducking. */
 export const CROUCH = stand(
@@ -112,7 +133,7 @@ const CLIMB = stand(
   [-0.6, 0],
 );
 export const SQUAT = stand(
-  { body: { y: 2.0, rot: 6, sy: 0.96 }, neck: { y: 0.35, rot: 8 }, ...BRO_DUCK },
+  { body: { y: 1.8, rot: 6, sy: 0.96 }, neck: { y: 0.35, rot: 8 }, ...BRO_DUCK },
   8,
   [1.7, 0],
   [-1.1, 0],
@@ -139,6 +160,13 @@ const RISE = air({ body: { sy: 1.04, sx: 0.97 }, neck: { rot: -6 }, ...bro(-8, -
 export const APEX = air({ neck: { rot: 2 }, ...bro(2, -4, -60, 0, -20) }, -6, 0.3);
 export const FALL = air({ body: { sy: 1.02 }, neck: { rot: 6 }, ...bro(-10, -10, -140, -12, -55) }, 4, 0.1);
 const FALL_2 = air({ body: { sy: 1.01 }, neck: { rot: 4 }, ...bro(-6, -6, -125, -8, -40) }, 2, 0.05);
+
+/** Falling with the far hand clamped on the brim of his hat and the near one flailing at `near`, the launcher loose. */
+function holdHat(extra: Pose, near: Pt): Pose {
+  const pose = air(extra, 70);
+  const hung = mix(pose, { gun: extra.gun!, armB: { sy: 1.35 }, foreB: { sy: 1.35 } });
+  return aloft(hands(hung, at(hung, 'hat', 3.3, -3.0), near, -1, 1));
+}
 
 /** Balled up for rolls: knees to the chest, the launcher hugged in, the brother squashed against the back. */
 function ball(deg: number, extra: Pose = {}): Pose {
@@ -218,39 +246,48 @@ const WALK: [Pose, Pose, Pose, Pose] = [
   ),
 ];
 
-/** Run: leaning in with long strides, the launcher pointed ahead and the brother bouncing with his arm up. */
-const LEAN: Pose = { body: { rot: 12 }, neck: { rot: -10 } };
-const RUN: [Pose, Pose, Pose, Pose] = [
-  step(
-    mix(LEAN, { body: { y: 0.35 }, ring: { y: 0.15 }, ...bro(10, 4, -100, 0, 20) }),
-    [-1.6, 1.0, 50],
-    [2.2, 0, 0],
-    4,
-  ),
-  step(
-    mix(LEAN, { body: { y: -0.7 }, ring: { y: -0.15 }, ...bro(2, -8, -140, 0, -30) }),
-    [1.7, 1.6, 10],
-    [-0.6, 1.4, 60],
-    0,
-  ),
-  step(
-    mix(LEAN, { body: { y: 0.35 }, ring: { y: 0.15 }, ...bro(10, 4, -100, 0, 20) }),
-    [2.4, 0, 0],
-    [-1.5, 1.0, 50],
-    4,
-  ),
-  step(
-    mix(LEAN, { body: { y: -0.7 }, ring: { y: -0.15 }, ...bro(2, -8, -140, 0, -30) }),
-    [-0.5, 1.4, 60],
-    [1.8, 1.6, 10],
-    0,
-  ),
+/** The brother's goggles pulled down over his eyes, for anything fast (with the `RACING` faces). */
+export const GOGGLES_DOWN: Pose = { goggles: { x: 0.1, y: 1.12 } };
+
+/**
+ * Run: leaning in with long strides, the ring riding up on every bound, the launcher pumping, and the brother with his
+ * goggles down, riding it like a rollercoaster.
+ */
+type Foot = [x: number, lift: number, sole: number];
+/** One moment of the stride: how low they ride, the ring's bounce, the brother, and each sneaker. */
+function stride(
+  low: number,
+  squash: number,
+  bounce: number,
+  rider: Pose,
+  back: Foot,
+  front: Foot,
+  gun: number,
+): Pose {
+  const pose = mix(
+    { body: { y: low, rot: 15, sx: round(2 - squash), sy: squash }, neck: { rot: -13 }, ring: { y: bounce } },
+    GOGGLES_DOWN,
+    rider,
+  );
+  return aim(plant(plant(pose, 'B', ...back), 'F', ...front), gun);
+}
+const RUN: Pose[] = [
+  // A heel lands, takes their weight as the foot passes under them, and the toe pushes off again. Then both feet fly.
+  stride(0.85, 1, 0.1, bro(6, 0, -130, 0, 6), [-2.3, 1.7, 62], [2.35, 0, -14], 2),
+  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [0, 2.4, 60], [0.3, 0, 0], 8),
+  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [2.6, 2.1, 30], [-1.9, 0, 40], 0),
+  stride(-0.15, 1.03, -0.3, bro(-5, -9, -152, 0, -14, 0.25), [2.6, 1.2, -6], [-2.5, 1.2, 62], -4),
+  stride(0.85, 1, 0.1, bro(6, 0, -130, 0, 6), [2.8, 0, -14], [-2.2, 1.7, 62], 2),
+  stride(1.35, 0.95, 0.3, bro(9, 6, -110, 0, 20), [0.8, 0, 0], [-0.3, 2.1, 60], 8),
+  stride(0.75, 1.01, 0, bro(2, -2, -130, 0, 4), [-1.6, 0, 40], [2.0, 2.1, 30], 0),
+  stride(-0.15, 1.03, -0.3, bro(-5, -9, -152, 0, -14, 0.25), [-2.4, 1.2, 62], [2.2, 1.2, -6], -4),
 ];
 
-/** A gait loop of four poses: contact, passing, contact and passing on the other leg. */
-function cycle(length: number, poses: [Pose, Pose, Pose, Pose], extra: Partial<AnimClip> = {}): AnimClip {
-  const q = length / 4;
-  return { length, loop: true, keys: poses.map((pose, i) => key(i * q, pose, { ease: 'linear' })), ...extra };
+/** A gait loop: `poses` spread evenly over `length` frames, ending on the first again so every leg swings the short way. */
+function cycle(length: number, poses: Pose[], extra: Partial<AnimClip> = {}): AnimClip {
+  const q = length / poses.length;
+  const keys = [...poses, poses[0]!].map((pose, i) => key(i * q, pose, { ease: 'linear' }));
+  return { length, loop: true, keys, ...extra };
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -258,8 +295,8 @@ function cycle(length: number, poses: [Pose, Pose, Pose, Pose], extra: Partial<A
 
 /** Shield: hunkered down behind the launcher held across the chest, the brother tucked in behind his head. */
 const GUARD = stand(
-  { body: { y: 1.0, rot: -4 }, neck: { y: 0.45, rot: 10 }, ring: { y: -0.5 }, ...BRO_DUCK },
-  -60,
+  { body: { y: 1.0, rot: -4 }, neck: { y: 0.45, rot: 10 }, ring: { y: -0.5 }, ...BRO_HIDE },
+  -26,
   [1.8, 0],
   [-1.0, 0],
 );
@@ -268,10 +305,11 @@ const GUARD = stand(
 const DUCK = aim(
   feet(
     {
-      body: { y: 2.0, rot: 4, sx: 1.04 },
+      body: { y: 1.8, rot: 4, sx: 1.04 },
       neck: { y: 0.7, rot: 4 },
       ring: { y: -1.6 },
-      ...bro(30, 20, 40, 10, 20, -0.6),
+      ...BRO_HIDE,
+      bro: { rot: 10, x: -0.9, y: 0.7 },
     },
     [1.8, 0],
     [-1.3, 0],
@@ -329,7 +367,10 @@ const tumble = (deg: number): Pose =>
     ),
   );
 
-/** Lying on his back after a knockdown, the ring around his middle and the brother slumped on top of him. */
+/**
+ * Flat on his back after a knockdown: the ring round his middle, the launcher fallen beside him, and his brother sat on
+ * top of the ring with his head going round.
+ */
 export const DOWN: Pose = (() => {
   const pose: Pose = {
     body: { rot: -90, x: 1.6, y: 3.9 },
@@ -338,13 +379,13 @@ export const DOWN: Pose = (() => {
     shinF: { rot: 60 },
     thighB: { rot: -60 },
     shinB: { rot: 80 },
-    bro: { x: 1.4, y: -1.6, rot: 70 },
-    broHead: { rot: -30 },
-    broArmB: { rot: -40 },
+    bro: { x: 5.2, y: 1.5, rot: 86 },
+    broHead: { rot: -6 },
+    broArmB: { rot: -20 },
     broArmF: { rot: 30 },
-    broLeg: { rot: 30 },
+    broLeg: { rot: -40 },
   };
-  return grounded(aim(pose, 30, 0, 0.2));
+  return grounded(aim(pose, 12, -2.3, 1.6));
 })();
 
 // ---------------------------------------------------------------------------------------------------------
@@ -520,10 +561,16 @@ function rocketUp(pose: Pose, tilt: number, wave: number): Pose {
 
 /** The taunt: the big kid pumps the launcher skywards while his brother shows off the rocket. */
 function tauntPose(pump: number): Pose {
-  const base = stand(
-    { body: { y: -0.15 * pump }, neck: { rot: -8 - 4 * pump }, ...bro(-4, -16, 0, 0, -20, 0.9 + 0.5 * pump) },
-    -60 - pump * 20,
+  const posed = feet(
+    {
+      body: { y: -0.15 * pump, x: -0.6 },
+      neck: { rot: -8 - 4 * pump },
+      ...bro(-4, -16, 0, 0, -20, 0.9 + 0.5 * pump),
+    },
+    FAR_FOOT,
+    NEAR_FOOT,
   );
+  const base = aim(posed, -72 - pump * 10, 1.95, -0.5 - 0.7 * pump);
   return rocketUp(base, -28 + 8 * pump, 12 * pump);
 }
 
@@ -535,33 +582,41 @@ export const clips: Record<string, AnimClip> = {
     loop: true,
     keys: [
       key(0, STAND),
-      key(30, BREATHE),
-      key(60, STAND),
-      key(76, LOOK, { swaps: LOOK_UP }),
-      key(94, STAND, { swaps: {} }),
-      key(104, undefined, { swaps: BLINK }),
-      key(108, undefined, { swaps: {} }),
+      key(20, BREATHE),
+      key(40, STAND),
+      // The two blink on their own time.
+      key(46, undefined, { swaps: { face: 'faceBlink' } }),
+      key(50, undefined, { swaps: {} }),
+      key(52, STAND, { ease: 'out' }),
+      key(60, SPOTS, { ease: 'inOut', swaps: { broFace: 'broAwe', ...POINT } }),
+      key(66, undefined, { swaps: { ...LOOK_UP, ...POINT } }),
+      key(80, SPOTS_2, { ease: 'inOut' }),
+      key(88, undefined, { swaps: { ...SMILE, broFace: 'broCheer' } }),
+      key(96, STAND, { swaps: SMILE }),
+      key(104, undefined, { swaps: { ...SMILE, broFace: 'broBlink' } }),
+      key(108, BREATHE, { swaps: {} }),
     ],
   },
   walk: cycle(32, WALK),
   dash: {
     length: 10,
-    swaps: { fx1: 'fxPuff' },
+    swaps: { face: 'faceGrit', ...RACING, fx1: 'fxPuff' },
     keys: [
       key(
         0,
         mix(step({ body: { rot: 16, y: 0.6 }, ...bro(14, 8, -60, 0, 30) }, [-1.6, 0, 20], [1.0, 0, 0], 6), {
-          fx1: fx(-2.4, -0.8, 0.9),
+          goggles: { y: 0.5 },
+          fx1: fx(-2.4, -1.05, 0.9),
         }),
         {
           ease: 'out',
         },
       ),
-      key(4, mix(RUN[1], { fx1: fx(-3.6, -1.1, 0.6) }), { ease: 'linear' }),
-      key(10, mix(RUN[2], { fx1: fx(-4.6, -1.4, 0.2) })),
+      key(4, mix(RUN[3]!, { fx1: fx(-3.6, -1.1, 0.6) }), { ease: 'linear' }),
+      key(10, mix(RUN[4]!, { fx1: fx(-4.6, -1.4, 0.2) })),
     ],
   },
-  run: cycle(16, RUN, { swaps: SHOUT }),
+  run: cycle(16, RUN, { swaps: { face: 'faceGrit', ...RACING } }),
   runBrake: {
     length: 14,
     swaps: { ...GRIT, fx1: 'fxPuff' },
@@ -575,7 +630,7 @@ export const clips: Record<string, AnimClip> = {
             [-0.2, 0],
             [2.8, 0],
           ),
-          { fx1: fx(3.2, -0.7, 0.8) },
+          { fx1: fx(3.2, -0.9, 0.8) },
         ),
         {
           ease: 'out',
@@ -595,8 +650,8 @@ export const clips: Record<string, AnimClip> = {
     length: 8,
     keys: [
       key(0, mix(STAND, { body: { sx: -1 } }), { ease: 'in' }),
-      key(3, mix(STAND, { body: { sx: -0.2, sy: 1.03 } }), { ease: 'step', swaps: BLINK }),
-      key(4, mix(STAND, { body: { sx: 0.2, sy: 1.03 } }), { ease: 'out' }),
+      key(3, mix(STAND, { body: { sx: -TURNING, sy: 0.97 } }), { ease: 'step', swaps: BLINK }),
+      key(4, mix(STAND, { body: { sx: TURNING, sy: 0.97 } }), { ease: 'out' }),
       key(6, undefined, { swaps: {} }),
       key(8, STAND),
     ],
@@ -626,49 +681,55 @@ export const clips: Record<string, AnimClip> = {
     swaps: { broFace: 'broShout' },
     keys: [key(0, aloft(FALL)), key(20, aloft(FALL_2))],
   },
+  /** Out of tricks: the big kid holds his hat on and flails, his brother can't look. */
   helpless: {
     length: 32,
     loop: true,
-    swaps: { ...SCARED, ...OPEN },
+    swaps: { ...SCARED, broFace: 'broScared', ...OPEN_B, ...WAVE },
+    keys: [
+      key(0, holdHat({ body: { rot: -8 }, neck: { rot: 4 }, gun: { rot: 70 }, ...BRO_HIDE }, [-3.6, -6.6]), {
+        z: HIDING,
+      }),
+      key(16, holdHat({ body: { rot: 6 }, neck: { rot: -4 }, gun: { rot: 88 }, ...BRO_HIDE }, [-3.4, -4.6])),
+    ],
+  },
+  /** They land like a dropped pool toy: the ring flattens and slides up, and water jumps out either side. */
+  land: {
+    length: 4,
+    swaps: { ...GRIT, fx1: 'fxSplashA', fx2: 'fxSplashA' },
     keys: [
       key(
         0,
-        aloft(
-          hands(
-            air({ body: { rot: -8 }, gun: { rot: 70 }, ...bro(-20, -20, -170, -40, -60) }, 60),
-            [3.2, -10.8],
-            [-2.2, -10.6],
-            1,
-            1,
-          ),
-        ),
+        mix(SQUAT, {
+          ring: { y: -0.5, sx: 1.12, sy: 0.84 },
+          fx1: fx(-4.2, -0.05, -0.5, 0, 0.42),
+          fx2: fx(4.6, -0.05, 0.5, 0, 0.42),
+        }),
+        { ease: 'out' },
       ),
       key(
-        16,
-        aloft(
-          hands(
-            air({ body: { rot: 6 }, gun: { rot: 85 }, ...bro(-8, -8, -150, -30, -30) }, 75),
-            [3.6, -10.2],
-            [-2.6, -10.0],
-            1,
-            1,
-          ),
-        ),
+        2,
+        mix(CROUCH, { ring: { sx: 0.97, sy: 1.06 }, fx1: fx(-4.7, -0.05, -0.6), fx2: fx(5.1, -0.05, 0.6) }),
+        { ease: 'inOut', swaps: { ...GRIN, fx1: 'fxSplash', fx2: 'fxSplash' } },
       ),
+      key(4, mix(STAND, { fx1: fx(-5.0, -0.05, -0.5, 0, 0.32), fx2: fx(5.4, -0.05, 0.5, 0, 0.32) }), {
+        swaps: { ...GRIN, fx1: 'fxSplashC', fx2: 'fxSplashC' },
+      }),
     ],
   },
-  land: {
-    length: 4,
-    swaps: { fx1: 'fxPuff', fx2: 'fxPuff' },
-    keys: [
-      key(0, mix(SQUAT, { fx1: fx(-2.8, -0.6, 0.6), fx2: fx(3.2, -0.6, 0.6) }), { ease: 'out' }),
-      key(4, mix(STAND, { fx1: fx(-3.8, -0.9, 0.2), fx2: fx(4.2, -0.9, 0.2) })),
-    ],
+  shield: {
+    length: 6,
+    swaps: { ...GRIT, broFace: 'broHurt', ...WAVE },
+    keys: [key(0, STAND, { ease: 'out', z: HIDING }), key(6, GUARD)],
   },
-  shield: { length: 6, swaps: GRIT, keys: [key(0, STAND, { ease: 'out' }), key(6, GUARD)] },
   shieldDrop: {
     length: 11,
-    keys: [key(0, GUARD, { ease: 'out', swaps: GRIT }), key(7, undefined, { swaps: {} }), key(11, STAND)],
+    keys: [
+      key(0, GUARD, { ease: 'out', swaps: { ...GRIT, broFace: 'broHurt', ...WAVE }, z: HIDING }),
+      key(5, undefined, { swaps: { ...GRIT, broFace: 'broAwe' }, z: {} }),
+      key(8, undefined, { swaps: {} }),
+      key(11, STAND),
+    ],
   },
   shieldBreak: {
     length: 40,
@@ -722,12 +783,12 @@ export const clips: Record<string, AnimClip> = {
   },
   spotDodge: {
     length: 27,
-    swaps: BLINK,
+    swaps: { face: 'faceSmile', broFace: 'broHurt', ...WAVE },
     keys: [
-      key(0, STAND, { ease: 'out' }),
-      key(3, DUCK, { ease: 'inOut' }),
+      key(0, STAND, { ease: 'linear', z: HIDING }),
+      key(5, DUCK, { ease: 'inOut' }),
       key(17, DUCK),
-      key(20, undefined, { swaps: {} }),
+      key(20, undefined, { swaps: { ...SMILE, broFace: 'broAwe' }, z: {} }),
       key(27, STAND),
     ],
   },
@@ -812,13 +873,16 @@ export const clips: Record<string, AnimClip> = {
         key(0, HANG, { ease: 'linear' }),
         key(6, pull(corner(6, LEDGE_ROLL.moveEnd, LEDGE_ROLL.distance), 1, 0, 0.5), { ease: 'linear' }),
         // The ball turns on to 630 by frame 34, so the last quarter turn as he uncurls is as quick as the roll.
+        // It rolls a third of a unit up, so the brim clears the floor between keys.
         ...spin(
-          10,
+          11.5,
           34,
           120,
           630,
           (deg) =>
-            mix(ball(deg), { root: { y: corner(10 + ((deg - 120) * 24) / 510, LEDGE_ROLL.moveEnd, 0)[1] } }),
+            mix(ball(deg), {
+              root: { y: round(corner(11.5 + ((deg - 120) * 22.5) / 510, LEDGE_ROLL.moveEnd, 0)[1] - 0.35) },
+            }),
           30,
           {
             ...BLINK,
@@ -886,7 +950,7 @@ export const clips: Record<string, AnimClip> = {
     swaps: { ...DIZZY, ...OPEN },
     keys: [
       key(0, DOWN),
-      key(20, mix(DOWN, { neck: { rot: -14 }, broHead: { rot: -38 }, thighF: { rot: -46 } })),
+      key(20, mix(DOWN, { neck: { rot: -12 }, bro: { rot: 94 }, broHead: { rot: 8 }, thighF: { rot: -46 } })),
     ],
   },
   techInPlace: {
@@ -977,11 +1041,11 @@ export const clips: Record<string, AnimClip> = {
     length: 60,
     swaps: HAPPY,
     keys: [
-      key(0, stand({ ...BRO_CHEER }, -40), { ease: 'inOut' }),
-      key(10, stand({ body: { y: 0.3 }, ...bro(6, 0, -120, 0, -10, 0.2) }, -55)),
-      key(20, stand({ ...BRO_CHEER }, -40)),
-      key(30, stand({ body: { y: 0.3 }, ...bro(6, 0, -120, 0, -10, 0.2) }, -55)),
-      key(40, stand({ ...BRO_CHEER }, -40), { swaps: GRIN }),
+      key(0, stand({ ...BRO_CHEER }, -14), { ease: 'inOut' }),
+      key(10, stand({ body: { y: 0.3 }, ...bro(6, 0, -120, 0, -10, 0.5) }, -20)),
+      key(20, stand({ ...BRO_CHEER }, -14)),
+      key(30, stand({ body: { y: 0.3 }, ...bro(6, 0, -120, 0, -10, 0.5) }, -20)),
+      key(40, stand({ ...BRO_CHEER }, -14), { swaps: { ...GRIN, broFace: 'broCheer' } }),
       key(60, STAND),
     ],
   },

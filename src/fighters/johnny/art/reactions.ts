@@ -4,6 +4,7 @@ import { GRAB } from '../../../sim/constants';
 import { HOLD } from './attacks';
 import {
   AIR,
+  DAZED,
   FISTS,
   FIST_B,
   GRIT,
@@ -70,9 +71,9 @@ const BREAK_LIMP = aloft(
 function daze(sway: number): Pose {
   const legs = mix(
     feet(
-      { hip: { y: 0.9 }, body: { rot: sway, x: 0.05 * sway }, neck: { y: 0.5, rot: 10 - 1.5 * sway } },
-      [1.6, 0],
-      [-1.2, 0],
+      { hip: { y: 0.65 }, body: { rot: sway, x: 0.05 * sway }, neck: { y: 0.5, rot: 10 - 1.5 * sway } },
+      [1.9, 0],
+      [-1.5, 0],
     ),
     IDLE_FEET,
   );
@@ -109,7 +110,7 @@ function dizzyKeys(length: number, step: number): Key[] {
 const HOLD_BRACE = fist(
   fist(feet({ body: { rot: 3, x: 0.3 }, hip: { y: 0.6 } }, [3.4, 0], [-2.2, 0]), 'B', [6.8, -9.0], 1.2),
   'F',
-  [0.2, -9.6],
+  [0.1, -7.7],
   1,
   1,
 );
@@ -127,7 +128,7 @@ function strained(strain: number): Pose {
     ),
     IDLE_FEET,
   );
-  const grip: Pt = [6.8, -11.2];
+  const grip: Pt = [6.2, -9.2];
   return hands(
     legs,
     [grip[0] - 0.4 * strain, grip[1] - 0.6],
@@ -204,7 +205,7 @@ export const reactions: Record<string, AnimClip> = {
   dizzy: {
     length: 60,
     loop: true,
-    swaps: { ...HURT, ...PALM_F, ...PALM_B, fx1: 'impact', fx2: 'impact' },
+    swaps: { ...DAZED, ...PALM_F, ...PALM_B, fx1: 'impact', fx2: 'impact' },
     keys: dizzyKeys(60, 3),
   },
 

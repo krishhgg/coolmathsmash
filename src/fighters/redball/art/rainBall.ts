@@ -1,65 +1,53 @@
 import type { ArtSymbol, PathShape } from '../../../render/rig/types';
-import { brush, type Pt } from './draw';
-import { R, ballFill, ballLine, ballShade, ballShine, brows, eyes, mouths } from './parts';
+import { transformPath } from '../../../render/rig/geometry';
+import type { Paint } from '../../../render/rig/types';
+import { parts } from './parts';
 
-/** Trail direction, up and back from the ball's centre (y down): 14 degrees off straight up. */
-const T: Pt = [-Math.sin((14 * Math.PI) / 180), -Math.cos((14 * Math.PI) / 180)];
-/** Across the trail, towards the front. */
-const P: Pt = [-T[1], T[0]];
-const along = (s: number, o = 0): Pt => [T[0] * s + P[0] * o, T[1] * s + P[1] * o];
+/** The balls fall 14 degrees off straight down, so their wakes stream back up at this angle (degrees, y down). */
+const FALL = 76;
 
-/** The red blur behind the ball, a ball wide where it leaves it and tapering to a point `len` back. */
-const tail = (len: number): PathShape => ({
-  d: brush([along(0), along(len * 0.5), along(len)], 2 * R - 0.9, 0, 1),
-  fill: {
-    type: 'linear',
-    x0: 0,
-    y0: 0,
-    x1: along(len)[0],
-    y1: along(len)[1],
-    stops: [
-      { offset: 0.25, color: 'bodyHi', alpha: 0.7 },
-      { offset: 1, color: 'bodyHi', alpha: 0 },
-    ],
-  },
-});
+const shapes = (name: string): PathShape[] => parts[name] as PathShape[];
 
-/** A speed line `o` across the trail, from just behind the ball to `len` back. */
-const streak = (o: number, from: number, len: number, w: number): PathShape => ({
-  d: brush([along(from, o), along(from + len, o)], w, 0.15, 0.9),
-  fill: 'speed',
-});
-
-/**
- * One of the raining balls, drawn at Red Ball's size and scaled to its radius-16 hitbox by the prop: his ink ring,
- * glossy red body and rim shade, his brow and eyes looking down where it's going with gritted teeth, a red blur and
- * three speed lines streaming back up the way it came. It falls down and forward; the prop mirrors it to its facing.
- * `l` sets the speed lines' lengths, `t` the blur's, for the flicker drawings.
- */
-function rainBall(l: [number, number, number], t: number): PathShape[] {
-  return [
-    tail(t),
-    streak(-3.3, R + 0.4, l[0], 0.55),
-    streak(0.2, R + 1.0, l[1], 0.7),
-    streak(3.4, R + 0.2, l[2], 0.55),
-    ...ballLine,
-    ...ballFill,
-    ...ballShade,
-    ...(eyes.eyesDeterminedDown as PathShape[]),
-    ...(brows.browAngry as PathShape[]),
-    ...(mouths.mouthGrit as PathShape[]),
-    ...ballShine,
-  ];
+/** `list` turned by `deg` about the ball's centre and scaled, gradients and all. */
+function turned(list: readonly PathShape[], deg: number, k = 1): PathShape[] {
+  const a = (deg * Math.PI) / 180;
+  const m = { a: Math.cos(a) * k, b: Math.sin(a) * k, c: -Math.sin(a) * k, d: Math.cos(a) * k, tx: 0, ty: 0 };
+  const at = (x: number, y: number) => [m.a * x + m.c * y, m.b * x + m.d * y] as const;
+  const paint = (p: Paint | undefined): Paint | undefined => {
+    if (!p || typeof p === 'string') return p;
+    if (p.type === 'radial') {
+      const [cx, cy] = at(p.cx, p.cy);
+      return { ...p, cx, cy, r: p.r * k };
+    }
+    const [[x0, y0], [x1, y1]] = [at(p.x0, p.y0), at(p.x1, p.y1)];
+    return { ...p, x0, y0, x1, y1 };
+  };
+  return list.map((s) => ({ ...s, d: transformPath(s.d, m), ...(s.fill ? { fill: paint(s.fill)! } : {}) }));
 }
 
-const FLICKER: [[number, number, number], number][] = [
-  [[5.5, 8.5, 4.5], 12],
-  [[7, 6.5, 6], 13],
-  [[4.5, 9.5, 7], 11.5],
+/**
+ * One of the raining balls: Red Ball himself, finished like the fighter, tucked and furious with the heat of the fall
+ * packed up in front and his wake streaming back the way he came. Drawn at Red Ball's size and scaled to its radius-16
+ * hitbox by the prop. Only the wake changes between drawings.
+ */
+const [seam, ...features] = ['seam', 'eyesFurious', 'browFurious', 'mouthRoar'].map((name) =>
+  turned(shapes(name), 14),
+);
+const tucked: PathShape[] = [
+  ...shapes('ballLine'),
+  ...shapes('ballFill'),
+  ...seam!,
+  ...shapes('ballShade'),
+  ...features.flat(),
+  ...shapes('ballShine'),
+  ...turned(shapes('bow'), FALL),
 ];
+const rainBall = (cut: 0 | 1 | 2): PathShape[] => [...turned(shapes(`comet${cut}`), FALL, 0.94), ...tucked];
 
 /** The raining ball's drawings and its flicker loop (`fxRainBall`), for the rig's symbols. */
 export const rainBallSymbols: Record<string, ArtSymbol> = {
-  ...Object.fromEntries(FLICKER.map(([l, t], i) => [`fxRainBall${i}`, rainBall(l, t)])),
-  fxRainBall: { loop: FLICKER.map((_, i) => `fxRainBall${i}`), fps: 20 },
+  fxRainBall0: rainBall(0),
+  fxRainBall1: rainBall(1),
+  fxRainBall2: rainBall(2),
+  fxRainBall: { loop: ['fxRainBall0', 'fxRainBall1', 'fxRainBall2'], fps: 20 },
 };

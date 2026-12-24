@@ -1,32 +1,39 @@
-import { shapesBounds } from '../../../render/rig/geometry';
-import { symbolsToSvg } from '../../../render/rig/svg';
-import type { FighterArt, PathShape } from '../../../render/rig/types';
+import type { FighterArt } from '../../../render/rig/types';
 import { clips, LEDGE_GRIP } from './clips';
+import { finished } from './finish';
 import { palettes } from './palettes';
+import { portrait } from './portrait';
 import { rig } from './rig';
 import { MUZZLE, SHOTS, STUN_GUN } from '../entities';
 
-/** Square viewBox around the front head, beanie and feather included, for the HUD icon. */
-function iconBox(): [number, number, number, number] {
-  const [x0, y0, x1, y1] = shapesBounds([
-    ...(rig.symbols.headFront as PathShape[]),
-    ...(rig.symbols.hatFront as PathShape[]),
-  ]);
-  const size = Math.max(x1 - x0, y1 - y0) + 0.6;
-  return [(x0 + x1 - size) / 2, (y0 + y1 - size) / 2, size, size];
+/** What each costume wears over the default drawings. */
+const costumeSwaps: Record<string, Record<string, string | null>> = {
+  spy: { gear: 'goggles', torso: 'spyVest' },
+  black: { pin: 'moonPin', wrap: 'scarfWrap', scarf: 'scarfTail' },
+  explorer: { gear: 'explorerHat', torso: 'explorerJacket' },
+};
+
+/** Each costume's portrait, drawn when a menu or the HUD first asks for it, so the game doesn't wait for them as it loads. */
+const costumeIcons: Record<string, string> = {};
+for (const [name, palette] of Object.entries(palettes)) {
+  let drawn: string | undefined;
+  Object.defineProperty(costumeIcons, name, {
+    enumerable: true,
+    get: () => (drawn ??= portrait(palette, costumeSwaps[name])),
+  });
 }
 
 /** Bob the Robber (Flazm and MeowBeast, 2011), drawn from scratch as fan art. Plain data: no Pixi imports. */
 export const art: FighterArt = {
   height: 15.7,
   rig,
-  clips,
+  clips: finished(clips),
   palettes,
-  costumeSwaps: {
-    spy: { gear: 'goggles' },
-    explorer: { gear: 'explorerHat', torso: 'explorerJacket' },
+  costumeSwaps,
+  get icon() {
+    return costumeIcons.default!;
   },
-  icon: symbolsToSvg(rig.symbols, ['headFront', 'faceFront', 'hatFront'], palettes.default, iconBox()),
+  costumeIcons,
   ledgeGrip: LEDGE_GRIP,
   projectiles: {
     /**

@@ -94,7 +94,7 @@ export const shadowStepClips: Record<string, AnimClip> = {
       keys: continuous(
         [
           key(0, mix(READY, shade(0.2, 0)), {
-            ease: 'out',
+            ease: 'linear',
             swaps: { ...SIDE, face: 'face3qWide', fxBack: 'shadowPool' },
           }),
           key(3, mix(DUCK(), shade(0.85, 0.55)), {
@@ -155,8 +155,7 @@ export const shadowStepClips: Record<string, AnimClip> = {
           key(hitFrom + 3, STRIKE(0.4), { ease: 'out', swaps: { ...SHOUT, ...BATON } }),
           key(hitTo, STRIKE(0.6), { ease: 'inOut', swaps: { ...ANGRY, ...BATON } }),
           key(24, FOLLOW, { ease: 'inOut', swaps: { ...GRIN, ...BATON } }),
-          // Back under his head once the baton is clear of it.
-          key(36, BATON_READY, { ease: 'inOut', z: {} }),
+          key(36, BATON_READY, { ease: 'inOut' }),
           key(downBHit.faf - 1, BATON_READY),
         ],
         { onScreen: true },

@@ -1,6 +1,7 @@
 import type { PathShape } from '../../../render/rig/types';
-import { LINE } from './parts';
-import { ellipse, poly, smooth, star, type P } from './shapes';
+import { fill, glow } from './light';
+import { glint } from './props';
+import { ellipse, poly, smooth, type P } from './shapes';
 
 /**
  * Coin Magnet's effect: gold coins pulled in to the magnet's poles, drawn in fx space with the poles at the origin
@@ -30,35 +31,35 @@ function along(a: readonly [number, number], b: readonly [number, number], t: nu
   return [u * u * a[0] + 2 * u * t * b[0], u * u * a[1] + 2 * u * t * b[1]];
 }
 
-const inked = (d: string, fill: string, line: string, width = LINE): PathShape => ({
-  d,
-  fill,
-  stroke: { color: line, width },
-});
-
 /** A coin flipping as it flies: `turn` 0 shows its face, 0.5 its edge. */
 function coin([x, y]: readonly [number, number], turn: number, size: number): PathShape[] {
   const r = COIN_R * size;
-  const rx = r * Math.max(0.22, Math.abs(Math.cos(turn * Math.PI)));
+  const rx = r * Math.max(0.24, Math.abs(Math.cos(turn * Math.PI)));
+  const edge = r * 0.2;
   const shapes: PathShape[] = [
-    inked(ellipse(x + rx * 0.18, y, rx, r), 'coinLo', 'coinLine', 0.1),
-    inked(ellipse(x, y, rx, r), 'coin', 'coinLine', 0.1),
+    fill(ellipse(x + edge * 0.5, y + 0.03, rx + edge * 0.5 + 0.14, r + 0.16), 'coinLine'),
+    fill(ellipse(x + edge, y, rx, r), 'coinDeep'),
+    fill(ellipse(x, y, rx, r), 'coin'),
   ];
-  if (rx > r * 0.45) {
+  if (rx > r * 0.45)
     shapes.push(
-      { d: ellipse(x, y, rx * 0.66, r * 0.66), stroke: { color: 'coinLo', width: 0.1 } },
-      {
-        d: poly([
-          [x - rx * 0.12, y - r * 0.4],
-          [x + rx * 0.12, y - r * 0.4],
-          [x + rx * 0.12, y + r * 0.4],
-          [x - rx * 0.12, y + r * 0.4],
+      { d: ellipse(x, y, rx * 0.74, r * 0.74), fill: 'coinLo' },
+      { d: ellipse(x + rx * 0.05, y + r * 0.06, rx * 0.66, r * 0.66), fill: 'coin' },
+      // The upgrade shop's up-arrow, struck into its face.
+      fill(
+        poly([
+          [x, y - r * 0.44],
+          [x + rx * 0.42, y + r * 0.02],
+          [x + rx * 0.16, y + r * 0.02],
+          [x + rx * 0.16, y + r * 0.42],
+          [x - rx * 0.16, y + r * 0.42],
+          [x - rx * 0.16, y + r * 0.02],
+          [x - rx * 0.42, y + r * 0.02],
         ]),
-        fill: 'coinLo',
-      },
+        'coinDeep',
+      ),
     );
-  }
-  shapes.push({ d: ellipse(x - rx * 0.4, y - r * 0.42, rx * 0.28, r * 0.18), fill: 'coinHi' });
+  shapes.push(fill(ellipse(x - rx * 0.46, y - r * 0.5, rx * 0.24, r * 0.17), 'coinHi'));
   return shapes;
 }
 
@@ -95,14 +96,15 @@ function fieldLine(r: number, alpha: number): PathShape {
     const a = ((-38 + i * (76 / 6)) * Math.PI) / 180;
     points.push([Math.cos(a) * r, Math.sin(a) * r]);
   }
-  return { d: smooth(points, false), stroke: { color: 'field', width: 0.16 + 0.06 * alpha } };
+  return { d: smooth(points, false), stroke: { color: 'field', width: 0.12 + 0.14 * alpha } };
 }
 
 /** The sparkle a coin makes as the magnet takes it, `size` 1 at its brightest. */
 function sparkle(size: number): PathShape[] {
   return [
-    inked(star(0.3, 0, 1.3 * size, 0.38 * size, 4, -90), 'coinHi', 'coinLo', 0.06),
-    { d: ellipse(0.3, 0, 0.32 * size), fill: 'shine' },
+    glow(0.3, 0, 1.9 * size, 'coinHi', 0.9),
+    glint(0.3, 0, 1.75 * size, 'coin'),
+    glint(0.3, 0, 1.25 * size, 'shine'),
   ];
 }
 
