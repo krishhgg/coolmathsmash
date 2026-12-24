@@ -11,7 +11,7 @@ const pt = (p: Pt) => `${num(p[0])} ${num(p[1])}`;
 const RAD = Math.PI / 180;
 
 /** A point on an ellipse at parametric angle `t` (degrees, clockwise from +x because y is down), rotated by `rot`. */
-export function onEllipse(cx: number, cy: number, rx: number, ry: number, t: number, rot: number): Pt {
+function onEllipse(cx: number, cy: number, rx: number, ry: number, t: number, rot: number): Pt {
   const [c, s] = [Math.cos(t * RAD), Math.sin(t * RAD)];
   const [cr, sr] = [Math.cos(rot * RAD), Math.sin(rot * RAD)];
   return [cx + rx * c * cr - ry * s * sr, cy + rx * c * sr + ry * s * cr];
@@ -187,14 +187,14 @@ export function oval(cx: number, cy: number, rx: number, ry: number, n = 2): Spa
 export function meet(a: Span, b: Partial<Span>): Span {
   const top = (x: number) => Math.max(a.top(x), b.top?.(x) ?? -Infinity);
   const bot = (x: number) => Math.min(a.bot(x), b.bot?.(x) ?? Infinity);
-  let x0 = Math.max(a.x0, b.x0 ?? -Infinity);
-  let x1 = Math.min(a.x1, b.x1 ?? Infinity);
-  const step = (x1 - x0) / 200;
-  if (step <= 0) return { x0, x1: x0, top, bot };
+  const [lo, hi] = [Math.max(a.x0, b.x0 ?? -Infinity), Math.min(a.x1, b.x1 ?? Infinity)];
+  const step = (hi - lo) / 200;
+  let [x0, x1] = [lo, hi];
   while (x0 < x1 && top(x0) >= bot(x0)) x0 += step;
   while (x1 > x0 && top(x1) >= bot(x1)) x1 -= step;
+  if (x0 >= x1) return { x0, x1: x0, top, bot };
   // Back out to where the edges cross, so the cut ends in a point.
-  return { x0: Math.max(x0 - step, a.x0), x1: Math.min(x1 + step, a.x1), top, bot };
+  return { x0: Math.max(x0 - step, lo), x1: Math.min(x1 + step, hi), top, bot };
 }
 
 /** Path data of a span: `n` points along each edge, closer together at the ends, where round shapes turn fastest. */

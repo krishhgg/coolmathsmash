@@ -66,6 +66,7 @@ function keys() {
     key(2, undefined, { swaps: { ...GRIT_UP, ...BUN } }),
     key(3, mix(ground(1.22, 0.83), drag(0.2)), { ease: 'out' }),
     key(7, mix(ground(1.56, 0.64), look(0, 0.2), drag(0.3)), { ease: 'out' }),
+    key(8, undefined, { swaps: GRIT_UP }),
     key(9, mix(spring[0]!.pose, UP, drag(0.35, 0.3), fx('fx1', 0, -0.1, 0.9)), {
       swaps: { ...CALL, fx1: 'ring' },
       ease: 'out',
@@ -75,6 +76,7 @@ function keys() {
     key(21, mix(ground(0.95, 1.06, 0, 1.2), roll(-12)), { ease: 'in' }),
     key(23, undefined, { swaps: { ...GRIT_UP, ...BUN, heat: 'heat' } }),
     key(24, mix(ground(1.6, 0.62), roll(-6), look(0, 0.2), drag(0.3)), { ease: 'out' }),
+    key(25, undefined, { swaps: { ...GRIT_UP, heat: 'heat' } }),
     key(27, flare(flash[0]!, 1.5, 0.35), {
       swaps: { ...CALL, fx2: 'flash', fxBack: 'crown', smear: 'launch', heat: 'heat' },
       z: BEHIND,

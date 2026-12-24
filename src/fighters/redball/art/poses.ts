@@ -82,9 +82,6 @@ export const fx = (bone: Fx, x: number, y: number, s = 1, rot = 0, sy = s): Pose
   [bone]: { x, y, rot, sx: s, sy },
 });
 
-/** Degrees the face turns per unit rolled along the floor: a ball of radius 5.25 rolls without slipping. */
-export const DEG_PER_UNIT = 180 / (Math.PI * 5.25);
-
 /**
  * Sticks the tongue out of `pose`'s mouth to rig point `to`, so the round tip's centre lands on it. Works out the
  * angle and stretch from wherever the face is.

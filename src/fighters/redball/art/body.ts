@@ -1,5 +1,5 @@
 import type { ArtSymbol, Paint, PathShape } from '../../../render/rig/types';
-import { arcPoints, blob, brush, ellipse, lune, type Pt } from './draw';
+import { arcPoints, blob, brush, curve, ellipse, lune, type Pt } from './draw';
 
 /**
  * Red Ball's body: glossy rubber, lit from the upper left. The parts that belong to the light (shadow, bounce, rim and
@@ -146,20 +146,7 @@ const cube = body(CUBE);
 function windowPane(a0: number, a1: number, r0: number, r1: number): string {
   const out = arcPoints(-0.1, -0.1, r1, r1, a0, a1, 5);
   const back = arcPoints(-0.1, -0.1, r0, r0, a1 - 1.5, a0 + 1.5, 5);
-  const smooth = (p: readonly Pt[]) => brushless(p);
-  return `${smooth(out)} L${smooth(back).slice(1)} Z`;
-}
-/** An open spline without a brush: path data through `points`. */
-function brushless(points: readonly Pt[]): string {
-  const f = (v: number) => String(Math.round(v * 1000) / 1000);
-  const at = (i: number) => points[Math.min(Math.max(i, 0), points.length - 1)]!;
-  let d = `M ${f(points[0]![0])} ${f(points[0]![1])}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    d += ` C ${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)}`;
-    d += ` ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`;
-  }
-  return d;
+  return `${curve(out)} L${curve(back).slice(1)} Z`;
 }
 
 const ballShine: PathShape[] = [

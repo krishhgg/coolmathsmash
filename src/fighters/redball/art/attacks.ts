@@ -110,7 +110,7 @@ function rev(): Key[] {
         smear: heat ? 'comet' : null,
         heat: flash ? 'heat' : null,
       },
-      z: flash || pulse ? { fx2: 0.5, fx4: 0.6 } : {},
+      z: flash ? { fx2: 0.5 } : pulse ? { fx4: 0.6 } : {},
     });
   });
 }
@@ -118,7 +118,7 @@ function rev(): Key[] {
 /**
  * A Charge Roll tier: rolling at `rate` degrees per frame for `frames`, then slowing to an upright stop. Each tier
  * rolls faster and reads faster: tier 1 trails ribbons, tier 2 adds the blades round him and a short wake, tier 3
- * stretches into the roll with a full wake, afterimages and the heat packed up in front.
+ * stretches into the roll with a full wake and afterimages.
  */
 function chargeRoll(
   frames: number,
@@ -294,7 +294,7 @@ export const attacks = {
         swaps: { ...GRIT_UP, ...BUN },
         ease: 'out',
       }),
-      key(3, undefined, { swaps: { ...GRIT_UP, fx1: 'crown' } }),
+      key(3, undefined, { swaps: { ...GRIT_UP, fx1: 'crown' }, z: { fx1: 0.5 } }),
       key(4, mix(ground(0.74, 1.36, 0, 1.5), roll(-4), drag(0.35, 0.3), fx('fx1', 0, 0, 1.05)), {
         z: { fx1: 0.5 },
       }),
@@ -836,7 +836,7 @@ export const attacks = {
     keys: [
       key(0, HOLD, { swaps: LICK_AIM }),
       key(6, lick(ground(1.26, 0.81), [6.8, -4.8])),
-      key(12, mix(ground(1.62, 0.62), look(0, 0.2), drag(0.3), TONGUE_IN), {
+      key(12, mix(ground(1.62, 0.62), look(0, 0.2), drag(0.3), TONGUE_IN, fx('smear', 0, 0, 0.94, 0, 0.6)), {
         swaps: { ...GRIT_UP, ...BUN },
         ease: 'out',
       }),
@@ -893,8 +893,12 @@ export const attacks = {
         ),
         { ease: 'out' },
       ),
-      key(22, undefined, { swaps: GRIT }),
-      key(24, ground(0.84, 1.2, 4.0, 3.0), { ease: 'in' }),
+      key(22, undefined, { swaps: { ...GRIT, fx1: 'dustThin', fx2: 'dustThin' } }),
+      key(
+        24,
+        mix(ground(0.84, 1.2, 4.0, 3.0), fx('fx1', -3.0, -0.9, 0.95), fx('fx2', 19.0, -0.9, -0.95, 0, 0.95)),
+        { swaps: GRIT, ease: 'in' },
+      ),
       key(28, undefined, { swaps: { ...DETERMINED, ...BUN } }),
       key(29, mix(ground(1.32, 0.76), drag(0.25))),
       key(31, undefined, { swaps: DETERMINED }),

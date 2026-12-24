@@ -44,6 +44,11 @@ export const rig: Rig = {
     { name: 'ballFill', bone: 'core', symbol: 'ballFill' },
     { name: 'seam', bone: 'spin', symbol: 'seam' },
     { name: 'ballShade', bone: 'core', symbol: 'ballShade' },
+    // A costume with a body of its own wears it over the ball's, so clips that swap the ball's body can't undress it.
+    { name: 'costumeLine', bone: 'core', symbol: null },
+    { name: 'costumeFill', bone: 'core', symbol: null },
+    { name: 'costumeMarks', bone: 'spin', symbol: null },
+    { name: 'costumeShade', bone: 'core', symbol: null },
     { name: 'heat', bone: 'core', symbol: null, decor: true },
     { name: 'ripple', bone: 'core', symbol: null, decor: true },
     { name: 'eyes', bone: 'eyes', symbol: 'eyesDetermined' },

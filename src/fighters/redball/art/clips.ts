@@ -68,7 +68,7 @@ const nearCorner = (corner: Pt, rel: Pt, sx = 1, sy = 1): Pose =>
 /** Hanging by his teeth: the ball pressed to the wall under the lip, face slid down and back from the bite. */
 const HANG_REL: Pt = [-4.7, 2.35];
 /** The eyes draw over the lips. */
-const OVER_LIPS = { fx2: 6.5 };
+const OVER_LIPS = { fx2: 10.5 };
 /** `costumeMouth` is off: the bite is the Evil Box's mouth too. */
 const BITE = { fxBack: 'biteInk', fx2: 'bite', fx4: 'sweat', costumeMouth: null };
 const HANG = mix(
@@ -291,7 +291,7 @@ export const clips: Record<string, AnimClip> = {
       key(3, mix(body(0.84, 1.18, 0.25, -0.6), roll(48), fx('fx1', 0, 2.0, 1.0))),
       key(6, mix(body(0.9, 1.1), roll(130), fx('fx1', 0, 3.6, 1.35)), { swaps: { fx1: 'ring' } }),
       key(9, undefined, { swaps: { fx1: null } }),
-      key(15, mix(body(1.03, 0.97), roll(300))),
+      key(15, mix(body(1.03, 0.97), roll(300), fx('fx1', 0, 6.4, 1.8))),
       key(21, mix(body(1.06, 0.95), roll(368), drag(-0.2)), { swaps: { ...DETERMINED_UP, fx1: null } }),
       key(30, mix(body(1, 1), roll(360))),
     ],
@@ -342,6 +342,7 @@ export const clips: Record<string, AnimClip> = {
         ease: 'out',
         swaps: { ...GRIN, ...BUN, fxBack: 'crown' },
       }),
+      key(43, undefined, { swaps: { ...GRIN, fxBack: 'crown' } }),
       key(
         45,
         mix(ground(0.86, 1.15), roll(360), drag(-0.2), fx('fx3', 0, -1.2, 2.3), fx('fx4', 5.6, -9.4, 0.5)),
@@ -584,7 +585,8 @@ export const clips: Record<string, AnimClip> = {
     keys: [
       key(0, HANG, { swaps: { ...HOLD_ON, ...BITE }, z: OVER_LIPS }),
       key(3, mix(HANG, body(1.2, 0.85), roll(-50), drag(0.3)), { swaps: { ...HOLD_ON, ...BITE, fx4: null } }),
-      key(6, mix(body(0.74, 1.35), roll(-8), drag(0.4, 0.3)), { swaps: WHEE }),
+      key(4, undefined, { swaps: WHEE }),
+      key(6, mix(body(0.74, 1.35), roll(-8), drag(0.4, 0.3))),
       key(20, mix(body(0.95, 1.05), roll(10))),
     ],
   },
@@ -697,7 +699,7 @@ export const clips: Record<string, AnimClip> = {
       key(2, undefined, { swaps: {} }),
       key(4, mix(ground(0.84, 1.18, 0, 0.8), roll(0), drag(0.1, 0.1), fx('fx3', 0, -1.2, 2.7))),
       key(6, undefined, { swaps: { ...DETERMINED, fxBack: null } }),
-      key(10, mix(ground(1.1, 0.91), drag(-0.1))),
+      key(10, mix(ground(1.1, 0.91), drag(-0.1), fx('fx3', 0, -1.2, 3.2))),
       key(16, ground(0.98, 1.02)),
       key(26, ground()),
     ],

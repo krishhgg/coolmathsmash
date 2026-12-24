@@ -18,13 +18,17 @@ export const art: FighterArt = {
   /** Tongue Lash in the air (sideBAir) has the ground one's timing and tongue; only its knockback differs. */
   clips: { ...clips, ...attacks, sideBAir: attacks.sideB, finalSmash: finalSmashClip },
   palettes,
-  /** The Evil Box wears the box body and its mottled shade, in any clip that does not swap the body itself. */
+  /** The Evil Box wears his stone box, its cracks and his grin over the ball's own body and mouth, in every clip. */
   costumeSwaps: {
     evil: {
-      ballLine: 'cubeLine',
+      ballLine: null,
       ballFill: 'cubeFill',
-      ballShade: 'cubeShade',
-      seam: 'evilMarks',
+      ballShade: null,
+      seam: null,
+      costumeLine: 'cubeLine',
+      costumeFill: 'cubeFill',
+      costumeMarks: 'evilMarks',
+      costumeShade: 'cubeShade',
       shine: 'evilShine',
       costumeMouth: 'evilGrin',
     },

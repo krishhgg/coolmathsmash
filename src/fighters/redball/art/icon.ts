@@ -42,17 +42,23 @@ function mixed(under: string, over: string, alpha: number): string {
   return `#${channel(1)}${channel(3)}${channel(5)}`;
 }
 
-/** What each see-through color lies on: the lid's shadow on the white, the rim on the form shadow, the rest on rubber. */
-function under(color: string, palette: Palette): string {
+/**
+ * What each see-through color lies on: the lid's shadow on the white, the rim on the floor's bounce light at its foot
+ * and on the form shadow above, the rest on rubber.
+ */
+function under(color: string, offset: number, palette: Palette): string {
   if (color === 'eyeLo') return palette.eyeWhite!;
-  return color === 'rim' ? mixed(palette.body!, palette.shadow!, 0.6) : palette.body!;
+  if (color !== 'rim') return palette.body!;
+  return offset === 0
+    ? mixed(palette.body!, palette.bounce!, 0.75)
+    : mixed(palette.body!, palette.shadow!, 0.6);
 }
 
 function opaque(paint: Paint, palette: Palette): Paint {
   if (typeof paint === 'string') return paint;
   const stops = paint.stops.map(({ offset, color, alpha = 1 }) => ({
     offset,
-    color: alpha < 1 ? mixed(under(color, palette), palette[color]!, alpha) : color,
+    color: alpha < 1 ? mixed(under(color, offset, palette), palette[color]!, alpha) : color,
   }));
   return { ...paint, stops };
 }
@@ -61,13 +67,21 @@ function opaque(paint: Paint, palette: Palette): Paint {
 const isGlow = ({ fill }: PathShape) =>
   typeof fill === 'object' &&
   ((fill.stops[0]!.color === 'shine' && fill.stops.at(-1)!.alpha === 0) ||
-    fill.stops.every((s) => s.color === 'hot' && (s.alpha ?? 1) < 0.5));
+    fill.stops.every((s) => s.color === 'smearHi' && (s.alpha ?? 1) < 0.5));
+
+/** The shapes with the lid's shadow moved under the irises: opaque, it would cut across them. */
+function lidUnderIris(shapes: readonly PathShape[]): PathShape[] {
+  const isLid = ({ fill }: PathShape) => typeof fill === 'object' && fill.stops[0]!.color === 'eyeLo';
+  const rest = shapes.filter((shape) => !isLid(shape));
+  const iris = rest.findIndex((shape) => shape.fill === 'irisLo');
+  return [...rest.slice(0, iris), ...shapes.filter(isLid), ...rest.slice(iris)];
+}
 
 function icon(palette: Palette, layers: readonly string[]): string {
-  const shapes = layers
-    .flatMap((name) => parts[name] as PathShape[])
-    .filter((shape) => !isGlow(shape))
-    .map((shape) => (shape.fill === undefined ? shape : { ...shape, fill: opaque(shape.fill, palette) }));
+  const drawn = layers.flatMap((name) => parts[name] as PathShape[]).filter((shape) => !isGlow(shape));
+  const shapes = lidUnderIris(drawn).map((shape) =>
+    shape.fill === undefined ? shape : { ...shape, fill: opaque(shape.fill, palette) },
+  );
   return symbolsToSvg({ icon: shapes }, ['icon'], palette, BOX);
 }
 
