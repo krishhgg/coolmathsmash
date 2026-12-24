@@ -102,6 +102,25 @@ const TAILS: Record<string, Tail> = {
     ],
     sway: 0.45,
   },
+  /** Blown up and back as she falls. */
+  hairFloat: {
+    long: [
+      [-0.6, -5, 0.5],
+      [-1.5, -6.2, 0.9],
+      [-2.8, -7, 1.15],
+      [-4.2, -7.1, 1.05],
+      [-5.4, -7.5, 0.75],
+      [-6.4, -8.6, 0],
+    ],
+    short: [
+      [-0.8, -5, 0.5],
+      [-2.1, -5.6, 0.9],
+      [-3.5, -5.7, 0.9],
+      [-4.8, -5.6, 0.6],
+      [-6, -6.3, 0],
+    ],
+    sway: 0.42,
+  },
   hairDown: {
     long: [
       [-0.5, -5.1, 0.5],
@@ -156,20 +175,59 @@ const VIEWS: Record<string, string> = {
   headDown: 'hairDown',
 };
 
+/** Clips in which she falls, so the air blows it up. */
+const FALLING = new Set(['fall', 'helpless']);
+
 type Swaps = Record<string, string | null>;
-const dressed = (swaps: Swaps | undefined): Swaps | undefined =>
-  swaps?.head ? { ...swaps, hair: VIEWS[swaps.head]! } : swaps;
+function dressed(clip: string, swaps: Swaps): Swaps {
+  if (!swaps.head) return swaps;
+  const hair = VIEWS[swaps.head]!;
+  return { ...swaps, hair: hair === 'hairFront' && FALLING.has(clip) ? 'hairFloat' : hair };
+}
 
 /**
  * How far the ponytail lifts (degrees, above 0 is up) at frames of the clips that throw it about; frames between
- * are tweened. It lags what she does: it drops as she leaves the ground, floats up as she falls and whips forward
- * when she is hit.
+ * are tweened. It lags what she does: it drops as she leaves the ground, floats up at the top of a jump, bounces as
+ * she lands and whips over when she is hit.
  */
 const LIFT: Record<string, readonly (readonly [frame: number, lift: number])[]> = {
   run: [[0, 16]],
   dash: [
-    [0, -10],
+    [0, -8],
     [10, 16],
+  ],
+  runBrake: [
+    [0, 26],
+    [8, 14],
+    [14, 0],
+  ],
+  jump: [
+    [0, -12],
+    [14, -6],
+    [24, 10],
+    [40, 24],
+  ],
+  doubleJump: [
+    [0, -14],
+    [20, -14],
+    [30, 16],
+  ],
+  land: [
+    [0, 26],
+    [2, -8],
+    [4, 0],
+  ],
+  hitstun: [
+    [0, 30],
+    [6, 38],
+    [20, 8],
+  ],
+  taunt: [
+    [0, 0],
+    [8, -12],
+    [16, 30],
+    [44, 22],
+    [60, 0],
   ],
 };
 
@@ -200,10 +258,10 @@ export function withHair(clips: Record<string, AnimClip>): Record<string, AnimCl
       name,
       {
         ...clip,
-        ...(clip.swaps ? { swaps: dressed(clip.swaps) } : {}),
+        ...(clip.swaps ? { swaps: dressed(name, clip.swaps) } : {}),
         keys: clip.keys.map((k) => ({
           ...k,
-          ...(k.swaps ? { swaps: dressed(k.swaps) } : {}),
+          ...(k.swaps ? { swaps: dressed(name, k.swaps) } : {}),
           ...(k.pose
             ? { pose: { ...k.pose, hair: { rot: Math.round(hangs(k.pose) + lift(name, k.frame)) } } }
             : {}),
