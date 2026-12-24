@@ -189,7 +189,7 @@ export const apron = inked(
     ['M-2.11 -0.59C-2.85 -0.55 -3.18 -0.02 -3.16 0.48C-2.74 0.13 -2.39 0.19 -2.08 -0.14Z', 'apron'],
   ],
   [
-    ...lit(APRON, 'apron', { shade: 0.55, light: 0.16, rim: 0.1 }),
+    ...lit(APRON, 'apron', { shade: 0.45, light: 0.16, rim: 0 }),
     line('M-1.95 -0.02C-0.72 0.33 0.71 0.42 1.75 0.17', 'apronLo', 0.12),
     line('M0.4 0.31C0.24 0.89 0.37 1.32 0.4 1.84', 'apronLo', 0.14),
   ],
@@ -214,7 +214,7 @@ export const scarf = inked(
   ],
   [
     ...lit(SCARF, 'scarf', { shade: 0.3, light: 0.1, rim: 0 }),
-    outlined(ellipse(1.18, 0.38, 0.46, 0.38), 'scarf', 0.1),
+    { d: ellipse(1.18, 0.38, 0.46, 0.38), fill: 'scarf' },
     { d: ellipse(1.28, 0.5, 0.24, 0.17), fill: 'scarfLo' },
   ],
 );
@@ -453,7 +453,10 @@ export const fist = inked(
 /** Distance from his grip to the far end of the paddle's blade. */
 export const PADDLE = 8.6;
 
-/** The wooden pizza peel: gripped at the origin, the handle and then the blade running down +y. */
+/**
+ * The wooden pizza peel: gripped at the origin, the handle and then the blade running down +y. He holds it blade up in
+ * most poses, so its light edge is on the side that faces the key light once it is turned over.
+ */
 export const paddle = inked(
   [
     [rrect(-0.32, -0.75, 0.32, 3, 0.3), 'wood'],
@@ -466,11 +469,11 @@ export const paddle = inked(
   [
     {
       d: 'M-2.1 4.35C-2.1 3.65 -1.65 3.35 -0.95 3.3C-1.35 3.7 -1.5 4.3 -1.5 5L-1.5 7.6C-1.5 8.1 -1.35 8.4 -1.1 8.6L-0.9 8.6C-1.6 8.6 -2.1 8.2 -2.1 7.4Z',
-      fill: 'woodHi',
+      fill: 'woodLo',
     },
     {
       d: 'M2.1 4.35C2.1 3.65 1.65 3.35 0.95 3.3C1.35 3.7 1.55 4.3 1.55 5L1.55 7.6C1.55 8.1 1.4 8.4 1.1 8.6L0.9 8.6C1.6 8.6 2.1 8.2 2.1 7.4Z',
-      fill: 'woodLo',
+      fill: 'woodHi',
     },
     line('M-0.75 4.2C-0.85 5.5 -0.65 6.8 -0.8 8.1', 'grain', 0.08),
     line('M0.35 3.9C0.25 5.4 0.45 6.6 0.3 8.25', 'grain', 0.08),
