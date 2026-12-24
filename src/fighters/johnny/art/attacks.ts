@@ -568,7 +568,7 @@ const BOOT_SPRING = sole(
     shinF: { rot: 76, sy: 0.55 },
   }),
   'F',
-  30,
+  6,
 );
 const BOOT_KNEE_HIT = mix(BOOT_KNEE, {
   fx1: star([4.2, -7.4], 1.3),

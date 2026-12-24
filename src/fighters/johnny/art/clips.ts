@@ -126,9 +126,10 @@ function stride(
   fistF: Pt,
   fistB: Pt,
   nearKnee: 1 | -1 = 1,
+  nearElbow: 1 | -1 = 1,
 ): Pose {
   const legs = feet(mix(STRIDE, body), far, near, nearKnee);
-  return hands(soles(legs, farSole, nearSole), fistB, fistF, -1, 1);
+  return hands(soles(legs, farSole, nearSole), fistB, fistF, -1, nearElbow);
 }
 
 /**
@@ -268,23 +269,31 @@ const DASH_DRIVE = fist(
   1,
 );
 
-/** Run brake: skidding on the near heel, leaning back, fists still up from the sprint. */
+/**
+ * Run brake: skidding on the near heel, leaning back, the near arm still flung back from the sprint and the far fist
+ * up in front. Both elbows stay on the side they have in his stance, so the arms swing down into it.
+ */
 const BRAKE_SKID = stride(
   { body: { rot: -14, y: 0.6 } },
   [3.4, 0],
   -16,
   [-1.0, 0],
   0,
-  [-4.0, -8.8],
-  [0.4, -10.6],
+  [-6.0, -7.8],
+  [4.2, -12.0],
+  -1,
   -1,
 );
-/** Stopped, the near boot still ahead, the near elbow already out as in his stance. */
-const BRAKE_SET = fist(
-  stride({ body: { rot: -6, y: 0.4 } }, [2.6, 0], -8, [-0.6, 0], 0, [-3.6, -8.0], [3.0, -9.6], -1),
-  'F',
-  [-3.6, -8.0],
-  1,
+/** Stopped, the near boot still ahead. */
+const BRAKE_SET = stride(
+  { body: { rot: -6, y: 0.4 } },
+  [2.6, 0],
+  -8,
+  [-0.6, 0],
+  0,
+  [-5.2, -6.8],
+  [5.0, -10.6],
+  -1,
   -1,
 );
 /**
@@ -300,8 +309,8 @@ const BRAKE_STEP = hands(
     1,
     -1,
   ),
-  [5.0, -8.8],
-  [-3.6, -8.4],
+  [5.2, -9.6],
+  [-4.0, -6.2],
   -1,
   -1,
 );
