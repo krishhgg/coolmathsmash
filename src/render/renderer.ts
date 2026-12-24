@@ -20,6 +20,7 @@ import { placeholderStage } from './placeholderStage';
 import { ReticleView } from './reticle';
 import { drawStagePieces } from './stagePieces';
 import { TetherLineView } from './tetherLine';
+import { createMatchWarmup, warmupKey, type MatchWarmup, type WarmupPort } from './rig/warmup';
 import { flipScreenY, tagY, viewFlip } from './viewFlip';
 import { paint } from './vfx/paint';
 import { fighterFx, Vfx } from './vfx/system';
@@ -105,6 +106,7 @@ export class Renderer {
   private stageId = '';
   private stage: StageGeometry | null = null;
   private matchKey: unknown = null;
+  private warmup: MatchWarmup | null = null;
 
   private constructor(
     readonly app: Application,
@@ -158,6 +160,25 @@ export class Renderer {
     parent.appendChild(app.canvas);
     drawIconsWith(app.renderer);
     return new Renderer(app, quality);
+  }
+
+  /** Starts or keeps a warmup queue for `ports`; replaces it when fighters or costumes change. */
+  prepareWarmup(ports: readonly WarmupPort[]): void {
+    const key = warmupKey(ports);
+    if (this.warmup && this.warmup.key === key) return;
+    this.warmup?.cancel();
+    this.warmup = key ? createMatchWarmup(ports) : null;
+  }
+
+  /** Runs up to `budgetMs` of queued clip and drawing warmup; returns true while work remains. */
+  stepWarmup(budgetMs: number): boolean {
+    return this.warmup ? this.warmup.step(budgetMs) : false;
+  }
+
+  /** Stops any in-flight warmup queue and releases its references. */
+  stopWarmup(): void {
+    this.warmup?.cancel();
+    this.warmup = null;
   }
 
   private sync(state: MatchState): void {

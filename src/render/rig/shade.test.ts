@@ -135,6 +135,21 @@ describe('shade', () => {
     ]);
   });
 
+  it('reuses the last outline result and prevents callers from mutating it', () => {
+    const d = circle(3);
+    const first = outline(d, 40);
+    const firstPoint: [number, number] = [first[0]![0], first[0]![1]];
+    expect(outline(d, 40)).toBe(first);
+    expect(outline(d, 48)).not.toBe(first);
+    expect(outline(d, 40)).not.toBe(first);
+    const again = outline(d, 40);
+    expect(Object.isFrozen(again)).toBe(true);
+    expect(again.every((p) => Object.isFrozen(p))).toBe(true);
+    expect(() => (again as [number, number][]).push([0, 0])).toThrow();
+    expect(() => ((again[0] as unknown as number[])[0] = 999)).toThrow();
+    expect(outline(d, 40)[0]).toEqual(firstPoint);
+  });
+
   describe('gradientFaults', () => {
     const palettes = {
       default: { hi: '#ffffff', base: '#ff0000', lo: '#800000' },
