@@ -1,4 +1,5 @@
 dist
+dist-offline
 coverage
 test-results
 playwright-report
