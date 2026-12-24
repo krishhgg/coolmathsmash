@@ -122,9 +122,23 @@ function depths(pts: readonly P[], ns: readonly P[]): number[] {
   });
 }
 
+/** How far the point `p` is from the closed outline `pts`. */
+function gap([x, y]: P, pts: readonly P[]): number {
+  let near = Infinity;
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length]!;
+    const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+    const t = ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1);
+    const on = Math.max(0, Math.min(1, t));
+    near = Math.min(near, Math.hypot(x - a[0] - ex * on, y - a[1] - ey * on));
+  });
+  return near;
+}
+
 /**
  * Path data for a strip along the edge of the closed form `d` (see BandOptions). Empty if none of it faces that way. A
- * strip that goes into the form stops halfway across it, so it can't come out of a narrow part or a sharp notch.
+ * strip that goes into the form stops halfway across it, so it can't come out of a narrow part or a sharp notch, and it
+ * turns a sharp corner with one straight cut.
  */
 export function band(d: string, options: BandOptions): string {
   const { towards, width, min = 0, spread = 90, inset = 0, samples = 48 } = options;
@@ -139,9 +153,24 @@ export function band(d: string, options: BandOptions): string {
     return sign * (min + (Math.abs(width) - min) * t * t * (3 - 2 * t));
   });
   const limits = width < 0 ? null : depths(pts, ns).map((depth) => depth / 2);
+  const reach = (i: number, to: number) => (limits ? Math.min(to, limits[i]!) : to);
   const move = (i: number, to: number): P => {
-    const by = limits ? Math.min(to, limits[i]!) : to;
+    const by = reach(i, to);
     return [pts[i]![0] - ns[i]![0] * by, pts[i]![1] - ns[i]![1] * by];
+  };
+  /**
+   * One long edge of the strip, `by(i)` in from the outline, as smooth stretches. Round a sharp corner the edge would
+   * fold back over itself. The points that do are nearer the outline than they were moved, so they are left out and the
+   * edge starts a new stretch after them.
+   */
+  const stretches = (run: readonly number[], by: (i: number) => number): P[][] => {
+    const out: P[][] = [[]];
+    for (const i of run) {
+      const p = move(i, by(i));
+      if (gap(p, pts) > 0.9 * Math.abs(reach(i, by(i))) - 1e-6) out.at(-1)!.push(p);
+      else if (out.at(-1)!.length) out.push([]);
+    }
+    return out.filter((s) => s.length);
   };
   const m = pts.length;
   const start = widths.findIndex((w, i) => w === 0 && widths[(i + 1) % m] !== 0);
@@ -161,9 +190,12 @@ export function band(d: string, options: BandOptions): string {
     run.push(i);
     if (widths[i] !== 0 || run.length === 1) continue;
     if (run.length > 2) {
-      const outer = run.map((j) => move(j, inset));
-      const inner = run.map((j) => move(j, inset + widths[j]!)).reverse();
-      out += `M${num(outer[0]![0])} ${num(outer[0]![1])}${through(outer)}${through(inner)}Z`;
+      const sides = [
+        ...stretches(run, () => inset),
+        ...stretches([...run].reverse(), (j) => inset + widths[j]!),
+      ];
+      out +=
+        sides.map((s, j) => `${j ? 'L' : 'M'}${num(s[0]![0])} ${num(s[0]![1])}${through(s)}`).join('') + 'Z';
     }
     run = [i];
   }

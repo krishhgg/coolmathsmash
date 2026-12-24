@@ -15,6 +15,30 @@ const at = (deg: number, r: number): [number, number] => [
   r * Math.cos((deg * Math.PI) / 180),
   r * Math.sin((deg * Math.PI) / 180),
 ];
+/**
+ * The largest loop the closed polygon `p` (x and y in turn) makes by crossing itself, in square units. Where a strip
+ * tapers to nothing its two edges touch, which makes loops far too thin to see.
+ */
+function largestLoop(p: number[]): number {
+  const n = p.length / 2;
+  const side = (i: number, j: number, k: number) =>
+    (p[2 * j]! - p[2 * i]!) * (p[2 * k + 1]! - p[2 * i + 1]!) -
+    (p[2 * j + 1]! - p[2 * i + 1]!) * (p[2 * k]! - p[2 * i]!);
+  const area = (from: number, to: number) => {
+    let twice = 0;
+    for (let i = from; i !== to; i = (i + 1) % n) twice += side(from, i, (i + 1) % n);
+    return Math.abs(twice) / 2;
+  };
+  let largest = 0;
+  for (let a = 0; a < n; a++)
+    for (let c = a + 2; c < n; c++) {
+      const [b, d] = [(a + 1) % n, (c + 1) % n];
+      if (d === a) continue;
+      const [s, t, u, v] = [side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)];
+      if (s * t < 0 && u * v < 0) largest = Math.max(largest, Math.min(area(b, c), area(d, a)));
+    }
+  return largest;
+}
 const covers = (d: string, [x, y]: [number, number]) => shapesContain([{ d, fill: 'x' }], x, y);
 
 describe('shade', () => {
@@ -68,6 +92,33 @@ describe('shade', () => {
         for (const poly of flattenPath(band(d, { towards, width: 0.55, inset: 0.19 })))
           for (let i = 0; i < poly.length; i += 2)
             expect(outside(poly[i]!, poly[i + 1]!), `towards ${towards}`).toBeLessThan(0.05);
+      }
+  });
+
+  it('turns a sharp corner without folding over itself', () => {
+    // A box, a dome with a scalloped hem, and a slanted band, each with sharp corners on the shaded side.
+    const box = 'M-2 -1L2 -1L2 1L-2 1Z';
+    const dome =
+      'M-3.2 0.2C-3.6 -1.8 -1.8 -3.4 0 -3.4C1.8 -3.4 3.6 -1.8 3.2 0.2C2.3 -0.3 1.6 0.3 1 -0.1' +
+      'C0.4 0.35 -0.4 0.35 -1 -0.1C-1.6 0.3 -2.3 -0.3 -3.2 0.2Z';
+    const slant = 'M-1.44 0.23L-2.06 -1.89L0.34 -2.35L1.37 -0.19Z';
+    const turn = (a: number[], b: number[]) => {
+      const cross = a[0]! * b[1]! - a[1]! * b[0]!;
+      return Math.abs(Math.atan2(cross, a[0]! * b[0]! + a[1]! * b[1]!) * (180 / Math.PI));
+    };
+    for (const [name, d] of Object.entries({ box, dome, slant }))
+      for (const width of [0.3, 0.6]) {
+        for (const poly of flattenPath(band(d, { towards: SHADE_SIDE, width, spread: 100 }))) {
+          const steps: number[][] = [];
+          for (let i = 0; i + 3 < poly.length; i += 2) {
+            const step = [poly[i + 2]! - poly[i]!, poly[i + 3]! - poly[i + 1]!];
+            if (Math.hypot(step[0]!, step[1]!) > 1e-3) steps.push(step);
+          }
+          // Only the two ends of the strip, where its edges meet, may turn right back.
+          const spikes = steps.filter((s, i) => i > 0 && turn(steps[i - 1]!, s) > 120).length;
+          expect(spikes, `${name}, ${width} wide`).toBeLessThanOrEqual(2);
+          expect(largestLoop(poly), `${name}, ${width} wide`).toBeLessThan(0.001);
+        }
       }
   });
 
