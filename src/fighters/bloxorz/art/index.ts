@@ -8,6 +8,7 @@ import { finalSmashClips } from './finalSmash';
 import { palettes } from './palettes';
 import { rig } from './rig';
 import { iconSymbols } from './symbols';
+import { WEAR_SLOTS, WEAR_UNDER, WORN } from './wear';
 
 const ICON_LAYERS = ['tile', 'bevel', 'face', 'light'];
 
@@ -31,10 +32,17 @@ function iconBox(): [number, number, number, number] {
 const costumeIcons = Object.fromEntries(
   Object.entries(palettes).map(([name, colors]) => [
     name,
-    symbolsToSvg(iconSymbols, ICON_LAYERS, colors, iconBox()),
+    symbolsToSvg(iconSymbols, [...ICON_LAYERS, ...(WORN[name] ? [WORN[name]] : [])], colors, iconBox()),
   ]),
 );
 const icon = costumeIcons.default!;
+
+const costumeSwaps = Object.fromEntries(
+  Object.entries(WORN).map(([name, worn]) => [
+    name,
+    Object.fromEntries([...WEAR_SLOTS, ...WEAR_UNDER].map((slot) => [slot, worn])),
+  ]),
+);
 
 function formArt(form: Form, height: number): FighterArt {
   return {
@@ -42,6 +50,7 @@ function formArt(form: Form, height: number): FighterArt {
     rig,
     clips: { ...actionClips(form), ...moveClips(form), ...finalSmashClips(form) },
     palettes,
+    costumeSwaps,
     icon,
     costumeIcons,
     ledgeGrip: grip(form),

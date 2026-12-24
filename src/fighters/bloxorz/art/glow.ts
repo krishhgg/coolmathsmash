@@ -173,6 +173,14 @@ function litLines(power: 2 | 3 | 4): PathShape[] {
   return [...parts.map((p) => area(grown(p, thick), edge)), ...parts.map((p) => area(grown(p, -0.1), body))];
 }
 
+/** The seam's light from banked to flaring: how far it spills, its edge and its core. */
+const SEAM: Record<1 | 2 | 3 | 4, { spill: number; edge: ColorRef; body: ColorRef }> = {
+  1: { spill: 0, edge: 'glowDim', body: 'glow' },
+  2: { spill: 0.75, edge: 'glow', body: 'ember' },
+  3: { spill: 1.15, edge: 'glow', body: 'core' },
+  4: { spill: 1.8, edge: 'ember', body: 'core' },
+};
+
 /** The seam across the front, centred on the block. */
 function seam(power: Power): PathShape[] {
   const lens = (w: number, h: number): Pt[] => [
@@ -185,14 +193,11 @@ function seam(power: Power): PathShape[] {
   ];
   const w = 5.4;
   if (power === 0) return [area(box(-w, -0.1, w, 0.1), 'glowDim')];
-  const spill = [0, 0, 0.75, 1.15, 1.8][power]!;
-  const [edge, body] = ([[], ['glowDim', 'glow'], ['glow', 'ember'], ['glow', 'core'], ['ember', 'core']][
-    power
-  ] ?? []) as ColorRef[];
+  const { spill, edge, body } = SEAM[power];
   return [
     ...(spill ? [area(lens(w + 0.5, spill), 'glowSoft')] : []),
-    area(box(-w, -0.34, w, 0.34), edge!),
-    area(box(-w + 0.25, -0.17, w - 0.25, 0.17), body!),
+    area(box(-w, -0.34, w, 0.34), edge),
+    area(box(-w + 0.25, -0.17, w - 0.25, 0.17), body),
   ];
 }
 

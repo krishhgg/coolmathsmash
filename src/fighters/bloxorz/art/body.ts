@@ -86,8 +86,6 @@ function edgeLine(i: number): Pt[] {
   return [a, at(s, 0), at(s + w * 0.22, deep), at(s + w * 0.6, deep * 0.7), at(s + w, 0), b];
 }
 const EDGES = [0, 1, 2, 3].map(edgeLine);
-/** The head's front outline, chips and all. */
-const HEAD_LINE = EDGES.flatMap((pts) => pts.slice(0, -1));
 
 /** DEPTH in the space of a block turned `deg`. */
 const depthAt = (deg: number) => turn(DEPTH, -deg);

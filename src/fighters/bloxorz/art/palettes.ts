@@ -74,7 +74,11 @@ function palette(look: Look): Palette {
     hurtCore: look.hurt[2],
     smear: look.smear[0],
     smearHi: look.smear[1],
-    // Effects and the level, the same in every costume.
+    // The stone's moss (wear.ts), the same in every costume like the effects and the level below.
+    moss: '#5f9c3a',
+    mossLo: '#2f6136',
+    mossHi: '#a5d254',
+    petal: '#fff3f7',
     dust: '#e2d2ba',
     dustLo: '#b0947f',
     dustHi: '#fff6e4',

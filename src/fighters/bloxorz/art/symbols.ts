@@ -1,50 +1,57 @@
 import type { ArtSymbol, PathShape } from '../../../render/rig/types';
-import { bodySymbols } from './body';
+import { SOCKET, SOCKET_R, bodySymbols } from './body';
 import { fxSymbols } from './fx';
+import { HALF_H, HALF_W, box, placed, poly } from './geom';
 import { glowSymbols } from './glow';
+import { wear } from './wear';
 
 export { ANGLES, ANGLE_STEP, DEPTH, HALF_H, HALF_W } from './geom';
 export { BURST } from './fx';
 
 /**
- * Bloxorz block's drawings, made from scratch: the block (body.ts), the light inside it (glow.ts) and what it throws
- * up (fx.ts). bake.ts adds the smears behind its fast corners as it bakes the clips that need them.
+ * Bloxorz block's drawings, made from scratch: the block (body.ts), the light inside it (glow.ts), what its
+ * costumes wear (wear.ts) and what it throws up (fx.ts). bake.ts adds the smears behind its fast corners as it bakes the clips that need them.
  */
 export const symbols: Record<string, ArtSymbol> = bodySymbols();
-Object.assign(symbols, glowSymbols(), fxSymbols());
+Object.assign(symbols, glowSymbols(), fxSymbols(), wear);
 
-/** `shapes` moved, and turned by half a lap if `over`. */
-const placed = (shapes: PathShape[], dx: number, dy: number, over = false): PathShape[] => {
-  const s = over ? -1 : 1;
-  const n = (v: number) => String(Math.round(v * 1000) / 1000);
-  return shapes.map((shape) => {
-    const { fill } = shape;
-    return {
-      ...shape,
-      d: shape.d.replace(/([MLC])([^MLCZ]+)/g, (_, cmd: string, args: string) => {
-        const v = args.trim().split(/[ ,]+/).map(Number);
-        return cmd + v.map((c, i) => n(s * c + (i % 2 ? dy : dx))).join(' ');
-      }),
-      ...(typeof fill === 'object' && fill.type === 'radial'
-        ? { fill: { ...fill, cx: s * fill.cx + dx, cy: s * fill.cy + dy } }
-        : {}),
-    };
-  });
-};
+const HEAD_Y = -HALF_H + SOCKET[1];
+/** Fills that let what is under them through. The match HUD's SVG reader draws them solid, so the icon does without. */
+const SEE_THROUGH = ['shade', 'sheen', 'glowSoft'];
 
-const drawing = (name: string) => symbols[name] as PathShape[];
-const HEAD_Y = -18.7;
-/** The HUD icon's drawings: the standing block on a stone tile, wound up, placed in icon space. */
+/** The named drawing's opaque shapes in icon space, where the standing block's feet are at the origin. */
+const inIcon = (name: string, x = 0, y = -HALF_H, rot = 0): PathShape[] =>
+  placed(symbols[name] as PathShape[], x, y, rot).filter(
+    ({ fill }) => typeof fill !== 'string' || !SEE_THROUGH.includes(fill),
+  );
+
+/** The HUD icon's drawings: the standing block on a stone tile, wound up. */
 export const iconSymbols: Record<string, ArtSymbol> = {
-  tile: drawing('tile'),
-  bevel: placed(drawing('bevel0'), 0, -12),
-  face: placed([...drawing('face'), ...drawing('relief0')], 0, -12),
+  tile: inIcon('tile', 0, 0),
+  bevel: inIcon('bevel0'),
+  face: [...inIcon('face'), ...inIcon('relief0')],
   light: [
-    ...placed(drawing('lines3'), 0, -12),
-    ...placed(drawing('lit3'), 0, -12),
-    ...placed(drawing('lit1'), 0, -12, true),
-    ...placed(drawing('seam3'), 0, -12),
-    ...placed(drawing('seamSide3'), 5.4, -12),
-    ...placed(drawing('emberFierce'), 0.25, HEAD_Y),
+    ...inIcon('lines3'),
+    {
+      d: poly(box(-SOCKET_R, HEAD_Y - SOCKET_R, SOCKET_R, HEAD_Y + SOCKET_R)),
+      fill: {
+        type: 'radial',
+        cx: 0,
+        cy: HEAD_Y,
+        r: SOCKET_R * 1.35,
+        stops: [
+          { offset: 0, color: 'ember' },
+          { offset: 0.5, color: 'glow' },
+          { offset: 1, color: 'glowDim' },
+        ],
+      },
+    },
+    ...inIcon('seam3'),
+    ...inIcon('seamSide3', HALF_W - 0.6),
+    ...inIcon('emberFierce', 0.25, HEAD_Y),
   ],
+  // What a costume wears, on both cubes (wear.ts).
+  ...Object.fromEntries(
+    Object.keys(wear).map((name) => [name, [...inIcon(name), ...inIcon(name, 0, -HALF_H, 180)]]),
+  ),
 };

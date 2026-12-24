@@ -8,6 +8,7 @@ import { lazy } from './lazy';
 import { SLOT_Z, rig } from './rig';
 import { symbols } from './symbols';
 import { CHIP_FRAMES, DUST_FRAMES } from './timing';
+import { WEAR_SLOTS, WEAR_UNDER } from './wear';
 
 /**
  * Authoring for Bloxorz block's clips. A clip is written as a function from frame to where the block is drawn
@@ -648,14 +649,19 @@ function bakeKeys(
 
     // The light: which socket holds the ember, how its floor and lines are lit, and the seam.
     const share = glow.at ?? flow(deg);
+    ([head, foot] as const).forEach((seat, i) => {
+      const bone = i ? 'sockB' : 'sockA';
+      pose[bone] = { x: seat.x, y: seat.y, rot: on(bone, seat.deg + 180 * i) };
+    });
+    // A costume wears its own drawing on both cubes (wear.ts), in the slots on whichever layer the block is on.
+    for (const slot of under ? WEAR_SLOTS : WEAR_UNDER) swaps[slot] = null;
     const kindle = (id: 'A' | 'B', seat: Seat, l: Light, amount: number) => {
       const i = id === 'A' ? 0 : 1;
       if (amount < 0.05 || !l.power) return;
-      pose[`sock${id}`] = { x: seat.x, y: seat.y, rot: on(`sock${id}`, seat.deg + (i ? 180 : 0)) };
       swaps[`lit${id}`] = `lit${l.power}`;
       if (l.power > 1) swaps[`lines${id}`] = `lines${l.power}`;
       if (!l.ember) return;
-      const [ex, ey] = turn(EYES[i]!, seat.deg);
+      const [ex, ey] = turn(EYES[i], seat.deg);
       const [lx, ly] = l.look ?? [0.25, 0];
       const spot = { x: seat.x + ex, y: seat.y + ey };
       const lean = level(seat.deg);
