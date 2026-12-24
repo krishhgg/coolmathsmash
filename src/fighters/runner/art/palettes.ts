@@ -1,10 +1,11 @@
 import type { Palette } from '../../../render/rig/types';
 
 /**
- * Costumes. `default` is the grey Runner of Run 3, warm where the light falls and violet in the shade; the others are Run 3's other runners as alternates: the Skater
- * (white sneakers), the Lizard (green, with a crest instead of antennae), the Bunny (tan, ears instead of
- * antennae, a black eye) and the Pastafarian (colander and walking stick). Keys a costume does not use keep
- * neutral values, so every palette has the same keys.
+ * Costumes. `default` is the grey Runner of Run 3, warm where the light falls and violet in the shade. The others are
+ * Run 3's other runners as alternates: the Skater (white sneakers), the Lizard (green, with a crest instead of
+ * antennae), the Bunny (tan, ears instead of antennae, a black eye) and the Pastafarian (colander and walking stick).
+ * Keys a costume does not use keep neutral values, so every palette has the same keys. A rim is never lighter than her
+ * highlight, or she looks lit from the wrong side.
  */
 /** `a` mixed `t` of the way to `b`. */
 function mix(a: string, b: string, t: number): string {
