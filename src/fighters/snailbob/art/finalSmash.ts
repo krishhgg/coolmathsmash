@@ -10,6 +10,7 @@ import {
   WIDE,
   add,
   at,
+  footed,
   key,
   look,
   mix,
@@ -113,7 +114,7 @@ const GLEE = { ...WIDE, mouth: 'grin' };
 
 /** Bob with the remote up, gripped at (x, y) tilted `deg`, over `base`. */
 const remote = (base: Pose, x: number, y: number, deg: number, s?: number): Pose =>
-  holding(base, x, y, deg, s);
+  holding(footed(base), x, y, deg, s);
 
 /* ---------------------------------------------------------------- the activation */
 
@@ -272,7 +273,11 @@ function cinematic(): AnimClip {
         fx3: at(BLAST_AT[0] + 2, BLAST_AT[1] - 2.5, 30, 1.15),
       }),
     ],
-    [B + 12, remote(CHEER, 8.6, -7.2, -18), { ...GLEE, ...REMOTE_ON, fx3: null }],
+    [
+      B + 12,
+      mix(remote(CHEER, 8.6, -7.2, -18), { fx3: at(BLAST_AT[0] + 2.4, BLAST_AT[1] - 3, 34, 1.18) }),
+      { ...GLEE, ...REMOTE_ON, fx3: null },
+    ],
     [B + 16, remote(add(CHEER, { body: { sy: 0.97 } }), 8.6, -6.6, -10)],
     [B + 20, remote(PROUD, 9.0, -4.2, 0), { ...HAPPY, mouth: 'grin', ...REMOTE_ON }],
     [B + 22, remote(PROUD, 8.8, -3.6, 4, 0.3)],

@@ -1,9 +1,26 @@
-import { ease } from '../../../render/rig/sample';
+import { ease, samplePose } from '../../../render/rig/sample';
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
 import { SHAKER, moves } from '../moves';
+import { RING } from './effects';
 import { FORE_ARM, SHAKER_TIP, UPPER_ARM } from './parts';
-import { AIR, STAND, aim, between, feet, hands, key, mix, pointOf, swing, type Pose, type Pt } from './poses';
+import {
+  AIR,
+  STAND,
+  aim,
+  between,
+  feet,
+  hands,
+  key,
+  lerp,
+  lerpPose,
+  mix,
+  pointOf,
+  swing,
+  type Pose,
+  type Pt,
+} from './poses';
 import { rig } from './rig';
+import { lazy, play, type Cue } from './timeline';
 
 /**
  * Papa Louie's move clips, one per move in ../moves.ts with the same name. Smash numbering (frame 1 is the move's
@@ -82,6 +99,12 @@ export const lay = (pose: Pose, near: Pt, far: Pt, along: number, back: Pt | nul
 export const flip = (pose: Pose): Pose =>
   mix(pose, { body: { x: -(pose.body?.x ?? 0), rot: -(pose.body?.rot ?? 0), sx: -1 } });
 
+/**
+ * How wide he is drawn on the two frames either side of facing the other way. Any narrower and he reads as a thin line,
+ * and a tween across the turn would take him through one, so the frame before it steps.
+ */
+const SIDE_ON = 0.8;
+
 /** A frame of turning round: the pose squeezed side-on (`sx` < 0 is already facing back). */
 function turning(pose: Pose, sx: number): Pose {
   const turned = mix(pose, { body: { sx, rot: (pose.body?.rot ?? 0) * 0.3 } });
@@ -107,24 +130,16 @@ export function propAt(pose: Pose, at: Pt, deg = 0, s: [number, number] = [1, 1]
 }
 
 /**
- * The swoosh smear on an fx bone, pivoting at `at`: its thick edge sits on aim angle `end` (where the paddle is)
- * and it trails 90 degrees back the way the swing came, clockwise (`cw`) or not. `s` scales its radius (7.2-9.2).
+ * A smear on an fx bone, pivoting at `at`: its wide end sits on aim angle `end` (where the paddle is) and it trails a
+ * quarter turn back the way the swing came, clockwise (`cw`) or not. At scale 1 it is 9.15 out, as the peel's blade is
+ * from the wrist.
  */
 export function smear(at: Pt, end: number, cw: boolean, s = 1): BonePose {
   return { x: at[0], y: at[1], rot: end, sx: cw ? s : -s, sy: s };
 }
 
-/** A flat smear for a sideways swing: a quarter ellipse low in front of `at`, its thick end `r` units ahead. */
-function flatSmear(at: Pt, r: number, flat = 0.3, back = false): BonePose {
-  return back
-    ? { x: at[0], y: at[1], rot: 90, sx: -(r / 9) * flat, sy: r / 9 }
-    : { x: at[0], y: at[1], rot: -90, sx: -(r / 9) * flat, sy: r / 9 };
-}
-
 /** Where a bone (or a point in its space) lands for `pose`. */
 const at = (pose: Pose, bone: string, x = 0, y = 0): Pt => pointOf(pose, bone, x, y);
-const wristF = (pose: Pose): Pt => at(pose, 'handF');
-const shoulderF = (pose: Pose): Pt => at(pose, 'armF');
 
 /** A strike held from `from` to `to`, linear in and easing out, with its swaps and draw order. */
 function strike(from: number, to: number, pose: Pose, swaps: Swaps, z?: Record<string, number>): Key[] {
@@ -158,25 +173,6 @@ export function unwrap(clip: AnimClip): AnimClip {
     return { ...k, pose };
   });
   return { ...clip, keys };
-}
-
-const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
-
-/** Every bone of two poses mixed by `k` (0 = a, 1 = b), the way the sampler tweens them. */
-export function lerpPose(a: Pose, b: Pose, k: number): Pose {
-  const out: Pose = {};
-  for (const bone of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    const p = a[bone] ?? {};
-    const q = b[bone] ?? {};
-    out[bone] = {
-      x: lerp(p.x ?? 0, q.x ?? 0, k),
-      y: lerp(p.y ?? 0, q.y ?? 0, k),
-      rot: lerp(p.rot ?? 0, q.rot ?? 0, k),
-      sx: lerp(p.sx ?? 1, q.sx ?? 1, k),
-      sy: lerp(p.sy ?? 1, q.sy ?? 1, k),
-    };
-  }
-  return out;
 }
 
 const ankles = (pose: Pose): [Pt, Pt] => [pointOf(pose, 'footB'), pointOf(pose, 'footF')];
@@ -313,11 +309,9 @@ const UT_TOSS = peel(
   box('utilt', 3, 1),
   5.2,
 );
-/** The dough spinning at `pos`: tilted `tilt` degrees, stretched to `s` as it spins out, with a spin smear. */
-const dough = (pose: Pose, pos: Pt, tilt: number, s: number, ring: number): Pose =>
-  mix(propAt(pose, pos, tilt, [s, 1 + (s - 1) * 0.4]), {
-    fx2: { x: pos[0], y: pos[1], rot: ring, sx: 0.36 * s, sy: 0.12 * s },
-  });
+/** The dough spinning at `pos`: tilted `tilt` degrees, stretched to `s` as it spins out. */
+const dough = (pose: Pose, pos: Pt, tilt: number, s: number): Pose =>
+  propAt(pose, pos, tilt, [s, 1 + (s - 1) * 0.4]);
 
 const DT_LOW = grip(stance(-0.2, 1.1, 8, -1.3, 1.2), [1.5, -3.3], -90, [-2.4, -3.0]);
 const DT_PUSH = lay(
@@ -465,11 +459,6 @@ const SPIN = grip(
   -90,
   [-4.4, -7.55],
 );
-/** The spin's trail: a flat ring of smear round his waist, in front of him. */
-const SPIN_RING: Pose = {
-  fx1: flatSmear([0.3, -6.2], 5.2, 0.35),
-  fx2: flatSmear([0.3, -6.2], 5.2, 0.35, true),
-};
 /** The peel pulled in before the spin, the back hand still out where it was, so it swings out to the spin. */
 const SPIN_TUCK = grip(mix(AIR, { body: { rot: 6 } }), [1.8, -6.8], -150, [-2.6, -5.6]);
 
@@ -489,8 +478,8 @@ const FAIR_LOW = lay(
   7.2,
   [-2.6, -9.4],
 );
-/** The peel where FAIR_HIGH held it, left behind as a multiple on the chop's smear frame. */
-const FAIR_GHOST: BonePose = {
+/** The peel where FAIR_HIGH held it, left behind on the chop's smear frame. */
+const FAIR_WAKE: BonePose = {
   x: at(FAIR_HIGH, 'paddle')[0],
   y: at(FAIR_HIGH, 'paddle')[1],
   rot: toward(box('fair', 0, 1), box('fair', 0, 0)),
@@ -498,6 +487,8 @@ const FAIR_GHOST: BonePose = {
 const FAIR_FOLLOW = grip(mix(AIR, { body: { x: 0.8, rot: 30 } }), [5.0, -6.0], -20, [-2.4, -9.0]);
 
 const BAIR_WIND = grip(mix(AIR, { body: { rot: 16 }, head: { sx: -1 } }), [2.6, -5.2], -40, [-2.0, -6.4]);
+/** `t` of the way into the wind-up, his head `sx` wide as it snaps round to look behind him, never edge-on. */
+const bairLook = (t: number, sx: number): Pose => mix(lerpPose(AIR, BAIR_WIND, t), { head: { sx } });
 const BAIR_HIT = flip(
   lay(
     mix(AIR, { body: { x: 0.2, rot: 14 } }),
@@ -574,7 +565,7 @@ const BT_SETTLE = grip(stance(-0.8, 0.22, -19, -1.62, 1.05), [1.8, -8.6], -144, 
 const BT_TURNED_FACING = both(stance(0.42, 1.12, 17, -1.62, 2.02), [3.4, -6.2], -101);
 const BT_TURNED = flip(BT_TURNED_FACING);
 const BT_WIND = flip(
-  both(stance(-0.75, 1.4, -19, -1.55, 1.84, { torso: { sy: 0.92 }, hat: { rot: -12 } }), [0.5, -7.45], -148),
+  both(stance(-0.75, 1.22, -19, -1.55, 1.84, { torso: { sy: 0.92 }, hat: { rot: -12 } }), [0.5, -7.45], -148),
 );
 const BT_SHOVE = flip(
   both(stance(1.3, 0.58, 30, -1.65, 2.32, { head: { rot: -14 }, hat: { rot: 16 } }), [5.1, -5.13], -81),
@@ -694,24 +685,10 @@ const PB_RELEASE = (() => {
 const PB_FOLLOW = grip(stance(1.1, 0.85, 22, -1.0, 2.0), [-1.4, -5.6], 80, [5.8, -6.2]);
 const PB_FOLLOW_LOW = grip(stance(1.0, 0.8, 18, -1.0, 2.0), [-1.0, -5.6], 88, [5.0, -5.0]);
 const PB_SETTLE = grip(stance(0.5, 0.7, 10, -1.1, 1.6), [2.4, -5.4], -165, [3.4, -4.4]);
-/** The throwing arm and the bomb over his head and toque as they whip past them, the peel behind his body. */
-const PB_OVERHEAD_Z = {
-  ...PADDLE_BEHIND,
-  armBLine: 30.1,
-  foreBLine: 30.2,
-  armB: 30.3,
-  foreB: 30.4,
-  handB: 30.5,
-  prop: 30.6,
-};
+/** His hand and the bomb over his toque as they whip past it, the arm behind his head so it doesn't cross his face. */
+const PB_OVERHEAD_Z = { ...PADDLE_BEHIND, handB: 30.5, prop: 30.6 };
 /** Then the arm in front of his body but behind his face, the bomb over his fist so it shows on the release. */
 const PB_THROW_Z = { ...BACK_ARM_FRONT, ...PADDLE_BEHIND, prop: 30.6 };
-/** The throwing arm's arc: pivots at the back shoulder, its thick edge on the arm. */
-const pbSmear = (pose: Pose, s: number): BonePose => {
-  const shoulder = at(pose, 'armB');
-  return smear(shoulder, toward(shoulder, at(pose, 'handB')), true, s);
-};
-
 const DEFLECT_WIND = mix(grip(stance(-0.6, 1.08, -15, -2.25, 2.04), [2.45, -5.45], -176, [0.22, -4.92]), {
   paddle: { sx: 0.29 },
 });
@@ -856,6 +833,222 @@ const SH_HOLD = shakerOut(SH_BODY(0.5, 0.05), [CAP[0] - 0.15, CAP[1] - 0.05], -8
 /** Drawn back in front of his belly, cap up, on the way to the apron pocket. */
 const SH_PULL = shakerOut(grip(stance(0.2, 0.7, 6, -1.3, 1.4, SLANT), [0.9, -5.2], 100), [2.9, -6.4], 180);
 
+// --- Effects ----------------------------------------------------------------------------------------------
+
+/** The draw order of a smear: over his body and under the front hand's peel, whose blade then leads it. */
+export const UNDER_PEEL = 22.9;
+/** A sweep's goes round in front of him, peel and hand included, and under his face. */
+const UNDER_FACE = 24.6;
+
+/** A clip's pose on `frame`, as it is drawn. */
+const onFrame = (clip: AnimClip, frame: number) =>
+  samplePose({ rig, clips: { it: clip }, palettes: { default: {} }, height: 0, icon: '' }, 'it', frame, frame)
+    .world;
+
+interface Swing {
+  /** The first and last frames it is as wide as the blade on. */
+  from: number;
+  to?: number;
+  /** Clockwise (see smear). */
+  cw: boolean;
+  /** How many frames its streaks take to close up on the blade and go. */
+  fade?: number;
+  /** A smash's, in the oven's colors. */
+  hot?: boolean;
+}
+
+/** The smear of a swing in `clip`: on each frame it ends on the peel as that frame draws it, pivoting at the wrist. */
+export function swung(clip: AnimClip, { from, to = from + 1, cw, fade = 3, hot = false }: Swing): Cue[] {
+  const symbol = hot ? 'swooshHot' : 'swoosh';
+  const cues = Array.from({ length: to - from + 1 }, (_, i): Cue => {
+    const { paddle: m, handF } = onFrame(clip, from + i);
+    return [from + i, symbol, smear([handF!.tx, handF!.ty], Math.atan2(-m!.c, m!.d) / DEG, cw)];
+  });
+  return [...cues, [to + 1, `${symbol}Fade`], [to + 1 + fade, null]];
+}
+
+/**
+ * The smear of a level swing in `clip`, a flat ring round him out to the end of the peel on frame `from`, its near side
+ * going by in front of him. `floor` sweeps it along the floor.
+ */
+function swept(clip: AnimClip, from: number, { hot = false, floor = false, fade = 3 } = {}): Cue[] {
+  const { paddle, torso } = onFrame(clip, from);
+  const [tx, ty] = [paddle!.c * 8.6 + paddle!.tx, paddle!.d * 8.6 + paddle!.ty];
+  const r = (tx - torso!.tx) / RING;
+  const symbol = floor ? (hot ? 'sweepHot' : 'sweep') : 'spinNear';
+  return [
+    [from, symbol, { x: torso!.tx, y: floor ? -1.6 * Math.abs(r) : ty - 0.6, sx: r, sy: Math.abs(r) }],
+    [from + 2, floor ? `${symbol}Fade` : 'spinFade'],
+    [from + 2 + fade, null],
+  ];
+}
+
+/** A second smear inside a swing's, on each frame in `on`, its widest part on `target`: where the move also hits. */
+const inside = (
+  clip: AnimClip,
+  on: readonly [number, number],
+  target: Pt,
+  cw: boolean,
+  symbol = 'swish',
+): Cue[] => [
+  ...Array.from({ length: on[1] - on[0] + 1 }, (_, i): Cue => {
+    const { handF } = onFrame(clip, on[0] + i);
+    const wrist: Pt = [handF!.tx, handF!.ty];
+    const d = Math.hypot(target[0] - wrist[0], target[1] - wrist[1]);
+    // `swish` is widest 52 degrees round from its +x, where its middle is 8.3 out.
+    return [on[0] + i, symbol, smear(wrist, toward(wrist, target) + (cw ? 38 : -38), cw, d / 8.3)];
+  }),
+  [on[1] + 1, null],
+];
+
+/** Flour slapped up off the floor at `x`, thrown forward (or back, `s` < 0), its size |s|. */
+const puffed = (from: number, x: number, s: number, step = 2): Cue[] => [
+  [from, 'flourDust0', { x, y: 0, sx: s, sy: Math.abs(s) }],
+  [from + step, 'flourDust1'],
+  [from + 2 * step, 'flourDust2'],
+  [from + 3 * step + 1, null],
+];
+
+/** Sauce and cheese squirting out of a pizza box squashed at `at`. */
+const squirted = (from: number, at: BonePose, step = 2): Cue[] => [
+  [from, 'sauceSquirt0', at],
+  [from + step, 'sauceSquirt1'],
+  [from + 2 * step, 'sauceSquirt2'],
+  [from + 3 * step, null],
+];
+
+/** What plays over each move, on top of the poses in `clips`. */
+const effects: Record<string, (clip: AnimClip) => AnimClip> = {
+  jab3: (c) => play(c, 'fx1', UNDER_PEEL, ...swung(c, { from: 4, cw: true })),
+  ftilt: (c) => play(c, 'fx1', UNDER_PEEL, ...swept(c, 6)),
+  utilt: (c) => {
+    // The smear rings the dough and turns over with it every other frame.
+    const ring = ([x, y]: Pt, s: number): BonePose => ({
+      x,
+      y,
+      sx: (3.4 * s) / RING,
+      sy: 0.45 * Math.abs(s),
+    });
+    const [low, high] = [box('utilt', 0, 0), box('utilt', 3, 0)];
+    return play(
+      c,
+      'fx2',
+      null,
+      [5, 'spinNear', ring(low, 1)],
+      ...[-1.1, 1.2, -1.25, 1.3].map((s, i): Cue => [7 + 2 * i, 'spinNear', ring(low, s)]),
+      [14, 'spinNear', ring(high, -1.55)],
+      [16, 'spinNear', ring(high, 1.55)],
+      [18, null],
+    );
+  },
+  dtilt: (c) => play(c, 'fx1', UNDER_PEEL, ...puffed(6, 9.4, 0.8)),
+  dashAttack: (c) => play(c, 'fx1', UNDER_PEEL, ...puffed(8, 5.5, 0.85), ...puffed(15, 7.5, 0.7)),
+  fsmash: (c) =>
+    play(
+      play(c, 'fx1', UNDER_PEEL, ...swung(c, { from: 12, to: 15, cw: true, hot: true })),
+      'fx2',
+      null,
+      ...puffed(19, 9.4, 0.75),
+    ),
+  usmash: (c) =>
+    play(
+      play(c, 'fx1', UNDER_PEEL, ...swung(c, { from: 10, to: 11, cw: false, hot: true, fade: 4 })),
+      'fx2',
+      UNDER_PEEL,
+      ...inside(c, [10, 14], box('usmash', 0, 1), false, 'swishHot'),
+    ),
+  dsmash: (c) =>
+    play(
+      play(
+        c,
+        'fx1',
+        UNDER_FACE,
+        ...swept(c, 7, { hot: true, floor: true, fade: 2 }),
+        ...swept(c, 13, { hot: true, floor: true }),
+      ),
+      'fx2',
+      null,
+      ...puffed(8, 10.2, 0.8, 1),
+      ...puffed(14, -10.2, -0.8),
+    ),
+  getupAttack: (c) =>
+    play(c, 'fx1', UNDER_FACE, ...swept(c, 16, { floor: true }), ...swept(c, 24, { floor: true })),
+  nair: (c) => {
+    // The ring turns over with him, so its bright end is always where the blade is.
+    const round = (symbol: string): Cue[] => [
+      ...[4, 7, 10, 13, 16, 19, 22].map((f, i): Cue => [
+        f,
+        symbol,
+        { x: 0, y: -7.4, sx: i % 2 ? -1 : 1, sy: 1 },
+      ]),
+      [25, null],
+    ];
+    return play(play(c, 'fx1', null, ...round('spinNear')), 'fxBack', null, ...round('spinFar'));
+  },
+  fair: (c) =>
+    play(
+      play(c, 'fx1', UNDER_PEEL, ...swung(c, { from: 8, to: 12, cw: true })),
+      'fx2',
+      UNDER_PEEL,
+      // The peel left where it was as the chop comes down in one frame, while both of its hits are out.
+      [11, 'peelWake', FAIR_WAKE],
+      [12, null],
+    ),
+  bair: (c) => play(c, 'fx1', UNDER_PEEL, ...swung(c, { from: 6, cw: true })),
+  uair: (c) =>
+    play(
+      play(c, 'fx1', UNDER_PEEL, ...swung(c, { from: 4, to: 6, cw: false })),
+      'fx2',
+      UNDER_PEEL,
+      ...inside(c, [4, 8], box('uair', 0, 1), false),
+    ),
+  dair: (c) => {
+    // A squirt of sauce with each stomp, and the lot on the last one.
+    const out = (s: number): BonePose => ({ x: 0, y: 2.55 * 1.15, sx: 1.2 * s, sy: s });
+    return play(
+      c,
+      'fx2',
+      null,
+      ...[8, 11, 14, 17].flatMap((f): Cue[] => [
+        [f, 'sauceSquirt0', out(0.72)],
+        [f + 1, 'sauceSquirt2'],
+        [f + 2, null],
+      ]),
+      ...squirted(20, out(1.05)),
+    );
+  },
+  downB: (c) => play(c, 'fx1', UNDER_PEEL, ...swung(c, { from: 4, cw: true, fade: 4 })),
+  neutralB: (c) => {
+    const shoulder = at(PB_RELEASE, 'armB');
+    const arc = smear(shoulder, toward(shoulder, at(PB_RELEASE, 'handB')), true, 0.62);
+    // Behind his head, so the arc of his hand doesn't cross his face.
+    return play(c, 'fx1', 5.5, [14, 'swish', arc], [16, null]);
+  },
+  fthrow: (c) => play(c, 'fx1', UNDER_PEEL, ...swept(c, 11, { fade: 2 })),
+  // The fire leaps up as he shoves them in.
+  bthrow: (c) => play(c, 'fxBack', null, [30, 'ovenHot'], [40, 'oven'], [48, null]),
+  uthrow: (c) => {
+    const round = smear([3.2, -10], -150, true, 0.8);
+    return play(
+      c,
+      'fx1',
+      UNDER_PEEL,
+      [11, 'swish', round],
+      [13, 'swish', smear([3.2, -10], -160, false, 0.8)],
+      [15, 'swish', round],
+      [17, null],
+      ...swung(c, { from: 18, to: 20, cw: false }),
+    );
+  },
+  dthrow: (c) =>
+    play(
+      play(c, 'fx1', UNDER_PEEL, ...swung(c, { from: 19, to: 21, cw: true })),
+      'fxBack',
+      null,
+      ...squirted(21, { x: 10, y: 0, sx: 1.75, sy: 1.4 }),
+    ),
+};
+
 const clips: Record<string, AnimClip> = {
   /**
    * Parmesan Shaker: takes the Parmesan shaker from his apron, raises it, thrusts it out and shakes it nine times,
@@ -911,11 +1104,7 @@ const clips: Record<string, AnimClip> = {
     keys: [
       key(0, STAND, { ease: 'linear' }),
       key(3, DEFLECT_WIND, { ease: 'in', swaps: GRIT }),
-      ...strike(4, 6, mix(DEFLECT_HIT, { fx1: smear(wristF(DEFLECT_HIT), -129, false, 0.56) }), {
-        ...GRIT,
-        fx1: 'swoosh',
-      }),
-      key(7, undefined, { swaps: GRIT }),
+      ...strike(4, 6, DEFLECT_HIT, GRIT),
       key(11, DEFLECT_HOLD, { ease: 'out' }),
       key(20, DEFLECT_HOLD, { ease: 'inOut' }),
       key(27, DEFLECT_WIND, { ease: 'out', swaps: {} }),
@@ -936,11 +1125,7 @@ const clips: Record<string, AnimClip> = {
       key(9, PB_WIND, { ease: 'in', swaps: { ...GRIT, prop: 'pepperBomb' } }),
       key(12, PB_WHIP, { ease: 'linear', swaps: { ...SHOUT, prop: 'pepperBomb' }, z: PB_OVERHEAD_Z }),
       key(13, PB_RELEASE, { ease: 'out', z: PB_THROW_Z }),
-      key(14, mix(PB_FOLLOW, { fx1: pbSmear(PB_RELEASE, 0.62) }), {
-        ease: 'out',
-        swaps: { ...SHOUT, fx1: 'swoosh' },
-      }),
-      key(16, undefined, { swaps: SHOUT }),
+      key(14, PB_FOLLOW, { ease: 'out', swaps: SHOUT }),
       key(19, PB_FOLLOW_LOW, { ease: 'inOut' }),
       key(26, PB_SETTLE, { ease: 'inOut', swaps: GRIT, z: {} }),
       key(39, STAND, { swaps: {} }),
@@ -979,14 +1164,7 @@ const clips: Record<string, AnimClip> = {
     keys: [
       key(0, JAB2_REC, { ease: 'in' }),
       key(3, JAB3_UP, { ease: 'in', swaps: GRIT }),
-      key(4, mix(JAB3_SLAP, { fx1: smear(wristF(JAB3_SLAP), -90, true) }), {
-        ease: 'linear',
-        swaps: { ...SHOUT, fx1: 'swoosh' },
-      }),
-      key(6, mix(JAB3_SLAP, { fx1: smear(wristF(JAB3_SLAP), -88, true, 0.9) }), {
-        ease: 'out',
-        swaps: SHOUT,
-      }),
+      ...strike(4, 6, JAB3_SLAP, SHOUT),
       key(12, JAB3_FOLLOW, { ease: 'inOut', swaps: GRIT }),
       done(18),
       key(31, STAND),
@@ -1000,13 +1178,8 @@ const clips: Record<string, AnimClip> = {
       key(0, STAND, { ease: 'linear' }),
       key(1, undefined, { z: PADDLE_BEHIND }),
       key(4, FT_WIND, { ease: 'in', swaps: GRIT }),
-      key(5, mix(FT_MID, { fx1: flatSmear(shoulderF(FT_MID), 6) }), {
-        ease: 'linear',
-        swaps: { ...GRIT, fx1: 'swoosh' },
-        z: {},
-      }),
-      ...strike(6, 9, mix(FT_HIT, { fx1: flatSmear(shoulderF(FT_HIT), 11) }), { ...SHOUT, fx1: 'swoosh' }),
-      key(7, undefined, { swaps: SHOUT }),
+      key(5, FT_MID, { ease: 'linear', swaps: GRIT, z: {} }),
+      ...strike(6, 9, FT_HIT, SHOUT),
       key(14, FT_FOLLOW, { ease: 'inOut', swaps: GRIT }),
       done(20),
       key(30, STAND),
@@ -1025,22 +1198,23 @@ const clips: Record<string, AnimClip> = {
       key(0, STAND, { ease: 'out', swaps: { prop: null } }),
       // The dough goes up overhead, and later comes down, at an even pace: half a turn of the arm in two frames.
       key(3, UT_DIP, { ease: 'linear', swaps: { ...GRIT, prop: 'dough' } }),
-      key(5, dough(UT_UP, box('utilt', 0, 0), -10, 1, 0), {
+      key(5, dough(UT_UP, box('utilt', 0, 0), -10, 1), {
         ease: 'linear',
-        swaps: { ...GRIT, face: 'faceUp', fx2: 'swoosh' },
+        swaps: { ...GRIT, face: 'faceUp' },
         z: { prop: 29.5 },
       }),
-      key(7, dough(UT_UP, box('utilt', 0, 0), 10, 1.1, 180), { ease: 'linear' }),
-      key(9, dough(UT_UP, box('utilt', 0, 0), -8, 1.2, 0), { ease: 'linear' }),
-      key(11, dough(UT_UP, box('utilt', 0, 0), 10, 1.25, 180), { ease: 'linear' }),
-      key(13, dough(UT_UP, box('utilt', 0, 0), -6, 1.3, 0), { ease: 'linear' }),
-      ...strike(14, 17, dough(UT_TOSS, box('utilt', 3, 0), 0, 1.55, 180), {
+      key(7, dough(UT_UP, box('utilt', 0, 0), 10, 1.1), { ease: 'linear' }),
+      key(9, dough(UT_UP, box('utilt', 0, 0), -8, 1.2), { ease: 'linear' }),
+      key(11, dough(UT_UP, box('utilt', 0, 0), 10, 1.25), { ease: 'linear' }),
+      key(13, dough(UT_UP, box('utilt', 0, 0), -6, 1.3), { ease: 'linear' }),
+      ...strike(14, 17, dough(UT_TOSS, box('utilt', 3, 0), 0, 1.55), {
         ...SHOUT,
         face: 'faceUp',
-        fx2: 'swoosh',
       }),
       key(18, undefined, { swaps: { face: 'faceUp' } }),
-      key(23, dough(UT_UP, [0.6, -12.6], 8, 1.3, 0), { ease: 'linear' }),
+      // It comes down in front of him at arm's length, clear of his face.
+      key(21, dough(UT_UP, [2.4, -13.4], 8, 1.35), { ease: 'linear' }),
+      key(24, dough(lerpPose(UT_UP, UT_DIP, 0.5), [5.2, -10.4], 14, 1.15), { ease: 'linear' }),
       // The dough stays drawn over him until it's put away, so it doesn't jump behind his coat.
       key(27, UT_DIP, { ease: 'inOut', swaps: {} }),
       key(30, undefined, { swaps: { prop: null }, z: {} }),
@@ -1090,17 +1264,8 @@ const clips: Record<string, AnimClip> = {
       key(1, undefined, { z: PADDLE_BEHIND }),
       key(5, FS_WIND, { ease: 'out', swaps: { ...GRIT, handB: 'fist' } }),
       key(10, FS_COIL, { ease: 'linear' }),
-      key(12, mix(FS_SWING, { fx1: smear(wristF(FS_SWING), -150, true) }), {
-        ease: 'linear',
-        swaps: { ...SHOUT, fx1: 'swoosh' },
-        z: {},
-      }),
-      ...strike(
-        14,
-        17,
-        mix(FS_HIT, { fx1: smear(wristF(FS_HIT), toward(box('fsmash', 0, 1), box('fsmash')), true) }),
-        { ...SHOUT, fx1: 'swoosh' },
-      ),
+      key(12, FS_SWING, { ease: 'linear', swaps: SHOUT, z: {} }),
+      ...strike(14, 17, FS_HIT, SHOUT),
       key(18, undefined, { swaps: GRIT }),
       key(20, FS_FOLLOW, { ease: 'out' }),
       key(27, FS_RECOIL, { ease: 'inOut', swaps: {} }),
@@ -1116,16 +1281,8 @@ const clips: Record<string, AnimClip> = {
       key(0, STAND, { ease: 'out' }),
       key(4, US_LOW, { ease: 'inOut', swaps: { ...GRIT, handB: 'fist' } }),
       key(7, US_CHARGE, { ease: 'in' }),
-      key(9, mix(US_FLIP, { fx1: smear(wristF(US_FLIP), -125, false) }), {
-        ease: 'linear',
-        swaps: { ...SHOUT, fx1: 'swoosh' },
-      }),
-      ...strike(10, 14, mix(US_TOSS, { fx1: smear(shoulderF(US_TOSS), -150, false, 0.88) }), {
-        ...SHOUT,
-        face: 'faceUp',
-        fx1: 'swoosh',
-      }),
-      key(15, undefined, { swaps: { ...SHOUT, face: 'faceUp' } }),
+      key(9, US_FLIP, { ease: 'linear', swaps: SHOUT }),
+      ...strike(10, 14, US_TOSS, { ...SHOUT, face: 'faceUp' }),
       key(20, US_FOLLOW, { ease: 'inOut', swaps: { ...GRIT, face: 'faceUp' } }),
       done(26),
       key(45, STAND),
@@ -1143,28 +1300,16 @@ const clips: Record<string, AnimClip> = {
       key(1, undefined, { z: PADDLE_BEHIND }),
       key(4, DS_CHARGE, { ease: 'in', swaps: { ...GRIT, handB: 'fist' } }),
       key(5, DS_SWEEP, { ease: 'linear', swaps: { ...SHOUT, handB: 'fist' } }),
-      key(6, mix(DS_MID, { fx1: flatSmear(shoulderF(DS_MID), 7, 0.3) }), {
-        ease: 'linear',
-        swaps: { ...SHOUT, handB: 'fist', fx1: 'swoosh' },
-        z: {},
-      }),
-      ...strike(7, 9, mix(DS_FRONT, { fx1: flatSmear(shoulderF(DS_FRONT), 12, 0.25) }), {
-        ...SHOUT,
-        fx1: 'swoosh',
-      }),
-      key(8, undefined, { swaps: SHOUT }),
+      key(6, DS_MID, { ease: 'linear', swaps: { ...SHOUT, handB: 'fist' }, z: {} }),
+      ...strike(7, 9, DS_FRONT, SHOUT),
       key(10, DS_FRONT_END, { ease: 'in', swaps: GRIT }),
-      key(11, turning(DS_MID, 0.6), { ease: 'step' }),
+      key(11, turning(DS_MID, SIDE_ON), { ease: 'step' }),
       // A third of the way into the lunge as he comes round, so his legs don't spread in one frame.
-      key(12, between(turning(DS_MID, -0.6), flip(DS_FRONT), 0.35), { ease: 'linear' }),
-      ...strike(13, 15, mix(flip(DS_FRONT), { fx1: flatSmear(shoulderF(flip(DS_FRONT)), 12, 0.25, true) }), {
-        ...SHOUT,
-        fx1: 'swoosh',
-      }),
-      key(14, undefined, { swaps: SHOUT }),
+      key(12, between(turning(DS_MID, -SIDE_ON), flip(DS_FRONT), 0.35), { ease: 'linear' }),
+      ...strike(13, 15, flip(DS_FRONT), SHOUT),
       key(21, flip(DS_FRONT_END), { ease: 'inOut', swaps: GRIT }),
-      key(26, turning(flip(STAND), -0.6), { ease: 'step', swaps: {} }),
-      key(27, turning(STAND, 0.6), { ease: 'out' }),
+      key(26, turning(flip(STAND), -SIDE_ON), { ease: 'step', swaps: {} }),
+      key(27, turning(STAND, SIDE_ON), { ease: 'out' }),
       key(31, STAND, { ease: 'inOut' }),
       key(49, STAND),
     ],
@@ -1180,26 +1325,14 @@ const clips: Record<string, AnimClip> = {
       key(0, PRONE, { ease: 'inOut', swaps: { face: 'faceWorried' } }),
       key(7, GU_PUSH, { ease: 'inOut', swaps: GRIT }),
       key(13, GU_CROUCH, { ease: 'in', z: PADDLE_BEHIND }),
-      key(15, mix(GU_MID, { fx1: flatSmear(shoulderF(GU_MID), 7, 0.3) }), {
-        ease: 'linear',
-        swaps: { ...SHOUT, fx1: 'swoosh' },
-        z: {},
-      }),
-      ...strike(16, 18, mix(GU_FRONT, { fx1: flatSmear(shoulderF(GU_FRONT), 10, 0.25) }), {
-        ...SHOUT,
-        fx1: 'swoosh',
-      }),
-      key(17, undefined, { swaps: SHOUT }),
-      key(20, turning(DS_MID, 0.6), { ease: 'step', swaps: GRIT }),
-      key(21, turning(DS_MID, -0.6), { ease: 'linear' }),
-      ...strike(24, 26, mix(flip(GU_FRONT), { fx1: flatSmear(shoulderF(flip(GU_FRONT)), 10, 0.25, true) }), {
-        ...SHOUT,
-        fx1: 'swoosh',
-      }),
-      key(25, undefined, { swaps: SHOUT }),
+      key(15, GU_MID, { ease: 'linear', swaps: SHOUT, z: {} }),
+      ...strike(16, 18, GU_FRONT, SHOUT),
+      key(20, turning(DS_MID, SIDE_ON), { ease: 'step', swaps: GRIT }),
+      key(21, turning(DS_MID, -SIDE_ON), { ease: 'linear' }),
+      ...strike(24, 26, flip(GU_FRONT), SHOUT),
       key(32, flip(GU_CROUCH), { ease: 'linear', swaps: GRIT }),
-      key(35, turning(flip(STAND), -0.6), { ease: 'step', swaps: {} }),
-      key(36, turning(STAND, 0.6), { ease: 'out' }),
+      key(35, turning(flip(STAND), -SIDE_ON), { ease: 'step', swaps: {} }),
+      key(36, turning(STAND, SIDE_ON), { ease: 'out' }),
       key(39, STAND, { ease: 'inOut' }),
       key(45, STAND),
     ],
@@ -1215,14 +1348,14 @@ const clips: Record<string, AnimClip> = {
       key(0, AIR, { ease: 'out' }),
       key(3, SPIN_TUCK, { ease: 'in', swaps: { ...GRIT, hat: 'hatChute' } }),
       ...[4, 7, 10, 13, 16, 19, 22].map((f, i) =>
-        key(f, mix(i % 2 ? flip(SPIN) : SPIN, SPIN_RING), {
+        key(f, i % 2 ? flip(SPIN) : SPIN, {
           ease: 'step',
-          swaps: { ...(i ? GRIT : SHOUT), hat: 'hatChute', fx1: 'swoosh', fx2: 'swoosh' },
+          swaps: { ...(i ? GRIT : SHOUT), hat: 'hatChute' },
         }),
       ),
       key(25, flip(SPIN), { ease: 'step', swaps: { ...GRIT, hat: 'hatChute' } }),
-      key(27, turning(flip(SPIN), -0.6), { ease: 'step' }),
-      key(28, turning(SPIN, 0.6), { ease: 'out' }),
+      key(27, turning(flip(SPIN), -SIDE_ON), { ease: 'step' }),
+      key(28, turning(SPIN, SIDE_ON), { ease: 'out' }),
       key(31, SPIN, { ease: 'inOut' }),
       key(36, AIR, { ease: 'inOut', swaps: {} }),
       key(43, AIR),
@@ -1238,17 +1371,9 @@ const clips: Record<string, AnimClip> = {
     keys: [
       key(0, AIR, { ease: 'out' }),
       key(6, FAIR_WIND, { ease: 'in', swaps: GRIT, z: PADDLE_BEHIND }),
-      key(8, mix(FAIR_OVER, { fx1: smear(wristF(FAIR_OVER), 210, true) }), {
-        ease: 'linear',
-        swaps: { ...SHOUT, fx1: 'swoosh' },
-        z: {},
-      }),
+      key(8, FAIR_OVER, { ease: 'linear', swaps: SHOUT, z: {} }),
       ...strike(9, 10, FAIR_HIGH, SHOUT),
-      key(11, mix(FAIR_LOW, { fx1: smear(shoulderF(FAIR_LOW), -54, true, 1.2), fx2: FAIR_GHOST }), {
-        ease: 'linear',
-        swaps: { ...SHOUT, fx1: 'swoosh', fx2: 'paddle' },
-      }),
-      key(12, FAIR_LOW, { ease: 'linear', swaps: SHOUT }),
+      key(11, FAIR_LOW, { ease: 'linear', swaps: SHOUT }),
       key(14, FAIR_LOW, { ease: 'out' }),
       key(20, FAIR_FOLLOW, { ease: 'inOut', swaps: GRIT }),
       done(26),
@@ -1260,18 +1385,20 @@ const clips: Record<string, AnimClip> = {
     active: [[7, 9]],
     swaps: ANGRY,
     keys: [
-      key(0, AIR, { ease: 'linear' }),
-      key(4, BAIR_WIND, { ease: 'in', swaps: { ...GRIT, face: 'faceBack' } }),
-      // Most of the way into the strike as he turns, so the arm doesn't swing round in the frame he faces back.
-      key(5, turning(between(BAIR_WIND, BAIR_HIT, 0.85), 0.6), { ease: 'linear', swaps: GRIT }),
-      ...strike(6, 9, mix(BAIR_HIT, { fx1: smear(at(BAIR_HIT, 'handF'), 90, true) }), {
-        ...SHOUT,
-        fx1: 'swoosh',
+      key(0, AIR, { ease: 'step' }),
+      key(1, bairLook(0.25, SIDE_ON), { ease: 'step', swaps: { ...GRIT, face: 'faceBack' } }),
+      key(2, bairLook(0.5, -SIDE_ON), { ease: 'linear' }),
+      key(4, BAIR_WIND, { ease: 'step' }),
+      // Most of the way into the strike as he turns, so the arm doesn't swing round in the frame he faces back. He
+      // keeps looking behind him all the way round.
+      key(5, mix(turning(between(BAIR_WIND, BAIR_HIT, 0.85), SIDE_ON), { head: { sx: -1 } }), {
+        ease: 'step',
+        swaps: GRIT,
       }),
-      key(7, undefined, { swaps: SHOUT }),
+      ...strike(6, 9, BAIR_HIT, SHOUT),
       key(15, BAIR_FOLLOW, { ease: 'inOut', swaps: GRIT }),
-      key(18, turning(BAIR_FOLLOW, -0.6), { ease: 'step', swaps: {} }),
-      key(19, turning(between(BAIR_FOLLOW_FACING, AIR, 0.4), 0.6), { ease: 'out' }),
+      key(18, turning(BAIR_FOLLOW, -SIDE_ON), { ease: 'step', swaps: {} }),
+      key(19, turning(between(BAIR_FOLLOW_FACING, AIR, 0.4), SIDE_ON), { ease: 'out' }),
       key(22, AIR, { ease: 'inOut' }),
       key(33, AIR),
     ],
@@ -1283,19 +1410,8 @@ const clips: Record<string, AnimClip> = {
     keys: [
       key(0, AIR, { ease: 'linear' }),
       key(2, UAIR_COCK, { ease: 'in', swaps: GRIT }),
-      key(
-        4,
-        mix(UAIR_A, {
-          fx1: smear(wristF(UAIR_A), 172, false),
-          fx2: smear(wristF(UAIR_A), -150, false, 0.62),
-        }),
-        { ease: 'linear', swaps: { ...SHOUT, face: 'faceUp', fx1: 'swoosh', fx2: 'swoosh' } },
-      ),
-      key(5, undefined, { swaps: { ...SHOUT, face: 'faceUp', fx2: 'swoosh' } }),
-      key(8, mix(UAIR_B, { fx2: smear(wristF(UAIR_B), -160, false, 0.57) }), {
-        ease: 'out',
-        swaps: { ...SHOUT, face: 'faceUp', fx2: 'swoosh' },
-      }),
+      key(4, UAIR_A, { ease: 'linear', swaps: { ...SHOUT, face: 'faceUp' } }),
+      key(8, UAIR_B, { ease: 'out' }),
       key(9, undefined, { swaps: { ...GRIT, face: 'faceUp' } }),
       key(16, AIR, { ease: 'inOut', swaps: {} }),
       key(30, AIR),
@@ -1366,9 +1482,9 @@ const clips: Record<string, AnimClip> = {
     swaps: ANGRY,
     keys: [
       key(0, flip(STAND), { ease: 'step' }),
-      key(2, turning(flip(STAND), -0.6), { ease: 'step', swaps: GRIT }),
+      key(2, turning(flip(STAND), -SIDE_ON), { ease: 'step', swaps: GRIT }),
       // Halfway down into the dip as he comes round, so the arms and the paddle don't jump on the turn.
-      key(3, turning(between(STAND, GRAB_DIP, 0.5), 0.6), { ease: 'out' }),
+      key(3, turning(between(STAND, GRAB_DIP, 0.5), SIDE_ON), { ease: 'out' }),
       key(8, GRAB_DIP, { ease: 'in' }),
       ...strike(10, 12, PGRAB_SCOOP, SHOUT),
       key(20, PGRAB_SCOOP, { ease: 'inOut', swaps: { face: 'faceWorried' } }),
@@ -1396,11 +1512,7 @@ const clips: Record<string, AnimClip> = {
     keys: [
       key(0, HOLD, { ease: 'inOut' }),
       key(8, FT_LIFT, { ease: 'in', swaps: GRIT }),
-      key(11, mix(FT_SHOVE, { fx1: flatSmear(shoulderF(FT_SHOVE), 12, 0.2) }), {
-        ease: 'out',
-        swaps: { ...SHOUT, fx1: 'swoosh' },
-      }),
-      key(12, undefined, { swaps: SHOUT }),
+      key(11, FT_SHOVE, { ease: 'out', swaps: SHOUT }),
       key(13, FT_SHOVE, { ease: 'linear' }),
       key(17, FT_YANK, { ease: 'out', swaps: GRIT }),
       key(29, STAND, { swaps: {} }),
@@ -1415,9 +1527,9 @@ const clips: Record<string, AnimClip> = {
       key(4, mix(BT_SCOOP, { fx3: oven(0) }), { ease: 'in', swaps: GRIT }),
       key(9, mix(BT_LIFT, { fx3: oven(0.25) }), { ease: 'inOut' }),
       key(13, mix(BT_SETTLE, { fx3: oven(1) }), { ease: 'in', swaps: {} }),
-      key(15, mix(turning(BT_SETTLE, 0.6), { fx3: oven(1) }), { ease: 'step', swaps: GRIT }),
+      key(15, mix(turning(BT_SETTLE, SIDE_ON), { fx3: oven(1) }), { ease: 'step', swaps: GRIT }),
       // Each turnaround lands partway between the poses either side of it, so no limb jumps on the turn.
-      key(16, mix(turning(flip(between(BT_SETTLE, BT_TURNED_FACING, 0.33)), -0.6), { fx3: oven(1) }), {
+      key(16, mix(turning(flip(between(BT_SETTLE, BT_TURNED_FACING, 0.33)), -SIDE_ON), { fx3: oven(1) }), {
         ease: 'linear',
       }),
       key(18, mix(BT_TURNED, { fx3: oven(1) }), { ease: 'inOut' }),
@@ -1428,8 +1540,10 @@ const clips: Record<string, AnimClip> = {
       key(31, mix(BT_PRESS, { fx3: oven(1, 1.12, 0.9) }), { ease: 'out' }),
       key(34, mix(BT_PRESS, { fx3: oven(1, 0.95, 1.1) }), { ease: 'linear' }),
       key(37, mix(BT_REC, { fx3: oven(1) }), { ease: 'inOut', swaps: GRIT }),
-      key(41, mix(turning(BT_REC, -0.6), { fx3: oven(1) }), { ease: 'step', swaps: {} }),
-      key(42, mix(turning(between(BT_REC_FACING, STAND, 0.5), 0.6), { fx3: oven(1.05) }), { ease: 'out' }),
+      key(41, mix(turning(BT_REC, -SIDE_ON), { fx3: oven(1) }), { ease: 'step', swaps: {} }),
+      key(42, mix(turning(between(BT_REC_FACING, STAND, 0.5), SIDE_ON), { fx3: oven(1.05) }), {
+        ease: 'out',
+      }),
       key(44, mix(STAND, { fx3: oven(1.1) }), { ease: 'in' }),
       key(47, mix(STAND, { fx3: oven(0) }), { ease: 'inOut' }),
       key(48, undefined, { swaps: { fxBack: null } }),
@@ -1444,23 +1558,15 @@ const clips: Record<string, AnimClip> = {
       key(0, HOLD, { ease: 'inOut' }),
       key(5, UT_LOWER, { ease: 'linear', swaps: GRIT }),
       key(9, UT_HEAVE, { ease: 'out', swaps: { ...GRIT, handB: 'fist' } }),
-      key(11, mix(utSpin(1, -150), { fx1: smear([3.2, -10.0], -150, true, 0.8) }), {
-        ease: 'linear',
-        swaps: { ...GRIT, face: 'faceUp', fx1: 'swoosh' },
-      }),
-      key(12, undefined, { swaps: { ...GRIT, face: 'faceUp' } }),
+      // The peel twirls in his fist, thin but never gone as it comes round edge-on.
+      key(11, utSpin(1, -150), { ease: 'linear', swaps: { ...GRIT, face: 'faceUp' } }),
+      key(12, utSpin(0.35, -155), { ease: 'linear' }),
       key(13, utSpin(-1, -160), { ease: 'linear' }),
-      key(15, mix(utSpin(1, -150), { fx1: smear([3.2, -10.0], -150, true, 0.8) }), {
-        ease: 'linear',
-        swaps: { ...GRIT, face: 'faceUp', fx1: 'swoosh' },
-      }),
-      key(16, undefined, { swaps: { ...GRIT, face: 'faceUp' } }),
+      key(14, utSpin(-0.35, -155), { ease: 'linear' }),
+      key(15, utSpin(1, -150), { ease: 'linear' }),
+      key(16, utSpin(0.35, -155), { ease: 'linear' }),
       key(17, utSpin(-1, -160), { ease: 'in' }),
-      key(19, mix(UT_FLICK, { fx1: smear(wristF(UT_FLICK), 178, false) }), {
-        ease: 'out',
-        swaps: { ...SHOUT, face: 'faceUp', fx1: 'swoosh' },
-      }),
-      key(20, undefined, { swaps: { ...SHOUT, face: 'faceUp' } }),
+      key(19, UT_FLICK, { ease: 'out', swaps: { ...SHOUT, face: 'faceUp' } }),
       key(26, US_FOLLOW, { ease: 'inOut', swaps: GRIT }),
       done(30),
       key(37, STAND),
@@ -1475,11 +1581,7 @@ const clips: Record<string, AnimClip> = {
       key(5, mix(DT_RAISE, { fx2: pizzaBox(0.2) }), { ease: 'outBack', swaps: GRIT }),
       key(9, mix(DT_RAISE, { fx2: pizzaBox(1) }), { ease: 'inOut' }),
       key(17, mix(DT_STOMP_UP, { fx2: pizzaBox(1) }), { ease: 'in' }),
-      key(21, mix(DT_SLAM, { fx2: pizzaBox(1, 0.8), fx1: smear(wristF(DT_SLAM), -92, true) }), {
-        ease: 'out',
-        swaps: { ...SHOUT, fx1: 'swoosh' },
-      }),
-      key(22, undefined, { swaps: SHOUT }),
+      key(21, mix(DT_SLAM, { fx2: pizzaBox(1, 0.8) }), { ease: 'out', swaps: SHOUT }),
       key(23, mix(DT_SLAM, { fx2: pizzaBox(1, 1.08) }), { ease: 'inOut' }),
       key(28, mix(DT_END, { fx2: pizzaBox(1) }), { ease: 'in', swaps: GRIT }),
       key(31, mix(STAND, { fx2: pizzaBox(0) }), { ease: 'inOut' }),
@@ -1489,6 +1591,10 @@ const clips: Record<string, AnimClip> = {
   },
 };
 
-export const attacks: Record<string, AnimClip> = Object.fromEntries(
-  Object.entries(clips).map(([name, clip]) => [name, unwrap(plant(unwrap(clip)))]),
-);
+/** The clips by move, each finished the first time it is asked for. */
+export const attacks: Record<string, AnimClip> = {};
+for (const [name, clip] of Object.entries(clips))
+  lazy(attacks, name, () => {
+    const posed = unwrap(plant(unwrap(clip)));
+    return effects[name]?.(posed) ?? posed;
+  });

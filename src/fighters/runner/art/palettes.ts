@@ -1,10 +1,11 @@
 import type { Palette } from '../../../render/rig/types';
 
 /**
- * Costumes. `default` is the grey Runner of Run 3; the others are Run 3's other runners as alternates: the Skater
- * (white sneakers), the Lizard (green, with a crest instead of antennae), the Bunny (tan, ears instead of
- * antennae, a black eye) and the Pastafarian (colander and walking stick). Keys a costume does not use keep
- * neutral values, so every palette has the same keys.
+ * Costumes. `default` is the grey Runner of Run 3, warm where the light falls and violet in the shade. The others are
+ * Run 3's other runners as alternates: the Skater (white sneakers), the Lizard (green, with a crest instead of
+ * antennae), the Bunny (tan, ears instead of antennae, a black eye) and the Pastafarian (colander and walking stick).
+ * Keys a costume does not use keep neutral values, so every palette has the same keys. A rim is never lighter than her
+ * highlight, or she looks lit from the wrong side.
  */
 /** `a` mixed `t` of the way to `b`. */
 function mix(a: string, b: string, t: number): string {
@@ -71,6 +72,17 @@ function eye(on: string, t: { lo: string; base: string; hi: string; hot: string;
   };
 }
 
+const ALIEN = {
+  line: '#201e40',
+  base: '#b4acb8',
+  lo: '#7069b0',
+  deep: '#474192',
+  hi: '#ffe8cf',
+  belly: '#cfc5dc',
+  spot: '#8d84b0',
+  rim: '#86a0da',
+};
+/** Plain grey, for the costumes that bring their own color. */
 const GREY = {
   line: '#22243a',
   base: '#a6abb6',
@@ -79,13 +91,13 @@ const GREY = {
   hi: '#d2d9e2',
   belly: '#bcc8d8',
   spot: '#838899',
-  rim: '#bfeaf5',
+  rim: '#8aaecb',
 };
 const GREEN_EYE = { lo: '#0f8f45', base: '#3fdc52', hi: '#a4ff66', hot: '#ecffb4', glow: '#7dff6e' };
 
 const base: Palette = {
-  ...skin(GREY),
-  ...eye(GREY.base, GREEN_EYE),
+  ...skin(ALIEN),
+  ...eye(ALIEN.base, GREEN_EYE),
   white: '#ffffff',
   pupil: '#071a12',
   mouth: '#3a1230',
@@ -137,7 +149,7 @@ const LIZARD = {
   hi: '#9be57c',
   belly: '#c9e07c',
   spot: '#1d8c3f',
-  rim: '#b9f5e0',
+  rim: '#45a9a6',
 };
 const BUNNY = {
   line: '#4a2a1e',
@@ -147,13 +159,13 @@ const BUNNY = {
   hi: '#f7d9ab',
   belly: '#f6e4c8',
   spot: '#c28a57',
-  rim: '#dcecf5',
+  rim: '#a9b4cf',
 };
 const PASTA = { ...GREY, base: '#aaa8ab', lo: '#767489', deep: '#5a5873', belly: '#c6c6cc', spot: '#878493' };
 
 export const palettes: { default: Palette } & Record<string, Palette> = {
   default: base,
-  skater: base,
+  skater: { ...base, ...skin(GREY), ...eye(GREY.base, GREEN_EYE) },
   lizard: {
     ...base,
     ...skin(LIZARD),

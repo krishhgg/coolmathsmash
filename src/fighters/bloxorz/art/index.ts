@@ -8,8 +8,10 @@ import { finalSmashClips } from './finalSmash';
 import { palettes } from './palettes';
 import { rig } from './rig';
 import { iconSymbols } from './symbols';
+import { WEAR_SLOTS, WEAR_UNDER, WORN } from './wear';
 
-const ICON_LAYERS = ['tile', 'bevel', 'face'];
+/** The icon's drawings, back to front. What a costume wears goes under the light, as it does in a match. */
+const ICON_LAYERS = ['tile', 'bevel', 'face', 'light'];
 
 /**
  * The icon's viewBox: a square centred on the drawing with a 1-unit margin for the outline, so the HUD's portrait
@@ -27,8 +29,26 @@ function iconBox(): [number, number, number, number] {
   return [(x0 + x1 - size) / 2, (y0 + y1 - size) / 2, size, size];
 }
 
-/** The standing block on a stone tile, for stock icons and the HUD portrait. */
-const icon = symbolsToSvg(iconSymbols, ICON_LAYERS, palettes.default, iconBox());
+/** The standing block on a stone tile, for stock icons and the HUD portrait, in each costume. */
+const costumeIcons = Object.fromEntries(
+  Object.entries(palettes).map(([name, colors]) => [
+    name,
+    symbolsToSvg(
+      iconSymbols,
+      ICON_LAYERS.flatMap((layer) => (layer === 'light' && WORN[name] ? [WORN[name], layer] : [layer])),
+      colors,
+      iconBox(),
+    ),
+  ]),
+);
+const icon = costumeIcons.default!;
+
+const costumeSwaps = Object.fromEntries(
+  Object.entries(WORN).map(([name, worn]) => [
+    name,
+    Object.fromEntries([...WEAR_SLOTS, ...WEAR_UNDER].map((slot) => [slot, worn])),
+  ]),
+);
 
 function formArt(form: Form, height: number): FighterArt {
   return {
@@ -36,7 +56,9 @@ function formArt(form: Form, height: number): FighterArt {
     rig,
     clips: { ...actionClips(form), ...moveClips(form), ...finalSmashClips(form) },
     palettes,
+    costumeSwaps,
     icon,
+    costumeIcons,
     ledgeGrip: grip(form),
   };
 }
@@ -46,5 +68,5 @@ function formArt(form: Form, height: number): FighterArt {
  * clips per form because the simulation swaps `bloxorz` (Standing, 12 x 24) and `bloxorz-lying` (Lying, 24 x 12)
  * mid-tip. Plain data: no Pixi imports.
  */
-export const art = formArt(STAND, 26);
-export const lyingArt = formArt(LIE, 14);
+export const art = formArt(STAND, 27);
+export const lyingArt = formArt(LIE, 15);

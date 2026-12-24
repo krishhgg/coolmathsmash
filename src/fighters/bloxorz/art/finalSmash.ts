@@ -3,20 +3,22 @@ import { BARRAGE, SPLIT } from '../finalSmashData';
 import type { MoveClip } from './attacks';
 import {
   bake,
+  chips,
   landing,
+  light,
   puff,
   rest,
   rock,
   settle,
-  squash,
   tl,
   STAND,
   type Cube,
   type Form,
   type Frame,
   type Fx,
+  type Light,
 } from './bake';
-import { turnIn } from './clips';
+import { flare, turnIn } from './clips';
 import { LEVEL_TILES } from './rig';
 import { BURST, HALF_W } from './symbols';
 
@@ -24,9 +26,9 @@ import { BURST, HALF_W } from './symbols';
  * Split Switch, the Final Smash (src/fighters/bloxorz/finalSmash.ts), on Jungle Rush's frames, each clip lasting its
  * move's FAF - 1 so it plays frame for frame.
  *
- * The activation: the block stands on a split switch, its "( )" sign flashing over it and rings pulsing out from its
- * base through the freeze, rears back and topples flat on frame 28, its far end landing on the punch's reach from
- * 29 to 34. On a miss it lies there and rocks back up by frame 99. Lying, it first stands up (frames 0-4).
+ * The activation: the block bears down through the freeze, its ember building and rings pulsing out from its base,
+ * then rears back and topples flat on frame 28, its far end landing on the punch's reach from 29 to 34. On a miss it
+ * lies there and rocks back up by frame 99. Lying, it first stands up (frames 0-4).
  *
  * The cinematic, with the catch held about 11 units in front (the engine's hold: half of both widths plus 1): the
  * punch lands on frame 1 and the catch slides in over the toppled block, which draws under every fighter until its
@@ -55,41 +57,38 @@ export const CUBES_FROM = 3;
 /** Where the cubes stand through the barrage: either side of a catch held 11 units in front. */
 const CUBE_A = -1;
 const CUBE_B = 23;
-/** The near cube turns a quarter lap back as it hops off in the split, and stays turned until the block re-forms. */
-const HOP_A = -90;
+/**
+ * The toppled block lies turned 90, its head the far cube and its foot the near one. The near cube turns a quarter lap
+ * back upright as it hops off in the split, and the far one keeps its open end towards the catch until it hops back.
+ */
+const LAIN = 90;
 
 /** Every barrage hit's frame, in order: even ones are the near cube's (A), odd ones the far cube's (B). */
 const HITS = [...BARRAGE.fast, ...BARRAGE.late];
 
-/** The level tiles' centres, one cube apart: lt0 five tiles behind the block, lt6 under it, lt7 under the catch. */
+/** The level tiles' centres, one cube apart: lt0 five tiles behind the block, lt5 under it, lt6 under the catch. */
 const TILE_X = LEVEL_TILES.map((_, i) => 12 * (i - 5));
 const BRIDGE = 6;
 
 /**
- * A cube standing on the floor at `x`, rocked `deg` about its bottom corner on the side it rocks to (y down), and
- * squashed to `v` of its height. `turned` is how far it has turned over on its own before (a whole number of quarter
- * laps), which leaves its outline the same.
+ * A cube standing on the floor at `x`, rocked `deg` about its bottom corner on the side it rocks to (y down).
+ * `turned` is how far it has turned over on its own before (a whole number of quarter laps), which leaves its outline
+ * the same.
  */
-function rockedCube(x: number, deg: number, v = 1, turned = 0): Cube {
+function rockedCube(x: number, deg: number, turned: number, glow: Light): Cube {
   const side = deg >= 0 ? 1 : -1;
-  // The squash across and up the screen; a cube turned a quarter lap has its own axes the other way round.
-  const [wide, tall] = [1 + (1 - v) * 0.5, v];
-  // It rocks on its bottom corner, the squashed width out from its middle.
-  const px = x + side * HALF_W * wide;
   const r = (deg * Math.PI) / 180;
-  const [ox, oy] = [-side * HALF_W * wide, -HALF_W * v];
-  const quarter = turned % 180 !== 0;
+  const [ox, oy] = [-side * HALF_W, -HALF_W];
   return {
-    x: px + ox * Math.cos(r) - oy * Math.sin(r),
+    x: x + side * HALF_W + ox * Math.cos(r) - oy * Math.sin(r),
     y: ox * Math.sin(r) + oy * Math.cos(r),
     rot: turned + deg,
-    sx: quarter ? tall : wide,
-    sy: quarter ? wide : tall,
+    light: glow,
   };
 }
 
 /** A cube in flight: centre (x, y), turned `rot`. */
-const flying = (x: number, y: number, rot: number): Cube => ({ x, y, rot });
+const flying = (x: number, y: number, rot: number, glow: Light): Cube => ({ x, y, rot, light: glow });
 
 /**
  * One cube's rock into the catch around its hit on frame `h`, `t` frames from it: a pull back, the strike on the hit
@@ -199,42 +198,32 @@ function activation(f: number): Frame {
     [90, 2, 'inOut'],
     [96, 0],
   ]);
-  // Squashing onto the switch through the freeze, then the slam: thinner across, stretched along it.
-  const press = tl(f, [
-    [3, 1],
-    [7, 0.92, 'out'],
-    [12, 0.97, 'inOut'],
-    [22, 1.04],
-    [25, 1.06],
-  ]);
-  const slam = tl(f, [
-    [27, 1],
-    [28, 0.88, 'out'],
-    [31, 1.03, 'inOut'],
-    [35, 1],
+  // Bearing down on the switch through the freeze, then the slam: the cubes fly out on their rods and clank shut.
+  const gap = tl(f, [
+    [3, 0],
+    [7, -1.3, 'out'],
+    [14, -0.8, 'inOut'],
+    [22, -1.3, 'out'],
+    [28, 3.4, 'out'],
+    [31, 2.4, 'in'],
+    [35, 0],
   ]);
   const shudder = f >= 9 && f <= 21 ? (f % 2 ? 0.22 : -0.22) : 0;
-  const sx = f < 27 ? 1 + (1 - press) * 0.6 : slam;
-  const sy = f < 27 ? press : 1 + (1 - slam) * 0.3;
-  const glyph = f >= 3 && f <= 24;
   const pulse = (at: number) => (f >= at && f < at + 7 ? (f - at) / 7 : -1);
   const ring = [4, 11, 18].map(pulse).find((u) => u >= 0);
   /** The punch's flash, 7 above the floor: once it would reach the floor it only grows wider. */
   const burst = 0.5 + (f - 28) * 0.18;
-  const block = rock(F, deg, { sx, sy, x: shudder });
+  const block = rock(F, deg, { gap, x: shudder });
   return {
     block,
+    // It has stood up by now, and only leans until the slam.
+    ...(f >= SPLIT.standUp && f < 24 ? { trail: false as const } : {}),
     under: f >= TOPPLED[0] && f <= TOPPLED[1],
+    light:
+      f < 28
+        ? light('fierce', f < 4 ? 2 : 3, { size: 0.9 + Math.min(f, 24) * 0.015, halo: 6 + f * 0.12 })
+        : flare(f - 28, light(f < 60 ? 'fierce' : 'calm', f < 44 ? 2 : 1), 0),
     fx: {
-      starB: glyph
-        ? {
-            sym: 'splitGlyph',
-            x: 0,
-            y: -31 - Math.sin(f * 0.6) * 0.6,
-            sx: 1 + 0.12 * Math.sin(f * 0.9),
-            sy: 1,
-          }
-        : undefined,
       starA:
         ring !== undefined
           ? { sym: 'ring', x: 0, y: 1, sx: 0.7 + ring * 0.9, sy: (0.7 + ring * 0.9) * 0.3 }
@@ -243,7 +232,7 @@ function activation(f: number): Frame {
             : undefined,
       dustA: puff(31, 0, f - 28, 1, 1.3, 14),
       dustB: puff(7, 0, f - 28, -1, 0.9, 12),
-      back: f >= 25 && f <= 28 ? { sym: 'swing', x: HALF_W, y: 0 } : undefined,
+      chips: chips(29, 0, f - 28, 1.4),
     },
   };
 }
@@ -255,7 +244,8 @@ function cinematic(f: number): Frame {
   // Its spark flashes above the catch's head, so the catch stays in view. On frame 2 the split flashes at the seam.
   if (f < CUBES_FROM) {
     return {
-      block: rock(F, 90, { sx: 0.9, sy: 1.03 }),
+      block: rock(F, 90),
+      light: light('fierce', 4),
       under: true,
       fx: {
         starA: f === 1 ? { sym: 'burst', x: 12, y: -19, sx: 0.75, sy: 0.75 } : undefined,
@@ -271,11 +261,12 @@ function cinematic(f: number): Frame {
       [2, 0, 'out'],
       [5, 1],
     ]);
-    const a = flying(12 + (CUBE_A - 12) * u, -6 - 10 * Math.sin(Math.PI * u), HOP_A * u);
-    const b = flying(24 + (CUBE_B - 24) * u, -6 - 3 * Math.sin(Math.PI * u), 0);
+    const glow = light('fierce', 4);
+    const near = flying(12 + (CUBE_A - 12) * u, -6 - 10 * Math.sin(Math.PI * u), LAIN * (1 - u), glow);
+    const far = flying(24 + (CUBE_B - 24) * u, -6 - 3 * Math.sin(Math.PI * u), LAIN, glow);
     return {
       block: rest(F),
-      cubes: [a, b],
+      cubes: [far, near],
       fx: {
         // The split's flash, 7 above the floor: once it would reach the floor it only grows wider.
         starB: {
@@ -295,16 +286,19 @@ function cinematic(f: number): Frame {
     const a = cubeRock(f, 0);
     const b = cubeRock(f, 1);
     const late = f >= BARRAGE.late[0]!;
-    const bounce = (since: number) =>
-      1 -
-      0.1 *
-        tl(since, [
-          [0, 1, 'out'],
-          [2, 0],
-        ]);
+    /** Each cube flares as it lands its blow and draws breath between them, its ember on the catch. */
+    const glow = (since: number, towards: number) =>
+      light('fierce', since < 2 ? 4 : since < 5 ? 3 : 2, {
+        look: [0.5 * towards, 0],
+        size: since < 2 ? 1.2 : 1,
+        rays: late && since < 2 ? 0.8 : undefined,
+      });
     return {
       block: rest(F),
-      cubes: [rockedCube(CUBE_A, a.deg, bounce(a.since), HOP_A), rockedCube(CUBE_B, -b.deg, bounce(b.since))],
+      cubes: [
+        rockedCube(CUBE_B, -b.deg, LAIN, glow(b.since, -1)),
+        rockedCube(CUBE_A, a.deg, 0, glow(a.since, 1)),
+      ],
       fx: {
         starA: spark(7.5, -10, a.since, late),
         starB: spark(14.5, -10, b.since, late),
@@ -323,8 +317,13 @@ function cinematic(f: number): Frame {
     return {
       block: rest(F),
       cubes: [
-        flying(CUBE_A + (0 - CUBE_A) * u, -6, HOP_A),
-        flying(CUBE_B * (1 - u), -6 - 12 * u - 16 * Math.sin(Math.PI * u), -180 * u),
+        flying(
+          CUBE_B * (1 - u),
+          -6 - 12 * u - 16 * Math.sin(Math.PI * u),
+          LAIN * (1 - u),
+          light('fierce', 3, { look: [-0.4, 0.4] }),
+        ),
+        flying(CUBE_A * (1 - u), -6, 0, light('wide', 3, { look: [0.2, -0.5] })),
       ],
       fx: {},
       extra,
@@ -333,28 +332,33 @@ function cinematic(f: number): Frame {
   // The heavy switch: the re-formed block jumps and slams down, and the bridge tile flips the catch away.
   const lift = tl(f, [
     [135, 0, 'out'],
-    [137, 6, 'in'],
+    [137, 7, 'in'],
     [BARRAGE.finish, 0],
   ]);
   const block =
     f < BARRAGE.finish
-      ? rest(F, { ...squash(F, 1 - (f === 135 ? 0.12 : 0), 1 + (f === 135 ? 0.12 : 0.06)), lift })
+      ? rest(F, { gap: f === 135 ? -1.2 : 3.4, lift })
       : settle(F, f - BARRAGE.finish, {}, 1.6);
-  const flare = f - BARRAGE.finish;
+  const since = f - BARRAGE.finish;
   return {
     block,
+    light:
+      since < 0
+        ? light('fierce', 4)
+        : flare(since, light(since < 34 ? 'glad' : 'calm', since < 14 ? 3 : since < 34 ? 2 : 1), 1.8),
     fx: {
+      chips: chips(6, 0, since, 1.4),
       starB:
         f <= 137
           ? { sym: 'burst', x: 0, y: -12, sx: 0.9 - (f - 135) * 0.25, sy: 0.9 - (f - 135) * 0.25 }
           : undefined,
       starA:
-        flare >= 0 && flare < 8
-          ? { sym: 'ring', x: 12, y: 0, sx: 0.8 + flare * 0.3, sy: 0.3 + flare * 0.1 }
+        since >= 0 && since < 8
+          ? { sym: 'ring', x: 12, y: 0, sx: 0.8 + since * 0.3, sy: 0.3 * (1 - since / 9) }
           : undefined,
       hitB:
-        flare >= 0 && flare < 7 ? { sym: 'lines', x: 13, y: -14 - 4 * flare, sx: 1.4, sy: 1.2 } : undefined,
-      ...landing(0, F.hw, flare, 1.3, 14),
+        since >= 0 && since < 7 ? { sym: 'lines', x: 13, y: -17.5 - 4 * since, sx: 1.4, sy: 1.2 } : undefined,
+      ...landing(0, F.hw, since, 1.5, 14),
     },
     extra,
   };
@@ -370,24 +374,19 @@ function standUp(form: Form, f: number, then: (f: number) => Frame): Frame {
         [0, 0, 'in'],
         [3, -90],
       ]),
-      1,
-      tl(f, [
-        [0, 1],
-        [3, 1.05],
-      ]),
     ),
+    light: light('fierce', 2),
   };
 }
 
 export function finalSmashClips(form: Form): Record<string, MoveClip> {
   return {
-    finalSmash: {
-      ...bake(SPLIT.faf - 1, false, (f) => standUp(form, f, activation)),
-      active: [[...SPLIT.catch]],
-    },
-    finalSmashCinematic: {
-      ...bake(BARRAGE.faf - 1, false, cinematic),
-      active: [[BARRAGE.finish, BARRAGE.finish]],
-    },
+    finalSmash: Object.assign(
+      bake(SPLIT.faf - 1, false, (f) => standUp(form, f, activation), { under: true }),
+      { active: [[...SPLIT.catch]] as [number, number][] },
+    ),
+    finalSmashCinematic: Object.assign(bake(BARRAGE.faf - 1, false, cinematic, { under: true }), {
+      active: [[BARRAGE.finish, BARRAGE.finish]] as [number, number][],
+    }),
   };
 }

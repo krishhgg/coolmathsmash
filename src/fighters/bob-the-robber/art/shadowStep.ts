@@ -1,11 +1,20 @@
 import type { Pose } from '../../../render/rig/author';
 import type { AnimClip } from '../../../render/rig/types';
 import { downB, downBHit } from '../specials';
-import { BATON_READY, crouchWith, lungeWith, reachF, stanceWith, strikeKey, swing, trail } from './attacks';
+import {
+  BATON_READY,
+  CLEAR,
+  crouchWith,
+  lungeWith,
+  reachF,
+  stanceWith,
+  strikeKey,
+  swing,
+  trail,
+} from './attacks';
 import {
   ANGRY,
   BATON,
-  FRONT_ARM_OVER_HEAD,
   GRIN,
   READY,
   SHOUT,
@@ -66,11 +75,17 @@ const DUCK_ARMED = swing(DUCK(), [1.4, -4.4], 150, -1);
 
 /** Springing up out of the shadow, the baton cocked back over his shoulder. */
 const WIND = hands(
-  swing(stanceWith({ body: { rot: -12, x: -0.6 }, hip: { y: 0.2 }, neck: { rot: 6 } }), [-0.8, -9.8], -165),
-  [-0.4, -9.4],
+  reachF(
+    swing(stanceWith({ body: { rot: -10, x: -0.6 }, hip: { y: 0.2 }, ...CLEAR }), [3.4, -11.0], -140),
+    [3.4, -11.0],
+  ),
+  [-3.0, -4.8],
   null,
 );
-const TOP = swing(stanceWith({ body: { rot: 2, x: 0.4 } }), [1.6, -10.6], -80);
+const TOP = reachF(
+  swing(stanceWith({ body: { rot: 2, x: 0.4 }, ...CLEAR }), [3.9, -11.0], -80),
+  [3.9, -11.0],
+);
 
 /** The strike: lunging, the baton level at chest height; `push` carries the lunge on as it holds. */
 const STRIKE = (push = 0): Pose => {
@@ -94,7 +109,7 @@ export const shadowStepClips: Record<string, AnimClip> = {
       keys: continuous(
         [
           key(0, mix(READY, shade(0.2, 0)), {
-            ease: 'out',
+            ease: 'linear',
             swaps: { ...SIDE, face: 'face3qWide', fxBack: 'shadowPool' },
           }),
           key(3, mix(DUCK(), shade(0.85, 0.55)), {
@@ -146,7 +161,7 @@ export const shadowStepClips: Record<string, AnimClip> = {
           key(1, mix(DUCK_ARMED, shade(1, 1), { fx1: fx(0, 0, 0, 0.95) }), {
             ease: 'linear',
             swaps: { ...SHOUT, ...BATON, fxBack: 'shadowPool', fx1: 'shadowBurst' },
-            z: FRONT_ARM_OVER_HEAD,
+            z: {},
           }),
           key(3, mix(WIND, shade(0.8, 1), { fx1: fx(0, -0.6, 0, 1.3) }), { ease: 'linear' }),
           key(4, undefined, { swaps: { ...SHOUT, ...BATON, fxBack: 'shadowPool' } }),
@@ -155,8 +170,7 @@ export const shadowStepClips: Record<string, AnimClip> = {
           key(hitFrom + 3, STRIKE(0.4), { ease: 'out', swaps: { ...SHOUT, ...BATON } }),
           key(hitTo, STRIKE(0.6), { ease: 'inOut', swaps: { ...ANGRY, ...BATON } }),
           key(24, FOLLOW, { ease: 'inOut', swaps: { ...GRIN, ...BATON } }),
-          // Back under his head once the baton is clear of it.
-          key(36, BATON_READY, { ease: 'inOut', z: {} }),
+          key(36, BATON_READY, { ease: 'inOut' }),
           key(downBHit.faf - 1, BATON_READY),
         ],
         { onScreen: true },

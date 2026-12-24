@@ -1,54 +1,26 @@
 import { pointOf, reach, type Pose } from '../../../render/rig/author';
-import { flattenPath, poseBounds } from '../../../render/rig/geometry';
-import { samplePose, worldTransforms, type Affine, type BoneTransform } from '../../../render/rig/sample';
-import type { AnimClip, FighterArt, Key } from '../../../render/rig/types';
+import type { AnimClip, Key } from '../../../render/rig/types';
 import { ANKLE, UPPER_ARM } from './parts';
 import { FOOT, HAND, rig } from './rig';
+import { BODY, BONE, LOCAL, Reel, WORLD, localOf, lowestOf, measured, poseOf, worldFrom } from './sampler';
 
 /**
- * Authoring vocabulary for Johnny's clips: IK helpers, pose mixing and the swap sets for his mouths and hands.
+ * Authoring vocabulary for Johnny's clips: IK helpers, pose mixing and the swap sets for his faces and hands.
  * Rig space: y down, feet at the origin, facing right; rot > 0 is clockwise.
  */
 
 export type Pt = readonly [number, number];
 
-/** Rig-space matrix of every bone in `pose`. */
-function worldOf(pose: Pose): Record<string, Affine> {
-  const local: Record<string, BoneTransform> = {};
-  for (const bone of rig.bones) {
-    const p = pose[bone.name] ?? {};
-    local[bone.name] = {
-      x: bone.x + (p.x ?? 0),
-      y: bone.y + (p.y ?? 0),
-      rot: (bone.rot ?? 0) + (p.rot ?? 0),
-      sx: (bone.sx ?? 1) * (p.sx ?? 1),
-      sy: (bone.sy ?? 1) * (p.sy ?? 1),
-    };
-  }
-  return worldTransforms(rig, local);
+/** World rotation (degrees) of a bone in `pose`. */
+function worldRot(pose: Pose, bone: string): number {
+  const m = worldFrom(localOf(pose), SCRATCH);
+  const i = BONE[bone]! * WORLD;
+  return (Math.atan2(m[i + 1]!, m[i]!) * 180) / Math.PI;
 }
-
-/** World rotation (degrees) of every bone in `pose`. */
-function worldRot(pose: Pose): Record<string, number> {
-  return Object.fromEntries(
-    Object.entries(worldOf(pose)).map(([k, m]) => [k, (Math.atan2(m.b, m.a) * 180) / Math.PI]),
-  );
-}
+const SCRATCH = worldFrom(localOf({}));
 
 /** The lowest drawn point of `pose` in rig y (down), with each slot wearing its rest symbol. */
-function lowest(pose: Pose): number {
-  const world = worldOf(pose);
-  let low = -Infinity;
-  for (const slot of rig.slots) {
-    const sym = slot.symbol ? rig.symbols[slot.symbol] : undefined;
-    if (slot.decor || !Array.isArray(sym)) continue;
-    const m = world[slot.bone]!;
-    for (const shape of sym)
-      for (const pts of flattenPath(shape.d, 4))
-        for (let i = 0; i < pts.length; i += 2) low = Math.max(low, m.b * pts[i]! + m.d * pts[i + 1]! + m.ty);
-  }
-  return low;
-}
+const lowest = (pose: Pose): number => lowestOf(worldFrom(localOf(pose), SCRATCH), BODY);
 
 /**
  * Lifts an airborne drawing (through `body`) until nothing hangs below the rig root, the floor he lands on, so he
@@ -66,7 +38,7 @@ export function grounded(pose: Pose): Pose {
 
 /** Turns one boot so its sole meets the world at `deg` degrees (0: flat, toes forward; 90: toes down). */
 export function sole(pose: Pose, side: 'B' | 'F', deg: number): Pose {
-  const shin = worldRot(pose)[`shin${side}`] ?? 0;
+  const shin = worldRot(pose, `shin${side}`);
   return { ...pose, [`foot${side}`]: { ...pose[`foot${side}`], rot: deg - shin } };
 }
 
@@ -122,13 +94,13 @@ export function stanceWith(base: Pose, extra: Pose): Pose {
   for (const side of ['B', 'F'] as const) {
     const [thigh, shin, foot] = [`thigh${side}`, `shin${side}`, `foot${side}`];
     const ankle = pointOf(rig, base, foot);
-    const was = worldRot(base);
+    const [wasThigh, wasShin] = [worldRot(base, thigh), worldRot(base, shin)];
     const [forward, back] = ([1, -1] as const).map((bend) =>
       reach(rig, p, thigh, shin, FOOT, ankle, bend),
     ) as [Pose, Pose];
-    const off = (q: Pose) => Math.abs(nearest(worldRot(q)[thigh]! - was[thigh]!, 0));
+    const off = (q: Pose) => Math.abs(nearest(worldRot(q, thigh) - wasThigh, 0));
     const legs = off(forward) <= off(back) ? forward : back;
-    const turned = worldRot(legs)[shin]! - was[shin]!;
+    const turned = worldRot(legs, shin) - wasShin;
     p = mix(legs, { [foot]: { rot: (base[foot]?.rot ?? 0) - nearest(turned, 0) } });
   }
   return p;
@@ -152,10 +124,10 @@ export function key(frame: number, pose?: Pose, extra: Omit<Key, 'frame' | 'pose
   return pose ? { frame, pose, ...extra } : { frame, ...extra };
 }
 
-/** Each leg's slots (outlines and fills of thigh, shin and boot). */
+/** Each leg's slots: thigh, shin and boot. */
 const LEG_SLOTS = {
-  B: rig.slots.filter((s) => /^(thigh|shin|foot)B/.test(s.name)),
-  F: rig.slots.filter((s) => /^(thigh|shin|foot)F/.test(s.name)),
+  B: measured(/^(thigh|shin|foot)B/),
+  F: measured(/^(thigh|shin|foot)F/),
 };
 
 /**
@@ -166,13 +138,11 @@ const LEG_SLOTS = {
 export function autoPasses(clip: AnimClip, depth = 0.45, rounds = 3): AnimClip {
   let out = clip;
   for (let round = 0; round < rounds; round++) {
-    const art: FighterArt = { rig, clips: { c: out }, palettes: { default: {} }, height: 0, icon: '' };
+    const reel = new Reel(out);
     const keyed = new Set(out.keys.filter((k) => k.pose).map((k) => k.frame));
     const dips = Array.from({ length: out.length + 1 }, (_, f) => {
-      const pose = samplePose(art, 'c', f, f);
-      const under = (side: 'B' | 'F') =>
-        poseBounds({ ...art, rig: { ...rig, slots: LEG_SLOTS[side] } }, pose)[3];
-      const [b, front] = [under('B'), under('F')];
+      const world = worldFrom(reel.local(f), SCRATCH);
+      const [b, front] = [lowestOf(world, LEG_SLOTS.B), lowestOf(world, LEG_SLOTS.F)];
       const side: 'B' | 'F' = b >= front ? 'B' : 'F';
       return { f, side, depth: Math.max(b, front) };
     });
@@ -199,53 +169,27 @@ export function autoPasses(clip: AnimClip, depth = 0.45, rounds = 3): AnimClip {
   return out;
 }
 
-/**
- * Effect slots, left out when a pose is measured against the floor: smears, stars, swooshes, the Max Upgrade aura
- * and the boot jets cross it freely.
- */
-const FX_SLOTS = new Set(['fxAura', 'jetB', 'jetF', 'fxBack', 'fx1', 'fx2']);
-
 /** `clip`'s drawing on `frame`, as a pose (offsets from the rig's rest). */
-function poseAt(clip: AnimClip, frame: number): Pose {
-  const art: FighterArt = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
-  const sampled = samplePose(art, 'clip', frame, frame);
-  return Object.fromEntries(
-    rig.bones.map(({ name, x, y, rot = 0, sx = 1, sy = 1 }) => {
-      const p = sampled.local[name]!;
-      return [name, { x: p.x - x, y: p.y - y, rot: p.rot - rot, sx: p.sx / sx, sy: p.sy / sy }];
-    }),
-  );
-}
+const poseAt = (clip: AnimClip, frame: number): Pose => poseOf(new Reel(clip).local(frame));
 
 /** How far one leg's drawings (thigh, shin, boot) reach under the floor in `pose`. */
-function legUnder(pose: Pose, side: 'B' | 'F'): number {
-  const art: FighterArt = {
-    rig: { ...rig, slots: LEG_SLOTS[side] },
-    clips: { c: { length: 0, keys: [key(0, pose)] } },
-    palettes: { default: {} },
-    height: 0,
-    icon: '',
-  };
-  return poseBounds(art, samplePose(art, 'c', 0, 0))[3];
-}
+const legUnder = (pose: Pose, side: 'B' | 'F'): number =>
+  lowestOf(worldFrom(localOf(pose), SCRATCH), LEG_SLOTS[side]);
 
 /**
  * `pose` with one leg lifted to clear the floor by `clear`: its ankle raised (only) as far as the leg's lowest point
- * reaches under the floor, the knee on the side that turns the leg least, the boot at the angle it had.
+ * reaches under the floor, the knee still bent the way it was, the boot at the angle it had.
  */
 export function clearLeg(pose: Pose, side: 'B' | 'F', clear = 0.1): Pose {
   const raise = legUnder(pose, side) + clear;
   if (raise <= 0) return pose;
   const [thigh, shin, foot] = [`thigh${side}`, `shin${side}`, `foot${side}`];
   const [ax, ay] = pointOf(rig, pose, foot);
-  const was = worldRot(pose);
-  const [one, other] = ([1, -1] as const).map((bend) =>
-    reach(rig, pose, thigh, shin, FOOT, [ax, ay - raise], bend),
-  ) as [Pose, Pose];
-  const off = (q: Pose) => Math.abs(nearest(worldRot(q)[thigh]! - was[thigh]!, 0));
-  const legs = off(one) <= off(other) ? one : other;
+  const wasShin = worldRot(pose, shin);
+  const bend = nearest(wasShin - worldRot(pose, thigh), 0) < 0 ? -1 : 1;
+  const legs = reach(rig, pose, thigh, shin, FOOT, [ax, ay - raise], bend);
   return mix(legs, {
-    [foot]: { rot: (pose[foot]?.rot ?? 0) - nearest(worldRot(legs)[shin]! - was[shin]!, 0) },
+    [foot]: { rot: (pose[foot]?.rot ?? 0) - nearest(worldRot(legs, shin) - wasShin, 0) },
   });
 }
 
@@ -259,14 +203,14 @@ export function stepping(a: Pose, b: Pose, t: number, side: 'B' | 'F', clear = 0
   const [thigh, shin, foot] = [`thigh${side}`, `shin${side}`, `foot${side}`];
   const [[x0, y0], [x1, y1]] = [pointOf(rig, a, foot), pointOf(rig, b, foot)];
   const ankle: Pt = [x0 + (x1 - x0) * t, Math.min(y0 + (y1 - y0) * t, -ANKLE - clear)];
-  const was = worldRot(p);
+  const [wasThigh, wasShin] = [worldRot(p, thigh), worldRot(p, shin)];
   const [one, other] = ([1, -1] as const).map((bend) => reach(rig, p, thigh, shin, FOOT, ankle, bend)) as [
     Pose,
     Pose,
   ];
-  const off = (q: Pose) => Math.abs(nearest(worldRot(q)[thigh]! - was[thigh]!, 0));
+  const off = (q: Pose) => Math.abs(nearest(worldRot(q, thigh) - wasThigh, 0));
   const legs = off(one) <= off(other) ? one : other;
-  return mix(legs, { [foot]: { rot: (p[foot]?.rot ?? 0) - nearest(worldRot(legs)[shin]! - was[shin]!, 0) } });
+  return mix(legs, { [foot]: { rot: (p[foot]?.rot ?? 0) - nearest(worldRot(legs, shin) - wasShin, 0) } });
 }
 
 /**
@@ -298,24 +242,19 @@ export function passes(clip: AnimClip, at: [number, 'B' | 'F', number?][]): Anim
  */
 export function onFloor(clip: AnimClip, settle = true): AnimClip {
   if (!settle && !clip.loop) clip = autoPasses(clip);
-  const body = rig.slots.filter((s) => !FX_SLOTS.has(s.name));
-  const art: FighterArt = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
-  const measure: FighterArt = { ...art, rig: { ...rig, slots: body } };
+  const reel = new Reel(clip);
+  let step = false;
   const keys = Array.from({ length: clip.length + 1 }, (_, frame) => {
-    const sampled = samplePose(art, 'clip', frame, frame);
-    const low = poseBounds(measure, sampled)[3];
-    const bottom = settle ? low : Math.max(0, low);
-    const pose: Pose = Object.fromEntries(
-      rig.bones.map(({ name, x, y, rot = 0, sx = 1, sy = 1 }) => {
-        const p = sampled.local[name]!;
-        const lift = name === 'body' ? bottom : 0;
-        return [name, { x: p.x - x, y: p.y - y - lift, rot: p.rot - rot, sx: p.sx / sx, sy: p.sy / sy }];
-      }),
-    );
+    const local = reel.local(frame);
+    const low = lowestOf(worldFrom(local, SCRATCH), BODY, reel.worn(frame));
+    local[BONE.body! * LOCAL + 1]! -= settle ? low : Math.max(0, low);
+    const pose = poseOf(local);
     const authored = clip.keys.filter((k) => k.frame === frame).reverse();
     const swaps = authored.find((k) => k.swaps)?.swaps;
     const z = authored.find((k) => k.z)?.z;
-    const step = authored.find((k) => k.pose)?.ease === 'step';
+    // A step holds until the next posed key, however many frames off that is.
+    const posed = authored.find((k) => k.pose);
+    if (posed) step = posed.ease === 'step';
     return key(frame, pose, {
       ease: step ? 'step' : 'linear',
       ...(swaps && { swaps }),
@@ -405,13 +344,15 @@ function armTurn(from: Pose, to: Pose, side: 'B' | 'F'): number {
 /**
  * Keeps each elbow on the side it was on: at every posed key, an arm whose elbow flipped across the line from
  * shoulder to hand since the key before (an IK target that crossed the shoulder) takes its mirror image instead,
- * with the hand in the same place, when that turns the arm less. Use it on a clip's keys before `shortTurns`.
+ * with the hand in the same place, when that turns the arm less. The last posed key stays as it is drawn, because
+ * the next clip starts from that drawing. Use it on a clip's keys before `shortTurns`.
  * `sides` names the arms to keep (an arm holding a gun lined up with its forearm is left alone).
  */
 export function elbows(keys: Key[], sides: ('B' | 'F')[] = ['B', 'F']): Key[] {
   let prev: Pose | undefined;
+  const last = keys.filter((k) => k.pose).at(-1);
   return keys.map((k) => {
-    if (!k.pose) return k;
+    if (!k.pose || k === last) return k;
     let pose = k.pose;
     for (const side of sides) {
       const flipped = mirrorArm(pose, side);
@@ -454,38 +395,57 @@ export const GRIT = { face: 'grit' };
 export const SHOUT = { face: 'shout' };
 export const SMIRK = { face: 'smirk' };
 export const HURT = { face: 'hurt' };
+export const UNEASY = { face: 'uneasy' };
+export const DAZED = { face: 'dazed' };
 
-export const FIST_F = { foreF: 'fist', foreFLine: 'fistLine' };
+const FIST_F = { foreF: 'fist', foreFLine: 'fistLine' };
 export const FIST_B = { foreB: 'fistFar', foreBLine: 'fistFarLine' };
 export const PALM_F = { foreF: 'palm', foreFLine: 'palmLine' };
 export const PALM_B = { foreB: 'palmFar', foreBLine: 'palmFarLine' };
-/** The idle's hands: open guard in front, fist cocked behind. */
-export const GUARD = { ...PALM_F, ...FIST_B };
+/** The stance's hands: the near fist on his hip, the far palm open. */
+export const GUARD = { ...FIST_F, ...PALM_B };
 export const FISTS = { ...FIST_F, ...FIST_B };
 
-/** Draw orders that move `slots` (in order) just above slot `over`; slot i draws at z = i. */
-function above(over: string, slots: string[]): Record<string, number> {
+/**
+ * Draw orders that move `slots` (in order) just above slot `over` and below the next; slot i draws at z = i. `after`
+ * leaves room under them for that many slots moved there by another order.
+ */
+function above(over: string, slots: string[], after = 0): Record<string, number> {
   const z = rig.slots.findIndex((s) => s.name === over);
-  return Object.fromEntries(slots.map((name, i) => [name, z + (i + 1) / 10]));
+  return Object.fromEntries(slots.map((name, i) => [name, z + (after + i + 1) / 20]));
 }
 
 export const BACK_ARM_IN_FRONT = above('foreF', ['armBLine', 'foreBLine', 'armB', 'foreB']);
-export const FRONT_ARM_BEHIND = above('fxBack', ['armFLine', 'foreFLine', 'armF', 'foreF']);
-export const HEAD_IN_FRONT = above('foreF', ['', '', '', '', 'head', 'face']);
+/** The head drawn over the near arm, and over the far one where that is in front too. */
+export const HEAD_IN_FRONT = above(
+  'foreF',
+  ['head', 'face', 'hairLine', 'curlLine', 'hair', 'curl', 'brow'],
+  4,
+);
 /** The far arm drawn over his head and torso but under the near arm, for guards held across the face. */
-export const BACK_ARM_OVER_HEAD = above('face', ['armBLine', 'foreBLine', 'armB', 'foreB']);
+export const BACK_ARM_OVER_HEAD = above('brow', ['armBLine', 'foreBLine', 'armB', 'foreB']);
 /** The far leg drawn over the torso but under the head and near arm (the knee). */
 export const BACK_LEG_IN_FRONT = above('torso', ['thighBLine', 'shinBLine', 'thighB', 'shinB', 'footB']);
 /** The near leg drawn over the torso, for kicks and knees raised across it. */
 export const FRONT_LEG_IN_FRONT = above('torso', ['thighFLine', 'shinFLine', 'thighF', 'shinF', 'footF']);
 
-/** His fighting stance from the game's idle: wide bow-legged feet, fist up by the chin, open hand guarding. */
+/**
+ * His stance: weight back on the near leg, chest out, the near fist on his hip with the elbow wide and the far hand held
+ * out open, daring them to come on.
+ */
 export const STANCE = hands(
-  mix(feet({ hip: { y: 0.25 }, body: { rot: 2 } }, [3.0, 0], [-2.4, 0]), { footF: { sx: -1 } }),
-  [5.7, -9.0],
-  [-3.7, -8.9],
+  mix(
+    feet(
+      { hip: { x: -0.2, y: 0.35 }, body: { rot: -2 }, torso: { rot: -3 }, neck: { rot: 4 } },
+      [3.2, 0],
+      [-2.4, 0],
+    ),
+    { footF: { sx: -1 } },
+  ),
+  [5.25, -8.9],
+  [-2.55, -6.05],
   -1,
-  1,
+  -1,
 );
 
 /** Turnaround pivot: squared up to the camera, fists on his hips, boots splayed; nearly the same drawing either way round. */
@@ -500,29 +460,54 @@ export const PIVOT = hands(
   1,
 );
 
-/** Standing tall, arms at his sides (turnarounds and getups pass through it). */
-export const STAND = hands(feet({}, [2.0, 0], [-1.6, 0]), [4.6, -4.9], [-3.6, -4.9], 1, -1);
-
 /** Knees bent, head pulled into the shoulders. */
 export const CROUCH = hands(
   feet({ hip: { y: 1.6 }, body: { rot: 8 }, neck: { y: 0.4 } }, [3.0, 0], [-3.0, 0]),
   [4.6, -5.6],
   [-2.4, -5.4],
-  1,
+  -1,
   -1,
 );
 
-/** Airborne, limbs loose. */
-export const AIR: Pose = {
-  thighF: { rot: -40 },
-  shinF: { rot: 55 },
-  thighB: { rot: 20 },
-  shinB: { rot: 35 },
+/** Airborne, limbs loose, for poses that set their own legs: the boots are square to the shins. */
+export const LOOSE: Pose = {
+  thighF: { rot: 22 },
+  shinF: { rot: 48 },
+  thighB: { rot: -50 },
+  shinB: { rot: 66 },
   armF: { rot: -50 },
   foreF: { rot: -70 },
   armB: { rot: 45 },
   foreB: { rot: 40 },
 };
+
+/** Airborne: the far knee up ahead, the near leg trailing, so the legs never cross. */
+export const AIR: Pose = soles(LOOSE, 14, 48);
+
+/** Jump take-off: the superhero launch, far fist thrust overhead, near fist at his hip, far knee driven up. */
+export const RISE = aloft(
+  fist(
+    fist(
+      mix(LOOSE, {
+        body: { rot: -6, sx: 0.96, sy: 1.04 },
+        armB: { x: 0.7 },
+        thighF: { rot: 24 },
+        shinF: { rot: 26 },
+        thighB: { rot: -62 },
+        shinB: { rot: 74 },
+        footF: { rot: 34 },
+        footB: { rot: 12 },
+      }),
+      'B',
+      [6.0, -16.1],
+      1.45,
+    ),
+    'F',
+    [-3.2, -6.2],
+    1,
+    -1,
+  ),
+);
 
 /**
  * Rolled up for a somersault: chin on his chest, knees hugged in, fists wrapped round his shins. `somersault` turns

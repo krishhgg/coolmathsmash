@@ -1,9 +1,10 @@
-import { pointOf, type Pose } from '../../../render/rig/author';
+import type { Pose } from '../../../render/rig/author';
 import { toLocal, type Affine } from '../../../render/rig/sample';
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
 import {
   APEX,
   BRO_CHEER,
+  GOGGLES_DOWN,
   BRO_DUCK,
   BRO_FLUNG,
   CROUCH,
@@ -11,6 +12,7 @@ import {
   FALL,
   HOLD,
   SQUAT,
+  TURNING,
   STAND,
   air,
   bro,
@@ -20,15 +22,20 @@ import {
 } from './clips';
 import { FORE_ARM, GRIP_FRONT, GRIP_REAR, UPPER_ARM } from './parts';
 import {
+  BLINK,
   GRIN,
   GRIT,
   HAPPY,
+  HIDING,
   HURT,
   LOOK_UP,
+  RACING,
   OPEN,
+  OPEN_B,
   OPEN_F,
   SCARED,
   SHOUT,
+  WAVE,
   aim,
   aloft,
   at,
@@ -124,9 +131,9 @@ const GRAB_BOXES: Record<string, Pt> = { grab: [6.5, -7], dashGrab: [7.5, -7], p
 function parentFrame(pose: Pose, bone: string): Affine {
   const parent = rig.bones.find((b) => b.name === bone)?.parent;
   if (!parent) return { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
-  const [ox, oy] = pointOf(rig, pose, parent);
-  const [ax, ay] = pointOf(rig, pose, parent, 1, 0);
-  const [cx, cy] = pointOf(rig, pose, parent, 0, 1);
+  const [ox, oy] = at(pose, parent);
+  const [ax, ay] = at(pose, parent, 1, 0);
+  const [cx, cy] = at(pose, parent, 0, 1);
   return { a: ax - ox, b: ay - oy, c: cx - ox, d: cy - oy, tx: ox, ty: oy };
 }
 
@@ -164,7 +171,7 @@ function reachGrips(pose: Pose): Pose {
 /**
  * Points the launcher at world angle `deg` (0 forwards, -90 up) with its muzzle on rig point `to`, and grips it.
  */
-function shoot(pose: Pose, deg: number, to: Pt): Pose {
+export function shoot(pose: Pose, deg: number, to: Pt): Pose {
   let dx = 0;
   let dy = 0;
   for (let i = 0; i < 3; i++) {
@@ -189,7 +196,7 @@ function spawnOf(move: string, i = 0): { at: Pt; deg: number; frame: number } {
 }
 
 /** Puts hands (mitten centres) on rig points, stretching an arm that can't reach. */
-function grab(pose: Pose, back: Pt | null, front: Pt | null): Pose {
+export function grab(pose: Pose, back: Pt | null, front: Pt | null): Pose {
   let p = pose;
   for (const [arm, fore, to] of [
     ['armB', 'foreB', back],
@@ -214,7 +221,7 @@ const POP = { flash: 'fxPop' };
 const popSize = (s: number): Pose => ({ muzzle: { sx: s, sy: s } });
 
 /** An effect's placement as an fx-bone pose. */
-const place = (bone: string, x: number, y: number, s: number, rot = 0, sy = s): Pose => ({
+export const place = (bone: string, x: number, y: number, s: number, rot = 0, sy = Math.abs(s)): Pose => ({
   [bone]: fx(x, y, s, rot, sy),
 });
 
@@ -276,22 +283,22 @@ const UTILT = spawnOf('utilt');
 const UTILT_AT = behind(UTILT.at, -90, 1.2);
 /** Lob: the launcher pointed straight up from the chest, the kids looking up after the ball. */
 const UTILT_AIM = shoot(
-  braced({ body: { rot: -4, y: 0.3 }, neck: { rot: -12 }, ...bro(-6, -20, -40, 0, -10) }),
-  -90,
-  [UTILT_AT[0] + 0.1, UTILT_AT[1] + 0.8],
+  braced({ body: { rot: -4, y: 0.4, x: -0.8 }, neck: { rot: -10 }, ...bro(-6, -16, -40, 0, -10) }),
+  -84,
+  [UTILT_AT[0] + 1.2, UTILT_AT[1] + 1.4],
 );
 const UTILT_FIRE = mix(
   shoot(
-    braced({ body: { rot: -6, y: 0.6 }, neck: { rot: -16 }, ...bro(-10, -24, -150, 0, -20) }),
+    braced({ body: { rot: -6, y: 0.6, x: -0.9 }, neck: { rot: -14 }, ...bro(-10, -20, -150, 0, -20) }),
     -92,
-    UTILT_AT,
+    [UTILT_AT[0] + 0.9, UTILT_AT[1]],
   ),
   popSize(1.4),
 );
 const UTILT_KICK = shoot(
-  braced({ body: { rot: -2, y: 1.1 }, neck: { rot: -14 }, ...bro(-4, -20, -130, 0, -10) }),
-  -86,
-  [UTILT_AT[0] + 0.2, UTILT_AT[1] + 1.8],
+  braced({ body: { rot: -2, y: 1.1, x: -0.8 }, neck: { rot: -12 }, ...bro(-4, -18, -130, 0, -10) }),
+  -78,
+  [UTILT_AT[0] + 1.6, UTILT_AT[1] + 2.4],
 );
 
 const DTILT = spawnOf('dtilt');
@@ -308,7 +315,7 @@ const kneel = (extra: Pose): Pose =>
     ),
   );
 const DTILT_AIM = shoot(kneel({}), 2, [DTILT_AT[0] - 0.4, DTILT_AT[1]]);
-const DTILT_FIRE = mix(shoot(kneel({ body: { rot: 10 } }), -6, DTILT_AT), popSize(1.35));
+const DTILT_FIRE = mix(shoot(kneel({ body: { rot: 10 } }), -6, DTILT_AT), popSize(1.25));
 const DTILT_KICK = shoot(kneel({ body: { rot: 6, x: -0.3 }, ...bro(-8, -10, -120, 0, -10) }), -14, [
   DTILT_AT[0] - 1.2,
   DTILT_AT[1] - 0.3,
@@ -337,6 +344,7 @@ function flop(lift: number, extra: Pose = {}): Pose {
         broArmB: { rot: -170 },
         broArmF: { rot: -40 },
         broLeg: { rot: 60 },
+        ...GOGGLES_DOWN,
       },
       extra,
     ),
@@ -350,9 +358,11 @@ const FLOP = flop(0);
 /** Into the dash attack, then up off the floor at the end of the slide. */
 const DASH_IN = stand({ body: { rot: 16, y: 0.6 }, ...bro(14, 8, -60, 0, 30) }, 6, [2.0, 0], [-1.6, 0]);
 const FLOP_HOP = aloft(
-  air({ body: { rot: 40, y: -1.0, x: 0.6 }, neck: { rot: -24 }, ...BRO_CHEER }, 10, 0.4),
+  air({ body: { rot: 40, y: -1.0, x: 0.6 }, neck: { rot: -24 }, ...BRO_CHEER, ...GOGGLES_DOWN }, 10, 0.4),
 );
-const PUSH_UP = grounded(mix(flop(0.8), { body: { rot: 50 }, thighF: { rot: 0 }, shinF: { rot: 40 } }));
+const PUSH_UP = grounded(
+  mix(flop(0.8), { goggles: { x: 0, y: 0 } }, { body: { rot: 50 }, thighF: { rot: 0 }, shinF: { rot: 40 } }),
+);
 const FLOP_SQUAT = grounded(mix(SQUAT, { body: { rot: 30 } }));
 const SLIDE = flop(0.15, { neck: { rot: -46 }, thighF: { rot: 20 }, shinF: { rot: 60 } });
 
@@ -435,6 +445,19 @@ function swing(to: Pt, deg: number, body: Pose, side: 1 | -1): Pose {
 }
 const GETUP_FRONT = swing([5.2, -3.0], 14, { body: { rot: 24, y: 1.6, x: 0.6 }, neck: { rot: -10 } }, 1);
 const GETUP_BACK = swing([-5.2, -3.0], -14, { body: { rot: -24, y: 1.6, x: -0.6 }, neck: { rot: 10 } }, -1);
+/** Halfway down to each side, still on the ring's near edge, so the arms come round the front. */
+const GETUP_PASS_FRONT = swing(
+  [4.4, -8.4],
+  -34,
+  { body: { rot: 10, y: 0.9, x: 0.3 }, neck: { rot: -10 } },
+  1,
+);
+const GETUP_PASS_BACK = swing(
+  [-4.4, -8.4],
+  34,
+  { body: { rot: -10, y: 0.9, x: -0.3 }, neck: { rot: 6 } },
+  -1,
+);
 const GETUP_OVER = (() => {
   const pose = mix(feet({ body: { y: 0.4 }, neck: { rot: -10 } }, [1.2, 0], [-1.2, 0]), BRO_DUCK, {
     gun: { rot: 70 },
@@ -448,31 +471,28 @@ const GETUP_OVER = (() => {
 
 const FAIR = spawnOf('fair');
 const FAIR_AT = behind(FAIR.at, 0, 1.1);
-const FAIR_AIM = aloft(
-  shoot(air({ body: { rot: 8 }, neck: { rot: -6 }, ...bro(-4, -8, -60, 0, -20) }, 0, 0.4), 0, [
-    FAIR_AT[0] + 0.3,
-    FAIR_AT[1],
-  ]),
+/** Lifted clear of the floor before the launcher is aimed, so the muzzle stays where the ball leaves it. */
+const FAIR_AIM = shoot(
+  aloft(air({ body: { rot: 8 }, neck: { rot: -6 }, ...bro(-4, -8, -60, 0, -20) }, 0, 0.4)),
+  0,
+  [FAIR_AT[0] + 0.3, FAIR_AT[1]],
 );
 const FAIR_FIRE = mix(
-  aloft(
-    shoot(
-      air({ body: { rot: -2 }, neck: { rot: -8 }, ...bro(-14, -14, -150, -20, -40) }, 0, 0.4),
-      -8,
-      FAIR_AT,
-    ),
+  shoot(
+    aloft(air({ body: { rot: -2 }, neck: { rot: -8 }, ...bro(-14, -14, -150, -20, -40) }, 0, 0.4)),
+    -8,
+    FAIR_AT,
   ),
   popSize(1.45),
 );
-const FAIR_KICK = aloft(
-  shoot(air({ body: { rot: -14, x: -0.5 }, neck: { rot: -10 }, ...BRO_FLUNG }, 0, 0.3), -22, [
-    FAIR_AT[0] - 1.6,
-    FAIR_AT[1] - 0.8,
-  ]),
+const FAIR_KICK = shoot(
+  aloft(air({ body: { rot: -14, x: -0.5 }, neck: { rot: -10 }, ...BRO_FLUNG }, 0, 0.3)),
+  -22,
+  [FAIR_AT[0] - 1.6, FAIR_AT[1] - 0.8],
 );
 
 /**
- * Recoil Blast: they spin round to face backwards (the body flips through a thin frame, as in `turn`), fire behind
+ * Recoil Blast: they spin round to face backwards (the body flips at its narrowest, as in `turn`), fire behind
  * them, and turn back as the kick carries them forwards. `mirror` draws a pose authored facing right facing left.
  */
 function mirror(pose: Pose): Pose {
@@ -494,7 +514,7 @@ function mirror(pose: Pose): Pose {
 const BAIR = spawnOf('bair');
 const BAIR_AT = behind(BAIR.at, 180, 1.1);
 const backAim = (deg: number, to: Pt, extra: Pose): Pose =>
-  mirror(aloft(shoot(air(extra, 0, 0.5), 180 - deg, [-to[0], to[1]])));
+  mirror(shoot(aloft(air(extra, 0, 0.5)), 180 - deg, [-to[0], to[1]]));
 const BAIR_AIM = backAim(180, [BAIR_AT[0] - 0.3, BAIR_AT[1]], {
   body: { rot: 6 },
   ...bro(4, -6, -60, 0, -10),
@@ -511,17 +531,23 @@ const BAIR_KICK = backAim(200, [BAIR_AT[0] + 1.5, BAIR_AT[1] - 0.6], {
 
 const UAIR = spawnOf('uair');
 const UAIR_AT = behind(UAIR.at, -90, 1.1);
-/** Up Shot: stretched tall with the launcher straight up overhead. */
+/** Up Shot: stretched tall with the launcher straight up beside the hat. */
 const reachUp = (extra: Pose): Pose =>
   air(
-    mix({ body: { y: -0.8, sy: 1.03 }, neck: { rot: -14 }, ...bro(-6, -24, -150, -10, -30) }, extra),
+    mix({ body: { x: -1.1, y: -0.8, sy: 1.03 }, neck: { rot: -12 }, ...bro(-6, -20, -150, -10, -30) }, extra),
     -90,
     0.2,
   );
-const UAIR_AIM = aloft(shoot(reachUp({}), -90, [UAIR_AT[0], UAIR_AT[1] + 0.6]));
-const UAIR_FIRE = mix(aloft(shoot(reachUp({ body: { y: -0.6 } }), -92, UAIR_AT)), popSize(1.4));
+const UAIR_AIM = aloft(shoot(reachUp({}), -84, [UAIR_AT[0] + 1.5, UAIR_AT[1] + 1.4]));
+const UAIR_FIRE = mix(
+  aloft(shoot(reachUp({ body: { x: -1.2, y: -0.6 } }), -91, [UAIR_AT[0] + 1.1, UAIR_AT[1]])),
+  popSize(1.4),
+);
 const UAIR_KICK = aloft(
-  shoot(reachUp({ body: { y: 0.2 }, neck: { rot: -10 } }), -84, [UAIR_AT[0] + 0.2, UAIR_AT[1] + 1.8]),
+  shoot(reachUp({ body: { x: -1.1, y: 0.2 }, neck: { rot: -10 } }), -78, [
+    UAIR_AT[0] + 1.8,
+    UAIR_AT[1] + 2.4,
+  ]),
 );
 
 const DAIR = spawnOf('dair');
@@ -530,8 +556,8 @@ const DAIR_AT = behind(DAIR.at, 90, 0.9);
 const straddle = (extra: Pose): Pose =>
   mix(
     {
-      body: { y: -2.6 },
-      neck: { rot: 16 },
+      body: { y: -1.5, x: -0.6 },
+      neck: { rot: 14 },
       thighF: { rot: -105 },
       shinF: { rot: 115 },
       thighB: { rot: -80 },
@@ -543,11 +569,8 @@ const straddle = (extra: Pose): Pose =>
     extra,
   );
 const DAIR_AIM = shoot(straddle({}), 90, [DAIR_AT[0], DAIR_AT[1] - 0.8]);
-const DAIR_FIRE = mix(
-  shoot(straddle({ body: { y: -2.6 }, ...bro(-6, -10, -160, -20, -40) }), 92, DAIR_AT),
-  popSize(1.4),
-);
-const DAIR_KICK = shoot(straddle({ body: { y: -3.2 }, neck: { rot: 8 }, ...BRO_FLUNG }), 84, [
+const DAIR_FIRE = mix(shoot(straddle(bro(-6, -10, -160, -20, -40)), 92, DAIR_AT), popSize(1.4));
+const DAIR_KICK = shoot(straddle({ body: { y: -2.3 }, neck: { rot: 8 }, ...BRO_FLUNG }), 84, [
   DAIR_AT[0] - 0.2,
   DAIR_AT[1] - 2.0,
 ]);
@@ -689,14 +712,14 @@ const UP_KICK = shoot(
   [4.0, -10.4],
 );
 
-/** Rocket Toss: the brother lights a rocket that whirls the pair round, flinging the held fighter behind. */
+/** Rocket Toss: the brother lights a rocket under his arm that whirls the pair round, flinging the held fighter behind. */
 function brotherRocket(pose: Pose, tilt: number): Pose {
-  const held = broArms(pose, 120, 200);
-  const [hx, hy] = at(held, 'broArmB', 0, 1.45);
-  return placeAt(held, 'rocket', [round(hx), round(hy + 0.4)], tilt, { sx: 0.7, sy: 0.7 });
+  const held = broArms(pose, -150, 40);
+  const [x, y] = at(held, 'bro', -3.5, -0.3);
+  return placeAt(held, 'rocket', [round(x), round(y)], tilt, { sx: 0.8, sy: 0.8 });
 }
-/** The rocket drawn over the brother's arms, so it shows in front of him. */
-const ROCKET_FRONT = above('broArmF', ['rocket']);
+/** The rocket drawn over the brother's vest and under his near arm and both their heads. */
+const ROCKET_FRONT = above('broLeg', ['rocket']);
 const TOSS_HOLD = brotherRocket(mix(HOLD, { ...bro(-6, -10, 0, 0, -20, 0.4) }), 70);
 const TOSS_SPIN = brotherRocket(
   hands(
@@ -710,6 +733,11 @@ const TOSS_SPIN = brotherRocket(
   ),
   80,
 );
+/** Halfway through the turn, everything squeezed to its narrowest. */
+const TOSS_TURN = mix(TOSS_SPIN, {
+  body: { sx: TURNING },
+  rocket: { x: round(TOSS_SPIN.rocket!.x! * TURNING), sx: 0.7, sy: round(0.8 * TURNING) },
+});
 const TOSS_FLING_RIGHT = brotherRocket(
   grab(
     feet(
@@ -731,6 +759,15 @@ const TOSS_FLING_RIGHT = brotherRocket(
 const tossFling = (flame: number): Pose =>
   mirror(mix(TOSS_FLING_RIGHT, flameAt(TOSS_FLING_RIGHT, flame, 'fx3')));
 
+/** The puff the rocket leaves when it burns out, `up` above where they held it. */
+const spent = (up: number, s: number): Pose => {
+  const [x, y] = at(tossFling(1), 'rocket');
+  return place('fx2', round(x + 1), round(y - up), s);
+};
+
+/** Four of the splash drawing `name`, the outer two the hit itself. */
+const splash = (name: string): Swaps => ({ hit1: name, hit2: name, fx1: name, fx2: name });
+
 /** Floaty Sit: a hop up and forward, then plopped down ring-first on the held fighter. */
 const SIT_HOP = aloft(
   aim(
@@ -743,13 +780,10 @@ const SIT_HOP = aloft(
 const SIT_DROP = grounded(
   ringAt(
     aim(
-      mix(
-        air(
-          { body: { rot: -26, x: 5.0, y: 1.2 }, neck: { rot: 10 }, hat: { y: -0.5, rot: -12 }, ...BRO_FLUNG },
-          30,
-          1,
-        ),
-        {},
+      air(
+        { body: { rot: -26, x: 5.0, y: 1.2 }, neck: { rot: 10 }, hat: { y: -0.5, rot: -12 }, ...BRO_FLUNG },
+        30,
+        1,
       ),
       40,
     ),
@@ -784,6 +818,16 @@ const GRENADE_WIND = lob(
     [-2.2, 0],
   ],
 );
+/** Halfway back: the arm swung out behind the hip before it goes up. */
+const GRENADE_BACK = lob(
+  { body: { rot: -6, x: -0.3, y: 0.4 }, neck: { rot: -2 }, ...bro(0, 0, -75, 0, -5) },
+  [-3.6, -6.4],
+  36,
+  [
+    [1.0, 0],
+    [-1.6, 0],
+  ],
+);
 const GRENADE_THROW = lob(
   { body: { rot: 16, x: 1.0, y: 0.6 }, neck: { rot: -10 }, ...BRO_CHEER },
   [round(GRENADE.at[0] - 1.3), round(GRENADE.at[1] + 0.4)],
@@ -814,38 +858,38 @@ const GRENADE_FOLLOW = lob(
 );
 
 /** Rocket Ride: the pair astride the big rocket, leaning `lean` degrees off vertical, legs either side of it. */
-const RIDE_S = 1.15;
+const RIDE_S = 1.4;
+/** Riding the rocket: hugging its nose with both arms, the launcher on its strap behind it. */
 function ride(lean: number, extra: Pose = {}): Pose {
-  const pose = aim(
-    mix(
-      air(
-        {
-          body: { rot: lean, y: -2.2 },
-          neck: { rot: -10 },
-          thighF: { rot: -60 },
-          shinF: { rot: 80 },
-          thighB: { rot: -50 },
-          shinB: { rot: 70 },
-          ...BRO_CHEER,
-        },
-        -40,
-        0,
-      ),
-      extra,
+  const pose = mix(
+    air(
+      {
+        body: { rot: lean, y: -2.2 },
+        neck: { rot: -10, x: -0.35 },
+        thighF: { rot: -60 },
+        shinF: { rot: 80 },
+        thighB: { rot: -50 },
+        shinB: { rot: 70 },
+        ...BRO_CHEER,
+        ...GOGGLES_DOWN,
+      },
+      lean + 40,
+      -0.2,
     ),
-    lean - 30,
+    extra,
   );
   const [hx, hy] = at(pose, 'hip');
   const t = lean / DEG;
-  const [ox, oy] = [0.3, 3.9];
+  const [ox, oy] = [1.75, 4.9];
   const tail: Pt = [
     round(hx + ox * Math.cos(t) - oy * Math.sin(t)),
     round(hy + ox * Math.sin(t) + oy * Math.cos(t)),
   ];
-  return placeAt(pose, 'rocket', tail, lean, { sx: RIDE_S, sy: RIDE_S });
+  const on = placeAt(pose, 'rocket', tail, lean, { sx: RIDE_S, sy: RIDE_S });
+  return grab(on, at(on, 'rocket', 1.0, -4.6), at(on, 'rocket', -0.1, -3.4));
 }
-/** The rocket drawn between the legs, so the pair straddles it. */
-const ROCKET_RIDDEN = above('footB', ['rocket']);
+/** The rocket drawn in front of them, under the near arm and leg, with the launcher behind it. */
+const ROCKET_RIDDEN = above('ringFront', ['gun', 'rocket']);
 /** The rocket's nozzle in `pose` (where the flame comes out). */
 const nozzle = (pose: Pose): Pt => at(pose, 'rocket', 0, 0.3);
 function flameAt(pose: Pose, s: number, bone = 'fx3'): Pose {
@@ -858,15 +902,19 @@ const RIDE_LIGHT = ride(0, { body: { rot: 0, y: -2.6 }, neck: { rot: 8 }, ...bro
 const RIDE_A = ride(15);
 const RIDE_B = ride(15, { body: { y: -2.0 }, neck: { rot: -14 }, ...bro(-2, -12, -170, -20, -40) });
 const BLAST = aloft(
-  air(
-    {
-      body: { rot: -24, y: -1.0 },
-      neck: { rot: -16 },
-      hat: { y: -1.6, rot: -30 },
-      ...BRO_FLUNG,
-    },
-    100,
-    -0.4,
+  hands(
+    air(
+      {
+        body: { rot: -24, y: -1.0 },
+        neck: { rot: -16 },
+        hat: { y: -1.6, rot: -30 },
+        ...BRO_FLUNG,
+      },
+      100,
+      -0.4,
+    ),
+    [3.6, -9.6],
+    [2.2, -5.4],
   ),
 );
 
@@ -878,23 +926,25 @@ const bottle = (x: number, y: number, flame = 1.6): Pose => ({
   rocket: { x, y, sx: ROCKET_SHOT_S, sy: ROCKET_SHOT_S },
   hit2: fx(x, round(y + 0.3 * ROCKET_SHOT_S), 0.7, 0, flame),
 });
+/** Where the rocket stands, just clear of his hat brim. */
+const LAUNCH_X = 2.5;
 const USMASH_AIM = shoot(
-  braced({ body: { rot: -4, y: 0.6 }, neck: { rot: -14 }, ...bro(-8, -20, -40, 0, -10) }),
+  braced({ body: { rot: -4, y: 0.6, x: -1.0 }, neck: { rot: -12 }, ...bro(-8, -16, -40, 0, -10) }),
   -90,
-  [2.0, -11.8],
+  [LAUNCH_X, -11.4],
 );
 const USMASH_FIRE = mix(
   shoot(
-    braced({ body: { rot: -6, y: 1.2 }, neck: { rot: -18 }, ...bro(-12, -26, -148, 0, -30) }),
+    braced({ body: { rot: -6, y: 1.2, x: -1.2 }, neck: { rot: -16 }, ...bro(-12, -22, -148, 0, -30) }),
     -90,
-    [2.0, -11.3],
+    [LAUNCH_X, -10.9],
   ),
   popSize(1.0),
 );
 const USMASH_WATCH = shoot(
-  braced({ body: { rot: -8, y: 0.8 }, neck: { rot: -20 }, ...bro(-12, -26, -160, 0, -30) }),
-  -84,
-  [2.4, -11.0],
+  braced({ body: { rot: -8, y: 0.8, x: -1.2 }, neck: { rot: -18 }, ...bro(-12, -22, -160, 0, -30) }),
+  -80,
+  [LAUNCH_X + 0.6, -10.6],
 );
 
 /** The rocket's tail sitting on the muzzle before it fires. */
@@ -919,7 +969,7 @@ export const attacks: Record<string, AnimClip> = {
     [[FTILT.frame, FTILT.frame]],
     shortTurns([
       key(0, STAND, { ease: 'out' }),
-      key(5, FTILT_AIM, { ease: 'in', swaps: { face: 'faceGrit', broFace: 'broBlink' } }),
+      key(5, FTILT_AIM, { ease: 'in', swaps: { face: 'faceAim', broFace: 'broFace' } }),
       key(FTILT.frame, FTILT_FIRE, { ease: 'linear', swaps: { ...SHOUT, broFace: 'broScared', ...POP } }),
       key(FTILT.frame + 3, FTILT_KICK, { ease: 'inOut', swaps: { ...SHOUT, broFace: 'broScared' } }),
       key(18, mix(FTILT_AIM, { body: { rot: 4 } }), { ease: 'inOut', swaps: HAPPY }),
@@ -931,7 +981,7 @@ export const attacks: Record<string, AnimClip> = {
     'utilt',
     [[UTILT.frame, UTILT.frame]],
     shortTurns([
-      key(0, STAND, { ease: 'out' }),
+      key(0, STAND, { ease: 'linear' }),
       key(5, UTILT_AIM, { ease: 'in', swaps: { ...LOOK_UP } }),
       key(UTILT.frame, UTILT_FIRE, { ease: 'out', swaps: { ...LOOK_UP, broFace: 'broCheer', ...POP } }),
       key(UTILT.frame + 3, UTILT_KICK, { ease: 'inOut', swaps: { ...LOOK_UP, broFace: 'broCheer' } }),
@@ -961,19 +1011,22 @@ export const attacks: Record<string, AnimClip> = {
     shortTurns([
       key(0, DASH_IN, { ease: 'linear' }),
       key(2, grounded(between(DASH_IN, FLOP_HOP, 0.5)), { ease: 'linear' }),
-      key(4, FLOP_HOP, { ease: 'in', swaps: SHOUT }),
-      key(7, mix(FLOP, place('fx1', 5.4, -0.8, 0.5), place('fx2', -5.4, -3.0, 0.6)), {
+      key(4, FLOP_HOP, { ease: 'in', swaps: { ...SHOUT, ...RACING } }),
+      key(7, mix(FLOP, place('fx1', 6.0, -0.1, 0.3), place('fx2', -5.4, -3.0, 0.6)), {
         ease: 'linear',
-        swaps: { ...SHOUT, fx1: 'fxPuff', fx2: 'fxSpeed' },
+        swaps: { ...SHOUT, ...RACING, fx1: 'fxSplash', fx2: 'fxSpeed' },
       }),
-      key(8, mix(FLOP, place('fx1', 6.0, -0.9, 0.9), place('fx2', -6.0, -3.0, 0.9)), { ease: 'linear' }),
-      key(12, mix(SLIDE, place('fx1', 6.6, -1.0, 0.5), place('fx2', -6.4, -3.2, 0.8)), {
+      key(8, mix(FLOP, place('fx1', 6.6, -0.1, 0.75), place('fx2', -6.0, -3.0, 0.9)), { ease: 'linear' }),
+      key(12, mix(SLIDE, place('fx1', 7.0, -0.1, 0.7), place('fx2', -6.4, -3.2, 0.8)), {
         ease: 'linear',
-        swaps: { ...HAPPY, fx2: 'fxSpeed' },
+        swaps: { ...HAPPY, ...RACING, fx1: 'fxSplash', fx2: 'fxSpeed' },
       }),
-      key(22, mix(FLOP, place('fx2', -6.8, -3.0, 0.5)), { ease: 'out' }),
+      key(17, undefined, { swaps: { ...HAPPY, ...RACING, fx1: 'fxSplashC', fx2: 'fxSpeed' } }),
+      key(22, mix(FLOP, place('fx1', 7.2, -0.1, 0.6, 0, 0.2), place('fx2', -6.8, -3.0, 0.5)), {
+        ease: 'out',
+      }),
       key(23, undefined, { swaps: HAPPY }),
-      key(26, PUSH_UP, { ease: 'linear' }),
+      key(26, PUSH_UP, { ease: 'linear', swaps: { ...HAPPY, broFace: 'broFace' } }),
       key(28, grounded(between(PUSH_UP, FLOP_SQUAT, 0.5)), { ease: 'linear' }),
       key(30, FLOP_SQUAT, { ease: 'inOut', swaps: {} }),
       key(41, STAND),
@@ -985,16 +1038,43 @@ export const attacks: Record<string, AnimClip> = {
     shortTurns([
       key(0, STAND, { ease: 'out' }),
       key(9, SHOVE_COCK, { ease: 'in' }),
-      key(13, mix(SHOVE_HIT, place('fx1', 10.2, -7.0, 0.6), place('fx2', -0.4, -6.4, 0.6)), {
-        ease: 'linear',
-        swaps: { ...SHOUT, broFace: 'broScared', fx1: 'fxSpark', fx2: 'fxSpeed' },
-      }),
-      key(14, mix(SHOVE_HIT, place('fx1', 10.6, -7.2, 1.1, 10), place('fx2', -1.0, -6.4, 0.9)), {
-        ease: 'linear',
-      }),
-      key(16, mix(SHOVE_HIT, place('fx1', 10.8, -7.4, 1.25, 20), place('fx2', -1.6, -6.4, 0.6)), {
-        ease: 'out',
-      }),
+      key(
+        13,
+        mix(
+          SHOVE_HIT,
+          place('fx1', 10.2, -7.0, 0.6),
+          place('fx2', -4.6, -6.0, 0.8),
+          place('fx3', 8.6, -7.6, 0.7),
+        ),
+        {
+          ease: 'linear',
+          swaps: { ...SHOUT, broFace: 'broScared', fx1: 'fxSpark', fx2: 'fxSpeed', fxBack: 'fxDrops' },
+        },
+      ),
+      key(
+        14,
+        mix(
+          SHOVE_HIT,
+          place('fx1', 10.6, -7.2, 1.1, 10),
+          place('fx2', -5.2, -6.0, 1.1),
+          place('fx3', 9.4, -8.4, 1.1),
+        ),
+        {
+          ease: 'linear',
+        },
+      ),
+      key(
+        16,
+        mix(
+          SHOVE_HIT,
+          place('fx1', 10.8, -7.4, 1.25, 20),
+          place('fx2', -6.0, -6.0, 0.7),
+          place('fx3', 10.2, -8.8, 1.4),
+        ),
+        {
+          ease: 'out',
+        },
+      ),
       key(18, undefined, { swaps: { ...SHOUT, broFace: 'broScared' } }),
       key(24, SHOVE_WOBBLE, { ease: 'inOut', swaps: {} }),
       key(34, mix(SHOVE_WOBBLE, { ring: { sx: 1.04, sy: 0.97 } }), { ease: 'inOut' }),
@@ -1010,22 +1090,34 @@ export const attacks: Record<string, AnimClip> = {
     ],
     shortTurns([
       key(0, STAND, { ease: 'linear' }),
-      key(4, mix(USMASH_AIM, bottle(2.0, LOADED, 0.2), place('fx2', 2.0, LOADED + 0.3, 0.3)), {
-        ease: 'out',
-        swaps: { ...LOOK_UP, broFace: 'broBlink', rocket: 'rocket', fx2: 'fxSpark' },
-      }),
-      key(7, mix(USMASH_AIM, bottle(2.0, LOADED, 0.2), place('fx2', 2.0, LOADED + 0.3, 0.4, 20)), {
-        ease: 'linear',
-      }),
-      key(10, mix(USMASH_AIM, bottle(2.0, LOADED, 0.4), place('fx2', 2.0, LOADED + 0.3, 0.55, 40)), {
-        ease: 'linear',
-      }),
-      key(11, mix(USMASH_FIRE, bottle(2.0, -14.6, 3.0)), {
+      key(
+        4,
+        mix(USMASH_AIM, bottle(LAUNCH_X, LOADED, 0.2), place('fx2', LAUNCH_X + 0.3, LOADED + 0.3, 0.3)),
+        {
+          ease: 'out',
+          swaps: { ...LOOK_UP, broFace: 'broBlink', rocket: 'rocket', fx2: 'fxSpark' },
+        },
+      ),
+      key(
+        7,
+        mix(USMASH_AIM, bottle(LAUNCH_X, LOADED, 0.2), place('fx2', LAUNCH_X + 0.3, LOADED + 0.3, 0.4, 20)),
+        {
+          ease: 'linear',
+        },
+      ),
+      key(
+        10,
+        mix(USMASH_AIM, bottle(LAUNCH_X, LOADED, 0.4), place('fx2', LAUNCH_X + 0.3, LOADED + 0.3, 0.55, 40)),
+        {
+          ease: 'linear',
+        },
+      ),
+      key(11, mix(USMASH_FIRE, bottle(LAUNCH_X, -13.4, 0.9)), {
         ease: 'linear',
         swaps: { ...LOOK_UP, broFace: 'broCheer', ...POP, rocket: 'rocket', hit2: 'fxFlame' },
       }),
       key(13, undefined, { swaps: { ...LOOK_UP, broFace: 'broCheer', rocket: 'rocket', hit2: 'fxFlame' } }),
-      key(14, mix(USMASH_WATCH, bottle(2.0, -18.5, 4.0)), { ease: 'linear' }),
+      key(14, mix(USMASH_WATCH, bottle(2.3, -18.5, 2.3)), { ease: 'linear' }),
       key(18, mix(USMASH_WATCH, bottle(2.0, -25.5, 4.4)), { ease: 'linear' }),
       key(19, mix(USMASH_WATCH, bottle(2.0, -26.4, 0.1), place('hit1', 2.0, -31.0, 1.5)), {
         ease: 'out',
@@ -1058,10 +1150,7 @@ export const attacks: Record<string, AnimClip> = {
           swaps: {
             ...SHOUT,
             broFace: 'broScared',
-            hit1: 'fxSplash',
-            hit2: 'fxSplash',
-            fx1: 'fxSplash',
-            fx2: 'fxSplash',
+            ...splash('fxSplashA'),
           },
         },
       ),
@@ -1074,7 +1163,7 @@ export const attacks: Record<string, AnimClip> = {
           place('fx1', 4.6, 0, 0.7),
           place('fx2', -4.6, 0, -0.7, 0, 0.7),
         ),
-        { ease: 'linear' },
+        { ease: 'linear', swaps: { ...SHOUT, broFace: 'broScared', ...splash('fxSplash') } },
       ),
       key(
         12,
@@ -1087,18 +1176,19 @@ export const attacks: Record<string, AnimClip> = {
         ),
         { ease: 'in' },
       ),
+      key(13, undefined, { swaps: { ...SHOUT, broFace: 'broScared', ...splash('fxSplashC') } }),
       key(
-        15,
+        17,
         mix(
           SPLASH_DOWN,
-          place('hit1', 9.4, -0.4, 1.2, 0, 0.4),
-          place('hit2', -9.4, -0.4, -1.2, 0, 0.4),
-          place('fx1', 4.8, 0, 0.3, 0, 0.1),
-          place('fx2', -4.8, 0, -0.3, 0, 0.1),
+          place('hit1', 9.4, -0.4, 1.5, 0, 0.7),
+          place('hit2', -9.4, -0.4, -1.5, 0, 0.7),
+          place('fx1', 4.8, 0, 0.6, 0, 0.3),
+          place('fx2', -4.8, 0, -0.6, 0, 0.3),
         ),
         { ease: 'inOut' },
       ),
-      key(16, undefined, { swaps: { ...SHOUT, broFace: 'broScared' } }),
+      key(18, undefined, { swaps: { ...SHOUT, broFace: 'broScared' } }),
       key(26, grounded(mix(SQUAT, { ring: { sx: 1.1, sy: 0.9 } })), { ease: 'inOut', swaps: {} }),
       key(43, STAND),
     ]),
@@ -1113,20 +1203,23 @@ export const attacks: Record<string, AnimClip> = {
       key(0, DOWN, { ease: 'out', swaps: { ...GRIT } }),
       key(8, grounded(mix(SQUAT, { body: { rot: -30, x: 0.6 } })), { ease: 'linear' }),
       key(12, GETUP_OVER, { ease: 'in', swaps: { ...SHOUT, broFace: 'broScared' } }),
-      key(16, mix(GETUP_FRONT, place('fx1', 4.6, -6.0, 0.6, 30)), {
+      key(14, GETUP_PASS_FRONT, { ease: 'linear' }),
+      key(16, mix(GETUP_FRONT, place('fx3', 4.6, -6.0, 0.6, 30)), {
         ease: 'linear',
-        swaps: { ...SHOUT, broFace: 'broScared', fx1: 'fxSpeed' },
+        swaps: { ...SHOUT, broFace: 'broScared', fxBack: 'fxSpeed' },
       }),
-      key(17, mix(GETUP_FRONT, place('fx1', 4.4, -6.4, 0.9, 30)), { ease: 'linear' }),
-      key(18, mix(GETUP_FRONT, place('fx1', 4.0, -6.8, 0.6, 30)), { ease: 'linear' }),
+      key(17, mix(GETUP_FRONT, place('fx3', 4.4, -6.4, 0.9, 30)), { ease: 'linear' }),
+      key(18, mix(GETUP_FRONT, place('fx3', 4.0, -6.8, 0.6, 30)), { ease: 'linear' }),
       key(19, undefined, { swaps: { ...SHOUT, broFace: 'broScared' } }),
-      key(21, GETUP_OVER, { ease: 'in' }),
-      key(24, mix(GETUP_BACK, place('fx1', -4.6, -6.0, -0.6, -30, 0.6)), {
+      key(21, GETUP_PASS_FRONT, { ease: 'linear' }),
+      key(22, between(GETUP_OVER, GETUP_PASS_BACK, 0.5), { ease: 'linear' }),
+      key(23, between(GETUP_PASS_BACK, GETUP_BACK, 0.4), { ease: 'linear' }),
+      key(24, mix(GETUP_BACK, place('fx3', -4.6, -6.0, -0.6, -30, 0.6)), {
         ease: 'linear',
-        swaps: { ...SHOUT, broFace: 'broScared', fx1: 'fxSpeed' },
+        swaps: { ...SHOUT, broFace: 'broScared', fxBack: 'fxSpeed' },
       }),
-      key(25, mix(GETUP_BACK, place('fx1', -4.4, -6.4, -0.9, -30, 0.9)), { ease: 'linear' }),
-      key(26, mix(GETUP_BACK, place('fx1', -4.0, -6.8, -0.6, -30, 0.6)), { ease: 'inOut' }),
+      key(25, mix(GETUP_BACK, place('fx3', -4.4, -6.4, -0.9, -30, 0.9)), { ease: 'linear' }),
+      key(26, mix(GETUP_BACK, place('fx3', -4.0, -6.8, -0.6, -30, 0.6)), { ease: 'inOut' }),
       key(27, undefined, { swaps: GRIT }),
       key(34, CROUCH, { ease: 'inOut', swaps: {} }),
       key(45, STAND),
@@ -1137,9 +1230,9 @@ export const attacks: Record<string, AnimClip> = {
     [[8, 8]],
     [
       key(0, aloft(APEX), { ease: 'linear' }),
-      key(1, aloft(between(aloft(APEX), nairSpin(0), 0.5)), { ease: 'linear' }),
-      key(2, nairSpin(0), { ease: 'linear', swaps: { ...SHOUT, broFace: 'broScared' } }),
-      ...[60, 120, 180, 240, 300].map((deg, i) => key(3 + i, nairSpin(deg), { ease: 'linear' })),
+      key(1, aloft(between(aloft(APEX), nairSpin(24), 0.5)), { ease: 'linear' }),
+      key(2, nairSpin(24), { ease: 'linear', swaps: { ...SHOUT, broFace: 'broScared' } }),
+      ...[80, 136, 192, 248, 304].map((deg, i) => key(3 + i, nairSpin(deg), { ease: 'linear' })),
       key(8, NAIR_FIRE, {
         ease: 'out',
         swaps: { ...SHOUT, broFace: 'broCheer', ...POP, fx1: 'fxPop', fx2: 'fxPop', fxBack: 'fxPop' },
@@ -1166,12 +1259,12 @@ export const attacks: Record<string, AnimClip> = {
     [[BAIR.frame, BAIR.frame]],
     [
       key(0, aloft(APEX), { ease: 'in' }),
-      key(3, aloft(mix(APEX, { body: { sx: 0.25 } })), {
+      key(3, aloft(mix(APEX, { body: { sx: TURNING } })), {
         ease: 'step',
         swaps: { face: 'faceBlink', broFace: 'broScared' },
       }),
-      // Squashed edge-on, the drawing flips with its limbs where they were, then turns into the aim.
-      key(4, mix(between(aloft(APEX), BAIR_AIM, 0.4), { body: { sx: -0.25 } }), {
+      // At its narrowest, the drawing flips with its limbs where they were, then turns into the aim.
+      key(4, mix(between(aloft(APEX), BAIR_AIM, 0.4), { body: { sx: -TURNING } }), {
         ease: 'out',
         swaps: { ...GRIT },
       }),
@@ -1179,11 +1272,11 @@ export const attacks: Record<string, AnimClip> = {
       key(BAIR.frame, BAIR_FIRE, { ease: 'out', swaps: { ...SHOUT, broFace: 'broCheer', ...POP } }),
       key(BAIR.frame + 3, BAIR_KICK, { ease: 'inOut', swaps: { ...SHOUT, broFace: 'broCheer' } }),
       key(20, BAIR_AIM, { ease: 'in', swaps: GRIT }),
-      key(24, mix(between(BAIR_AIM, aloft(APEX), 0.5), { body: { sx: -0.25 } }), {
+      key(24, mix(between(BAIR_AIM, aloft(APEX), 0.5), { body: { sx: -TURNING } }), {
         ease: 'step',
-        swaps: { face: 'faceBlink', broFace: 'broBlink' },
+        swaps: BLINK,
       }),
-      key(25, aloft(mix(APEX, { body: { sx: 0.25 } })), { ease: 'out', swaps: {} }),
+      key(25, aloft(mix(APEX, { body: { sx: TURNING } })), { ease: 'out', swaps: {} }),
       key(29, aloft(APEX), { ease: 'inOut' }),
       key(37, aloft(FALL)),
     ],
@@ -1208,7 +1301,7 @@ export const attacks: Record<string, AnimClip> = {
       key(6, DAIR_AIM, { ease: 'in', swaps: { face: 'faceGrit', broFace: 'broShout' } }),
       key(DAIR.frame, DAIR_FIRE, { ease: 'out', swaps: { ...SHOUT, broFace: 'broScared', ...POP } }),
       key(DAIR.frame + 3, DAIR_KICK, { ease: 'inOut', swaps: { ...SHOUT, broFace: 'broScared' } }),
-      key(22, mix(DAIR_AIM, { body: { y: -2.0 } }), { ease: 'inOut', swaps: {} }),
+      key(22, mix(DAIR_AIM, { body: { y: -1.2 } }), { ease: 'inOut', swaps: {} }),
       key(39, aloft(FALL)),
     ]),
   ),
@@ -1253,12 +1346,12 @@ export const attacks: Record<string, AnimClip> = {
     [[11, 12]],
     [
       key(0, mix(STAND, { body: { sx: -1 } }), { ease: 'in', swaps: { ...GRIT } }),
-      key(4, mix(STAND, { body: { sx: -0.25 } }), {
+      key(4, mix(STAND, { body: { sx: -TURNING } }), {
         ease: 'step',
-        swaps: { face: 'faceBlink', broFace: 'broBlink' },
+        swaps: BLINK,
       }),
-      // Squashed edge-on, the drawing flips with its limbs where they were, then turns into the grab.
-      key(5, mix(between(STAND, GRAB_MISS, 0.4), { body: { sx: 0.25 } }), {
+      // At its narrowest, the drawing flips with its limbs where they were, then turns into the grab.
+      key(5, mix(between(STAND, GRAB_MISS, 0.4), { body: { sx: TURNING } }), {
         ease: 'out',
         swaps: { ...GRIT, ...OPEN },
       }),
@@ -1289,7 +1382,7 @@ export const attacks: Record<string, AnimClip> = {
     shortTurns([
       key(0, HOLD, { ease: 'out' }),
       key(6, THROW_WIND, { ease: 'in', swaps: { ...GRIT, ...OPEN } }),
-      key(10, THROW_SHOVE, { ease: 'out', swaps: { ...SHOUT, broFace: 'broShout', ...OPEN } }),
+      key(10, THROW_SHOVE, { ease: 'out', swaps: { ...SHOUT, ...OPEN } }),
       key(13, mix(POINT_BLANK, popSize(0.01)), { ease: 'linear', swaps: { ...GRIT } }),
       key(15, POINT_BLANK, { ease: 'out', swaps: { ...SHOUT, broFace: 'broCheer', ...POP } }),
       key(18, POINT_KICK, { ease: 'inOut', swaps: { ...SHOUT, broFace: 'broCheer' } }),
@@ -1320,24 +1413,27 @@ export const attacks: Record<string, AnimClip> = {
         swaps: { ...GRIT, rocket: 'rocket', fx2: 'fxSpark' },
         z: ROCKET_FRONT,
       }),
-      key(10, mix(TOSS_HOLD, flameAt(TOSS_HOLD, 0.5, 'fx3')), {
+      key(10, mix(TOSS_HOLD, flameAt(TOSS_HOLD, 0.5, 'fx3'), place('fx2', ...nozzle(TOSS_HOLD), 0.8)), {
         ease: 'in',
         swaps: { ...SHOUT, broFace: 'broCheer', rocket: 'rocket', fxBack: 'fxFlame' },
       }),
-      key(16, mix(TOSS_SPIN, { body: { sx: 0.3 } }, flameAt(TOSS_SPIN, 0.8, 'fx3')), { ease: 'step' }),
-      key(17, mix(between(TOSS_SPIN, tossFling(0.9), 0.5), { body: { sx: -0.3 } }), { ease: 'out' }),
+      key(16, mix(TOSS_TURN, flameAt(TOSS_TURN, 0.5, 'fx3')), { ease: 'step' }),
+      key(17, mirror(mix(TOSS_TURN, flameAt(TOSS_TURN, 0.5, 'fx3'))), { ease: 'out' }),
       key(20, tossFling(1.0), { ease: 'linear' }),
-      key(22, mix(tossFling(1.0), place('fx1', -7.4, -8.0, 1.0), place('fx2', -3.0, -10.0, 0.4)), {
+      key(22, mix(tossFling(1.0), place('fx1', -7.4, -8.0, 1.0), spent(0, 0.6)), {
         ease: 'out',
         swaps: { ...SHOUT, broFace: 'broCheer', fx1: 'fxSpark', fxBack: 'fxFlame', rocket: 'rocket' },
       }),
       key(25, undefined, { swaps: { ...HAPPY, fx2: 'fxPuff' } }),
-      key(28, mix(tossFling(0.6), place('fx2', -3.4, -11.0, 0.8)), { ease: 'linear', z: {} }),
-      key(31, mix(STAND, { body: { sx: -0.25 } }, place('fx2', -3.8, -12.0, 0.4)), {
-        ease: 'step',
-        swaps: { face: 'faceBlink', broFace: 'broBlink' },
+      key(28, mix(tossFling(0.6), place('fx1', -7.8, -8.2, 0.3), spent(1.4, 1.1)), {
+        ease: 'linear',
+        z: {},
       }),
-      key(32, mix(STAND, { body: { sx: 0.25 } }), { ease: 'out', swaps: { ...HAPPY } }),
+      key(31, mix(STAND, { body: { sx: -TURNING } }, spent(2.0, 0.5)), {
+        ease: 'step',
+        swaps: { ...BLINK, fx2: 'fxPuff' },
+      }),
+      key(32, mix(STAND, { body: { sx: TURNING } }), { ease: 'out', swaps: { ...HAPPY } }),
       key(36, undefined, { swaps: {} }),
       key(44, STAND),
     ],
@@ -1353,11 +1449,14 @@ export const attacks: Record<string, AnimClip> = {
         ease: 'linear',
         swaps: { ...SHOUT, broFace: 'broCheer' },
       }),
-      key(20, mix(SIT_DROP, place('fx1', 1.0, -0.9, 0.9), place('fx2', 9.6, -0.9, 0.9)), {
+      key(20, mix(SIT_DROP, place('fx1', 0.8, -0.1, -0.8), place('fx2', 10.0, -0.1, 0.8)), {
         ease: 'out',
-        swaps: { ...SHOUT, broFace: 'broCheer', fx1: 'fxPuff', fx2: 'fxPuff' },
+        swaps: { ...SHOUT, broFace: 'broCheer', fx1: 'fxSplash', fx2: 'fxSplash' },
       }),
-      key(24, mix(SIT_DROP, place('fx1', 0.2, -1.0, 0.4), place('fx2', 10.4, -1.0, 0.4)), { ease: 'in' }),
+      key(22, undefined, { swaps: { ...SHOUT, broFace: 'broCheer', fx1: 'fxSplashC', fx2: 'fxSplashC' } }),
+      key(24, mix(SIT_DROP, place('fx1', 0.4, -0.1, -0.9, 0, 0.5), place('fx2', 10.4, -0.1, 0.9, 0, 0.5)), {
+        ease: 'in',
+      }),
       key(25, undefined, { swaps: HAPPY }),
       key(
         30,
@@ -1375,7 +1474,8 @@ export const attacks: Record<string, AnimClip> = {
     [[GRENADE.frame, GRENADE.frame]],
     shortTurns([
       key(0, STAND, { ease: 'out' }),
-      key(4, GRENADE_TAKE, { ease: 'inOut', swaps: { ...GRIN, held: 'grenade' } }),
+      key(4, GRENADE_TAKE, { ease: 'linear', swaps: { ...GRIN, held: 'grenade' } }),
+      key(7, GRENADE_BACK, { ease: 'linear' }),
       key(11, GRENADE_WIND, { ease: 'in', swaps: { ...GRIT, held: 'grenade' } }),
       key(GRENADE.frame - 1, GRENADE_THROW, { ease: 'linear', swaps: { ...SHOUT, held: 'grenade' } }),
       key(GRENADE.frame, GRENADE_GONE, { ease: 'out', swaps: { ...SHOUT, broFace: 'broCheer', ...OPEN_F } }),
@@ -1394,7 +1494,7 @@ export const attacks: Record<string, AnimClip> = {
       key(0, STAND, { ease: 'out', swaps: { ...GRIT } }),
       key(4, mix(RIDE_LIGHT, place('fx2', ...nozzle(RIDE_LIGHT), 0.4)), {
         ease: 'inOut',
-        swaps: { face: 'faceGrit', broFace: 'broBlink', rocket: 'rocket', fx2: 'fxSpark' },
+        swaps: { face: 'faceGrit', ...RACING, rocket: 'rocket', fx2: 'fxSpark' },
         z: ROCKET_RIDDEN,
       }),
       key(10, mix(RIDE_LIGHT, place('fx2', ...nozzle(RIDE_LIGHT), 0.7, 30)), { ease: 'in' }),
@@ -1402,7 +1502,7 @@ export const attacks: Record<string, AnimClip> = {
         ease: 'inOut',
         swaps: {
           ...SHOUT,
-          broFace: 'broCheer',
+          ...RACING,
           rocket: 'rocket',
           fxBack: 'fxFlame',
           fx1: 'fxSpeed',
@@ -1418,15 +1518,21 @@ export const attacks: Record<string, AnimClip> = {
       key(48, mix(RIDE_B, flameAt(RIDE_B, 2.0), trail(-3.8, -4.6, 1.1), trail(3.6, -2.6, 0.9, 'fx2')), {
         ease: 'out',
       }),
-      key(49, mix(BLAST, place('hit1', 0.4, -6.0, 1.6)), {
+      key(49, mix(BLAST, place('hit1', 0.4, -6.0, 1.3)), {
         ease: 'out',
         swaps: { ...HURT, ...OPEN, hit1: 'fxBoom' },
         z: {},
       }),
       key(52, mix(BLAST, { body: { rot: -30 } }, place('hit1', 0.4, -6.4, 2.2, 15)), { ease: 'in' }),
       key(55, mix(BLAST, place('hit1', 0.4, -7.0, 1.4, 30)), { ease: 'linear' }),
-      key(56, undefined, { swaps: { ...SCARED, ...OPEN, fx1: 'fxPuff', fx2: 'fxPuff' } }),
-      key(56, mix(BLAST, place('fx1', -2.0, -9.0, 0.9), place('fx2', 2.6, -12.0, 0.8))),
+      key(56, mix(BLAST, place('fx1', -2.0, -9.0, 0.9), place('fx2', 2.6, -12.0, 0.8)), {
+        swaps: { ...SCARED, ...OPEN, fx1: 'fxPuff', fx2: 'fxPuff' },
+      }),
+      // The little one's hands are nearly over his eyes, as he keeps them while they fall.
+      key(59, undefined, {
+        swaps: { ...SCARED, ...OPEN_B, ...WAVE, fx1: 'fxPuff', fx2: 'fxPuff' },
+        z: HIDING,
+      }),
       key(
         61,
         mix(clips.helpless!.keys[0]!.pose!, place('fx1', -2.6, -10.0, 0.4), place('fx2', 3.0, -13.0, 0.3)),
