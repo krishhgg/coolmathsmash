@@ -158,3 +158,6 @@ export const rig: Rig = {
 
 /** The slot index drawn in front of his face and behind his front paw. */
 export const OVER_FACE = rig.slots.findIndex((s) => s.name === 'mouth') + 0.5;
+
+/** Draw order that puts both arms behind the ball. */
+export const ARMS_BEHIND = { pawF: rig.slots.findIndex((s) => s.name === 'pawB') + 0.5 };

@@ -311,6 +311,19 @@ export function trail(clip: AnimClip): AnimClip {
   };
 }
 
+/**
+ * A key whose swaps are `{}` puts him back as his costume draws him. The clip's own swaps would still show through it,
+ * so in a clip with such a key they are written into the other keys instead.
+ */
+export function clearing(clip: AnimClip): AnimClip {
+  const bare = (k: Key) => k.swaps && !Object.keys(k.swaps).length;
+  if (!clip.swaps || !clip.keys.some(bare)) return clip;
+  const { swaps, ...rest } = clip;
+  const keys = clip.keys.map((k) => (k.swaps && !bare(k) ? { ...k, swaps: { ...swaps, ...k.swaps } } : k));
+  if (!keys[0]!.swaps) keys[0] = { ...keys[0]!, swaps };
+  return { ...rest, keys };
+}
+
 /** The cord for a length in units: fewer coils when it is short, so they never crowd together. */
 const cordFor = (length: number) => (length > 26 ? 'line' : length > 8 ? 'lineMid' : 'lineShort');
 

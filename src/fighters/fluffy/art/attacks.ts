@@ -541,7 +541,7 @@ export const ATTACKS: Record<string, AnimClip> = {
       [8, 12],
       [13, 22],
     ],
-    swaps: { ...TUCK, ...ROLL_FUR },
+    swaps: FOCUS,
     keys: [
       key(0, ball({ sx: 1.14, sy: 0.88, tilt: 8 }), { ease: 'out', swaps: FOCUS }),
       key(4, ball({ x: -0.8, sx: 0.84, sy: 1.16, tilt: -14, y: -0.4, fx3: at(-5, 0, 0.6) }), {
@@ -977,6 +977,7 @@ export const ATTACKS: Record<string, AnimClip> = {
           ease: 'in',
         },
       ),
+      key(12, undefined, { swaps: { ...YELL, grabLine: 'line', tip: 'tip', ...PUFF } }),
       key(
         13,
         ball(with_({ sx: 1.18, sy: 0.84, face: { x: -0.9, sx: 0.6 } }, { from: P(0, 2.1), to: P(3, 2.1) })),
