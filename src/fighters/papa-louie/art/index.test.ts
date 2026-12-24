@@ -218,6 +218,28 @@ describe('papa louie art', () => {
     expect(art.ledgeGrip).toEqual([stats.width / 2 + 0.5, -stats.height * 0.85]);
   });
 
+  it('is lit from the upper left in every costume, and keeps his swatch colors', () => {
+    const light = (c: string) =>
+      [0.2126, 0.7152, 0.0722].reduce(
+        (sum, k, i) => sum + k * (parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16) / 255) ** 2.2,
+        0,
+      );
+    for (const [name, p] of Object.entries(art.palettes)) {
+      for (const lo of Object.keys(p).filter((k) => k.endsWith('Lo'))) {
+        const key = lo.slice(0, -2);
+        if (p[key]) expect(light(p[key]), `${name}: ${key} over its shadow`).toBeGreaterThan(light(p[lo]!));
+        if (p[`${key}Hi`] && p[key])
+          expect(light(p[`${key}Hi`]!), `${name}: ${key}'s highlight over it`).toBeGreaterThanOrEqual(
+            light(p[key]),
+          );
+      }
+      expect(light(p.skinHi!), `${name}: skin highlight over its rim`).toBeGreaterThan(light(p.rim!));
+      expect(light(p.coat!), `${name}: lit coat over its rim`).toBeGreaterThan(light(p.coatRim!));
+      // Character select shows the first two colors that aren't black or white.
+      expect(Object.keys(p).slice(0, 2)).toEqual(['line', 'skin']);
+    }
+  });
+
   it('has his chef whites and four alternate costumes with the same colour keys, and an icon', () => {
     const names = Object.keys(art.palettes);
     expect(names).toEqual(['default', 'roy', 'marty', 'rita', 'cori']);
