@@ -123,17 +123,21 @@ function through(pts: readonly P[]): string {
 /** How far the form reaches straight in from its edge at each point, along that point's normal. */
 function depths(pts: readonly P[], ns: readonly P[]): number[] {
   const m = pts.length;
-  return pts.map(([x, y], i) => {
-    const [dx, dy] = [-ns[i]![0], -ns[i]![1]];
+  return pts.map((p, i) => {
+    const dx = -ns[i]![0];
+    const dy = -ns[i]![1];
     let near = Infinity;
     for (let j = 0; j < m; j++) {
       // The two edges that meet at the point itself always touch it.
       if (j === i || (j + 1) % m === i) continue;
-      const [a, b] = [pts[j]!, pts[(j + 1) % m]!];
-      const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+      const a = pts[j]!;
+      const b = pts[(j + 1) % m]!;
+      const ex = b[0] - a[0];
+      const ey = b[1] - a[1];
       const cross = dx * ey - dy * ex;
       if (Math.abs(cross) < 1e-9) continue;
-      const [ax, ay] = [a[0] - x, a[1] - y];
+      const ax = a[0] - p[0];
+      const ay = a[1] - p[1];
       const along = (ax * ey - ay * ex) / cross;
       const on = (ax * dy - ay * dx) / cross;
       if (along > 1e-6 && on >= 0 && on <= 1) near = Math.min(near, along);
@@ -142,17 +146,20 @@ function depths(pts: readonly P[], ns: readonly P[]): number[] {
   });
 }
 
-/** How far the point `p` is from the closed outline `pts`. */
-function gap([x, y]: P, pts: readonly P[]): number {
-  let near = Infinity;
-  pts.forEach((a, i) => {
+/** Whether the point `p` is more than `by` from the closed outline `pts`. */
+function clear(p: P, pts: readonly P[], by: number): boolean {
+  if (by < 0) return true;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i]!;
     const b = pts[(i + 1) % pts.length]!;
-    const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
-    const t = ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1);
-    const on = Math.max(0, Math.min(1, t));
-    near = Math.min(near, Math.hypot(x - a[0] - ex * on, y - a[1] - ey * on));
-  });
-  return near;
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const x = p[0] - a[0];
+    const y = p[1] - a[1];
+    const on = Math.max(0, Math.min(1, (x * ex + y * ey) / (ex * ex + ey * ey || 1)));
+    if ((x - ex * on) ** 2 + (y - ey * on) ** 2 <= by * by) return false;
+  }
+  return true;
 }
 
 /**
@@ -189,7 +196,7 @@ export function band(d: string, options: BandOptions): string {
       const p = move(i, by(i));
       const moved = Math.abs(reach(i, by(i)));
       const stuck = moved < 1e-6 && by(i) > 1e-6;
-      if (!stuck && gap(p, pts) > 0.9 * moved - 1e-6) out.at(-1)!.push(p);
+      if (!stuck && clear(p, pts, 0.9 * moved - 1e-6)) out.at(-1)!.push(p);
       else if (out.at(-1)!.length) out.push([]);
     }
     return out.filter((s) => s.length);
