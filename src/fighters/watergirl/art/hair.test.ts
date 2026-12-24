@@ -58,9 +58,10 @@ describe("watergirl's ponytail", () => {
       for (let f = 0; f <= clip.length; f++) {
         const { z, symbols } = samplePose(art, name, f, f);
         if (z.hair! >= z.head!) wrong.push(`${name}@${f} over her head`);
+        // Water behind her body, or behind her head once a spin hides her body.
+        const front = symbols.torso ? Math.min(z.torso!, z.head!) : z.head!;
         for (const fx of ['fxBack', 'fx1', 'fx2', 'fx3'])
-          if (symbols[fx] && z[fx]! < z.torso! && z[fx]! < z.head! && z[fx]! >= z.hair!)
-            wrong.push(`${name}@${f} behind ${fx}`);
+          if (symbols[fx] && z[fx]! < front && z[fx]! >= z.hair!) wrong.push(`${name}@${f} behind ${fx}`);
       }
     expect(wrong).toEqual([]);
   });

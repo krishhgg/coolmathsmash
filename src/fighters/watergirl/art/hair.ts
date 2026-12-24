@@ -67,7 +67,7 @@ const drop = (x: number, y: number, size: number): PathShape => ({
   stroke: { color: 'line', width: 0.17 },
 });
 
-/** The long lock and the short one behind it, in head space. */
+/** The long lock and the short one behind it, in head space. Both start under the hair tie, which hides their cut ends. */
 interface Tail {
   long: readonly Knot[];
   short: readonly Knot[];
@@ -79,7 +79,7 @@ interface Tail {
 const TAILS: Record<string, Tail> = {
   hairFront: {
     long: [
-      [-0.75, -5.1, 0.35],
+      [-1.15, -5.2, 0.3],
       [-1.35, -6.3, 0.62],
       [-2.7, -6.45, 0.95],
       [-3.65, -5, 1.1],
@@ -88,7 +88,7 @@ const TAILS: Record<string, Tail> = {
       [-4.35, -0.35, 0],
     ],
     short: [
-      [-0.5, -4.8, 0.4],
+      [-1.15, -5.15, 0.3],
       [-1.9, -5.2, 0.7],
       [-2.7, -4.3, 0.8],
       [-3.1, -3.1, 0.6],
@@ -99,7 +99,7 @@ const TAILS: Record<string, Tail> = {
   },
   hairSide: {
     long: [
-      [-1.2, -5.1, 0.35],
+      [-1.4, -5.15, 0.3],
       [-2.4, -6.1, 0.72],
       [-4, -5.9, 1.1],
       [-5.2, -4.7, 1.15],
@@ -140,7 +140,7 @@ const TAILS: Record<string, Tail> = {
   /** Straighter, to lie along the floor once LIFT turns it past the top of her head. */
   hairDown: {
     long: [
-      [-1.85, -5.48, 0.5],
+      [-1.8, -5.55, 0.25],
       [-2.04, -4.18, 0.85],
       [-2.91, -3.07, 1],
       [-3.63, -1.92, 0.85],
@@ -148,7 +148,7 @@ const TAILS: Record<string, Tail> = {
       [-4.68, 0.08, 0],
     ],
     short: [
-      [-1.95, -5.5, 0.5],
+      [-1.8, -5.55, 0.25],
       [-3.2, -4.7, 0.8],
       [-4.23, -3.94, 0.8],
       [-4.83, -2.86, 0.5],
@@ -296,19 +296,30 @@ function hangs({ body, neck, head }: Pose): number {
 
 /** In front of the water behind her (slot 1 and the clips' own 0.2 to 0.6), but always behind her head. */
 const BACK = 1.5;
-const behindHead = (z: Key['z']) => ({ ...z, hair: Math.min(BACK, (z?.head ?? Infinity) - 0.1) });
+/** With her body hidden the water comes forward to 18.9, just behind her head (slot 20), and the ponytail with it. */
+const SPINNING = 19.5;
 
 /** `clips` with her ponytail drawn to match each view of her head and swinging against her moves. */
 export function withHair(clips: Record<string, AnimClip>): Record<string, AnimClip> {
-  const haired = (name: string, clip: AnimClip): AnimClip => ({
-    ...clip,
-    ...(clip.swaps && { swaps: dressed(name, clip.swaps) }),
-    keys: clip.keys.map((k, i) => ({
-      ...k,
-      ...(k.swaps && { swaps: dressed(name, k.swaps) }),
-      ...((k.z || i === 0) && { z: behindHead(k.z) }),
-      ...(k.pose && { pose: { ...k.pose, hair: { rot: Math.round(hangs(k.pose) + lift(name, k.frame)) } } }),
-    })),
-  });
+  const haired = (name: string, clip: AnimClip): AnimClip => {
+    let z: Key['z'];
+    let torso: string | null | undefined;
+    const keys = clip.keys.map((k, i) => {
+      if (k.z) z = k.z;
+      if (k.swaps) torso = k.swaps.torso;
+      const back = (torso === undefined ? clip.swaps?.torso : torso) === null ? SPINNING : BACK;
+      return {
+        ...k,
+        ...(k.swaps && { swaps: dressed(name, k.swaps) }),
+        ...((k.z || k.swaps || i === 0) && {
+          z: { ...z, hair: Math.min(back, (z?.head ?? Infinity) - 0.1) },
+        }),
+        ...(k.pose && {
+          pose: { ...k.pose, hair: { rot: Math.round(hangs(k.pose) + lift(name, k.frame)) } },
+        }),
+      };
+    });
+    return { ...clip, ...(clip.swaps && { swaps: dressed(name, clip.swaps) }), keys };
+  };
   return Object.fromEntries(Object.entries(clips).map(([name, clip]) => [name, haired(name, clip)]));
 }
