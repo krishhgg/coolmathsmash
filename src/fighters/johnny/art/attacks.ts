@@ -229,7 +229,7 @@ const PUNCH_BASE = feet(
 const FSMASH = mix(fist(fist(PUNCH_BASE, 'B', [12.0, -10.0], 1.4), 'F', [0.4, -7.2], 1, 1), {
   foreB: { sx: 1.35 },
 });
-const FSMASH_HIT = mix(FSMASH, { fx1: star([13, -10], 2.0), fx3: trail([6.8, -7.4], [13.2, -10.2], 2.6) });
+const FSMASH_HIT = mix(FSMASH, { fx1: star([13, -10], 2.0), fx3: trail([5.6, -8.0], [13.4, -10.6], 3.8) });
 
 // --- Usmash: Double Uppercut, a rising near fist, then the far fist driven up overhead. ------------------
 const LOW_WIND = fist(
