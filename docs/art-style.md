@@ -174,5 +174,8 @@ to be `true` before taking a picture.
   left, and the new light made that obvious. Look for old `Lo` shapes and replace them, don't add to them.
 - **Light everywhere at once.** A highlight, a rim and a crease on one small part turn to mud at match size. If a part
   looks busy at zoom 5, take the rim off first.
+- **A strip on a thin limb.** On a limb less than about 0.35 units in radius, a strip comes out lumpy at the joints. Draw
+  the limb in its shadow color and lay a slimmer one in the base color over it, moved towards the light. `litTube` in
+  Fireboy's `parts.ts` does that.
 - **Capturing from the dev server.** On a busy machine the page is still loading and the picture is blank, and it serves
   edits made since. Capture each version from its own build.
