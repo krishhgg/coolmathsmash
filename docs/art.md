@@ -253,9 +253,12 @@ Every drawing is made by hand in the rig's own path data. Nothing is traced, ext
 original game files (no SWF shapes, bitmaps, sprites or audio), and no file derived from one may be committed.
 Reference images are for looking at while drawing; they stay in the crew's handoffs, never in the repo.
 
-Fireboy and Watergirl share limb drawings and clips. Each supplies `headFront`, `headSide`, `headUp`, `headDown`
-and the `face*` expressions. Fireboy's flames loop on the match clock. Watergirl still uses the wooden mannequin
-head in `src/fighters/watergirl/art/parts.ts`. Their portraits use the same symbols as their idle poses.
+Fireboy and Watergirl share a skeleton and clips. Each supplies `headFront`, `headSide`, `headUp`, `headDown` and the
+`face*` expressions, and their portraits use the same symbols as their idle poses. Fireboy's flames loop on the match
+clock. Watergirl draws her own limbs and dress (`art/body.ts`) at the lengths the shared clips reach with, and wears a
+ponytail on its own `hair` bone behind the rest of her. `withHair` in `src/fighters/watergirl/art/hair.ts` adds it to
+every clip: it picks the drawing for the head's view, hangs it against her lean, and swings it by the clip's entry in
+`LIFT`. Give a new clip that throws her about its own entry there.
 
 ## Authoring helpers
 
