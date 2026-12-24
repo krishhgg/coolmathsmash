@@ -86,10 +86,10 @@ function scopeElementIds(root: Element, prefix: string): void {
   if (defined.size === 0) return;
   for (const el of root.querySelectorAll('*')) {
     for (const attr of Array.from(el.attributes)) {
-      if (attr.value.includes('url(#')) {
+      if (/\burl\(/i.test(attr.value)) {
         el.setAttribute(
           attr.name,
-          attr.value.replace(/\burl\(\s*(["']?)#([^)"'\s]+)\1\s*\)/g, (full, q: string, id: string) =>
+          attr.value.replace(/\burl\(\s*(["']?)#([^)"'\s]+)\1\s*\)/gi, (full, q: string, id: string) =>
             defined.has(id) ? `url(${q}#${prefix}-${id}${q})` : full,
           ),
         );
@@ -129,7 +129,7 @@ export function resultsScreen(flow: Flow): Screen {
       'div',
       { class: 'winner-head' },
       h('div', { class: 'winner-flag' }, winner.cpu ? 'CPU' : `P${winner.port + 1}`),
-      h('div', { class: 'winner-place' }, svg(placeSvg(1))),
+      h('div', { class: 'winner-place' }, svg(scopeSvgIds(placeSvg(1), 'winner-place'))),
     ),
     h(
       'div',
@@ -148,7 +148,7 @@ export function resultsScreen(flow: Flow): Screen {
           h(
             'div',
             { class: 'runner', style: portVar(p) },
-            h('div', { class: 'runner-place' }, svg(placeSvg(p.place))),
+            h('div', { class: 'runner-place' }, svg(scopeSvgIds(placeSvg(p.place), `runner-place-${idx}`))),
             portrait(p, 'runner-art', `runner-${idx}`),
             h('div', { class: 'runner-name' }, name(p)),
             h('div', { class: 'runner-tag' }, p.cpu ? 'CPU' : `P${p.port + 1}`),
@@ -168,7 +168,7 @@ export function resultsScreen(flow: Flow): Screen {
         'div',
         { class: 'card-head' },
         h('div', { class: 'card-name', style: `--chars:${name(p).length}` }, name(p)),
-        h('div', { class: 'card-place' }, svg(placeSvg(p.place))),
+        h('div', { class: 'card-place' }, svg(scopeSvgIds(placeSvg(p.place), `card-place-${p.port}`))),
         h(
           'div',
           { class: 'card-who' },

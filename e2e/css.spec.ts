@@ -270,7 +270,7 @@ test('every portrait gradient url(#...) resolves to a gradient inside that same 
     page.evaluate(() => {
       const svgs = [
         ...document.querySelectorAll<SVGSVGElement>(
-          '.css-tile-art svg, .css-panel-portrait svg, .winner-art svg, .runner-art svg, .card-art svg',
+          '.css-tile-art svg, .css-panel-portrait svg, .winner-art svg, .runner-art svg, .card-art svg, .winner-place svg, .runner-place svg, .card-place svg',
         ),
       ];
       const issues: string[] = [];

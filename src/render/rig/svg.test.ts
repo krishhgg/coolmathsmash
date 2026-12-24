@@ -109,15 +109,17 @@ describe('symbolsToSvg gradient ids', () => {
     expect(gradientFighters).toBeGreaterThanOrEqual(3);
   });
 
-  it('scopes internal SVG ids without touching data-id attributes or external references', () => {
-    const raw = `<svg><defs><linearGradient id="g0"/><radialGradient id='g1'/></defs><path data-id="g0" fill="url(#g0)" stroke="url('#g1')"/><use href="#g0"/><use href="#outside"/></svg>`;
+  it('scopes internal SVG ids without touching data-* attributes or external references', () => {
+    const raw = `<svg><defs><linearGradient id="g0"/><radialGradient id = 'g1'/></defs><path data-id="g0" data-href="#g0" fill="url(#g0)" stroke="URL('#g1')"/><use href="#g0" xlink:href = "#g1"/><use href="#outside"/></svg>`;
     const scoped = scopeSvgIds(raw, 'panel 0');
     expect(scoped).toContain('id="panel-0-g0"');
     expect(scoped).toContain("id='panel-0-g1'");
     expect(scoped).toContain('data-id="g0"');
+    expect(scoped).toContain('data-href="#g0"');
     expect(scoped).toContain('fill="url(#panel-0-g0)"');
     expect(scoped).toContain('stroke="url(\'#panel-0-g1\')"');
     expect(scoped).toContain('href="#panel-0-g0"');
+    expect(scoped).toContain('xlink:href="#panel-0-g1"');
     expect(scoped).toContain('href="#outside"');
     expect(scopeSvgIds('<svg><circle cx="5" cy="5" r="5"/></svg>', 'p0')).toBe(
       '<svg><circle cx="5" cy="5" r="5"/></svg>',

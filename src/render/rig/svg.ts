@@ -7,9 +7,9 @@ export function resolveColor(ref: string, palette: Palette): string {
 }
 
 const r = (v: number) => String(Math.round(v * 1000) / 1000);
-const DEF_ID = /(?<=[\s<])id=(["'])([^"']+)\1/g;
-const REF_URL = /\burl\(\s*(["']?)#([^)"'\s]+)\1\s*\)/g;
-const REF_HREF = /\b((?:xlink:)?href)=(["'])#([^"']+)\2/g;
+const DEF_ID = /(?<=[\s<])id\s*=\s*(["'])([^"']+)\1/g;
+const REF_URL = /\burl\(\s*(["']?)#([^)"'\s]+)\1\s*\)/gi;
+const REF_HREF = /(?<=\s)((?:xlink:)?href)\s*=\s*(["'])#([^"']+)\2/g;
 
 function hashSvg(text: string): string {
   let h1 = 0x811c9dc5;
