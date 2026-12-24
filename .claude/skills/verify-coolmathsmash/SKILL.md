@@ -90,7 +90,7 @@ To drive a specific port or output directory, pass `--port` and `--out`:
 .claude/skills/verify-coolmathsmash/scripts/verify.mjs drive --port 4181 --scenario match-loop --out captures/verify-4181
 ```
 
-Timing rule for software WebGL: never wait on fixed wall-clock sleeps during gameplay. Poll DOM state or `window.__smash.frame()` while holding keys, and use `window.__smash.setManual(true)` only to hold or step past the 3-2-1 countdown or item lockout. Never use `window.__smash.patch()` or `window.__smash.newMatch()` to fake a user-path proof.
+Timing rule for software WebGL: never wait on fixed wall-clock sleeps during gameplay. Poll DOM state or `window.__smash.frame()` while holding keys. Use `window.__smash.setManual(true)` and `step()` only to advance deterministic waits (the 3-2-1 countdown or item lockout), because `step()` passes neutral inputs and bypasses `game.keyboard`. When tight steering needs real key presses under slow SwiftShader frames (as in `cpu-items-final-smash`), hold the sim with `setManual(true)` while inspecting state and sending `page.keyboard` events, then unfreeze (`setManual(false)`) for one animation frame so `FixedLoop` advances 1 to 5 real sim frames through `game.keyboard` before freezing again. Never use `window.__smash.patch()` or `window.__smash.newMatch()` to fake a user-path proof.
 
 ## Evidence
 
@@ -101,7 +101,7 @@ Proof standards:
 - Drive the real menus, clicks, and key presses, not internal setters or `?harness` shortcuts.
 - Capture both the action screen and the resulting state (for example character select, stage select, countdown, live play, pause, KO `GAME!`, results winner, results cards, rematch, and quit back to character select).
 - Verify side effects alongside pixels: check `localStorage` (`coolmathsmash.settings.v1` and `coolmathsmash.audio`), sim state read-only (`config.seed`, `config.items`, `fighters[].fighter`, `fighters[].stocks`), zero `pageerror` or `console.error` events, and non-trivial PNG byte sizes.
-- On failure, `drive` writes `FAIL-<scenario>.png` and `summary.json` with the exact failing step and error, then exits 1.
+- On failure, `drive` writes `FAIL-<scenario>.png` and `summary.json` with the exact failing step and error, then exits 1. With `--scenario all`, `drive` keeps going through every remaining scenario after a failure, prints each scenario's pass or fail result at the end, records all results in `summary.json`, and exits 1 if any scenario failed.
 - Never delete proof artifacts during cleanup. Confirm the PNGs and `summary.json` remain on disk after `cleanup` exits.
 
 ## Cleanup
@@ -128,7 +128,7 @@ Commands:
 
 - `.claude/skills/verify-coolmathsmash/scripts/verify.mjs launch` builds `dist/` if stale and starts `vite preview` detached on `127.0.0.1:4173` (or `VERIFY_PORT` / `--port`). Accepts `--build` and `--no-build`.
 - `.claude/skills/verify-coolmathsmash/scripts/verify.mjs doctor` runs the read-only health check against that port and exits 0 or 1.
-- `.claude/skills/verify-coolmathsmash/scripts/verify.mjs drive --scenario match-loop` runs the Playwright verification scenario (`match-loop`, `local-multiplayer`, `fighter-select`, `stage-select`, `cpu-items-final-smash`, `pause-options-controls`, `audio`, or `all`) and writes PNGs and `summary.json` to `captures/verify-<port>/` (or `--out`). Accepts `--quality lite` or `--quality full`.
+- `.claude/skills/verify-coolmathsmash/scripts/verify.mjs drive --scenario match-loop` runs the Playwright verification scenario (`match-loop`, `local-multiplayer`, `fighter-select`, `stage-select`, `cpu-items-final-smash`, `pause-options-controls`, `audio`, or `all`) and writes PNGs and `summary.json` to `captures/verify-<port>/` (or `--out`). With `--scenario all`, every scenario runs even if an earlier one fails, each result prints at the end, and the command exits 1 if any failed. Accepts `--quality lite` or `--quality full`.
 - `.claude/skills/verify-coolmathsmash/scripts/verify.mjs cleanup` stops only the recorded preview server PID, removes `/tmp/verify-coolmathsmash-<port>.json` and `.log`, and keeps the evidence directory intact.
 
 Run a full pass from launch to cleanup in four commands:
