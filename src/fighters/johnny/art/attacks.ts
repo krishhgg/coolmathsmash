@@ -215,7 +215,10 @@ const PUNCH_WIND = fist(
   -1,
 );
 const PUNCH_BASE = feet({ body: { rot: 18, x: 2.6 }, hip: { y: 0.7 } }, [6.0, 0], [-2.0, 0]);
-const FSMASH = fist(fist(PUNCH_BASE, 'B', [12.0, -10.0], 1.4), 'F', [0.4, -7.2], 1, 1);
+/** The fist swells as it lands: the attack-power upgrade. */
+const FSMASH = mix(fist(fist(PUNCH_BASE, 'B', [12.0, -10.0], 1.4), 'F', [0.4, -7.2], 1, 1), {
+  foreB: { sx: 1.35 },
+});
 const FSMASH_HIT = mix(FSMASH, { fx1: star([13, -10], 2.0), fx3: trail([4.6, -10.0], [13.2, -10.0], 2.8) });
 
 // --- Usmash: Double Uppercut, a rising near fist, then the far fist driven up overhead. ------------------
@@ -248,7 +251,11 @@ const UP2 = fist(
   1,
   1,
 );
-const UP2_HIT = mix(UP2, { fx1: star([4.6, -18.4], 1.8), fx3: trail([5.4, -7.0], [5.0, -17.4], 1.7) });
+const UP2_HIT = mix(UP2, {
+  foreB: { sx: 1.25 },
+  fx1: star([4.6, -18.4], 1.8),
+  fx3: trail([5.4, -7.0], [5.0, -17.4], 1.7),
+});
 
 // --- Dsmash: Sweep Kicks, low in front, then low behind. --------------------------------------------------
 const SWEEP_BASE = fist(
@@ -513,6 +520,7 @@ const DASH_PUNCH = fist(
   1,
 );
 const DASH_PUNCH_HIT = mix(DASH_PUNCH, {
+  foreB: { sx: 1.25 },
   fx1: star([9.6, -9], 1.8),
   fx3: trail([-6.0, -8.8], [9.8, -9.2], 2.7),
 });
