@@ -11,19 +11,30 @@ type Sample = { x: number; y: number; nx: number; ny: number; w: number; u: numb
 
 /** Drawings in one wave down the ponytail. */
 export const WAVES = 8;
-const SAMPLES = 36;
+const SAMPLES = 48;
 
 const r = (v: number) => String(Math.round(v * 100) / 100);
+/** A cubic B-spline between knots `b` and `c`. Its bends are even all the way, so a wide ribbon doesn't pinch. */
 const mixed = (a: number, b: number, c: number, d: number, t: number) =>
-  0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  (a + 4 * b + c + 3 * t * (c - a) + 3 * t * t * (a - 2 * b + c) + t * t * t * (3 * b - a - 3 * c + d)) / 6;
 
-/** Points along a smooth curve through `knots`, each pushed sideways by a wave that grows towards the tip. */
+/**
+ * Points along a smooth curve from the first of `knots` to the last, drawn towards the ones between. A wave that grows
+ * towards the tip pushes each one sideways.
+ */
 function spine(knots: readonly Knot[], phase: number, sway: number): Sample[] {
-  const at = (i: number) => knots[Math.min(Math.max(i, 0), knots.length - 1)]!;
+  const last = knots.length - 1;
+  // A made-up knot past each end makes the curve start and stop on the real ones.
+  const at = (i: number, k: 0 | 1 | 2): number =>
+    i < 0
+      ? 2 * knots[0]![k] - knots[1]![k]
+      : i > last
+        ? 2 * knots[last]![k] - knots[last - 1]![k]
+        : knots[i]![k];
   const curve = (u: number): Knot => {
-    const s = u * (knots.length - 1);
-    const i = Math.min(Math.floor(s), knots.length - 2);
-    const on = (k: 0 | 1 | 2) => mixed(at(i - 1)[k], at(i)[k], at(i + 1)[k], at(i + 2)[k], s - i);
+    const s = u * last;
+    const i = Math.min(Math.floor(s), last - 1);
+    const on = (k: 0 | 1 | 2) => mixed(at(i - 1, k), at(i, k), at(i + 1, k), at(i + 2, k), s - i);
     return [on(0), on(1), Math.max(0, on(2))];
   };
   return Array.from({ length: SAMPLES + 1 }, (_, i) => {
@@ -68,10 +79,10 @@ interface Tail {
 const TAILS: Record<string, Tail> = {
   hairFront: {
     long: [
-      [-0.6, -5.1, 0.5],
-      [-1.35, -6.25, 0.85],
-      [-2.7, -6.2, 1.15],
-      [-3.6, -4.9, 1.1],
+      [-0.75, -5.1, 0.35],
+      [-1.35, -6.3, 0.62],
+      [-2.7, -6.45, 0.95],
+      [-3.65, -5, 1.1],
       [-3.8, -3.2, 0.9],
       [-3.75, -1.6, 0.6],
       [-4.35, -0.35, 0],
@@ -88,9 +99,9 @@ const TAILS: Record<string, Tail> = {
   },
   hairSide: {
     long: [
-      [-1.3, -5, 0.5],
-      [-2.5, -6, 0.9],
-      [-4, -5.8, 1.2],
+      [-1.2, -5.1, 0.35],
+      [-2.4, -6.1, 0.72],
+      [-4, -5.9, 1.1],
       [-5.2, -4.7, 1.15],
       [-6, -3.3, 0.9],
       [-6.9, -2.2, 0.5],
