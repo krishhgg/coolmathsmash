@@ -76,12 +76,13 @@ export function symbolsToSvg(
         : ''
     }/>`;
   // Pixi's SVG reader, which draws the match HUD's portraits, cuts every second piece of a path out as a hole. So a fill
-  // in separate pieces gets an element for each, and only real holes share one.
+  // in separate pieces gets an element for each, and only real holes share one. It also cuts holes out of an element's
+  // stroke and not its fill, so a fill with a hole gets its stroke in an element of its own.
   const path = ({ d, fill, stroke }: PathShape) => {
     if (fill === undefined) return element(d, 'none', stroke);
     const color = paint(fill);
     const pieces = evenOdd(d);
-    if (pieces.length < 2) return element(d, color, stroke);
+    if (pieces.length < 2 && !(stroke && pieces[0]!.length > 1)) return element(d, color, stroke);
     return (
       pieces.map((p) => element(p.join(''), color)).join('') + (stroke ? element(d, 'none', stroke) : '')
     );

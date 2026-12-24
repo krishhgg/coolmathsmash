@@ -84,6 +84,14 @@ function restoreStrokeShape(context: GraphicsContext, svg: string): void {
 }
 
 /**
+ * `svg` without the fill rule on paths that are only a line. Pixi's SVG reader takes the rule as a sign of holes even
+ * when nothing is filled, and cuts pieces out of the line, or out of the shape drawn before it.
+ */
+export function wholeLines(svg: string): string {
+  return svg.replace(/(<path\b[^>]*\sfill="none"[^>]*?)\sfill-rule="evenodd"/g, '$1');
+}
+
+/**
  * Pixi's SVG reader lets a curve stray up to half a unit, which in an icon a few units wide shows as corners. Smooths
  * them for `scale` pixels per unit. Like restoreStrokeShape, it runs on a context nothing has measured or drawn.
  */
@@ -91,7 +99,7 @@ export function smoothIcon(context: GraphicsContext, scale: number): void {
   for (const step of context.instructions) {
     if (step.action === 'texture') continue;
     if (step.data.path) smoothCurves(step.data.path, scale);
-    if (step.action === 'fill' && step.data.hole) smoothCurves(step.data.hole, scale);
+    if (step.data.hole) smoothCurves(step.data.hole, scale);
   }
 }
 
@@ -104,7 +112,7 @@ function iconArt(svg: string, size: number): IconArt {
       svg,
     );
     const [x, y, w, h] = vb ? vb.slice(1, 5).map(Number) : [0, 0, 100, 100];
-    const context = new GraphicsContext().svg(svg);
+    const context = new GraphicsContext().svg(wholeLines(svg));
     restoreStrokeShape(context, svg);
     smoothIcon(context, size / Math.max(w!, h!));
     art = { context, x: x!, y: y!, w: w!, h: h! };
