@@ -25,6 +25,7 @@ import {
   add,
   armsShortWay,
   at,
+  footed,
   lifted,
   hands,
   key,
@@ -710,9 +711,11 @@ const grabbed = wave(20, 4, (t) => add(HIT, { body: { y: -0.5, rot: -6 + 4 * sin
   swaps: HURT,
 });
 
-/** Taunt: stands tall, waves both little hands overhead with the games' big grin, stalks bouncing. */
-const TALL: Pose = mix({ body: { sx: 0.95, sy: 1.07 }, neck: { rot: -6 } }, stalks(-8, 8, 6, 10, 1.05));
-const wave1 = (lift: number): Pose => hands(TALL, [1.0, -10.2 - lift], [6.8, -10.0 + lift]);
+/** Taunt: stands tall, waves both little hands out ahead with the games' big grin, stalks bouncing. */
+const TALL: Pose = footed(
+  mix({ body: { sx: 0.95, sy: 1.07 }, neck: { rot: -6 } }, stalks(-8, 8, 6, 10, 1.05)),
+);
+const wave1 = (lift: number): Pose => hands(TALL, [7.2, -6.2 - lift], [8.6, -6.2 + lift]);
 
 const taunt: AnimClip = {
   length: 60,

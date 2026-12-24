@@ -105,7 +105,7 @@ export function emerging(clip: AnimClip): AnimClip {
       if (!left[f]) return pose;
       const { x, sx, sy, ...foot } = pose.foot!;
       const tall = Math.min(1, room(p) / FOOT_ROOM);
-      const under = { x: Math.min(x!, pose.shell!.x!), sx: sx! * (1 - 0.09 * left[f]), sy: sy! * tall };
+      const under = { x: Math.min(x!, 0), sx: sx! * (1 - 0.09 * left[f]), sy: sy! * tall };
       return { ...pose, foot: { ...foot, ...under } };
     },
     (swaps, f) => (left[f] ? { ...swaps, ...FOOT_OUT } : swaps),
