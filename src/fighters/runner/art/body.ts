@@ -88,7 +88,7 @@ const bodyShade = (): PathShape[] => [
   { d: BODY + lit(0.865), fill: 'skinLo' },
   { d: BODY + lit(0.94), fill: 'skinDeep' },
   {
-    d: band(BODY, { towards: RIM_SIDE - 6, width: 0.26, spread: 46, inset: 0.14, samples: 40 }),
+    d: band(BODY, { towards: RIM_SIDE - 6, width: 0.18, spread: 46, inset: 0.14, samples: 40 }),
     fill: 'rim',
   },
   { d: band(BODY, { towards: KEY_LIGHT, width: 0.6, spread: 50, inset: 0.4, samples: 40 }), fill: 'skinHi' },
