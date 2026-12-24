@@ -68,20 +68,18 @@ export const CENTRE = Math.round(shapesBounds(furs.fur as PathShape[])[3] * 1000
 /** Where the irises rest in the eyes, looking a little ahead. */
 const GAZE: readonly [number, number] = [0.32, 0.12];
 
-/** Half the width of his outline. The ball and the feet sit this far up, so their ink stops at the floor. */
-const LIFT = 0.3;
-
 /**
  * Fluffy's skeleton (rest pose: sitting on the floor, facing right). `body` is the ball: squash, stretch and lean.
  * `fur` turns and puffs the under-fur alone. `light` carries the coat and turns back against the body, so the light
- * stays put while he rolls. `hat` keeps what he wears on top of him in a roll. `lockA`, `lockB` and `hatTip` are loose
- * hair and hat ends that lag behind him. The face slides over the ball, with a bone for each iris. The grabber is `grab`,
- * a cord whose x scale is its length, and `tip` at its end. Paws, feet and `fx1` to `fx3` are placed in rig space.
+ * stays put while he rolls. `hat` keeps what he wears on top of him in a roll. `lockA`, `lockB` and `hatTip` are loose hair and hat ends that lag
+ * behind him. The face
+ * slides over the ball, with a bone for each iris. The grabber is `grab`, a cord whose x scale is its length, and `tip`
+ * at its end. Paws, feet and `fx1` to `fx3` are placed in rig space.
  */
 export const rig: Rig = {
   bones: [
     { name: 'root', x: 0, y: 0 },
-    { name: 'body', parent: 'root', x: 0, y: -CENTRE - LIFT },
+    { name: 'body', parent: 'root', x: 0, y: -CENTRE },
     { name: 'fur', parent: 'body', x: 0, y: 0 },
     { name: 'light', parent: 'body', x: 0, y: 0 },
     { name: 'lockA', parent: 'body', x: 0.1, y: -3.95 },
@@ -95,8 +93,8 @@ export const rig: Rig = {
     { name: 'tip', parent: 'grab', x: 1, y: 0 },
     { name: 'pawB', parent: 'root', x: 0, y: -CENTRE },
     { name: 'pawF', parent: 'root', x: 0, y: -CENTRE },
-    { name: 'footB', parent: 'root', x: 0, y: -LIFT },
-    { name: 'footF', parent: 'root', x: 0, y: -LIFT },
+    { name: 'footB', parent: 'root', x: 0, y: 0 },
+    { name: 'footF', parent: 'root', x: 0, y: 0 },
     { name: 'fx1', parent: 'root', x: 0, y: 0 },
     { name: 'fx2', parent: 'root', x: 0, y: 0 },
     { name: 'fx3', parent: 'root', x: 0, y: 0 },
