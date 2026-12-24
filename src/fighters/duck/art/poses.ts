@@ -214,7 +214,7 @@ export function neckShadow(clip: AnimClip): AnimClip {
       keys.push(k.swaps ? { ...k, swaps: dressed() } : k);
     }
   };
-  // A loop starts over at its length, so that frame is frame 0 again.
+  // A loop never shows its last frame: it is frame 0 again.
   const last = clip.loop ? clip.length - 1 : clip.length;
   for (let frame = 0; frame <= last; frame++) {
     keysTo(frame);
@@ -226,6 +226,8 @@ export function neckShadow(clip: AnimClip): AnimClip {
     if (key?.frame === frame) keys[keys.length - 1] = { ...key, swaps: dressed() };
     else keys.push({ frame, swaps: dressed() });
   }
+  // A key there still ends the last movement of the loop.
+  keysTo(clip.length);
   return { ...clip, keys };
 }
 
