@@ -33,12 +33,12 @@ export const baton = (): PathShape[] => [
     ink: [0.15, 0.22],
     shade: 0.24,
     light: 0.14,
-    samples: 24,
+    samples: 16,
   }),
   ...model(capsule(-0.9, 0, BATON_TIP - 0.42, 0, 0.32, ROD), {
     base: 'baton',
     ink: [0.15, 0.22],
-    samples: 56,
+    samples: 38,
   }),
   fill(
     sides(
@@ -91,7 +91,7 @@ export const baton = (): PathShape[] => [
       ],
       0.5,
     ),
-    { base: 'metal', lo: 'metalLo', hi: 'metalHi', ink: [0.11, 0.17], shade: 0.2, light: 0.1, samples: 24 },
+    { base: 'metal', lo: 'metalLo', hi: 'metalHi', ink: [0.11, 0.17], shade: 0.2, light: 0.1, samples: 16 },
   ),
   // The rounded cap at the tip.
   crease(
@@ -179,7 +179,7 @@ export function sack(turn: number): PathShape[] {
         ink: [0.16, 0.26],
         shade: 0.3,
         turn,
-        samples: 40,
+        samples: 26,
       },
     ),
     crease(
@@ -208,9 +208,9 @@ export function sack(turn: number): PathShape[] {
       shade: 1.0,
       light: 0.36,
       turn,
-      samples: 60,
+      samples: 36,
     }),
-    fill(band(bag, { towards: 52 + turn, width: 0.4, spread: 70, samples: 48 }), 'sackDp'),
+    fill(band(bag, { towards: 52 + turn, width: 0.4, spread: 70, samples: 30 }), 'sackDp'),
     // Folds pulled in under the rope, and coins pushing at the cloth.
     crease(
       [
@@ -289,7 +289,7 @@ export function sack(turn: number): PathShape[] {
       ink: [0.11, 0.15],
       shade: 0.14,
       turn,
-      samples: 24,
+      samples: 16,
     }),
     ...model(capsule(-0.5, 0.18, 0.52, 0.2, 0.19, 0.19), {
       base: 'rope',
@@ -297,7 +297,7 @@ export function sack(turn: number): PathShape[] {
       ink: [0.1, 0.16],
       shade: 0.14,
       turn,
-      samples: 24,
+      samples: 16,
     }),
   ];
 }
@@ -313,7 +313,7 @@ export const coin = (k: number): PathShape[] => {
       ink: [0.12, 0.18],
       shade: 0.22,
       light: 0.12,
-      samples: 24,
+      samples: 16,
     }),
     ...(w > 0.4
       ? [
@@ -357,7 +357,7 @@ export const hook = (): PathShape[] => [
     ink: [0.13, 0.2],
     shade: 0.2,
     light: 0.1,
-    samples: 32,
+    samples: 22,
   }),
   ...model(
     sides(
@@ -370,7 +370,7 @@ export const hook = (): PathShape[] => [
         [1.3, -0.4],
       ],
     ),
-    { base: 'metal', lo: 'metalLo', ink: [0.12, 0.18], shade: 0.18, samples: 24 },
+    { base: 'metal', lo: 'metalLo', ink: [0.12, 0.18], shade: 0.18, samples: 16 },
   ),
   { d: ellipse(-1.02, 0, 0.36, 0.36), stroke: { color: 'line', width: 0.42 } },
   { d: ellipse(-1.02, 0, 0.36, 0.36), stroke: { color: 'metalLo', width: 0.18 } },
@@ -426,7 +426,7 @@ export const taser = (): PathShape[] => [
       ],
       0.5,
     ),
-    { base: 'gear', lo: 'gearLo', hi: 'gearHi', ink: [0.15, 0.24], shade: 0.26, light: 0.12, samples: 32 },
+    { base: 'gear', lo: 'gearLo', hi: 'gearHi', ink: [0.15, 0.24], shade: 0.26, light: 0.12, samples: 22 },
   ),
   stroke(
     curve([
@@ -459,7 +459,7 @@ export const taser = (): PathShape[] => [
       ink: [0.17, 0.28],
       shade: 0.34,
       light: 0.2,
-      samples: 44,
+      samples: 30,
     },
   ),
   fill(
@@ -484,7 +484,7 @@ export const taser = (): PathShape[] => [
       ],
       0.4,
     ),
-    { base: 'gear', lo: 'gearLo', hi: 'gearHi', ink: [0.14, 0.22], shade: 0.22, light: 0.12, samples: 28 },
+    { base: 'gear', lo: 'gearLo', hi: 'gearHi', ink: [0.14, 0.22], shade: 0.22, light: 0.12, samples: 20 },
   ),
   crease(
     [

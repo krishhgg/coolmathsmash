@@ -58,7 +58,7 @@ function ear(x: number, y: number, flip: 1 | -1): PathShape[] {
 }
 
 export const head3q = (): PathShape[] => [
-  ...model(blob(FACE_3Q), { ...SKIN, ink: [0.2, 0.4], shade: 0.72, edge: 0.16, samples: 42 }),
+  ...model(blob(FACE_3Q), { ...SKIN, ink: [0.2, 0.4], shade: 0.72, edge: 0.16, samples: 30 }),
   // The nose and the mask keep the light off the middle of his face.
   fill(
     blob([
@@ -88,7 +88,7 @@ export const head3q = (): PathShape[] => [
 export const headFront = (): PathShape[] => [
   ...ear(-3.2, 0.42, -1),
   ...ear(3.2, 0.42, 1),
-  ...model(blob(FACE_FRONT), { ...SKIN, ink: [0.2, 0.4], shade: 0.7, edge: 0.16, samples: 42 }),
+  ...model(blob(FACE_FRONT), { ...SKIN, ink: [0.2, 0.4], shade: 0.7, edge: 0.16, samples: 30 }),
   fill(
     blob([
       [-0.75, 1.1],
@@ -162,7 +162,7 @@ function mask(view: View): PathShape[] {
       ink: [0.14, 0.24],
       shade: 0.42,
       edge: 0.13,
-      samples: 44,
+      samples: 32,
     }),
     fill(
       sides(
@@ -227,8 +227,8 @@ type Edge = (x: number) => number;
 /** The part of the span x0 to x1 between two edges. Where they cross it closes to nothing. */
 function between(x0: number, x1: number, top: Edge, bottom: Edge): string {
   const xs = Array.from(
-    { length: 11 },
-    (_, i) => (x0 + x1) / 2 - ((x1 - x0) / 2) * Math.cos((Math.PI * i) / 10),
+    { length: 7 },
+    (_, i) => (x0 + x1) / 2 - ((x1 - x0) / 2) * Math.cos((Math.PI * i) / 6),
   );
   const over = xs.map((x): P => [x, Math.min(top(x), bottom(x))]);
   const under = xs.map((x): P => [x, bottom(x)]);
@@ -271,8 +271,8 @@ function eye({ x, y, rx, ry }: Spot, inner: 1 | -1, look: Look): PathShape[] {
   /** A round part of the eye, kept inside the lids. */
   const kept = (cx: number, cy: number, r: number): string =>
     blob(
-      Array.from({ length: 16 }, (_, i): P => {
-        const a = (i / 16) * Math.PI * 2;
+      Array.from({ length: 10 }, (_, i): P => {
+        const a = (i / 10) * Math.PI * 2;
         const px = Math.max(x0 + 0.04, Math.min(x1 - 0.04, cx + r * Math.cos(a)));
         return [px, Math.max(top(px), Math.min(bottom(px), cy + r * 1.06 * Math.sin(a)))];
       }),
@@ -474,7 +474,7 @@ const LOOKS = {
 function nose(view: View): PathShape[] {
   const x = view === '3q' ? 1.24 : 0;
   return [
-    ...model(ellipse(x, 0.66, 0.74, 0.6), { ...SKIN, ink: [0.14, 0.26], shade: 0.32, samples: 18 }),
+    ...model(ellipse(x, 0.66, 0.74, 0.6), { ...SKIN, ink: [0.14, 0.26], shade: 0.32, samples: 12 }),
     fill(ellipse(x - 0.26, 0.44, 0.24, 0.15, -20), 'skinHi'),
   ];
 }
@@ -484,7 +484,7 @@ type Move = (points: readonly (readonly [number, number])[]) => P[];
 
 /** An open mouth: its lip line, the dark inside, and what shows in it. */
 const lips = (d: string, inside: PathShape[]): PathShape[] => [
-  ...model(d, { base: 'mouth', ink: [0.16, 0.22], samples: 18 }),
+  ...model(d, { base: 'mouth', ink: [0.16, 0.22], samples: 12 }),
   ...inside,
 ];
 /** The crease a mouth pushes into the cheek. */
@@ -917,7 +917,7 @@ const MOUTHS: Record<string, (at: Move) => PathShape[]> = {
         lo: 'mouth',
         ink: [0.12, 0.16],
         shade: 0.16,
-        samples: 16,
+        samples: 12,
       },
     ),
   ],
@@ -949,6 +949,8 @@ export const faces: Record<string, () => PathShape[]> = {
   faceFrontStrain: () => face('front', 'hurt', 'grit'),
   faceFrontDazed: () => face('front', 'dazed', 'woozy'),
   faceFrontWide: () => face('front', 'wide', 'gasp'),
+  faceFrontAngry: () => face('front', 'angry', 'grit'),
+  faceFrontShout: () => face('front', 'fierce', 'shout'),
   face3q: () => face('3q', 'sly', 'smirk'),
   face3qBlink: () => face('3q', 'blink', 'smirk'),
   face3qGlance: () => face('3q', 'glance', 'smirk'),

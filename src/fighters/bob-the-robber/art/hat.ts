@@ -90,7 +90,7 @@ function cap(turn: number): PathShape[] {
       ink: [0.2, 0.38],
       shade: 0.8,
       edge: 0.15,
-      samples: 38,
+      samples: 28,
     }),
     ...knit(turn),
     fill(
@@ -123,7 +123,7 @@ function cap(turn: number): PathShape[] {
       ),
       'hatLo',
     ),
-    ...model(blob(FOLD), { base: 'cuff', lo: 'hatLo', ink: [0.2, 0.36], shade: 0.5, samples: 42 }),
+    ...model(blob(FOLD), { base: 'cuff', lo: 'hatLo', ink: [0.2, 0.36], shade: 0.5, samples: 32 }),
     ...ribs(turn),
     crease(
       [
@@ -176,7 +176,7 @@ export function feather(bend: number): PathShape[] {
   ];
   const quill = [0, 0.3, 0.6, 0.94].map((t) => at(t));
   return [
-    ...model(blob(vane(1)), { base: 'feather', ink: [0.17, 0.28], samples: 24 }),
+    ...model(blob(vane(1)), { base: 'feather', ink: [0.17, 0.28], samples: 18 }),
     // The far half is in shade, the near one catches the light.
     fill(
       sides(quill, [at(0.9, 0.3), at(0.7, 0.52), at(0.44, 0.58), at(0.22, 0.4), at(0.06, 0.08)]),
@@ -219,7 +219,7 @@ const lens = (x: number, y: number, r: number): PathShape[] => [
     ink: [0.15, 0.26],
     shade: 0.3,
     light: 0.13,
-    samples: 28,
+    samples: 20,
   }),
   fill(ellipse(x, y, r * 0.72, r * 0.72), 'line'),
   fill(ellipse(x, y, r * 0.62, r * 0.62), 'lensLo'),
@@ -246,7 +246,7 @@ export const goggles = (): PathShape[] => [
         [-3.36, -2.5],
       ],
     ),
-    { base: 'gear', lo: 'gearLo', ink: [0.14, 0.24], shade: 0.26, samples: 34 },
+    { base: 'gear', lo: 'gearLo', ink: [0.14, 0.24], shade: 0.26, samples: 24 },
   ),
   crease(
     [
@@ -272,7 +272,7 @@ export const goggles = (): PathShape[] => [
       hi: 'metalHi',
       ink: [0.12, 0.2],
       light: 0.12,
-      samples: 24,
+      samples: 18,
     },
   ),
   // The bridge the lenses hang from.
@@ -295,7 +295,7 @@ export const goggles = (): PathShape[] => [
       ink: [0.16, 0.3],
       shade: 0.34,
       light: 0.16,
-      samples: 36,
+      samples: 24,
     },
   ),
   ...lens(0.84, -4.02, 0.56),
@@ -321,7 +321,7 @@ export const explorerHat = (): PathShape[] => [
       [-2.6, -1.46],
       [-4.3, -1.42],
     ]),
-    { base: 'hatLo', lo: 'hatDp', ink: [0.2, 0.34], shade: 0.4, samples: 42 },
+    { base: 'hatLo', lo: 'hatDp', ink: [0.2, 0.34], shade: 0.4, samples: 32 },
   ),
   fill(
     blob([
@@ -349,7 +349,7 @@ export const explorerHat = (): PathShape[] => [
       [3.14, -2.0],
       [0, -1.86],
     ]),
-    { base: 'hat', lo: 'hatLo', rim: 'rim', ink: [0.2, 0.38], shade: 0.74, edge: 0.14, samples: 42 },
+    { base: 'hat', lo: 'hatLo', rim: 'rim', ink: [0.2, 0.38], shade: 0.74, edge: 0.14, samples: 32 },
   ),
   fill(
     blob([
@@ -392,7 +392,7 @@ export const explorerHat = (): PathShape[] => [
         [-3.14, -2.06],
       ],
     ),
-    { base: 'hatRib', lo: 'line', ink: [0.12, 0.18], shade: 0.3, samples: 34 },
+    { base: 'hatRib', lo: 'line', ink: [0.12, 0.18], shade: 0.3, samples: 24 },
   ),
   ...model(ellipse(0.75, -2.44, 1.0, 0.94), {
     base: 'metal',
@@ -401,7 +401,7 @@ export const explorerHat = (): PathShape[] => [
     ink: [0.16, 0.28],
     shade: 0.36,
     light: 0.16,
-    samples: 32,
+    samples: 22,
   }),
   fill(ellipse(0.78, -2.42, 0.7, 0.66), 'goldLo'),
   fill(ellipse(0.74, -2.46, 0.6, 0.56), 'gold'),
@@ -429,6 +429,6 @@ export const moonPin = (): PathShape[] => [
       ),
       0.9,
     ),
-    { base: 'metal', lo: 'metalLo', hi: 'metalHi', ink: [0.13, 0.2], shade: 0.16, light: 0.1, samples: 36 },
+    { base: 'metal', lo: 'metalLo', hi: 'metalHi', ink: [0.13, 0.2], shade: 0.16, light: 0.1, samples: 24 },
   ),
 ];

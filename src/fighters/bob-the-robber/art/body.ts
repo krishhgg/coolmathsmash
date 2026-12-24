@@ -59,9 +59,17 @@ const shadeFrom = (y: number) => 0.72 - 0.1 * Math.cos((y + 0.9) * 0.9);
 const deepFrom = (y: number) => shadeFrom(y) + 0.17;
 
 /** A brush stroke round `b` at height `y`, from `u0` to `u1` of the way across. */
-const sheen = (b: Barrel, y: number, u0: number, u1: number, width: number, color: string): PathShape =>
+const sheen = (
+  b: Barrel,
+  y: number,
+  u0: number,
+  u1: number,
+  width: number,
+  color: string,
+  along = [0, 0.25, 0.5, 0.75, 1],
+): PathShape =>
   crease(
-    [0, 0.25, 0.5, 0.75, 1].map((t) => onBarrel(b, u0 + (u1 - u0) * t, y)),
+    along.map((t) => onBarrel(b, u0 + (u1 - u0) * t, y)),
     width,
     color,
     0.4,
@@ -92,7 +100,7 @@ const neck = (): PathShape[] => [
     {
       base: 'skinLo',
       ink: [0.16, 0.24],
-      samples: 28,
+      samples: 18,
     },
   ),
   fill(
@@ -124,7 +132,7 @@ const collar = (base: string, lo: string): PathShape[] =>
         [-1.42, -3.62],
       ],
     ),
-    { base, lo, ink: [0.12, 0.18], shade: 0.26, samples: 26 },
+    { base, lo, ink: [0.12, 0.18], shade: 0.26, samples: 18 },
   );
 
 /** The shadow his chin throws on his chest. */
@@ -159,7 +167,7 @@ const trunkRim = (): PathShape =>
 /** The shirt down to its hem: two wide hoops round chest and belly. */
 const shirt = (): PathShape[] => [
   ...neck(),
-  ...model(trunk, { base: 'shirt', ink: [0.2, 0.38], samples: 46 }),
+  ...model(trunk, { base: 'shirt', ink: [0.2, 0.38], samples: 32 }),
   fill(wrap(TRUNK, -3.9, HEM, shadeFrom, 1), 'shirtLo'),
   fill(wrap(TRUNK, -2.4, HEM, deepFrom, 1), 'shirtDp'),
   ...hoop(-2.86, -2.2, 'stripe', 'stripeLo', 'stripeHi'),
@@ -237,7 +245,7 @@ export const spyVest = (): PathShape[] => [
       ink: [0.12, 0.2],
       shade: 0.24,
       light: 0.14,
-      samples: 32,
+      samples: 22,
     },
   ),
   fill(ellipse(0.04, -1.42, 0.22, 0.2), 'lens'),
@@ -263,7 +271,7 @@ export const scarfWrap = (): PathShape[] => [
         [-2.12, -3.46],
       ],
     ),
-    { base: 'scarf', lo: 'scarfLo', ink: [0.18, 0.32], shade: 0.42, samples: 30 },
+    { base: 'scarf', lo: 'scarfLo', ink: [0.18, 0.32], shade: 0.42, samples: 18 },
   ),
   crease(
     [
@@ -291,7 +299,7 @@ export const scarfWrap = (): PathShape[] => [
 /** The explorer's jacket: open collar, buttoned front, chest pockets, a belt and a satchel strap. */
 export const explorerJacket = (): PathShape[] => [
   ...neck(),
-  ...model(trunk, { base: 'shirt', ink: [0.2, 0.38], samples: 46 }),
+  ...model(trunk, { base: 'shirt', ink: [0.2, 0.38], samples: 32 }),
   fill(wrap(TRUNK, -3.9, HEM, shadeFrom, 1), 'shirtLo'),
   fill(wrap(TRUNK, -2.4, HEM, deepFrom, 1), 'shirtDp'),
   chinShade(),
@@ -325,7 +333,7 @@ export const explorerJacket = (): PathShape[] => [
         lo: 'shirtLo',
         ink: [0.1, 0.18],
         shade: 0.2,
-        samples: 28,
+        samples: 18,
       },
     ),
     crease(
@@ -388,7 +396,7 @@ export const explorerJacket = (): PathShape[] => [
       ink: [0.11, 0.18],
       shade: 0.18,
       light: 0.1,
-      samples: 24,
+      samples: 16,
     },
   ),
   trunkRim(),
@@ -409,7 +417,7 @@ export const explorerJacket = (): PathShape[] => [
       lo: 'shirtLo',
       ink: [0.12, 0.18],
       shade: 0.2,
-      samples: 24,
+      samples: 16,
     },
   ),
   ...model(
@@ -428,7 +436,7 @@ export const explorerJacket = (): PathShape[] => [
       lo: 'shirtDp',
       ink: [0.12, 0.18],
       shade: 0.2,
-      samples: 24,
+      samples: 16,
     },
   ),
 ];
@@ -450,7 +458,7 @@ export const hips = (): PathShape[] => [
       lo: 'legLo',
       ink: [0.18, 0.3],
       shade: 0.7,
-      samples: 26,
+      samples: 18,
     },
   ),
   // The seat's seam.
@@ -504,7 +512,8 @@ function limb(
   return {
     barrel: { edges: ys.map((y) => [y, -cap(y), cap(y)] as const), bow: 0.1 },
     d: (grow, dx = 0) => {
-      const side = (s: 1 | -1): P[] => [0, 0.5, 1].map((t) => [dx + s * (r(len * t) + grow), len * t]);
+      const side = (s: 1 | -1): P[] =>
+        (belly ? [0, 0.5, 1] : [0, 1]).map((t) => [dx + s * (r(len * t) + grow), len * t]);
       const arc = (y: number, rr: number, s: 1 | -1): P[] =>
         [1, 2, 3].map((i) => {
           const a = (Math.PI * i) / 4;
@@ -519,6 +528,9 @@ function limb(
 const limbLine = (d: (grow: number, dx?: number) => string): PathShape[] => [fill(d(0.24, 0.05), 'line')];
 
 const LIMB_SHADE = 0.66;
+/** Limbs are small on screen: this many curves round a whole ring, and one to every 0.8 down, keep each in Pixi's batch. */
+const LIMB_CURVES = [3, 0.8] as const;
+const BAND_CURVES = [3, 0.35] as const;
 
 function sleeve(
   len: number,
@@ -533,11 +545,12 @@ function sleeve(
     line: limbLine(d),
     fill: [
       fill(d(0), 'sleeve'),
-      fill(wrap(barrel, -r0 * 0.96, end * 0.98, LIMB_SHADE, 1), 'sleeveLo'),
+      // From under the first stripe, which covers the round end above it.
+      fill(wrap(barrel, hoops[0]![0], end * 0.98, LIMB_SHADE, 1, ...LIMB_CURVES), 'sleeveLo'),
       ...hoops.flatMap(([a, b]) => [
-        fill(wrap(barrel, a, b), 'band'),
-        fill(wrap(barrel, a, b, LIMB_SHADE, 1), 'bandLo'),
-        sheen(barrel, a + (b - a) * 0.4, 0.08, 0.6, (b - a) * 0.4, 'bandHi'),
+        fill(wrap(barrel, a, b, 0, 1, ...BAND_CURVES), 'band'),
+        fill(wrap(barrel, a, b, LIMB_SHADE, 1, ...BAND_CURVES), 'bandLo'),
+        sheen(barrel, a + (b - a) * 0.4, 0.08, 0.6, (b - a) * 0.4, 'bandHi', [0, 0.5, 1]),
       ]),
       ...(cuff === undefined
         ? []
@@ -572,19 +585,6 @@ function sleeve(
               ),
               'sleeve',
             ),
-            fill(
-              sides(
-                [
-                  [r1 * 0.3, cuff + 0.18],
-                  [r1 + 0.02, cuff + 0.08],
-                ],
-                [
-                  [r1 + 0.03, len],
-                  [r1 * 0.3, len + 0.12],
-                ],
-              ),
-              'sleeveLo',
-            ),
           ]),
     ],
   };
@@ -615,8 +615,8 @@ function trouser(len: number, r0: number, r1: number, folds: readonly (readonly 
     line: limbLine(d),
     fill: [
       fill(d(0), 'leg'),
-      fill(wrap(barrel, -r0 * 0.94, end * 0.98, 0.6, 1), 'legLo'),
-      fill(wrap(barrel, 0, len * 0.9, 0.16, 0.32), 'legHi'),
+      fill(wrap(barrel, -r0 * 0.94, end * 0.98, 0.6, 1, ...LIMB_CURVES), 'legLo'),
+      fill(wrap(barrel, 0, len * 0.9, 0.16, 0.32, ...LIMB_CURVES), 'legHi'),
       ...folds.map((f) => crease(f, 0.15, 'legDp', 0.35)),
     ],
   };
@@ -663,7 +663,7 @@ export const shin = (): Part => {
             [-0.98, 1.16],
           ],
         ),
-        { base: 'leg', lo: 'legLo', hi: 'legHi', ink: [0.13, 0.2], shade: 0.36, samples: 20 },
+        { base: 'leg', lo: 'legLo', hi: 'legHi', ink: [0.13, 0.2], shade: 0.36, samples: 12 },
       ),
     ],
   };
@@ -690,7 +690,7 @@ export const shoe = (): PathShape[] => [
       ],
       0.95,
     ),
-    { base: 'shoe', lo: 'shoeLo', hi: 'shoeHi', ink: [0.2, 0.2], shade: 0.3, samples: 30 },
+    { base: 'shoe', lo: 'shoeLo', hi: 'shoeHi', ink: [0.2, 0.2], shade: 0.3, samples: 13 },
   ),
   fill(
     blob([
@@ -713,16 +713,14 @@ export const shoe = (): PathShape[] => [
     'line',
     0.4,
   ),
-  ...[0.02, -0.2].map((dy, i) =>
-    crease(
-      [
-        [0.38 + i * 0.28, -0.18 - dy],
-        [0.64 + i * 0.28, -0.02 - dy],
-        [0.6 + i * 0.28, 0.2 - dy],
-      ],
-      0.1,
-      'shoeHi',
-    ),
+  crease(
+    [
+      [0.4, -0.18],
+      [0.68, -0.02],
+      [0.64, 0.22],
+    ],
+    0.11,
+    'shoeHi',
   ),
   fill(
     sides(
@@ -737,8 +735,7 @@ export const shoe = (): PathShape[] => [
         [1.4, ANKLE],
         [0.4, ANKLE + 0.02],
         [-0.56, ANKLE],
-        [-0.84, 0.82],
-        [-1.0, 0.66],
+        [-0.98, 0.74],
       ],
     ),
     'line',
@@ -752,27 +749,12 @@ export const shoe = (): PathShape[] => [
       ],
       [
         [1.9, 0.7],
-        [1.4, 0.8],
-        [0.4, 0.83],
+        [1.2, 0.83],
         [-0.6, 0.79],
         [-0.86, 0.66],
       ],
     ),
     'sole',
-  ),
-  fill(
-    sides(
-      [
-        [1.0, 0.68],
-        [1.91, 0.62],
-      ],
-      [
-        [1.88, 0.71],
-        [1.4, 0.79],
-        [1.0, 0.81],
-      ],
-    ),
-    'soleLo',
   ),
 ];
 
@@ -794,7 +776,7 @@ export const shoeFront = (): PathShape[] => [
       lo: 'shoeLo',
       ink: [0.2, 0.2],
       shade: 0.42,
-      samples: 26,
+      samples: 18,
     },
   ),
   fill(ellipse(-0.24, 0.1, 0.42, 0.2, -12), 'shoeHi'),
@@ -865,7 +847,7 @@ export const scarfTail = (wave: number): PathShape[] => {
         lo: 'scarfLo',
         ink: [0.18, 0.32],
         shade: 0.4,
-        samples: 56,
+        samples: 38,
       },
     ),
     crease([mid(0.1), mid(0.4), mid(0.78)], 0.18, 'scarfLo', 0.4),

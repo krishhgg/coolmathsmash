@@ -357,6 +357,9 @@ const FALL = hands(
 );
 const FALL_2 = hands(FALL, [-4.4, -6.7], [4.4, -7.1]);
 
+/** Squashed down to jump or as he lands, the front elbow bent the way it is in READY so it doesn't flip through. */
+const SQUAT = hands(mix(CROUCH, { body: { sy: 0.92 } }), null, [2.9, -2.9], -1);
+
 /** Rising out of a jump: stretched tall, arms thrown up, legs trailing. */
 const RISE = hands(
   mix(AIR, {
@@ -646,23 +649,28 @@ export const clips: Record<string, Grounded> = {
           0,
         ),
         {
-          ease: 'out',
+          ease: 'linear',
           z: CARRY_ORDER,
         },
       ),
       key(
         2,
         carry(
-          stance(
-            { body: { rot: 24, x: 0.4 }, hip: { y: 0.55 } },
-            { x: -2.15, tilt: 40 },
-            { x: 2.2, up: 0.35 },
+          hands(
+            stance(
+              { body: { rot: 24, x: 0.4 }, hip: { y: 0.55 } },
+              { x: -2.15, tilt: 40 },
+              { x: 2.2, up: 0.35 },
+            ),
+            null,
+            [3.7, -2.2],
+            -1,
           ),
           31,
           0.68,
           0.6,
         ),
-        { ease: 'out' },
+        { ease: 'linear' },
       ),
       key(4, stride(0), { ease: 'linear' }),
       key(6, stride(2), { ease: 'linear' }),
@@ -760,7 +768,7 @@ export const clips: Record<string, Grounded> = {
   jumpSquat: {
     length: 3,
     swaps: SIDE,
-    keys: [key(0, READY, { ease: 'out' }), key(3, mix(CROUCH, { body: { sy: 0.92 } }))],
+    keys: [key(0, READY, { ease: 'out' }), key(3, SQUAT)],
   },
   jump: {
     length: 40,
@@ -809,7 +817,7 @@ export const clips: Record<string, Grounded> = {
   land: {
     length: 4,
     swaps: SIDE,
-    keys: [key(0, mix(CROUCH, { body: { sx: 1.06, sy: 0.9 } }), { ease: 'out' }), key(4, READY)],
+    keys: [key(0, mix(SQUAT, { body: { sx: 1.06, sy: 0.98 } }), { ease: 'out' }), key(4, READY)],
   },
   shield: {
     length: 6,

@@ -519,7 +519,6 @@ const fightCloud = (k: number): PathShape[] => {
     [-2.2, -0.8, 5.2],
     [2.6, 0.9, 4.9],
   ];
-  const all = [...ring, ...heart];
   const swirl = (cx: number, cy: number, r: number, t0: number): PathShape =>
     crease(
       Array.from({ length: 7 }, (_, i): P => {
@@ -541,10 +540,12 @@ const fightCloud = (k: number): PathShape[] => {
       'smearEdge',
     );
   return [
+    // One plain fill behind it all closes the middle.
+    fill(ellipse(0, 0, 8.6, 6.8), 'shadowMid'),
     ...limbOut(j(-11.2, 10.6, -6.8), j(-5.6, 5.0, 8.2), j(200, -20, 120), true),
     ...limbOut(j(11.0, -11.4, 9.4), j(-3.8, 1.8, -6.8), j(-30, 190, -60), false),
-    ...all.map(([x, y, r]) => fill(ellipse(x, y, r + 0.34, r + 0.34), 'smearEdge')),
-    ...all.map(([x, y, r]) => fill(ellipse(x, y, r, r), 'shadowMid')),
+    ...ring.map(([x, y, r]) => fill(ellipse(x, y, r + 0.34, r + 0.34), 'smearEdge')),
+    ...ring.map(([x, y, r]) => fill(ellipse(x, y, r, r), 'shadowMid')),
     ...ring.flatMap(([x, y, r]) => {
       const d = ellipse(x, y, r, r);
       return [

@@ -130,8 +130,16 @@ const WIND: [RegExp, { feather: number; scarf: number }][] = [
 ];
 const CALM = { feather: 0, scarf: -64 };
 
-/** Turning round squashes him across. Any thinner than this and he would vanish edge-on for a frame. */
-const THINNEST = 0.35;
+/**
+ * Turning round squashes him across. Under `front` of his width he shows his front, and his body and his head keep at
+ * least this much of theirs, so he turns past the camera and never thins to a sliver. His head comes upright on the way, as his lean changes sides.
+ */
+const TURNING = { front: 0.62, body: 0.6, head: 0.86 };
+/** The front view of what a slot of his head shows. */
+const frontOf = (symbol: string) => {
+  const front = symbol.replace('3q', 'Front');
+  return rig.symbols[front] ? front : 'faceFront';
+};
 
 const LIMBS = ['armB', 'foreB', 'armF', 'foreF', 'thighB', 'shinB', 'thighF', 'shinF'];
 const PALMS = ['palmB', 'palmF'];
@@ -164,13 +172,29 @@ function bake(name: string, clip: Grounded): Key[] {
   const count = clip.length + 1;
   const wind = WIND.find(([is]) => is.test(name))?.[1] ?? CALM;
   const lifts: number[] = [];
+  /** Whether he turns round in it at all. */
+  const twoWays = clip.keys.some((k) => (k.pose?.body?.sx ?? 1) < 0);
+  /** The front views shown on the frames he is edge-on. */
+  const fronts: Record<number, Record<string, string>> = {};
   const poses = Array.from({ length: count }, (_, f) => {
     // A loop's last key is its first again.
     const pose = samplePose(art, 'it', f, f);
-    const { body } = pose.local;
-    if (Math.abs(body!.sx) < THINNEST) {
-      body!.sx = body!.sx < 0 ? -THINNEST : THINNEST;
+    const { body, head } = pose.local;
+    const wide = Math.abs(body!.sx);
+    if (wide < TURNING.head && twoWays) {
+      const kept = Math.max(wide, TURNING.body);
+      body!.sx = body!.sx < 0 ? -kept : kept;
+      head!.sx *= TURNING.head / kept;
       pose.world = worldTransforms(rig, pose.local);
+      if (wide < TURNING.front) {
+        const { c, d } = pose.world.head!;
+        const tilt = Math.atan2(-c, d) / rad(1);
+        head!.rot -= Math.sign(body!.sx) * tilt * (1 - wide / TURNING.front);
+        pose.world = worldTransforms(rig, pose.local);
+        fronts[f] = {};
+        for (const slot of ['head', 'face', 'hat'])
+          if (pose.symbols[slot]) pose.symbols[slot] = fronts[f][slot] = frontOf(pose.symbols[slot]);
+      }
     }
     const deep = floor ? lowest(pose, floor.decals) : 0;
     lifts[f] = floor?.settle ? deep : Math.max(0, deep);
@@ -206,7 +230,7 @@ function bake(name: string, clip: Grounded): Key[] {
     [vx, vy, spin] = [dx, dy, turn];
 
     const set: Record<string, BonePose> = {};
-    const swaps: Record<string, string | null> = {};
+    const swaps: Record<string, string | null> = { ...fronts[f] };
 
     // The cap: it rides up when his head drops away from under it, and lags his turns.
     const hat = pose.world.hat!;

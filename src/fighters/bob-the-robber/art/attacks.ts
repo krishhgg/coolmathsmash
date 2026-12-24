@@ -177,16 +177,21 @@ const FTILT_BACK = swing(stanceWith({ body: { rot: -4 } }), [-0.2, -6.2], -165);
 const FTILT_HIT = reachF(swing(lungeWith({ body: { rot: 6 } }, -2.6), [5.2, -6.4], -8), [5.2, -6.4]);
 const FTILT_FOLLOW = swing(lungeWith({ body: { rot: 12 } }, -2.2), [3.4, -6.0], 50);
 
+/** His face stays clear of the arm going up beside it: he leans away from it, and the shoulder comes out with it. */
+const CLEAR = { neck: { x: -0.7, rot: -4 }, armF: { x: 0.7, y: -0.3 } };
 const UTILT_UP = (deg: number) =>
-  reachF(swing(stanceWith({ body: { rot: -4 } }), [3.3, -10.9], deg), [3.3, -10.9]);
-const UTILT_FINISH = reachF(swing(stanceWith({ body: { rot: -8 } }), [3.2, -11.3], -84), [3.2, -11.3]);
+  reachF(swing(stanceWith({ body: { rot: -6 }, ...CLEAR }), [3.8, -10.9], deg), [3.8, -10.9]);
+const UTILT_FINISH = reachF(
+  swing(stanceWith({ body: { rot: -8 }, ...CLEAR }), [3.8, -11.3], -84),
+  [3.8, -11.3],
+);
 /** Holding the finish with the fist forward of his hat, so the baton is clear of his head as it goes behind it. */
 const UTILT_REST = trail(
-  reachF(swing(stanceWith({ body: { rot: -8 } }), [4.8, -10.2], -75), [4.8, -10.2]),
+  reachF(swing(stanceWith({ body: { rot: -8 }, ...CLEAR }), [4.8, -10.2], -75), [4.8, -10.2]),
   true,
 );
 /** The twirl's blur over his head, at `size`. */
-const TWIRL = (size: number) => ({ fx4: fx(3.0, -11.0, 0, size) });
+const TWIRL = (size: number) => ({ fx4: fx(3.5, -11.0, 0, size) });
 /** Degrees the twirl adds to the baton on its keys: it spins counterclockwise, a half turn every two frames. */
 const UTILT_SPIN: Record<number, number> = { 5: -90, 7: -270, 9: -450, 11: -630, 13: -810 };
 /** Whole turns the baton keeps after the twirl, so the finishing stroke carries on round and nothing unwinds. */
@@ -268,9 +273,21 @@ const FSMASH_FOLLOW = reachF(
 
 /** Crouched for the spin, the baton forward and low with its tip clear of the floor. */
 const USMASH_LOW = swing(crouchWith({ body: { rot: 4 } }), [2.6, -3.6], 20);
-const USMASH_HAND: Pt = [2.9, -12.4];
+const USMASH_HAND: Pt = [4.0, -12.2];
 const USMASH_UP = (deg: number) =>
-  reachF(swing(stanceWith({ body: { rot: -2 }, hip: { y: 0.2 } }), USMASH_HAND, deg), USMASH_HAND);
+  reachF(
+    swing(
+      stanceWith({
+        body: { rot: -7 },
+        hip: { y: 0.2 },
+        neck: { x: -0.7, rot: -4 },
+        armF: { x: 0.7, y: -0.3 },
+      }),
+      USMASH_HAND,
+      deg,
+    ),
+    USMASH_HAND,
+  );
 const ROTOR = { fx4: fx(USMASH_HAND[0] - 0.6, USMASH_HAND[1] - 0.4, 0, 6.8) };
 /**
  * Degrees the rotor adds to the baton on its keys: counterclockwise, 100 a frame from the moment it is up. Faster
@@ -774,7 +791,7 @@ export const attacks: Record<string, AnimClip> = {
         strikeKey(6, trail(UAIR_TOP(-100), true), { ...SHOUT, ...BATON, smear: 'smear90' }),
         key(9, trail(UAIR_TOP(-114), true), { ease: 'out' }),
         key(14, UAIR_TOP(-150), { ease: 'inOut', swaps: { ...ANGRY, ...BATON } }),
-        key(22, swing(AIR, [1.0, -8.0], -120), { ease: 'inOut' }),
+        key(22, swing(AIR, [3.4, -7.6], -70), { ease: 'inOut' }),
         // Back under his head at the end: the baton covers it until frame 28.
         key(33, AIR, { swaps: SIDE, z: {} }),
       ],
@@ -933,14 +950,12 @@ export const attacks: Record<string, AnimClip> = {
             ease: 'inOut',
             swaps: { ...GRIN, ...BATON },
           }),
-          // Back under his head once the baton is clear of it, edge-on as he turns back.
           key(38, mix(swing(stanceWith(UPRIGHT), [2.6, -5.8], -60), { body: { sx: -0.2 } }), {
             ease: 'linear',
-            z: {},
           }),
           // The baton is put away on the last frame; aimed up, it rises with the fist instead of dipping into the
           // floor.
-          key(43, aim(READY, 'baton', -60), { swaps: SIDE }),
+          key(43, aim(READY, 'baton', -60), { swaps: SIDE, z: {} }),
         ],
         { onScreen: true },
       ),

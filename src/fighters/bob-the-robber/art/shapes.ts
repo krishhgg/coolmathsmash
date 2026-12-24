@@ -151,13 +151,26 @@ export function onBarrel(b: Barrel, u: number, y: number): P {
   return [l + (r - l) * u, y + b.bow * 4 * u * (1 - u)];
 }
 
-/** The part of `b` between the rings at `y0` and `y1`, from `u0` to `u1` of the way across. */
-export function wrap(b: Barrel, y0: number, y1: number, u0: Across = 0, u1: Across = 1, steps = 5): string {
+/**
+ * The part of `b` between the rings at `y0` and `y1`, from `u0` to `u1` of the way across, with `steps` curves to a whole
+ * ring and one to every `rise` down its sides.
+ */
+export function wrap(
+  b: Barrel,
+  y0: number,
+  y1: number,
+  u0: Across = 0,
+  u1: Across = 1,
+  steps = 5,
+  rise = 0.45,
+): string {
+  const middle = (y0 + y1) / 2;
+  const arcs = Math.max(1, Math.round(steps * (across(u1, middle) - across(u0, middle))));
   const ring = (y: number): P[] => {
     const [a, c] = [across(u0, y), across(u1, y)];
-    return Array.from({ length: steps + 1 }, (_, i) => onBarrel(b, a + ((c - a) * i) / steps, y));
+    return Array.from({ length: arcs + 1 }, (_, i) => onBarrel(b, a + ((c - a) * i) / arcs, y));
   };
-  const rows = Math.max(2, Math.ceil((y1 - y0) / 0.45));
+  const rows = Math.max(1, Math.round((y1 - y0) / rise));
   const down = (u: Across): P[] =>
     Array.from({ length: rows + 1 }, (_, i) => {
       const y = y0 + ((y1 - y0) * i) / rows;
@@ -237,7 +250,7 @@ export interface Shading {
 
 /** One modelled form: its outline, base, shadow, highlight and rim, back to front. */
 export function model(d: string, s: Shading): PathShape[] {
-  const { ink = [0.18, 0.34], shade = 0, light = 0, edge = 0, turn = 0, samples = 26, line: ln = 'line' } = s;
+  const { ink = [0.18, 0.34], shade = 0, light = 0, edge = 0, turn = 0, samples = 18, line: ln = 'line' } = s;
   const strip = (towards: number, width: number, spread: number, inset: number, color?: string) => {
     if (!width || !color) return [];
     const d2 = band(d, { towards: towards + turn, width, spread, inset, samples });
