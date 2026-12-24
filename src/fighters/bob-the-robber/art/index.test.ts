@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { poseBounds, shapesBounds, shapesContain, slotsCovering } from '../../../render/rig/geometry';
-import { samplePose } from '../../../render/rig/sample';
+import { samplePose, toLocal } from '../../../render/rig/sample';
 import { moveClipFrame } from '../../../render/rig/timing';
 import type { PathShape } from '../../../render/rig/types';
 import {
@@ -17,6 +17,7 @@ import {
 } from '../../../sim/constants';
 import { fighter } from '..';
 import { MUZZLE, STUN_GUN } from '../entities';
+import { finished } from './finish';
 import { TASER_TIP } from './parts';
 import { MUZZLE_LEAD } from './stunGun';
 import { art } from '.';
@@ -196,6 +197,132 @@ describe('bob the robber art', () => {
       const explorer = samplePose(art, clip, frame, frame, 'explorer').symbols;
       expect(explorer.gear).toBe('explorerHat');
       expect(explorer.torso).toBe('explorerJacket');
+    }
+  });
+
+  it('turns the headgear with his head, showing one view of it at a time', () => {
+    for (const [clip, frame, front] of [
+      ['idle', 0, false],
+      ['respawn', 0, true],
+      ['dizzy', 0, true],
+      ['turn', 3, true],
+      ['turn', 8, false],
+    ] as const)
+      for (const [costume, side, straight] of [
+        ['spy', 'goggles', 'gogglesFront'],
+        ['explorer', 'explorerHat', 'explorerHatFront'],
+      ] as const) {
+        const { gear, gearFront } = samplePose(art, clip, frame, frame, costume).symbols;
+        expect([gear, gearFront], `${costume} ${clip}@${frame}`).toEqual(
+          front ? [null, straight] : [side, null],
+        );
+      }
+  });
+
+  it('keeps every costume off the floor where he rolls or lies down', () => {
+    const low = /^(down|getup(Stand|Attack|Roll|RollBack)|techRoll(Back)?|roll(Forward|Back)|ledgeRoll)$/;
+    const clips = Object.entries(art.clips).filter(([name]) => low.test(name));
+    expect(clips).toHaveLength(10);
+    for (const costume of ['spy', 'black', 'explorer'])
+      for (const [name, { length }] of clips)
+        for (let frame = 0; frame <= length; frame++) {
+          const pose = samplePose(art, name, frame, frame, costume);
+          expect(poseBounds(art, pose)[3], `${costume} ${name}@${frame}`).toBeLessThanOrEqual(0.14);
+        }
+  });
+
+  it('rolls forwards as round as he rolls backwards', () => {
+    for (const name of ['rollForward', 'rollBack'])
+      for (let frame = 8; frame <= 20; frame++) {
+        const { sx, sy } = samplePose(art, name, frame, frame).local.body!;
+        expect(Math.abs(sx), `${name}@${frame}`).toBeCloseTo(sy, 5);
+      }
+  });
+
+  it('keeps his arms and what he holds off his eyes and mouth in every move that swings or fires', () => {
+    const held = art.rig.slots.filter(({ name }) =>
+      ['armF', 'foreF', 'handF', 'armB', 'foreB', 'handB', 'baton', 'gun', 'sack'].includes(name),
+    );
+    /** On his face from the side: the middle of each eye, and the middle and front corner of his mouth. */
+    const spots = [
+      [-0.62, -0.42],
+      [1.96, -0.44],
+      [1.0, 2.0],
+      [2.1, 1.8],
+    ] as const;
+    for (const name of [
+      ...['jab', 'jab2', 'jab3', 'ftilt', 'utilt', 'dtilt', 'dashAttack', 'fsmash', 'usmash', 'dsmash'],
+      ...['nair', 'fair', 'bair', 'uair', 'dair', 'fthrow', 'bthrow', 'uthrow', 'dthrow'],
+      ...[
+        'neutralB',
+        'neutralBAir',
+        'sideB',
+        'upB',
+        'downBHit',
+        'fsmashCharge',
+        'usmashCharge',
+        'dsmashCharge',
+      ],
+    ]) {
+      // A twirled baton may flick past for one frame, but nothing stays there.
+      let running = 0;
+      for (let frame = 0; frame <= art.clips[name]!.length; frame++) {
+        const { world, symbols, z } = samplePose(art, name, frame, frame);
+        const { a, b, c, d, tx, ty } = world.face!;
+        const covered = held.some((slot) => {
+          const drawn = art.rig.symbols[symbols[slot.name] ?? ''];
+          if (!Array.isArray(drawn) || z[slot.name]! < z.face!) return false;
+          return spots.some(([x, y]) =>
+            shapesContain(drawn, ...toLocal(world[slot.bone]!, a * x + c * y + tx, b * x + d * y + ty)),
+          );
+        });
+        running = symbols.face?.startsWith('face3q') && covered ? running + 1 : 0;
+        expect(running, `${name}@${frame}`).toBeLessThan(2);
+      }
+    }
+  });
+
+  it("holds a stepped pose until the clip's next key", () => {
+    const { held } = finished({
+      held: {
+        length: 4,
+        keys: [
+          { frame: 0, pose: { body: { x: 1 } }, ease: 'step' },
+          { frame: 4, pose: { body: { x: 9 } } },
+        ],
+      },
+    });
+    const xs = [0, 1, 2, 3, 3.9, 4].map((frame) => {
+      const pose = samplePose({ ...art, clips: { held: held! } }, 'held', frame, frame);
+      return pose.local.body!.x - pose.local.root!.x;
+    });
+    expect(xs).toEqual([1, 1, 1, 1, 1, 9]);
+  });
+
+  it('has both hands open and empty once a move has put its prop away', () => {
+    for (const name of [
+      'dashAttack',
+      'getupAttack',
+      'ledgeAttack',
+      'nair',
+      'fair',
+      'bair',
+      'uair',
+      'dair',
+      'fthrow',
+      'bthrow',
+      'uthrow',
+      'dthrow',
+      'upB',
+    ]) {
+      const { length } = art.clips[name]!;
+      const { baton, sack, handF, handB } = samplePose(art, name, length, length).symbols;
+      expect({ baton, sack, handF, handB }, name).toEqual({
+        baton: null,
+        sack: null,
+        handF: 'handOpen',
+        handB: 'handOpen',
+      });
     }
   });
 
