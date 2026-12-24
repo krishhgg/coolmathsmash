@@ -139,11 +139,11 @@ export const rig: Rig = {
     ...mouths,
     ...paws,
     /** The cord, by how far it is pulled out: a short length has fewer coils, so they never crowd together. */
-    line: cord(30),
-    lineMid: cord(12),
-    lineShort: cord(4),
-    lineWave: cord(12, 0.9),
-    lineWaveBig: cord(26, 1.7, 1.5),
+    line: cord(42),
+    lineMid: cord(15),
+    lineShort: cord(5),
+    lineWave: cord(17, 0.9),
+    lineWaveBig: cord(36, 1.7, 1.5),
     /** The claw clenched to strike, half open, and wide open to grab. */
     tip: claw(0),
     tipHalf: claw(0.5),

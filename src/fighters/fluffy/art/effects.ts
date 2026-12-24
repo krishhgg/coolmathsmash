@@ -33,6 +33,12 @@ function sweep(r: number, a0: number, a1: number, width: number, blunt = 0.35): 
 /** Cubic segments through points, from the first of them. */
 const curveThrough = (points: Pt[]) => spline(points, false).replace(/^M[^C]*/, '');
 
+/** A streak that thickens from its tail at (`tail`, y) to a round nose `nose` past the claw. */
+function bolt(tail: number, half: number, nose: number, y = 0, rise = 0): string {
+  const p = (px: number, py: number) => pt([px, y + py]);
+  return `M${p(tail, rise)}C${p(tail * 0.62, rise - half * 0.2)} ${p(tail * 0.28, -half)} ${p(0, -half)}C${p(nose * 0.58, -half)} ${p(nose, -half * 0.56)} ${p(nose, 0)}C${p(nose, half * 0.56)} ${p(nose * 0.58, half)} ${p(0, half)}C${p(tail * 0.28, half)} ${p(tail * 0.62, rise + half * 0.2)} ${p(tail, rise)}Z`;
+}
+
 const arcSmear = (r: number, a0: number, a1: number, width: number): PathShape[] => {
   const span = a1 - a0;
   return [
@@ -299,25 +305,19 @@ export const effects: Record<string, ArtSymbol> = {
   ],
   /** The streak behind the forward smash: hot at the claw, gone 26 units back. */
   thrustSmear: [
-    fill(
-      `M-30 0C${pt([-20, -0.6])} ${pt([-8, -2.7])} ${pt([1.2, -2.35])}Q${pt([3.4, -1.2])} ${pt([3.4, 0])}Q${pt([3.4, 1.2])} ${pt([1.2, 2.35])}C${pt([-8, 2.7])} ${pt([-20, 0.6])} -30 0Z`,
-      {
-        type: 'linear',
-        x0: -30,
-        y0: 0,
-        x1: 3,
-        y1: 0,
-        stops: [
-          { offset: 0, color: 'smear', alpha: 0 },
-          { offset: 0.55, color: 'smear', alpha: 0.85 },
-          { offset: 1, color: 'smear', alpha: 1 },
-        ],
-      },
-    ),
-    fill(
-      `M-18 -0.2C${pt([-10, -0.7])} ${pt([-5, -1.6])} ${pt([1.4, -1.35])}Q${pt([2.6, 0])} ${pt([1.4, 1.35])}C${pt([-5, 1.5])} ${pt([-10, 0.6])} -18 -0.2Z`,
-      'smearHi',
-    ),
+    fill(bolt(-30, 2.5, 2.9), {
+      type: 'linear',
+      x0: -30,
+      y0: 0,
+      x1: 3,
+      y1: 0,
+      stops: [
+        { offset: 0, color: 'smear', alpha: 0 },
+        { offset: 0.55, color: 'smear', alpha: 0.85 },
+        { offset: 1, color: 'smear', alpha: 1 },
+      ],
+    }),
+    fill(bolt(-18, 1.55, 2.2), 'smearHi'),
     fill(
       tapered([-26, -2.9], [-14, -3.3], [-5, -3.1], 0.42) + tapered([-22, 3.0], [-12, 3.5], [-3, 3.1], 0.42),
       'smear',
@@ -330,26 +330,11 @@ export const effects: Record<string, ArtSymbol> = {
   /** A slap down in front of him. */
   arcSlap: arcSmear(10.5, -108, -2, 3),
   /** A punch's short streaks. */
-  jabSmear: [
-    fill(
-      `M-6.5 0C${pt([-4, -0.7])} ${pt([-1.5, -1.9])} ${pt([1, -1.75])}Q${pt([2.5, 0])} ${pt([1, 1.75])}C${pt([-1.5, 1.9])} ${pt([-4, 0.7])} -6.5 0Z`,
-      'smear',
-    ),
-    fill(
-      `M-3.4 0C${pt([-1.6, -0.5])} ${pt([-0.4, -1.1])} ${pt([1.1, -1.05])}Q${pt([2, 0])} ${pt([1.1, 1.05])}C${pt([-0.4, 1.1])} ${pt([-1.6, 0.5])} -3.4 0Z`,
-      'smearHi',
-    ),
-  ],
+  jabSmear: [fill(bolt(-6.5, 1.85, 1.9), 'smear'), fill(bolt(-3.4, 1.2, 1.5), 'smearHi')],
   /** Low along the floor, ending at the claw. */
   skimSmear: [
-    fill(
-      `M-17 0.5C${pt([-10, -0.3])} ${pt([-4, -1.6])} ${pt([1, -1.5])}Q${pt([2.6, -0.4])} ${pt([1.4, 1])}C${pt([-4, 1.15])} ${pt([-10, 0.95])} -17 0.5Z`,
-      'smear',
-    ),
-    fill(
-      `M-9 0.35C${pt([-5, -0.1])} ${pt([-2, -0.9])} ${pt([1, -0.85])}Q${pt([1.9, -0.2])} ${pt([1, 0.55])}C${pt([-2, 0.75])} ${pt([-5, 0.6])} -9 0.35Z`,
-      'smearHi',
-    ),
+    fill(bolt(-17, 1.3, 2.1, -0.2, 0.7), 'smear'),
+    fill(bolt(-9, 0.75, 1.5, -0.15, 0.5), 'smearHi'),
   ],
   /** His fur bursting outwards round the neutral air. */
   bristleRing: (() => {
