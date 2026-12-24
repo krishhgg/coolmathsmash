@@ -4,14 +4,13 @@ import {
   GraphicsContext,
   GraphicsPath,
   type FillInstruction,
-  type Graphics,
   type Polygon,
 } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { allFighters } from '../../fighters/registry';
 import { fighterCostumes, fighterIcon } from '../../session/roster';
 import { symbolsToSvg } from '../rig/svg';
-import { iconView, markStops, restoreStops, smoothIcon, wholeLines } from './icon';
+import { markStops, restoreStops, smoothIcon, wholeLines } from './icon';
 
 const K = 0.5523;
 /** A circle of radius `R` as four curves. */
@@ -81,23 +80,13 @@ describe('wholeLines', () => {
     expect(lines.filter((p) => p.includes('fill-rule'))).toEqual([]);
     expect(fills.filter((p) => !p.includes('fill-rule="evenodd"'))).toEqual([]);
   });
-});
 
-describe('iconView', () => {
-  const svg = `<svg viewBox="-3.6 -3.6 7.2 7.2"><path d="${round(3)}" fill="#ffcc00"/><path d="M0 0L1 1M2 0L3 1" fill='none' stroke="#000000" stroke-width="0.4" fill-rule='evenodd'/></svg>`;
-
-  it('smooths the curves and keeps the lines of the icon it returns', () => {
-    const { context, alpha } = iconView(svg, 84.6).children[0] as Graphics;
-    const [fill, line] = context.instructions as [FillInstruction, FillInstruction];
-    expect(deepestCut(fill.data.path, 3) * (84.6 / 7.2)).toBeLessThan(1 / 3);
-    expect(line.data.hole).toBeUndefined();
-    expect(alpha).toBe(1);
-  });
-
-  it('fades the shapes and not the view', () => {
-    const view = iconView(svg, 24, 0.2);
-    expect(view.alpha).toBe(1);
-    expect(view.children[0]!.alpha).toBe(0.2);
+  it('finds a line whatever order and quotes its attributes come in', () => {
+    const line = (rest: string) => `<path d="M0 0L1 1M2 0L3 1"${rest} stroke="#000000"/>`;
+    expect(wholeLines(line(` fill-rule='evenodd' fill='none'`))).toBe(line(` fill='none'`));
+    expect(wholeLines(line(' fill = "none" fill-rule = "evenodd"'))).toBe(line(' fill = "none"'));
+    const fill = '<path d="M0 0L4 0L4 4Z" fill-rule="evenodd" fill="#ff0000"/>';
+    expect(wholeLines(fill)).toBe(fill);
   });
 });
 
