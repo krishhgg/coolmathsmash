@@ -264,8 +264,9 @@ Fireboy and Watergirl share a skeleton and clips. Each supplies `headFront`, `he
 `face*` expressions, and their portraits use the same symbols as their idle poses. Fireboy's flames loop on the match
 clock. Watergirl draws her own limbs and dress (`art/body.ts`) at the lengths the shared clips reach with, and wears a
 ponytail on its own `hair` bone behind the rest of her. `withHair` in `src/fighters/watergirl/art/hair.ts` adds it to
-every clip: it picks the drawing for the head's view, hangs it against her lean, lays it out past her head while she is
-on her back, and swings it by the clip's entry in `LIFT`. Give a new clip that throws her about its own entry there.
+every clip: it picks the drawing for the head's view, hangs it against her lean, keeps it behind her head and in front of
+the water behind her, and swings it by the clip's entry in `LIFT`. Give a new clip that throws her about its own entry
+there, and one that starts on her back an entry from `LYING`, which lays it along the floor.
 
 ## Authoring helpers
 

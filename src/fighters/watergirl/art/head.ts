@@ -57,13 +57,15 @@ function head(view: View): PathShape[] {
         `C${p(0.95, -2.55 + up)} ${p(-0.35, -2.2 + up)} ${p(-1.35, -2.05 + up)}`,
         `C${p(-2.25, -1.85 + up)} ${p(-2.85, -1.2 + up)} ${p(-3.2, 0.35 + up)}`,
       ];
-  const brow = side ? p(3.35, -1.75) : p(3.42, -1.25 + up);
+  /** Where the fringe meets the outline, and the outline's own curve up to it from the crown, so no hair shows outside. */
+  const brow = side ? p(3.35, -1.75) : up ? p(3.11, -2.3) : p(3.41, -1.25);
+  const temple = up ? `${p(1.9, -4.21)} ${p(2.67, -3.38)}` : `${p(2.19, -4.07)} ${p(3.12, -2.84)}`;
   const hair = side
     ? [`M${brow}`, ...edge, `C${p(-3.25, 1.35)} ${p(-3.5, 0.5)} ${p(-3.5, -0.45)}`]
     : [`M${brow}`, ...edge, `L${p(-3.5, -0.35 + up * 0.5)}`];
   const back = side
     ? `C${p(-3.5, -2.85)} ${p(-2.35, -4.65)} ${tip} C${p(-1.1, -5.15)} ${p(-0.4, -5.1)} ${p(0.55, -4.85)} C${p(2.05, -4.45)} ${p(3.05, -3.2)} ${brow}Z`
-    : `C${p(-3.45, -3.1)} ${p(-1.55, -4.7)} ${tip} C${p(-0.35, -5.2)} ${p(0.3, -4.95)} ${p(0.95, -4.65)} C${p(2.2, -4.05)} ${p(3.15, -2.85 + up * 0.4)} ${brow}Z`;
+    : `C${p(-3.45, -3.1)} ${p(-1.55, -4.7)} ${tip} C${p(-0.35, -5.2)} ${p(0.3, -4.95)} ${p(0.95, -4.65)} C${temple} ${brow}Z`;
   return [
     ink(outline, 'water', 0.24),
     {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flattenPath, poseBounds, slotsCovering } from '../../../render/rig/geometry';
+import { flattenPath, poseBounds, shapesContain, slotsCovering } from '../../../render/rig/geometry';
 import { resolveSymbol, samplePose } from '../../../render/rig/sample';
 import type { PathShape } from '../../../render/rig/types';
 import { SINK } from '../../../render/rig/swingChecks';
@@ -122,6 +122,33 @@ describe('watergirl art', () => {
     expect(-y0).toBeLessThan(15.5);
     expect(x1 - x0).toBeGreaterThan(7.5);
     expect(x1 - x0).toBeLessThan(9);
+  });
+
+  it("keeps the hair and the fringe inside her head's outline in every view", () => {
+    for (const view of ['headFront', 'headSide', 'headUp', 'headDown']) {
+      const [head, ...rest] = art.rig.symbols[view] as PathShape[];
+      const edge = flattenPath(head!.d, 24)[0]!;
+      const ink = head!.stroke!.width / 2;
+      // All but the hair tie, the last shape, which stands on top of her head.
+      for (const [i, shape] of rest.slice(0, -1).entries())
+        for (const p of flattenPath(shape.d, 24))
+          for (let j = 0; j < p.length; j += 2) {
+            const [x, y] = [p[j]!, p[j + 1]!];
+            if (shapesContain([head!], x, y)) continue;
+            let out = Infinity;
+            for (let k = 0; k < edge.length; k += 2) {
+              const [ax, ay] = [edge[k]!, edge[k + 1]!];
+              const [bx, by] = [edge[(k + 2) % edge.length]! - ax, edge[(k + 3) % edge.length]! - ay];
+              const along = ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1);
+              const t = Math.min(1, Math.max(0, along));
+              out = Math.min(out, Math.hypot(ax + t * bx - x, ay + t * by - y));
+            }
+            expect(
+              out + (shape.stroke?.width ?? 0) / 2,
+              `${view} shape ${i + 1} at (${x}, ${y})`,
+            ).toBeLessThan(ink + 0.03);
+          }
+    }
   });
 
   it('pours a wave down the ponytail on the match clock in every view', () => {
