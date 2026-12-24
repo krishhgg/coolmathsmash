@@ -45,6 +45,32 @@ describe('shade', () => {
     }
   });
 
+  it('stays inside a form with a sharp notch and a narrow tip', () => {
+    // A long leaf with a notch cut in under its tip, and a sliver thinner than the band asked for.
+    const leaf =
+      'M-3.8 0C-2.9 -0.66 -1.7 -1.06 -0.6 -0.98C0.28 -0.9 0.68 -0.24 0.44 0.32' +
+      'C0.16 0.9 -1 0.98 -1.9 0.8C-2.6 0.66 -3.1 0.5 -3.5 0.3L-3.16 0.14L-3.8 0Z';
+    const sliver = 'M-3 0C-1 -0.25 1 -0.25 3 0C1 0.25 -1 0.25 -3 0Z';
+    for (const d of [leaf, sliver])
+      for (const towards of [-90, -45, 0, 45, 90, 180]) {
+        const edge = flattenPath(d, 24)[0]!;
+        const outside = (x: number, y: number) => {
+          if (covers(d, [x, y])) return 0;
+          let gap = Infinity;
+          for (let i = 0; i + 3 < edge.length; i += 2) {
+            const [ax, ay, bx, by] = [edge[i]!, edge[i + 1]!, edge[i + 2]!, edge[i + 3]!];
+            const len = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+            const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len));
+            gap = Math.min(gap, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
+          }
+          return gap;
+        };
+        for (const poly of flattenPath(band(d, { towards, width: 0.55, inset: 0.19 })))
+          for (let i = 0; i < poly.length; i += 2)
+            expect(outside(poly[i]!, poly[i + 1]!), `towards ${towards}`).toBeLessThan(0.05);
+      }
+  });
+
   it('keeps a band with a minimum width whole, with the form as its hole', () => {
     const ring = band(circle(3), { towards: SHADE_SIDE, width: -0.6, min: 0.2 });
     expect(covers(ring, [0, 0])).toBe(false);

@@ -36,7 +36,7 @@ export const paw = form(PAW, FUR, { ink: [0.16, 0.34], shade: 0.9, light: 0.35, 
 ```
 
 A `band` is widest where the edge faces `towards` and tapers to nothing `spread` degrees away. It follows the form's own
-edge, so it needs no mask. Keep `width` under half the form's narrowest part, or the band crosses the far edge.
+edge, so it needs no mask. It stops halfway across the form, so a wide band on a narrow part only gets thinner.
 
 `taper(points, width)` draws a crease or fold that swells in the middle and ends in points. It needs at least three
 points.
@@ -100,6 +100,8 @@ corners.
 
 - **Contact shadow over a highlight.** The Duck's neck shadow cut his belly highlight with a hard edge. The belly's
   highlight now sits lower, clear of the shadow. `lit` takes the angle as `glint`.
+- **Shading past a notch.** The first `band` pushed the Duck's wing shadow out through the notch under the wing tip, as
+  orange spots outside the outline. `band` now stops halfway across the form. Check notches and tips at high zoom anyway.
 - **Capturing from the dev server too early.** On a busy machine the page was still loading and the shot was blank. Build
   first, serve the build, and wait for `document.body.dataset.ready`.
 - **Editing during a capture.** The dev server serves the edited file, so the "before" picture shows the change. Capture

@@ -100,7 +100,32 @@ function through(pts: readonly P[]): string {
   return d;
 }
 
-/** Path data for a strip along the edge of the closed form `d` (see BandOptions). Empty if none of it faces that way. */
+/** How far the form reaches straight in from its edge at each point, along that point's normal. */
+function depths(pts: readonly P[], ns: readonly P[]): number[] {
+  const m = pts.length;
+  return pts.map(([x, y], i) => {
+    const [dx, dy] = [-ns[i]![0], -ns[i]![1]];
+    let near = Infinity;
+    for (let j = 0; j < m; j++) {
+      // The two edges that meet at the point itself always touch it.
+      if (j === i || (j + 1) % m === i) continue;
+      const [a, b] = [pts[j]!, pts[(j + 1) % m]!];
+      const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+      const cross = dx * ey - dy * ex;
+      if (Math.abs(cross) < 1e-9) continue;
+      const [ax, ay] = [a[0] - x, a[1] - y];
+      const along = (ax * ey - ay * ex) / cross;
+      const on = (ax * dy - ay * dx) / cross;
+      if (along > 1e-6 && on >= 0 && on <= 1) near = Math.min(near, along);
+    }
+    return near === Infinity ? 0 : near;
+  });
+}
+
+/**
+ * Path data for a strip along the edge of the closed form `d` (see BandOptions). Empty if none of it faces that way. A
+ * strip that goes into the form stops halfway across it, so it can't come out of a narrow part or a sharp notch.
+ */
 export function band(d: string, options: BandOptions): string {
   const { towards, width, min = 0, spread = 90, inset = 0, samples = 48 } = options;
   const pts = outline(d, samples);
@@ -113,7 +138,11 @@ export function band(d: string, options: BandOptions): string {
     const t = Math.max(0, (nx * lx + ny * ly - edge) / (1 - edge));
     return sign * (min + (Math.abs(width) - min) * t * t * (3 - 2 * t));
   });
-  const move = (i: number, by: number): P => [pts[i]![0] - ns[i]![0] * by, pts[i]![1] - ns[i]![1] * by];
+  const limits = width < 0 ? null : depths(pts, ns).map((depth) => depth / 2);
+  const move = (i: number, to: number): P => {
+    const by = limits ? Math.min(to, limits[i]!) : to;
+    return [pts[i]![0] - ns[i]![0] * by, pts[i]![1] - ns[i]![1] * by];
+  };
   const m = pts.length;
   const start = widths.findIndex((w, i) => w === 0 && widths[(i + 1) % m] !== 0);
   // An outline that never tapers to nothing: the whole ring, with the form itself as its hole.
