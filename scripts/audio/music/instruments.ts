@@ -1399,9 +1399,21 @@ const epicLead: StereoInstrument = (f, dur, vel, rng, o) => {
   });
 };
 
+/** Smooth half-cosine tail fade so long-decay hits and plucks never end with a truncation step. */
+function fadeOut(x: Float32Array, tailSec: number): Float32Array {
+  const n = Math.min(x.length, Math.max(1, Math.round(tailSec * SR)));
+  const out = x.slice();
+  const start = out.length - n;
+  for (let i = 0; i < n; i++) {
+    const u = (i + 1) / n;
+    out[start + i]! *= 0.5 * (1 + Math.cos(Math.PI * u));
+  }
+  return out;
+}
+
 /** Stereo arena snare: tight rock/orchestral snare placed inside crisp stereo early reflections. */
 const stereoSnare: StereoInstrument = (f, dur, vel, rng, o) =>
-  drumStereoRoom(snare(f, dur, vel, rng, o), 0.34, 0.08);
+  drumStereoRoom(fadeOut(snare(f, dur, vel, rng, o), 0.03), 0.34, 0.08);
 
 /** Stereo resonant concert/rock toms with stick snap and stereo room depth. */
 const stereoTom: StereoInstrument = (tuned, _d, vel, rng) => {
@@ -1416,24 +1428,15 @@ const stereoTom: StereoInstrument = (tuned, _d, vel, rng) => {
     decay(len, 0.08, 0.0008),
   );
   const stick = mul(filter(drumNoise(rng, 0.03), 'bandpass', 2200, 0.95), decay(0.03, 0.005, 0.0003));
-  const dry = mul(
-    filter(drive(layer(len, [head, 0.95], [over, 0.36], [stick, 0.48]), 1.5), 'peak', 260, 0.9, 3.0),
-    vel * 0.82,
+  const dry = fadeOut(
+    mul(
+      filter(drive(layer(len, [head, 0.95], [over, 0.36], [stick, 0.48]), 1.5), 'peak', 260, 0.9, 3.0),
+      vel * 0.82,
+    ),
+    0.06,
   );
   return drumStereoRoom(dry, 0.3, 0.08);
 };
-
-/** Smooth half-cosine tail fade so long-decay hits and plucks never end with a truncation step. */
-function fadeOut(x: Float32Array, tailSec: number): Float32Array {
-  const n = Math.min(x.length, Math.max(1, Math.round(tailSec * SR)));
-  const out = x.slice();
-  const start = out.length - n;
-  for (let i = 0; i < n; i++) {
-    const u = (i + 1) / n;
-    out[start + i]! *= 0.5 * (1 + Math.cos(Math.PI * u));
-  }
-  return out;
-}
 
 /** Stereo concert timpani: resonant tuned modes, crisp felt impact, warm orchestral low boom. */
 const stereoTimpani: StereoInstrument = (f, _d, vel, rng) => {
@@ -1476,16 +1479,19 @@ const taiko: StereoInstrument = (f, _d, vel, rng) => {
   );
   const skin = mul(filter(drumNoise(rng, 0.16), 'lowpass', 480), decay(0.16, 0.045, 0.0008));
   const slap = mul(filter(drumNoise(rng, 0.025), 'bandpass', 1800, 0.9), decay(0.025, 0.006, 0.0003));
-  const dry = mul(drive(layer(len, [head, 1], [skin, 0.72], [slap, 0.45 * vel]), 1.85), vel * 0.84);
+  const dry = fadeOut(
+    mul(drive(layer(len, [head, 1], [skin, 0.72], [slap, 0.45 * vel]), 1.85), vel * 0.84),
+    0.08,
+  );
   return drumStereoRoom(dry, 0.42, 0.12);
 };
 
 /** Stereo wide bright crash cymbal: decorrelated L/R metallic bursts shimmering up to 15 kHz. */
 const stereoCrash: StereoInstrument = (_f, _d, vel, rng) => {
   const len = 2.8;
-  const amp = shape(
-    len,
-    (t) => Math.min(1, t / 0.0012) * (0.45 * Math.exp(-t / 0.12) + 0.55 * Math.exp(-t / 1.15)),
+  const amp = fadeOut(
+    shape(len, (t) => Math.min(1, t / 0.0012) * (0.45 * Math.exp(-t / 0.12) + 0.55 * Math.exp(-t / 1.15))),
+    0.12,
   );
   const sideCh = (m1: number, m2: number) => {
     const src = layer(len, [metal(len, m1), 0.42], [metal(len, m2), 0.32], [drumNoise(rng, len), 0.72]);

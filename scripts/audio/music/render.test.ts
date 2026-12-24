@@ -138,17 +138,22 @@ describe('renderSong', () => {
     expect(upward).toBeGreaterThanOrEqual(4);
     expect(upward).toBeLessThanOrEqual(7);
 
-    // stereoTimpani has no hard step at t = 1.800 s when dry ends into drumStereoRoom.
-    const timp = INSTRUMENTS.stereoTimpani!(440 * 2 ** ((35 - 69) / 12), 1, 0.96, new Rng(1)) as readonly [
-      Float32Array,
-      Float32Array,
-    ];
-    const boundary = Math.round(1.8 * SR);
-    const stepAtEnd = Math.max(
-      Math.abs(timp[0][boundary]! - timp[0][boundary - 1]!),
-      Math.abs(timp[1][boundary]! - timp[1][boundary - 1]!),
-    );
-    expect(stepAtEnd).toBeLessThan(0.01);
+    // Stereo drums and cymbals fade smoothly with no truncation step at dry/buffer boundaries.
+    const checkBoundary = (name: string, f: number, drySec: number) => {
+      const pair = INSTRUMENTS[name]!(f, 1, 0.96, new Rng(1)) as readonly [Float32Array, Float32Array];
+      const idx = Math.round(drySec * SR);
+      const step = Math.max(
+        Math.abs((pair[0][idx] ?? 0) - pair[0][idx - 1]!),
+        Math.abs((pair[1][idx] ?? 0) - pair[1][idx - 1]!),
+      );
+      expect(step).toBeLessThan(0.01);
+    };
+    checkBoundary('stereoTimpani', 440 * 2 ** ((35 - 69) / 12), 1.8);
+    checkBoundary('stereoTom', 440 * 2 ** ((60 - 69) / 12), 0.62);
+    checkBoundary('taiko', 440 * 2 ** ((42 - 69) / 12), 1.1);
+    const crash = INSTRUMENTS.stereoCrash!(0, 1, 0.96, new Rng(1)) as readonly [Float32Array, Float32Array];
+    expect(Math.abs(crash[0][crash[0].length - 1]!)).toBeLessThan(0.002);
+    expect(Math.abs(crash[1][crash[1].length - 1]!)).toBeLessThan(0.002);
 
     // superArp fades cleanly to zero at its tail even on short 16th notes.
     const arp = INSTRUMENTS.superArp!(440 * 2 ** ((65 - 69) / 12), 0.066, 0.95, new Rng(1)) as readonly [
@@ -159,11 +164,14 @@ describe('renderSong', () => {
     expect(Math.abs(arp[1][arp[1].length - 1]!)).toBeLessThan(0.002);
   });
 
-  it('surfaces ffmpeg exit status in measureLufs when the encoder fails', () => {
+  it('surfaces ffmpeg exit status and stderr in measureLufs when the encoder fails', () => {
     const prev = process.env.FFMPEG;
-    process.env.FFMPEG = '/bin/false';
+    // Use the Node binary itself so this test is portable across Linux, macOS, and Windows.
+    process.env.FFMPEG = process.execPath;
     try {
-      expect(() => measureLufs('nonexistent.wav')).toThrow(/status=1/);
+      expect(() => measureLufs('nonexistent.wav')).toThrow(
+        /ffmpeg loudness check failed \(status=[1-9]\d*, signal=none\): .+/,
+      );
     } finally {
       if (prev === undefined) delete process.env.FFMPEG;
       else process.env.FFMPEG = prev;
