@@ -377,6 +377,8 @@ export const ANTENNA_BASES = { back: [-1.75, -3.2, -34], front: [1.3, -3.4, 29] 
 /** An antenna's two segments: from the crown to the bend, and from the bend to the middle of the tip. */
 export const ANTENNA = { low: 1.55, high: 1.62 };
 const BALL = 0.86;
+/** The radius of a tip's glow at full size. */
+export const HALO = 2.3;
 
 /** The lower stalk: thick where it leaves the crown, in a collar of skin. */
 export const antenna: PathShape[] = [
@@ -400,20 +402,8 @@ export const antennaTip: PathShape[] = [
   { d: ellipse(-0.32, -ANTENNA.high - 0.36, 0.2, 0.15, -30), fill: 'white' },
 ];
 
-/** The light round a lit tip, drawn on a bone that grows with it. */
-export const tipGlow: PathShape[] = [
-  {
-    d: ellipse(0, 0, 2.3, 2.3),
-    fill: {
-      type: 'radial',
-      cx: 0,
-      cy: 0,
-      r: 2.3,
-      stops: [
-        { offset: 0, color: 'glow', alpha: 0.75 },
-        { offset: 0.4, color: 'glow', alpha: 0.38 },
-        { offset: 1, color: 'glow', alpha: 0 },
-      ],
-    },
-  },
-];
+/** The light round a lit tip, drawn on a bone that grows with it: discs of thin colour that build up towards the middle. */
+export const tipGlow: PathShape[] = [1, 0.94, 0.88, 0.81, 0.74, 0.66, 0.58, 0.49].map((size) => ({
+  d: ellipse(0, 0, HALO * size, HALO * size),
+  fill: 'glowThin',
+}));

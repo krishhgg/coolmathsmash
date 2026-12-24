@@ -1,7 +1,7 @@
 import type { Pose } from '../../../render/rig/author';
 import { toLocal, type Affine } from '../../../render/rig/sample';
 import type { AnimClip, BonePose } from '../../../render/rig/types';
-import { ANTENNA } from './body';
+import { ANTENNA, HALO } from './body';
 import { CANE_TIP } from './costume';
 import { FRONT, SIDE } from './face';
 import { Frames, depth } from './frames';
@@ -26,15 +26,14 @@ const TURN = { stalk: 0.45, whip: 0.6 };
 const REACH = { stalk: 34, whip: 46 };
 /** The most either half may turn in a frame. */
 const STEP = 26;
-/** How far a tip (or the end of the Bunny's ear) reaches past its bone, and the radius of its glow at full size. */
+/** How far a tip (or the end of the Bunny's ear) reaches past its bone. */
 const TIP = 1.6;
-const HALO = 2.3;
 
 const HOT = new Set(['faceShout', 'faceHappy', 'faceFrontHappy']);
 const OUT = new Set(['faceHurt', 'faceScared', 'faceFrontDizzy']);
-/** The glow bone's scale for each mood (its rest scale is 1). */
+/** The glow bone's scale for each mood (its rest scale is 1): a thin rim at rest, wide on a shout. */
 const glowFor = (face: string | null | undefined) =>
-  HOT.has(face ?? '') ? 1.35 : OUT.has(face ?? '') ? 0 : 0.85;
+  HOT.has(face ?? '') ? 1 : OUT.has(face ?? '') ? 0 : 0.56;
 
 const clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
 const short = (deg: number) => deg - 360 * Math.round(deg / 360);
@@ -164,22 +163,27 @@ function pushed(body: Affine, m: Affine, symbol: string): BonePose | undefined {
   return { x: x - x0, y: y - y0 };
 }
 
-/** What holds her up in a clip: `floored` ones are lifted out of the floor, and in `gripping` ones she hangs by her hands. */
+/**
+ * What holds her up in a clip: `floored` ones are lifted out of the floor, `resting` ones lie or roll on it all the way
+ * through, and in `gripping` ones she hangs by her hands.
+ */
 export interface Footing {
   grounded: boolean;
   floored: boolean;
+  resting: boolean;
   gripping: boolean;
 }
 
 /**
  * `clip` keyed on every frame with its antennae swinging. `grounded` keeps the tips above the floor, and `floored` lifts
- * the whole of her wherever a tween between two planted poses would dip a foot into it. Swaps, draw orders and step
- * keys stay on their frames.
+ * the whole of her wherever a tween between two planted poses would dip a foot into it, and `resting` sets her down too.
+ * Swaps, draw orders and step keys stay on their frames.
  */
-export function followThrough(clip: AnimClip, { grounded, floored, gripping }: Footing): AnimClip {
+export function followThrough(clip: AnimClip, { grounded, floored, resting, gripping }: Footing): AnimClip {
   const frames = new Frames(clip);
   clearEye(clip, frames, gripping);
-  if (floored) frames.liftOffFloor();
+  const { sides, turning } = facings(frames);
+  if (floored || resting) frames.standOnFloor(sides, resting);
   const { count, faces } = frames;
   const bodies = Array.from({ length: count }, (_, f) => frames.at(f, 'body'));
   const facing = (m: Affine) => Math.sign(m.a * m.d - m.b * m.c);
@@ -272,7 +276,6 @@ export function followThrough(clip: AnimClip, { grounded, floored, gripping }: F
   /** The swaps in force, and whether the smears are being kept hidden. */
   let worn = clip.swaps ?? {};
   let spent = false;
-  const { sides, turning } = facings(frames);
   const keys = bodies.map((body, f) => {
     const pose = frames.offsets(f);
     const b = baked[f]!;

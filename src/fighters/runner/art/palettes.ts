@@ -65,6 +65,7 @@ function eye(on: string, t: { lo: string; base: string; hi: string; hot: string;
     eyeHiDim: dull(t.hi),
     eyeFibDim: dull(mix(t.base, t.lo, 0.5)),
     glow: t.glow,
+    glowThin: `${t.glow}24`,
     cheek1: mix(on, t.glow, 0.24),
     cheek2: mix(on, t.glow, 0.5),
     tipHi: mix(t.glow, '#ffffff', 0.35),

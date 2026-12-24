@@ -63,6 +63,8 @@ export function depth(symbol: string, m: Affine): number {
 
 /** Slots left out when a frame is measured against the floor: the effects, which cross it freely, and the stick. */
 const LOOSE = new Set(['fxBack', 'smear1', 'smear2', 'fx1', 'fx2', 'fxUnder', 'cane', 'glowB', 'glowF']);
+/** The antennae's bones. They bend out of the floor's way on their own (motion.ts), so she never lies on them. */
+const ANTENNAE = new Set(['antB', 'antB2', 'antF', 'antF2'].map((bone) => BONE[bone]!));
 
 export class Frames {
   readonly count: number;
@@ -205,12 +207,17 @@ export class Frames {
     }
   }
 
-  /** The lowest point (rig y) of her and what she holds on frame `f`, effects aside. */
-  lowest(f: number): number {
+  /**
+   * The lowest point (rig y) of her on frame `f`, with the bones `sides` gives -1 drawn mirrored, and her antennae left
+   * out unless `whole`.
+   */
+  lowest(f: number, sides: Record<string, number> = {}, whole = false): number {
     let low = -Infinity;
     for (const [bone, pts] of this.drawn[f]!) {
+      if (!whole && ANTENNAE.has(bone)) continue;
       const w = (f * BONES + bone) * 6;
-      const [b, d, ty] = [this.world[w + 1]!, this.world[w + 3]!, this.world[w + 5]!];
+      const side = sides[rig.bones[bone]!.name] ?? 1;
+      const [b, d, ty] = [this.world[w + 1]! * side, this.world[w + 3]!, this.world[w + 5]!];
       for (let i = 0; i < pts.length; i += 2) {
         const y = b * pts[i]! + d * pts[i + 1]! + ty;
         if (y > low) low = y;
@@ -219,11 +226,14 @@ export class Frames {
     return low;
   }
 
-  /** Lifts every frame (through `body`) until the lowest thing drawn on it is clear of the floor. */
-  liftOffFloor(): void {
+  /**
+   * Lifts every frame (through `body`) until her lowest point is clear of the floor and, when she `rests` on it, lowers
+   * the ones that float. `sides` holds each frame's mirrored bones.
+   */
+  standOnFloor(sides: Record<string, number>[], rests: boolean): void {
     for (let f = 0; f < this.count; f++) {
-      const sink = this.lowest(f);
-      if (sink <= 0) continue;
+      const sink = this.lowest(f, sides[f], !rests);
+      if (sink <= 0 && !rests) continue;
       // An upside-down root (a handstand) lifts the other way.
       const upright = Math.sign(this.local[(f * BONES + BONE.root!) * 5 + 4]!);
       this.local[(f * BONES + BONE.body!) * 5 + 1]! -= sink * upright;

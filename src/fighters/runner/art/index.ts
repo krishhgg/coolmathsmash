@@ -18,10 +18,6 @@ const FLOORED = new Set([
   'run',
   'runBrake',
   'dash',
-  'rollForward',
-  'rollBack',
-  'techRoll',
-  'getupRoll',
   'utilt',
   'getupAttack',
   'dashGrab',
@@ -41,6 +37,12 @@ const FLOORED = new Set([
   'dashAttack',
   'bthrow',
   'finalSmash',
+]);
+
+/** Clips that keep her down on the floor from start to end. */
+const RESTING = new Set([
+  ...['down', 'getupStand', 'techInPlace', 'rollForward', 'rollBack'],
+  ...['techRoll', 'techRollBack', 'getupRoll', 'getupRollBack'],
 ]);
 
 /** Clips with no floor under them, whose antennae may swing below her feet. */
@@ -67,6 +69,7 @@ const drawn = Object.fromEntries(
       const footing = {
         grounded: !AIRBORNE.test(name),
         floored: FLOORED.has(name),
+        resting: RESTING.has(name),
         gripping: name.startsWith('ledge'),
       };
       return [name, onDemand(clip, () => followThrough(short(), footing))];

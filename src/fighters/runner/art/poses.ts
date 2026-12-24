@@ -297,7 +297,7 @@ export const FAR_ARM_IN_FRONT = above('handF', pieces('armB', 'foreB', 'handB'))
 export const NEAR_LEG_IN_FRONT = above('hat', pieces('thighF', 'shinF', 'footF'));
 
 /** Her standing pose from the front-view art: feet apart under the body, arms out a little at her sides. */
-export const STAND = hands(feet({ body: { y: 0.3 } }, [1.6, 0], [-1.4, 0]), [5.0, -4.3], [-4.9, -4.2]);
+export const STAND = hands(feet({ body: { y: 0.3 } }, [1.6, 0], [-1.4, 0]), [4.86, -4.3], [-4.78, -4.2]);
 
 /** Knees bent and body sunk, arms tucked. */
 export const CROUCH = hands(
