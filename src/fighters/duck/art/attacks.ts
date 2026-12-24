@@ -716,7 +716,7 @@ export const attacks: Record<string, Take> = {
             ease: 'in',
           },
         ),
-        key(3, mix(LOW, back(4.0, 2.7, 0.7, 14)), {
+        key(3, mix(LOW, back(8.1, 2.5, 0.85, 6)), {
           ease: 'linear',
           swaps: { ...PECK, ...WINGS, ...LUNGED },
         }),
@@ -1722,8 +1722,8 @@ export const attacks: Record<string, Take> = {
           19,
           mix(
             wings(
-              strike({ lean: 22, shift: 1.6, head: [6.3, -6.1], aim: 2, feet: [-2.2, 2.0], toes: [38, 0] }),
-              [342, 1.5, 1.1],
+              strike({ lean: 22, shift: 1.6, head: [5.7, -7.2], aim: 2, feet: [-2.2, 2.0], toes: [38, 0] }),
+              [356, 1.5, 1.1],
               [204, 1.0],
             ),
             back(1.6, 6.4, 6.6, -34, 5.8),
@@ -1733,8 +1733,8 @@ export const attacks: Record<string, Take> = {
         key(
           24,
           wings(
-            strike({ lean: 18, shift: 1.4, head: [5.9, -6.2], aim: 6, feet: [-2.1, 1.9], toes: [30, 0] }),
-            [388, 1.3],
+            strike({ lean: 18, shift: 1.4, head: [5.3, -7.2], aim: 6, feet: [-2.1, 1.9], toes: [30, 0] }),
+            [394, 1.3],
             [200, 1.0],
           ),
           {
@@ -1944,6 +1944,33 @@ export const attacks: Record<string, Take> = {
         }),
         key(58, slide(0.6, 0.8), { ease: 'out' }),
         key(59, undefined, { swaps: { ...ANGRY, ...WINGS, fx1: 'fxSplashEnd', fx2: 'fxPuff' } }),
+        // His feet swing round behind him while the belly is still low, so his toes don't lift him.
+        key(
+          61,
+          mix(
+            wings(
+              trail(
+                strike({
+                  lean: 10,
+                  shift: 0.6,
+                  drop: 1.5,
+                  squash: [1.2, 0.78],
+                  head: [3.6, -4.6],
+                  aim: 0,
+                  feet: null,
+                }),
+                -2.0,
+                -0.9,
+                90,
+              ),
+              [192, 1.04],
+              [206, 1.0],
+            ),
+            front(10.2, 1.4, 0.45),
+            front2(-4.4, 0.6, 0.4),
+          ),
+          { ease: 'linear' },
+        ),
         key(
           64,
           mix(

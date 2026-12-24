@@ -9,7 +9,7 @@ import { rig } from './rig';
 
 /** What each costume wears, slot by slot. Whatever sits on his head takes the place of the tuft there. */
 const costumeSwaps: Record<string, Record<string, string | null>> = {
-  crown: { hat: 'crown', wear: 'medal', tuft: null },
+  crown: { crown: 'crown', wear: 'medal', tuft: null },
   evil: { crest: 'crest', mark: 'scar', tuft: null, face: 'faceEvil' },
   red: { hat: 'headband', hatTail: 'headbandTail', tuft: null },
   blue: { hat: 'goggles', tuft: null },
@@ -17,12 +17,12 @@ const costumeSwaps: Record<string, Record<string, string | null>> = {
 };
 
 /** The head as the HUD and the character select show it, back to front, by slot. */
-const PORTRAIT = ['hatTail', 'headLine', 'tuft', 'head', 'mark', 'face', 'crest', 'hat'];
+const PORTRAIT = ['hatTail', 'headLine', 'tuft', 'head', 'mark', 'face', 'crest', 'crown', 'hat'];
 
 /** `symbol` moved to where its slot sits on the head, without soft see-through shapes, which an icon draws solid. */
 function onHead(slot: string, symbol: string): PathShape[] {
   const bone = rig.bones.find((b) => b.name === rig.slots.find((s) => s.name === slot)!.bone)!;
-  const [dx, dy] = bone.parent === 'head' ? [bone.x, bone.y] : [0, 0];
+  const [dx, dy] = bone.parent === 'body' ? [0, 0] : [bone.x, bone.y];
   return (rig.symbols[symbol] as PathShape[])
     .filter(({ fill }) => typeof fill !== 'object' || fill.stops.every((s) => (s.alpha ?? 1) === 1))
     .map((shape) => ({ ...shape, ...moved(shape, dx, dy) }));

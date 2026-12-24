@@ -3,8 +3,7 @@ import type { AnimClip, Key } from '../../../render/rig/types';
 import { FAF, STOMP, WAVE } from '../finalSmashData';
 import { strike } from './attacks';
 import type { Take } from './finish';
-import { STAND, air, fx, key, leg, mix, wings } from './poses';
-import { Z } from './rig';
+import { STAND, STRAIN, WINGS, air, fx, key, leg, mix, wings } from './poses';
 
 /**
  * Evolved Stomp, the Final Smash (src/fighters/duck/finalSmash.ts), on Ganon's timeline. Through the activation freeze
@@ -33,16 +32,13 @@ const EVOLVED = {
   wingB: 'evoWing',
 };
 const ROAR = { ...EVOLVED, face: 'evoRoar' };
-/** Both wings raised behind him, the near one behind the belly too, so it never covers his face. */
-const RAISED = { wingF: Z.wingB! + 0.5 };
-
 /** The gold glow behind him while he grows or shrinks, sized to `s`, radius `r` times his size. */
 const glow = (s: number, r: number): Pose => ({ fx3: fx(0, -5.5 * s, r * s) });
 /** The glow's radius at his own size; it grows with him. */
 const GLOW_R = 9;
 const GLOW = { fxBack: 'fxGlow3' };
 /** Still a duckling, straining to grow. */
-const YOUNG = { ...GLOW, face: 'faceStrain', wingF: 'wingOpen', wingB: 'wingOpen' };
+const YOUNG = { ...GLOW, ...STRAIN, ...WINGS };
 
 function poses(inAir: boolean) {
   /** Feet planted at the near and far offsets on the ground, or hanging in the air. */
@@ -151,6 +147,8 @@ function evolvedStomp(inAir: boolean): AnimClip {
     inAir ? {} : { fx1: first, fx2: second };
   const IMPACT = { ...ROAR, ...wet('fxSplash', 'fxPuff') };
   const AFTER = { ...EVOLVED, ...wet('fxSplashEnd', 'fxPuff') };
+  /** Falling, his wings stay out. */
+  const rest: Record<string, string> = inAir ? WINGS : {};
   const growth: [number, number][] = [
     [10, 1.55],
     [14, 1.4],
@@ -172,7 +170,7 @@ function evolvedStomp(inAir: boolean): AnimClip {
     ...youngOn.map((f) => key(f, undefined, { swaps: YOUNG })),
   ];
   const keys: Key[] = [
-    key(0, still, { ease: 'out' }),
+    key(0, still, { ease: 'out', swaps: rest }),
     key(4, mix(hunch(0), glow(1, GLOW_R)), { ease: 'out', swaps: YOUNG }),
     ...growth.map(([f, s], i) =>
       key(
@@ -184,13 +182,13 @@ function evolvedStomp(inAir: boolean): AnimClip {
       ),
     ),
     ...flicker([13, 19, 24], [16, 22]),
-    key(40, grown(roar(0), S), { ease: 'out', swaps: ROAR, z: RAISED }),
+    key(40, grown(roar(0), S), { ease: 'out', swaps: ROAR }),
     key(43, grown(roar(1), S)),
     // The first stamp: the slam on frame 54.
     key(STOMP.frame - 6, grown(haul(1), S), { ease: 'in', swaps: EVOLVED }),
     key(STOMP.frame, mix(grown(stamp(1), S), spray(0)), { ease: 'out', swaps: IMPACT }),
     key(STOMP.frame + 4, mix(grown(stamp(0.6), S), spray(0.6)), { ease: 'out' }),
-    key(STOMP.frame + 6, undefined, { swaps: AFTER, z: {} }),
+    key(STOMP.frame + 6, undefined, { swaps: AFTER }),
     key(STOMP.frame + 14, mix(grown(stance(), S), { fx1: fx(19, -7, 4.4), fx2: fx(-9, -2.4, 1.2) }), {
       ease: 'inOut',
     }),
@@ -201,11 +199,11 @@ function evolvedStomp(inAir: boolean): AnimClip {
   keys.push(
     key(108, grown(stance(), S), { ease: 'inOut' }),
     // The second stamp, wound up higher: the charge on frame 128.
-    key(WAVE.frame - 10, grown(haul(2), S), { ease: 'out', z: RAISED }),
+    key(WAVE.frame - 10, grown(haul(2), S), { ease: 'out' }),
     key(WAVE.frame - 5, grown(haul(2.4), S), { ease: 'in', swaps: ROAR }),
     key(WAVE.frame, mix(grown(stamp(1.2), S), spray(0.2)), { ease: 'out', swaps: IMPACT }),
     key(WAVE.frame + 4, mix(grown(stamp(0.7), S), spray(0.8)), { ease: 'out' }),
-    key(WAVE.frame + 6, undefined, { swaps: { ...AFTER, face: 'evoRoar' }, z: {} }),
+    key(WAVE.frame + 6, undefined, { swaps: { ...AFTER, face: 'evoRoar' } }),
     key(WAVE.frame + 14, mix(grown(follow(0), S), { fx1: fx(20, -7, 4.4), fx2: fx(-10, -2.4, 1.2) }), {
       ease: 'inOut',
     }),
@@ -229,10 +227,10 @@ function evolvedStomp(inAir: boolean): AnimClip {
     ...flicker([181, 187], [178, 184, 190]),
     key(204, mix(inAir ? still : wings(mix(STAND, { body: { rot: -9 } }), [196, 1], [206, 1]), glow(1, 2)), {
       ease: 'inOut',
-      swaps: { wingF: 'wingOpen', wingB: 'wingOpen', ...GLOW },
+      swaps: { ...WINGS, ...GLOW },
     }),
-    key(208, undefined, { swaps: { wingF: 'wingOpen', wingB: 'wingOpen' } }),
-    key(214, undefined, { swaps: {} }),
+    key(208, undefined, { swaps: WINGS }),
+    key(214, undefined, { swaps: rest }),
     key(FAF - 1, still),
   );
   return {

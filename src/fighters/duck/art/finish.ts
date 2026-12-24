@@ -147,25 +147,22 @@ const HANGING: Record<string, string> = {
 };
 /** No costume's tail or headgear reaches further than this from its bone. */
 const WORN_REACH = 5.2;
-/** What a costume can put on his head. */
-const HATS = ['crown', 'crest', 'headband', 'goggles'];
+/** What sits on his head, by bone. */
+const HATS = { crown: ['crown'], crest: ['crest'], hat: ['headband', 'goggles'] };
 /** How far headgear is pushed down onto his head at most. */
 const SQUASHED = 1.15;
 
-/**
- * Upside down in a roll, or flat on his back, his headgear is pushed in by the floor instead of passing through it. A clip
- * is the same for every costume, so all of them move as far as the tallest needs.
- */
-function pressHat(pose: Pose): void {
-  const w = world(pose, 'hat', 'head');
-  const m = w.hat!;
+/** Upside down in a roll, or flat on his back, the floor pushes in his headgear instead of letting it through. */
+function pressHats(pose: Pose): void {
+  // Each sits on the head's own centre, so they share its transform.
+  const m = world(pose, 'head').head!;
   if (m.ty + WORN_REACH * Math.hypot(m.b, m.d) < 0) return;
-  const dip = Math.min(SQUASHED, Math.max(...HATS.map((hat) => lowest(m, hat))));
-  if (dip <= 0) return;
-  // Straight up on screen, in the head's frame.
-  const h = w.head!;
-  const det = h.a * h.d - h.b * h.c;
-  pose.hat = { ...pose.hat, x: (h.c * dip) / det, y: (-h.a * dip) / det };
+  const det = m.a * m.d - m.b * m.c;
+  for (const [bone, drawings] of Object.entries(HATS)) {
+    const dip = Math.min(SQUASHED, Math.max(...drawings.map((hat) => lowest(m, hat))));
+    // Straight up on screen, in the head's frame.
+    if (dip > 0) pose[bone] = { ...pose[bone], x: (m.c * dip) / det, y: (-m.a * dip) / det };
+  }
 }
 
 /**
@@ -295,7 +292,7 @@ export function finish(
       const shown = { ...defaults, ...picked };
       if (floor === 'feet') pose = plantFeet(pose, shown);
       pose = standUp(pose, shown);
-      pressHat(pose);
+      pressHats(pose);
     }
     poses.push(pose);
     worn.push(picked);
