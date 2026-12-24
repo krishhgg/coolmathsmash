@@ -4,7 +4,7 @@ import { ATTACKS } from './attacks';
 import { LOCOMOTION } from './clips';
 import { FINAL_SMASH } from './finalSmash';
 import { palettes } from './palettes';
-import { fitCord, onFloor, trail, turnFace } from './poses';
+import { clearing, fitCord, onFloor, trail, turnFace } from './poses';
 import { CENTRE, rig } from './rig';
 import { SPECIALS, TARGET } from './specials';
 import { LEDGE_GRIP, STATES } from './states';
@@ -42,7 +42,7 @@ const AIRBORNE = new Set(
 const clips: Record<string, AnimClip> = Object.fromEntries(
   Object.entries({ ...LOCOMOTION, ...ATTACKS, ...STATES, ...SPECIALS, ...FINAL_SMASH }).map(
     ([name, clip]) => {
-      const drawn = trail(turnFace(fitCord(clip)));
+      const drawn = trail(turnFace(fitCord(clearing(clip))));
       // Fuzz Frenzy's swell lifts its halo with him.
       return [
         name,

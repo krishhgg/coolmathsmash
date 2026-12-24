@@ -39,6 +39,7 @@ import {
   type Ball,
   type Pt,
 } from './poses';
+import { ARMS_BEHIND } from './rig';
 
 /**
  * Defence, ledge, hurt and grab-victim clips, plus the taunt. Lengths follow the engine's actions
@@ -60,6 +61,8 @@ const BRACE: Ball = {
   footB: [-2.6, 0],
   footF: [1.6, 0],
 };
+/** Both arms thrown up from behind him, so neither crosses his eyes. */
+const FLAIL = { pawB: 'pawOpen', pawF: 'pawOpen' };
 const WORRIED = { ...EFFORT, sweat: 'sweat', ...PALMS, ...FEET };
 
 /**
@@ -154,6 +157,9 @@ export const STATES: Record<string, AnimClip> = {
           swaps: { ...HALF, ...FEET, mouth: 'mouthO', sweat: null, fur: 'fur', coat: 'coat' },
         },
       ),
+      key(6, undefined, {
+        swaps: { ...HALF, ...AWAY, mouth: 'mouthO', sweat: null, fur: 'fur', coat: 'coat' },
+      }),
       key(8, ball({ sx: 1.05, sy: 0.95 }), {
         swaps: { fur: 'fur', coat: 'coat', sweat: null, ...AWAY, ...CALM },
       }),
@@ -168,6 +174,7 @@ export const STATES: Record<string, AnimClip> = {
       key(0, ball({ sx: 1.35, sy: 0.7, puff: 1.1, fx3: at(0, -5, 0.8) }), {
         ease: 'out',
         swaps: { ...SHOCK, ...BRISTLE, fx: 'bits0' },
+        z: ARMS_BEHIND,
       }),
       key(
         6,
@@ -183,10 +190,10 @@ export const STATES: Record<string, AnimClip> = {
         }),
         {
           ease: 'inOut',
-          swaps: { ...SHOCK, ...PALMS, ...BRISTLE, fx: 'bits1' },
+          swaps: { ...SHOCK, ...FLAIL, ...BRISTLE, fx: 'bits1' },
         },
       ),
-      key(11, undefined, { swaps: { ...SHOCK, ...PALMS, ...FALL_FUR } }),
+      key(11, undefined, { swaps: { ...SHOCK, ...FLAIL, ...FALL_FUR } }),
       key(
         20,
         ball({
@@ -297,14 +304,13 @@ export const STATES: Record<string, AnimClip> = {
   },
   rollForward: {
     length: 29,
-    swaps: { ...TUCK, ...ROLL_FUR },
     keys: [
-      key(0, ball({ sx: 1.2, sy: 0.82 }), { ease: 'in' }),
+      key(0, ball({ sx: 1.2, sy: 0.82 }), { ease: 'in', swaps: { ...TUCK, ...ROLL_FUR } }),
       key(4, ball({ y: -0.5, sx: 1.06, sy: 0.96, tilt: 45 }), { ease: 'linear' }),
       key(18, ball({ y: -0.5, tilt: 335 }), { ease: 'out' }),
       key(21, ball({ x: 0.3, sx: 1.22, sy: 0.8, tilt: 364, face: { y: 0.3 }, hair: 22 }), {
         ease: 'inOut',
-        swaps: HALF,
+        swaps: { ...HALF, mouth: 'mouthSet' },
       }),
       key(25, ball({ sx: 0.95, sy: 1.06, tilt: 358 }), { swaps: {} }),
       key(29, ball({ tilt: 360 })),
@@ -312,14 +318,13 @@ export const STATES: Record<string, AnimClip> = {
   },
   rollBack: {
     length: 34,
-    swaps: { ...TUCK, ...ROLL_FUR },
     keys: [
-      key(0, ball({ sx: 1.2, sy: 0.82, face: LOOK_BACK }), { ease: 'in' }),
+      key(0, ball({ sx: 1.2, sy: 0.82, face: LOOK_BACK }), { ease: 'in', swaps: { ...TUCK, ...ROLL_FUR } }),
       key(4, ball({ y: -0.5, sx: 1.06, sy: 0.96, tilt: -45, face: LOOK_BACK }), { ease: 'linear' }),
       key(18, ball({ y: -0.5, tilt: -335, face: LOOK_BACK }), { ease: 'out' }),
       key(22, ball({ x: -0.3, sx: 1.22, sy: 0.8, tilt: -364, face: { y: 0.3 }, hair: -22 }), {
         ease: 'inOut',
-        swaps: HALF,
+        swaps: { ...HALF, mouth: 'mouthSet' },
       }),
       key(28, ball({ sx: 0.95, sy: 1.06, tilt: -358 }), { swaps: {} }),
       key(34, ball({ tilt: -360 })),
@@ -328,7 +333,6 @@ export const STATES: Record<string, AnimClip> = {
   /** Tucks into a tight spinning ball, then pops open. */
   airDodge: {
     length: 48,
-    swaps: { ...BLINK, ...ROLL_FUR },
     keys: [
       key(0, ball({ float: true, sx: 1.1, sy: 0.9 }), { ease: 'out', swaps: { ...BLINK, ...PUFF } }),
       key(3, ball({ float: true, sx: 0.82, sy: 0.82, spin: 50 }), {
@@ -337,10 +341,10 @@ export const STATES: Record<string, AnimClip> = {
       }),
       key(28, ball({ float: true, sx: 0.86, sy: 0.86, spin: 660 }), { ease: 'out' }),
       key(33, ball({ float: true, sx: 1.12, sy: 1.08, spin: 720, look: [0.2, 0.2], hair: -16 }), {
-        swaps: PUFF,
+        swaps: { ...DELIGHT, ...PUFF },
       }),
       key(39, ball({ float: true, sx: 0.97, sy: 1.02, spin: 720, look: [0.3, 0.4], hair: 14 }), {
-        swaps: FALL_FUR,
+        swaps: { ...CALM, ...FALL_FUR },
       }),
       key(48, ball({ float: true, spin: 720, look: [0.3, 0.4], hair: 12 })),
     ],
@@ -367,7 +371,7 @@ export const STATES: Record<string, AnimClip> = {
       key(30, hang(-0.28, { look: [0.24, -0.66] })),
       key(43, undefined, { swaps: { ...CLAMP, ...FEET, ...BLINK, mouth: 'mouthSet' } }),
       key(45, hang(0.23)),
-      key(48, undefined, { swaps: {} }),
+      key(48, undefined, { swaps: { ...EFFORT, ...CLAMP, ...FEET, sweat: 'sweat' } }),
     ],
   },
   /** Hauls himself up the cord hand over hand, flops over the lip and shakes himself upright. */
@@ -667,7 +671,7 @@ export const STATES: Record<string, AnimClip> = {
   helpless: {
     length: 40,
     loop: true,
-    swaps: { ...SAD, ...FALL_FUR, ...FEET, ...PALMS },
+    swaps: { ...SAD, ...FALL_FUR, ...FEET, ...FLAIL },
     keys: [
       key(
         0,
@@ -683,6 +687,7 @@ export const STATES: Record<string, AnimClip> = {
           footB: [-2, 0.4, 20],
           footF: [1.4, 0.2, 14],
         }),
+        { z: ARMS_BEHIND },
       ),
       key(
         20,
@@ -748,9 +753,8 @@ export const STATES: Record<string, AnimClip> = {
   },
   techInPlace: {
     length: 26,
-    swaps: { ...TUCK, ...ROLL_FUR },
     keys: [
-      key(0, ball({ sx: 1.36, sy: 0.62 }), { ease: 'linear' }),
+      key(0, ball({ sx: 1.36, sy: 0.62 }), { ease: 'linear', swaps: { ...TUCK, ...ROLL_FUR } }),
       key(5, ball({ y: -1.8, sx: 0.88, sy: 1.12, spin: 180 }), { ease: 'inOut' }),
       key(11, ball({ sx: 1.2, sy: 0.82, spin: 360, face: { y: 0.25 }, hair: 22 }), {
         ease: 'inOut',
@@ -762,14 +766,13 @@ export const STATES: Record<string, AnimClip> = {
   },
   techRoll: {
     length: 40,
-    swaps: { ...TUCK, ...ROLL_FUR },
     keys: [
-      key(0, ball({ sx: 1.36, sy: 0.62 }), { ease: 'in' }),
+      key(0, ball({ sx: 1.36, sy: 0.62 }), { ease: 'in', swaps: { ...TUCK, ...ROLL_FUR } }),
       key(6, ball({ y: -0.5, tilt: 60 }), { ease: 'linear' }),
       key(24, ball({ y: -0.5, tilt: 340 }), { ease: 'out' }),
       key(29, ball({ sx: 1.22, sy: 0.8, tilt: 364, face: { y: 0.3 }, hair: 22 }), {
         ease: 'inOut',
-        swaps: HALF,
+        swaps: { ...HALF, mouth: 'mouthSet' },
       }),
       key(34, ball({ sx: 0.96, sy: 1.05, tilt: 359, hair: -10 }), { swaps: {} }),
       key(40, ball({ tilt: 360 })),
@@ -889,7 +892,7 @@ export const STATES: Record<string, AnimClip> = {
           fx1: at(5.2, -6.6, 0.9),
           hair: 18,
         }),
-        { ease: 'out', swaps: {} },
+        { ease: 'out', swaps: { ...DELIGHT, prop: 'candy', ...PALMS } },
       ),
       key(
         12,
