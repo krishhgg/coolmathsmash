@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath, shapesContain } from '../../../render/rig/geometry';
 import { samplePose } from '../../../render/rig/sample';
+import { largestLoop } from '../../../render/rig/shadeChecks';
 import type { PathShape } from '../../../render/rig/types';
 import { art } from '.';
 
@@ -42,6 +43,13 @@ describe("watergirl's head", () => {
               );
           }
     }
+  });
+
+  it('has no strip of light or shadow that folds over itself, in any view', () => {
+    for (const name of ['headFront', 'headSide', 'headUp', 'headDown'])
+      for (const shape of art.rig.symbols[name] as PathShape[])
+        if (!shape.stroke)
+          expect(largestLoop(shape.d), `${name}, ${JSON.stringify(shape.fill)}`).toBeLessThan(0.03);
   });
 
   it('hides the cut ends of both locks under the hair tie or her head on every frame of every clip', () => {
