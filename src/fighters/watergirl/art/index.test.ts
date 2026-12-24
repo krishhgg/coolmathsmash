@@ -190,6 +190,36 @@ describe('watergirl art', () => {
     }
   });
 
+  it('lights both twins from the upper left in every costume: the rim light is dimmer than the lit side', () => {
+    const light = (c: string) =>
+      [0.2126, 0.7152, 0.0722].reduce(
+        (sum, k, i) => sum + k * (parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16) / 255) ** 2.2,
+        0,
+      );
+    /** Each list goes from the darkest color to the lightest. */
+    const ramps = {
+      fireboy: [
+        ['fireLo', 'fire', 'skinHi'],
+        ['fireLo', 'rim', 'skinHi'],
+        ['skinLo', 'skin', 'skinHi'],
+        ['eyeLo', 'eye'],
+      ],
+      watergirl: [
+        ['waterLo', 'rim', 'water'],
+        ['hairLo', 'hair', 'hairHi'],
+        ['iris', 'irisHi'],
+        ['eyeLo', 'eye'],
+      ],
+    };
+    for (const [twin, palettes] of Object.entries({ fireboy: fireboy.palettes, watergirl: art.palettes }))
+      for (const [name, p] of Object.entries(palettes))
+        for (const ramp of ramps[twin as keyof typeof ramps])
+          for (const [i, key] of ramp.slice(1).entries())
+            expect(light(p[key]!), `${twin} ${name}: ${key} over ${ramp[i]}`).toBeGreaterThan(
+              light(p[ramp[i]!]!),
+            );
+  });
+
   it("draws Tidal Wave's wave on its boxes: on every frame it is out, facing both ways, its front and top within 1.5 units of theirs", () => {
     const prop = art.projectiles!.wave!;
     /** A unit and a half: the foam stands half a unit out, and the lip rocks by 0.3 between drawings. */
