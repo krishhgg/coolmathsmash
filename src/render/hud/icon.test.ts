@@ -1,8 +1,16 @@
-import { GraphicsContext, GraphicsPath, type FillInstruction, type Polygon } from 'pixi.js';
+import {
+  DOMAdapter,
+  FillGradient,
+  GraphicsContext,
+  GraphicsPath,
+  type FillInstruction,
+  type Polygon,
+} from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { allFighters } from '../../fighters/registry';
 import { fighterCostumes, fighterIcon } from '../../session/roster';
-import { smoothIcon, wholeLines } from './icon';
+import { symbolsToSvg } from '../rig/svg';
+import { markStops, restoreStops, smoothIcon, wholeLines } from './icon';
 
 const K = 0.5523;
 /** A circle of radius `R` as four curves. */
@@ -71,5 +79,81 @@ describe('wholeLines', () => {
     expect(lines.length).toBeGreaterThan(20);
     expect(lines.filter((p) => p.includes('fill-rule'))).toEqual([]);
     expect(fills.filter((p) => !p.includes('fill-rule="evenodd"'))).toEqual([]);
+  });
+});
+
+describe('restoreStops', () => {
+  it('gives a gradient that fades to nothing its opacity back and paints its texture again', () => {
+    const glow = {
+      type: 'radial' as const,
+      cx: 0,
+      cy: 0,
+      r: 2,
+      stops: [
+        { offset: 0, color: 'glow' },
+        { offset: 0.5, color: '#ffffff', alpha: 0.4 },
+        { offset: 1, color: 'glow', alpha: 0 },
+      ],
+    };
+    const svg = symbolsToSvg(
+      { glow: [{ d: round(2), fill: glow }] },
+      ['glow'],
+      { glow: '#ff8800' },
+      [-2, -2, 4, 4],
+    );
+    const { marked, colors } = markStops(svg);
+    expect(colors).toEqual(['#ff8800ff', '#ffffff66', '#ff880000']);
+    const read = [...marked.matchAll(/offset="([^"]*)" stop-color="([^"]*)"/g)];
+    expect(read).toHaveLength(3);
+
+    // Node has no canvas for a gradient's texture, so a stand-in notes the colors each one is painted with.
+    const painted: string[][] = [];
+    const adapter = DOMAdapter.get();
+    const context2d = {
+      createRadialGradient: () => {
+        const stops: string[] = [];
+        painted.push(stops);
+        return { addColorStop: (_: number, color: string) => stops.push(color) };
+      },
+      fillRect: () => {},
+      translate: () => {},
+      rotate: () => {},
+      scale: () => {},
+    };
+    DOMAdapter.set({
+      ...adapter,
+      createCanvas: (width = 1, height = 1) =>
+        ({ width, height, getContext: () => context2d }) as unknown as ReturnType<
+          typeof adapter.createCanvas
+        >,
+    });
+    try {
+      // As Pixi's SVG reader builds it: one gradient, here on two shapes, from the stops' colors alone.
+      const gradient = new FillGradient({
+        type: 'radial',
+        center: { x: 0, y: 0 },
+        outerRadius: 2,
+        textureSpace: 'global',
+        colorStops: read.map((m) => ({ offset: Number(m[1]), color: m[2]! })),
+      });
+      const context = new GraphicsContext()
+        .path(new GraphicsPath(round(2)))
+        .fill({ fill: gradient })
+        .path(new GraphicsPath(round(1)))
+        .fill({ fill: gradient });
+      restoreStops(context, colors);
+      expect(gradient.colorStops.map((s) => s.color)).toEqual(colors);
+      expect(painted).toHaveLength(2);
+      expect(painted[1]).toEqual(colors);
+      for (const step of context.instructions as FillInstruction[])
+        expect(step.data.style.texture).toBe(gradient.texture);
+    } finally {
+      DOMAdapter.set(adapter);
+    }
+  });
+
+  it('leaves an icon without see-through stops as it is', () => {
+    const svg = '<svg><stop offset="0" stop-color="#ff0000"/></svg>';
+    expect(markStops(svg)).toEqual({ marked: svg, colors: [] });
   });
 });

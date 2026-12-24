@@ -1,7 +1,10 @@
 import {
+  Color,
   Container,
+  FillGradient,
   Graphics,
   GraphicsContext,
+  Matrix,
   Rectangle,
   Sprite,
   type LineCap,
@@ -49,13 +52,18 @@ let renderer: Renderer | undefined;
 
 /**
  * Gives `iconView` the renderer to draw icons with. A detailed head is thousands of triangles and four cards show up to
- * sixteen icons, so each icon is drawn to a texture once and shown from there. Without a renderer the icons draw as
- * shapes.
+ * sixteen icons, so each icon is drawn to a texture once and shown from there. A browser that loses the WebGL context
+ * loses those textures too, so they are drawn again when it comes back. Without a renderer the icons draw as shapes.
  */
 export function drawIconsWith(next: Renderer): void {
   if (next === renderer) return;
   renderer = next;
   cache.clear();
+  next.runners.contextChange.add({
+    contextChange: () => {
+      if (next === renderer) redrawPictures(next);
+    },
+  });
 }
 
 /** The value `attr` takes in the SVG, when every element that sets it sets the same one. */
@@ -92,6 +100,45 @@ export function wholeLines(svg: string): string {
 }
 
 /**
+ * Pixi's SVG reader drops `stop-opacity`, so a gradient that fades to nothing comes out solid. It keeps nothing that
+ * says which stop is which either, so this puts each stop's place in `colors` where its color was. `restoreStops`
+ * swaps the real colors, opacity included, back in.
+ */
+export function markStops(svg: string): { marked: string; colors: string[] } {
+  const colors: string[] = [];
+  if (!svg.includes('stop-opacity')) return { marked: svg, colors };
+  const marked = svg.replace(/<stop\b[^>]*>/g, (stop) => {
+    const opacity = Number(/\sstop-opacity\s*=\s*["']([^"']*)["']/.exec(stop)?.[1] ?? 1);
+    return stop.replace(/(\sstop-color\s*=\s*)["']([^"']*)["']/, (_, name: string, value: string) => {
+      const color = new Color(value);
+      const place = colors.push(color.setAlpha(color.alpha * opacity).toHexa()) - 1;
+      return `${name}"#${place.toString(16).padStart(6, '0')}"`;
+    });
+  });
+  return { marked, colors };
+}
+
+/** Gives the gradients of a context read from `markStops`' SVG their real colors. */
+export function restoreStops(context: GraphicsContext, colors: readonly string[]): void {
+  if (!colors.length) return;
+  const done = new Set<FillGradient>();
+  for (const step of context.instructions) {
+    if (step.action === 'texture') continue;
+    const gradient = step.data.style.fill;
+    if (!(gradient instanceof FillGradient)) continue;
+    if (!done.has(gradient)) {
+      done.add(gradient);
+      for (const stop of gradient.colorStops) stop.color = colors[parseInt(stop.color.slice(1, 7), 16)]!;
+      // Pixi painted the gradient's texture as it read the shape, and only paints one that has none.
+      gradient.texture.destroy(true);
+      (gradient as { texture: Texture | null }).texture = null;
+      gradient.buildGradient();
+    }
+    step.data.style = { ...step.data.style, texture: gradient.texture, matrix: gradient.transform };
+  }
+}
+
+/**
  * Pixi's SVG reader lets a curve stray up to half a unit, which in an icon a few units wide shows as corners. Smooths
  * them for `scale` pixels per unit. Like restoreStrokeShape, it runs on a context nothing has measured or drawn.
  */
@@ -112,7 +159,9 @@ function iconArt(svg: string, size: number): IconArt {
       svg,
     );
     const [x, y, w, h] = vb ? vb.slice(1, 5).map(Number) : [0, 0, 100, 100];
-    const context = new GraphicsContext().svg(wholeLines(svg));
+    const { marked, colors } = markStops(svg);
+    const context = new GraphicsContext().svg(wholeLines(marked));
+    restoreStops(context, colors);
     restoreStrokeShape(context, svg);
     smoothIcon(context, size / Math.max(w!, h!));
     art = { context, x: x!, y: y!, w: w!, h: h! };
@@ -145,6 +194,23 @@ function drawPicture(shapes: Container, by: Renderer): Picture {
   });
   shapes.destroy({ children: true });
   return { texture, left, top, bounds: new Rectangle(x, y, width, height) };
+}
+
+/** Draws every cached picture again into the texture its sprites already show. */
+function redrawPictures(by: Renderer): void {
+  for (const sizes of cache.values())
+    for (const [size, art] of sizes) {
+      if (!art.picture) continue;
+      const { texture, left, top } = art.picture;
+      const shapes = iconShapes(art, size);
+      by.render({
+        container: shapes,
+        target: texture,
+        transform: new Matrix().translate(-left, -top),
+        clearColor: [0, 0, 0, 0],
+      });
+      shapes.destroy({ children: true });
+    }
 }
 
 /**

@@ -1,4 +1,4 @@
-import { FillGradient, Graphics } from 'pixi.js';
+import { FillGradient, Graphics, Rectangle, type Renderer } from 'pixi.js';
 import { VIEW_HEIGHT, VIEW_WIDTH } from '../../config';
 import { allFighters } from '../../fighters/registry';
 import { Hud, fighterIcon, loadHudFont, type HudPlayer } from '../../render/hud';
@@ -53,6 +53,7 @@ export function samplePlayers(count: number, frame: number, hitAgo = 3): HudPlay
 }
 
 let setPlayers: (players: HudPlayer[], frame: number) => void = () => {};
+let renderer: Renderer;
 
 /**
  * The bottom HUD over a sky backdrop: ?scene=hud&players=2|4&frame=120, &hitAgo=3 frames since P2's hit, &ko=<port>
@@ -62,7 +63,8 @@ export const scene: LabScene = {
   title: 'Damage HUD',
   async mount(app, params) {
     await loadHudFont();
-    drawIconsWith(app.renderer);
+    renderer = app.renderer;
+    drawIconsWith(renderer);
     if (params.get('stage') !== '0') {
       const sky = new FillGradient({
         type: 'linear',
@@ -93,6 +95,14 @@ export const scene: LabScene = {
   },
   api: {
     set: (players: HudPlayer[], frame: number) => setPlayers(players, frame),
+    /** How solid `svg`, drawn as a `size` icon, is at `points` from its box's top left corner: 0 clear, 255 solid. */
+    iconAlpha: (svg: string, size: number, points: [number, number][]) => {
+      const view = iconView(svg, size);
+      const frame = new Rectangle(-size / 2, -size / 2, size, size);
+      const { pixels, width } = renderer.extract.pixels({ target: view, frame, resolution: 1 });
+      view.destroy({ children: true });
+      return points.map(([x, y]) => pixels[(y * width + x) * 4 + 3]);
+    },
     /** Every registered fighter's card icon, drawn at each of ICON_SIZES: its local bounds around the box centre. */
     iconBounds: () =>
       Object.keys(allFighters()).flatMap((id) =>
