@@ -1,5 +1,5 @@
 import type { ArtSymbol, ColorRef, PathShape } from '../../../render/rig/types';
-import { SOCKET, SOCKET_R, bracket, channel } from './body';
+import { COLLAR, RECESS, SOCKET, SOCKET_R, bracket, channel } from './body';
 import { DEPTH, area, box, circle, dot, poly, smooth, turn, type Pt } from './geom';
 
 /**
@@ -200,19 +200,31 @@ function seam(power: Power): PathShape[] {
   ];
 }
 
-/** The seam where it runs back along the block's side, from the front's edge at the origin. Drawn unturned. */
+/** The seam where it runs back along the block's side: one unit of it, along x from the front's edge. */
 function seamSide(power: Power): PathShape[] {
-  const [dx, dy] = DEPTH;
-  const len = Math.hypot(dx, dy);
-  const [nx, ny] = [-dy / len, dx / len];
-  const band = (h: number): Pt[] => [
-    [nx * h, ny * h],
-    [dx + nx * h, dy + ny * h],
-    [dx - nx * h, dy - ny * h],
-    [-nx * h, -ny * h],
-  ];
-  const color = ['glowDim', 'glowDim', 'glow', 'ember', 'core'][power]!;
-  return [area(band(power > 2 ? 0.42 : 0.26), color)];
+  if (power === 0) return [area(box(0, -0.12, 1, 0.12), 'glowDim')];
+  const { edge, body } = SEAM[power];
+  return [area(box(0, -SIDE, 1, SIDE), edge), area(box(0, -SIDE / 2, 1, SIDE / 2), body)];
+}
+/** Half its height on the collar. */
+const SIDE = 0.4;
+
+/**
+ * How that runs on screen from the front's edge of a block turned `deg`: along the depth, as thick as its side is
+ * wide. The cubes stand proud of the collar, so on a side seen almost edge on, one of them comes round over the far end.
+ */
+export function seamRun(deg: number): { rot: number; sx: number; sy: number } {
+  const [x, y] = turn(DEPTH, -deg);
+  const length = Math.hypot(x, y);
+  // How far along the collar the side's near edge cuts across the seam, and how much of its height is over by then.
+  const at = (Math.abs(y) * RECESS) / Math.max(Math.abs(x), 0.01);
+  const covered = Math.min(1, Math.max(0, (at + SIDE - COLLAR) / (2 * SIDE)));
+  const reach = 1 + (Math.min(1, COLLAR / Math.max(Math.abs(y), 0.01)) - 1) * covered;
+  return {
+    rot: (Math.atan2(DEPTH[1], DEPTH[0]) * 180) / Math.PI,
+    sx: length * reach,
+    sy: Math.abs(x) / length,
+  };
 }
 
 /**

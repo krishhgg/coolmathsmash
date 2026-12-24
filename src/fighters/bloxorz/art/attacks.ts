@@ -620,7 +620,15 @@ export function moveClips(form: Form): Record<string, MoveClip> {
         ]);
         return {
           block: rest(F, { foot: { x: kick, rot: 0 }, head: { y: drop, rot } }),
-          light: { ...strike(f, 8, 17, 0.8), at: f >= 4 && f < 15 ? 1 : 0 },
+          light: {
+            ...strike(f, 8, 17, 0.8),
+            at: tl(f, [
+              [2, 0],
+              [5, 1],
+              [13, 1],
+              [17, 0],
+            ]),
+          },
           trail: false,
           fx: {
             back: f >= 7 && f <= 11 ? { sym: 'streak', x: kick - 7, y: -9.5, sx: 0.8, sy: 0.9 } : undefined,
@@ -866,8 +874,15 @@ export function moveClips(form: Form): Record<string, MoveClip> {
       ]);
       const glow = f < 21 ? strike(f, 16, 40, 0.8) : flare(f - 24, light('fierce', f < 34 ? 2 : 1), 0.8);
       const fx = { dustA: puff(13, 0, f - 16, 1, 0.9), dustB: puff(-13, 0, f - 24, -1, 0.9) };
-      if (f < 30) return { block: rock(LIE, deg, { gap }), light: { ...glow, at: f >= 21 ? 1 : 0 }, fx };
-      if (!S) return { block: settle(LIE, f - 30, {}, 0.6), light: glow, fx };
+      // The light runs to the end that strikes. Standing up, that end comes out on top and keeps it.
+      const at = tl(f, [
+        [18, 0],
+        [22, 1],
+        [30, 1],
+        [36, S ? 1 : 0],
+      ]);
+      if (f < 30) return { block: rock(LIE, deg, { gap }), light: { ...glow, at }, fx };
+      if (!S) return { block: settle(LIE, f - 30, {}, 0.6), light: { ...glow, at }, fx };
       const k = f - 30;
       return {
         block: turnIn(
@@ -878,7 +893,7 @@ export function moveClips(form: Form): Record<string, MoveClip> {
           ]),
           { gap: clank(k - 11, 0.9) },
         ),
-        light: glow,
+        light: { ...glow, at },
         fx: landing(0, F.hw, k - 11, 0.9),
       };
     }),
@@ -973,7 +988,14 @@ export function moveClips(form: Form): Record<string, MoveClip> {
       const glow: Light = {
         ...strike(f, 10, 22, 1.2),
         look: [-0.4, 0],
-        at: S ? 0 : f >= 5 && f < 26 ? 1 : 0,
+        at: S
+          ? 0
+          : tl(f, [
+              [3, 0],
+              [7, 1],
+              [22, 1],
+              [28, 0],
+            ]),
       };
       if (S) {
         const deg = tl(f, [

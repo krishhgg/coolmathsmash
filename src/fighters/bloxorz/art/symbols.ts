@@ -1,8 +1,8 @@
 import type { ArtSymbol, PathShape } from '../../../render/rig/types';
-import { SOCKET, SOCKET_R, bodySymbols } from './body';
+import { RECESS, SOCKET, SOCKET_R, bodySymbols } from './body';
 import { fxSymbols } from './fx';
-import { HALF_H, HALF_W, box, placed, poly } from './geom';
-import { glowSymbols } from './glow';
+import { ANGLES, HALF_H, HALF_W, box, placed, poly } from './geom';
+import { glowSymbols, seamRun } from './glow';
 import { wear } from './wear';
 
 export { ANGLES, ANGLE_STEP, DEPTH, HALF_H, HALF_W } from './geom';
@@ -15,13 +15,14 @@ export { BURST } from './fx';
 export const symbols: Record<string, ArtSymbol> = bodySymbols();
 Object.assign(symbols, glowSymbols(), fxSymbols(), wear);
 
+const SIDE = seamRun(0);
 const HEAD_Y = -HALF_H + SOCKET[1];
 /** Fills that let what is under them through. The match HUD's SVG reader draws them solid, so the icon does without. */
 const SEE_THROUGH = ['shade', 'sheen', 'glowSoft'];
 
 /** The named drawing's opaque shapes in icon space, where the standing block's feet are at the origin. */
-const inIcon = (name: string, x = 0, y = -HALF_H, rot = 0): PathShape[] =>
-  placed(symbols[name] as PathShape[], x, y, rot).filter(
+const inIcon = (name: string, x = 0, y = -HALF_H, rot = 0, sx = 1, sy = 1): PathShape[] =>
+  placed(symbols[name] as PathShape[], x, y, rot, sx, sy).filter(
     ({ fill }) => typeof fill !== 'string' || !SEE_THROUGH.includes(fill),
   );
 
@@ -29,7 +30,7 @@ const inIcon = (name: string, x = 0, y = -HALF_H, rot = 0): PathShape[] =>
 export const iconSymbols: Record<string, ArtSymbol> = {
   tile: inIcon('tile', 0, 0),
   bevel: inIcon('bevel0'),
-  face: [...inIcon('face'), ...inIcon('relief0')],
+  face: [...inIcon('face'), ...inIcon('cubeRelief0'), ...inIcon(`cubeRelief${ANGLES / 2}`, 0, -HALF_H, 180)],
   light: [
     ...inIcon('lines3'),
     {
@@ -47,7 +48,7 @@ export const iconSymbols: Record<string, ArtSymbol> = {
       },
     },
     ...inIcon('seam3'),
-    ...inIcon('seamSide3', HALF_W - 0.6),
+    ...inIcon('seamSide3', HALF_W - RECESS, -HALF_H, SIDE.rot, SIDE.sx, SIDE.sy),
     ...inIcon('emberFierce', 0.25, HEAD_Y),
   ],
   // What a costume wears, on both cubes (wear.ts).

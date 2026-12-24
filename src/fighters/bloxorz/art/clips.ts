@@ -51,7 +51,7 @@ import {
   type Opts,
   type Place,
 } from './bake';
-import { BURST, HALF_W } from './symbols';
+import { BURST, HALF_H, HALF_W } from './symbols';
 
 /** Smooth step, as the engine eases ledge getups. */
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -165,6 +165,9 @@ function hang(form: Form, deg: number, gap = 0): Place {
   return about(shift(p, gx - w, gy + h), gx, gy, deg);
 }
 
+/** How far the block hangs over from the ledge corner, in degrees. Every getup starts from there. */
+const TILT = 34;
+
 /**
  * A ledge getup: `place` is drawn in the hanging rig space (ledge corner at the grip), and the engine meanwhile
  * lifts the origin from the hang position to `to` (same space), x along a smooth step and y `rise` times faster.
@@ -175,7 +178,7 @@ function getup(place: Place, frame: number, moveEnd: number, to: [number, number
 }
 
 /**
- * Flipping up over the ledge corner: `deg` from 0 (hanging) to 180 (on the stage, the corner under its back edge).
+ * Flipping up over the ledge corner: `deg` from 0 (hanging straight) to 180 (on the stage, the corner under its back edge).
  * The getups draw the block on the stage after it with `half`, so its turn carries on from 180.
  */
 const flipUp = (form: Form, deg: number) => {
@@ -188,6 +191,12 @@ const onStage = (form: Form, dx: number, k: number, amount = 1) => {
   const [gx, gy] = grip(form);
   return shift(settle(form, k, {}, amount), gx + dx, gy);
 };
+
+/** The highest point of a block at `p`, however it is turned. */
+function peak(p: Place): number {
+  const r = ((p.base + p.rot) * Math.PI) / 180;
+  return centre(p)[1] - HALF_W * Math.abs(Math.sin(r)) - (HALF_H + p.gap / 2) * Math.abs(Math.cos(r));
+}
 
 /**
  * Two small stars circling above the block (dizzy, knocked down), each turning once a lap. A looping clip lasts a
@@ -470,8 +479,8 @@ export function actionClips(form: Form): Record<string, AnimClip> {
           : rest(F, { gap: clank(f, 0.6) }),
       light: light(f < 3 ? 'shut' : 'calm', 1),
     })),
-    shieldBreak: bake(40, false, (f) => ({
-      block: air(
+    shieldBreak: bake(40, false, (f) => {
+      const block = air(
         F,
         tl(f, [
           [0, 0, 'out'],
@@ -493,10 +502,13 @@ export function actionClips(form: Form): Record<string, AnimClip> {
             ]),
           ),
         },
-      ),
-      light: f < 10 ? light('hurt', 4, { rays: f < 5 ? 1.2 - f * 0.15 : undefined }) : light('dizzy', 2),
-      fx: { chips: chips(0, top / 2, f, 1.3), ...stars(f, top - 5, 40, 5) },
-    })),
+      );
+      return {
+        block,
+        light: f < 10 ? light('hurt', 4, { rays: f < 5 ? 1.2 - f * 0.15 : undefined }) : light('dizzy', 2),
+        fx: { chips: chips(0, top / 2, f, 1.3), ...stars(f, peak(block) - 5, 40, 5) },
+      };
+    }),
     dizzy: bake(60, true, (f) => ({
       block: rock(F, (S ? 7 : 4) * wave(f, 60), {
         gap: 0.8,
@@ -545,7 +557,7 @@ export function actionClips(form: Form): Record<string, AnimClip> {
           [0, 52, 'in'],
           [4, 30, 'out'],
           [6, 37],
-          [LEDGE_CATCH_FRAMES, 34],
+          [LEDGE_CATCH_FRAMES, TILT],
         ]),
         S
           ? tl(f, [
@@ -559,15 +571,15 @@ export function actionClips(form: Form): Record<string, AnimClip> {
       light: light('wide', f < 6 ? 3 : 2, { look: [0.4, -0.4] }),
     })),
     ledgeHang: bake(60, true, (f) => ({
-      block: hang(F, 34 + 1.6 * wave(f, 60), S ? 0.6 + 0.25 * wave(f, 30) : 0),
+      block: hang(F, TILT + 1.6 * wave(f, 60), S ? 0.6 + 0.25 * wave(f, 30) : 0),
       light: light(f >= 44 && f <= 47 ? 'blink' : 'wide', 1, { look: [0.4, -0.45] }),
     })),
     ledgeClimb: bake(LEDGE_CLIMB.faf - 1, false, (f) => {
       const { moveEnd } = LEDGE_CLIMB;
       const target: [number, number] = [grip(F)[0] + F.hw + 2, grip(F)[1]];
       const deg = tl(f, [
-        [0, 0],
-        [3, -3, 'inOut'],
+        [0, TILT],
+        [3, TILT - 4, 'inOut'],
         [12, 90, 'inOut'],
         [20, 180, 'in'],
       ]);
@@ -601,8 +613,8 @@ export function actionClips(form: Form): Record<string, AnimClip> {
         place = flipUp(
           F,
           tl(f, [
-            [0, 0],
-            [3, -3, 'inOut'],
+            [0, TILT],
+            [3, TILT - 4, 'inOut'],
             [11, 90, 'inOut'],
             [18, 180, 'in'],
           ]),
@@ -654,16 +666,18 @@ export function actionClips(form: Form): Record<string, AnimClip> {
         [12, 1],
         [20, 0],
       ]);
-      const from = hang(F, 0);
+      const [x, y] = centre(hang(F, TILT));
       const to = shift(air(F, 0, { gap, lift: S ? gap / 2 : 0 }), target[0], target[1]);
       const place = {
         ...to,
-        px: from.px + from.ox + (to.px - from.px - from.ox) * u,
-        py: from.py + from.oy + (to.py - from.py - from.oy) * Math.min(1, u * 1.3),
+        rot: TILT * (1 - u),
+        px: x + (to.px - x) * u,
+        py: y + (to.py - y) * Math.min(1, u * 1.3),
       };
       return {
         block: getup(place, f, LEDGE_JUMP.rise, target, 1),
         light: light('fierce', 3, { look: [0.2, -0.5] }),
+        trail: false,
         fx: { back: f > 3 && f < 12 ? { sym: 'lines', x: 0, y: 0, sx: F.hw / 6 } : undefined },
       };
     }),
@@ -676,8 +690,8 @@ export function actionClips(form: Form): Record<string, AnimClip> {
         place = flipUp(
           F,
           tl(f, [
-            [0, 0],
-            [2, -3, 'inOut'],
+            [0, TILT],
+            [2, TILT - 4, 'inOut'],
             [8, 90, 'inOut'],
             [14, 180, 'in'],
           ]),
@@ -921,7 +935,7 @@ export function actionClips(form: Form): Record<string, AnimClip> {
     }
     const home: [number, number] = S ? [0, -18] : [6, -6];
     const base: [number, number] = S ? [0, -6] : [-6, -6];
-    const spot: [number, number] = S ? [-15.5, -9] : [20, -9];
+    const spot: [number, number] = S ? [-15.5, -6] : [20, -6];
     const turn0 = S ? 0 : 90;
     const turned = S ? -90 : 90;
     const out = (u: number): [number, number] => [
@@ -944,7 +958,7 @@ export function actionClips(form: Form): Record<string, AnimClip> {
       ? 0
       : 7 * Math.abs(Math.sin(((f - 24) * Math.PI) / 5)) * ((f - 24) % 10 < 5 ? 1 : -1);
     const r = (Math.abs(chuckle) * Math.PI) / 180;
-    const [ax, ay] = hopping ? out(u) : [spot[0], spot[1] + 3 - 6 * (Math.sin(r) + Math.cos(r))];
+    const [ax, ay] = hopping ? out(u) : [spot[0], spot[1] + 6 - 6 * (Math.sin(r) + Math.cos(r))];
     const nod = f >= 24 && f < 36 ? 5 * Math.abs(Math.sin(((f - 24) * Math.PI) / 6)) : 0;
     const nr = (nod * Math.PI) / 180;
     // They look at each other.

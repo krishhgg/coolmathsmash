@@ -66,7 +66,7 @@ const LAIN = 90;
 /** Every barrage hit's frame, in order: even ones are the near cube's (A), odd ones the far cube's (B). */
 const HITS = [...BARRAGE.fast, ...BARRAGE.late];
 
-/** The level tiles' centres, one cube apart: lt0 five tiles behind the block, lt6 under it, lt7 under the catch. */
+/** The level tiles' centres, one cube apart: lt0 five tiles behind the block, lt5 under it, lt6 under the catch. */
 const TILE_X = LEVEL_TILES.map((_, i) => 12 * (i - 5));
 const BRIDGE = 6;
 
@@ -216,11 +216,13 @@ function activation(f: number): Frame {
   const block = rock(F, deg, { gap, x: shudder });
   return {
     block,
+    // It has stood up by now, and only leans until the slam.
+    ...(f >= SPLIT.standUp && f < 24 ? { trail: false as const } : {}),
     under: f >= TOPPLED[0] && f <= TOPPLED[1],
     light:
       f < 28
         ? light('fierce', f < 4 ? 2 : 3, { size: 0.9 + Math.min(f, 24) * 0.015, halo: 6 + f * 0.12 })
-        : flare(f - 28, light(f < 60 ? 'fierce' : 'calm', f < 44 ? 2 : 1), 1.4),
+        : flare(f - 28, light(f < 60 ? 'fierce' : 'calm', f < 44 ? 2 : 1), 0),
     fx: {
       starA:
         ring !== undefined

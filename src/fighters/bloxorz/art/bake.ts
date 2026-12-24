@@ -1,9 +1,9 @@
 import { ease } from '../../../render/rig/sample';
 import type { AnimClip, BonePose, Ease, Key, PathShape } from '../../../render/rig/types';
 import { tipSpeed } from '../tipping';
-import { SOCKET } from './body';
-import { DEPTH, HALF_H, HALF_W, angleName, area, dot, placed, turn, type Pt } from './geom';
-import { RAY, emberName, type Ember, type Power } from './glow';
+import { RECESS, SOCKET } from './body';
+import { DEPTH, FAST_TURN, HALF_H, HALF_W, angleName, area, dot, placed, turn, wide, type Pt } from './geom';
+import { RAY, emberName, seamRun, type Ember, type Power } from './glow';
 import { lazy } from './lazy';
 import { SLOT_Z, rig } from './rig';
 import { symbols } from './symbols';
@@ -372,10 +372,13 @@ const unwrap = (prev: number | undefined, v: number) => {
 };
 const mod = (v: number, n: number) => ((v % n) + n) % n;
 
-/** How much of the light is in the foot at `deg`: it stays in the cube that is up, or in front when neither is. */
+/**
+ * How much of the light is in the foot at `deg`: it stays in the cube that is up, or in front when neither is. It has
+ * crossed over by the 122 degrees a lying block hangs from a ledge at.
+ */
 function flow(deg: number): number {
   const a = mod(deg, 360);
-  const cross = (from: number) => Math.min(1, Math.max(0, (a - from) / 30));
+  const cross = (from: number) => Math.min(1, Math.max(0, (a - from) / 25));
   return cross(95) - cross(275);
 }
 
@@ -428,21 +431,32 @@ const FAST = 5;
 /**
  * The smear behind a block moving from `past` to `now`: a ribbon that tapers back along the path of its fastest corner
  * (two, when it spins about its middle), and the ember's own trail of light, in rig space. Null when it is slow. The
- * outlines are only worked out when the smear is drawn.
+ * outlines are only worked out when the smear is drawn. `eye` is the cube the ember burns in, 0 the head and 1 the foot.
  */
-function smear(now: Place, past: (back: number) => Place, glowing: boolean): (() => PathShape[]) | null {
+function smear(now: Place, past: (back: number) => Place, eye: 0 | 1 | null): (() => PathShape[]) | null {
   const steps = 9;
-  const deg = (p: Place) => p.rot + p.base;
-  // The furthest corner can't have moved further than the middle did plus its swing about it.
-  const then = past(REACH);
-  const [[x0, y0], [x1, y1]] = [centre(now), centre(then)];
-  const swing = (Math.abs(deg(now) - deg(then)) * Math.PI * Math.hypot(HALF_W, HALF_H + now.gap / 2)) / 180;
-  if (Math.hypot(x1 - x0, y1 - y0) + swing < FAST * REACH * 0.5) return null;
+  // No corner can have moved further than its cube's middle did plus its swing about it.
+  const swung = (a: Seat, b: Seat) =>
+    Math.hypot(a.x - b.x, a.y - b.y) + (Math.abs(a.deg - b.deg) * Math.PI * Math.hypot(HALF_W, HALF_H)) / 180;
+  const [ends, starts] = [seats(now), seats(past(REACH))];
+  if (Math.max(swung(ends[0], starts[0]), swung(ends[1], starts[1])) < FAST * REACH * 0.5) return null;
   const path = Array.from({ length: steps + 1 }, (_, i) => (i ? past((REACH * i) / steps) : now));
-  const corner = (p: Place, x: number, y: number): Pt => {
-    const [cx, cy] = centre(p);
-    const [u, v] = turn([x, y * (1 + p.gap / 24)], deg(p));
-    return [cx + u, cy + v];
+  const cubes = path.map(seats);
+  /**
+   * The path back from a point on the head (0) or the foot (1), wherever its cube has been knocked, as far as the
+   * swing goes: a wind-up the other way is no part of it.
+   */
+  const track = (cube: 0 | 1, at: Pt): Pt[] => {
+    const pts = cubes.map((pair): Pt => {
+      const { x, y, deg } = pair[cube];
+      const [u, v] = turn(at, deg);
+      return [x + u, y + v];
+    });
+    const step = (i: number): Pt => [pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]];
+    // A swing's path never bends by more than 40 degrees from one step to the next.
+    const bends = (a: Pt, b: Pt) => dot(a, b) < 0.77 * Math.hypot(...a) * Math.hypot(...b);
+    const back = pts.findIndex((_, i) => i > 1 && bends(step(i), step(i - 1)));
+    return back < 0 ? pts : pts.slice(0, back);
   };
   const length = (pts: Pt[]) =>
     pts.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - pts[i]![0], q[1] - pts[i]![1]), 0);
@@ -451,24 +465,18 @@ function smear(now: Place, past: (back: number) => Place, glowing: boolean): (()
     [HALF_W, -HALF_H],
     [HALF_W, HALF_H],
     [-HALF_W, HALF_H],
-  ].map(([x, y]) => path.map((p) => corner(p, x!, y!)));
+  ].map(([x, y]) => track(y! < 0 ? 0 : 1, [x!, y!]));
   const lengths = trails.map(length);
   const longest = Math.max(...lengths);
-  if (longest < FAST * REACH * 0.8) return null;
-  return () =>
-    smearShapes(
-      path,
-      trails,
-      lengths,
-      glowing ? path.map((p) => corner(p, ...EYES[flow(deg(now)) > 0.5 ? 1 : 0])) : null,
-    );
+  if (longest < FAST * REACH) return null;
+  return () => smearShapes(path, trails, lengths, eye === null ? null : track(eye, EYES[eye]));
 }
 
 /** The ribbons along the longest of `trails`, tapering back along `path`, and the ember's along `eye`. */
 function smearShapes(path: Place[], trails: Pt[][], lengths: number[], eye: Pt[] | null): PathShape[] {
-  const steps = path.length - 1;
   const longest = Math.max(...lengths);
   const ribbon = (pts: Pt[], width: number, from = 0): Pt[] => {
+    const steps = pts.length - 1;
     const inner = pts.map((q, i): Pt => {
       const [cx, cy] = centre(path[i]!);
       const [dx, dy] = [cx - q[0], cy - q[1]];
@@ -490,6 +498,7 @@ function smearShapes(path: Place[], trails: Pt[][], lengths: number[], eye: Pt[]
     .filter(({ i }, _, all) => i === all[0]!.i || i === (all[0]!.i + 2) % 4)
     .flatMap(({ pts }) => [area(ribbon(pts, 6.4), 'smear'), area(ribbon(pts, 1.5, 0.3), 'smearHi')]);
   if (eye) {
+    const steps = eye.length - 1;
     const wide = (w: number): Pt[] => {
       const side = (s: 1 | -1) =>
         eye.map((q, i): Pt => {
@@ -543,11 +552,13 @@ export function bake(
   };
 }
 
-const UNDER = ['bevelUnder', 'faceUnder'] as const;
+const UNDER = ['faceUnder', 'lightUnder'] as const;
+/** The slots the cubes themselves are drawn in. What a costume wears goes over them and the light over that. */
+const CUBES = ['bevel', 'bevelA', 'bevelB', 'core', 'face', 'mateFace', 'reliefA', 'reliefB'];
 
 /**
- * Moves the whole block into its two `under` slots: everything it shows in its other slots, merged into one drawing of
- * the sides and one of the rest. `made` keeps the drawings by what is in them, so a block that lies still uses one.
+ * Moves the whole block into its `under` slots: everything it shows in its other slots, merged into one drawing of the
+ * cubes and one of their light. It throws no rays there: they would shine out over the fighter lying on it.
  */
 function lay(
   pose: Record<string, BonePose>,
@@ -563,19 +574,21 @@ function lay(
     const local = [b.x ?? 0, b.y ?? 0, b.rot ?? 0, b.sx ?? 1, b.sy ?? 1] as const;
     const symbol = swaps[name]!;
     swaps[name] = null;
-    return { symbol, at: local, onBlock: bone === 'block' };
+    return { name, symbol, at: local, onBlock: bone === 'block' };
   });
   for (const slot of ['smear', 'rays', 'haloB']) swaps[slot] = null;
   const { x = 0, y = 0, rot = 0 } = pose.pivot!;
   const draw = (part: typeof layers) => () =>
     part.flatMap(({ symbol, at, onBlock }) => {
-      const shapes = symbols[symbol] as PathShape[];
+      const art = symbols[symbol]!;
+      // A looping ember lies there on its first frame.
+      const shapes = (Array.isArray(art) ? art : symbols[art.loop[0]!]) as PathShape[];
       const [bx, by, deg, sx, sy] = at;
       const inPivot = placed(shapes, bx, by, deg, sx, sy);
       return onBlock ? placed(inPivot, x, y, rot) : inPivot;
     });
-  swaps.bevelUnder = add('bevelUnder', draw(layers.slice(0, 1)));
-  swaps.faceUnder = add('faceUnder', draw(layers.slice(1)));
+  swaps.faceUnder = add('faceUnder', draw(layers.filter(({ name }) => CUBES.includes(name))));
+  swaps.lightUnder = add('lightUnder', draw(layers.filter(({ name }) => !CUBES.includes(name))));
 }
 
 function bakeKeys(
@@ -589,6 +602,17 @@ function bakeKeys(
   /** Turns that carry on from the last frame drawn, so no part ever spins back the long way round. */
   const last: Record<string, number> = {};
   const on = (bone: string, v: number) => (last[bone] = unwrap(last[bone], v));
+  /** How the head and the foot are turned on each frame, and the most either turns in a frame going into or out of it. */
+  const turns = frames.map(({ cubes, block }) =>
+    cubes ? cubes.map((c) => c.rot) : seats(block).map((seat) => seat.deg),
+  );
+  const rate = (f: number) =>
+    Math.max(
+      ...[f - 1, f + 1].flatMap((g) => {
+        const near = turns[loop ? mod(g, length) : g];
+        return near ? turns[f]!.map((v, i) => Math.abs(mod(v - near[i]! + 90, 180) - 90)) : [0];
+      }),
+    );
   frames.forEach((frame, f) => {
     const { block: p, fx = {}, cubes, extra, under = false, light: glow = CALM } = frame;
     const deg = p.rot + p.base;
@@ -601,38 +625,39 @@ function bakeKeys(
 
     pose.pivot = { x: p.px, y: p.py, rot: on('pivot', p.rot) };
     pose.block = { x: p.ox, y: p.oy, rot: p.base };
-    const set = (slots: [string, string, string], cube: string, turnOf: number) => {
-      swaps[slots[0]] = angleName(cube ? `${cube}Bevel` : 'bevel', turnOf);
-      swaps[slots[1]] = cube ? `${cube}Face` : 'face';
-      swaps[slots[2]] = angleName(cube ? `${cube}Relief` : 'relief', turnOf);
+    // The sides of a block that turns fast are drawn at wider steps, and so is the light on the front at any speed.
+    const step = rate(f) >= FAST_TURN ? wide : (v: number) => v;
+    /** Puts each cube's own drawings in their slots, the one further back last, with its face in `faces`. */
+    const part = (faces: [string, string], headLast: boolean) => {
+      const layers = [head, foot].map((seat, i) => {
+        const id = 'AB'[i]!;
+        const facing = seat.deg + 180 * i;
+        swaps[`bevel${id}`] = angleName('cubeBevel', step(facing));
+        swaps[faces[i]!] = i ? 'footFace' : 'headFace';
+        return [`bevel${id}`, faces[i]!, `relief${id}`];
+      });
+      if (!headLast) layers.reverse();
+      [...layers[1]!, 'core', ...layers[0]!].forEach((slot, n) => (z[slot] = SLOT_Z.bevel! + 0.1 * n));
     };
+    swaps.reliefA = angleName('cubeRelief', wide(head.deg));
+    swaps.reliefB = angleName('cubeRelief', wide(foot.deg + 180));
     if (cubes) {
-      const cubeA: [string, string, string] = ['cubeABevel', 'cubeA', 'cubeARelief'];
-      set(cubeA, 'head', head.deg);
-      set(['cubeBBevel', 'cubeB', 'cubeBRelief'], 'foot', foot.deg);
       pose.cubeA = { x: head.x, y: head.y, rot: on('cubeA', head.deg) };
       pose.cubeB = { x: foot.x, y: foot.y, rot: on('cubeB', foot.deg) };
       // Whichever sits further back along the 3/4 view's depth draws last: it covers the other's back faces.
-      if (dot([cubes[0].x - cubes[1].x, cubes[0].y - cubes[1].y], DEPTH) > 0)
-        cubeA.forEach((slot, n) => (z[slot] = SLOT_Z.cubeBRelief! + 0.1 * (n + 1)));
+      part(['cubeA', 'cubeB'], dot([cubes[0].x - cubes[1].x, cubes[0].y - cubes[1].y], DEPTH) > 0);
     } else if (joined) {
-      set(['bevel', 'face', 'relief'], '', deg);
+      swaps.bevel = angleName('bevel', step(deg));
+      swaps.face = 'face';
     } else {
       // The cube nearer the floor stays on the `block` bone and the other rides on `mate`. Whichever sits further back
       // along the depth draws last, over the rods and the light between them.
       const low = foot.y + turn([0, HALF_W], foot.deg)[1] >= head.y + turn([0, -HALF_W], head.deg)[1] - 0.01;
       const [near, far] = low ? [foot, head] : [head, foot];
-      const names = low ? ['foot', 'head'] : ['head', 'foot'];
       const [x, y] = turn([near.x - p.px, near.y - p.py], -p.rot);
       pose.block = { x, y, rot: near.deg - p.rot };
       pose.mate = { x: far.x, y: far.y, rot: on('mate', far.deg) };
-      set(['bevel', 'face', 'relief'], names[0]!, near.deg);
-      set(['mateBevel', 'mateFace', 'mateRelief'], names[1]!, far.deg);
-      const headIn = dot(turn([0, -1], head.deg), DEPTH) > 0;
-      if ((names[1] === 'head') === headIn)
-        ['core', 'mateBevel', 'mateFace', 'mateRelief'].forEach(
-          (slot, n) => (z[slot] = SLOT_Z.relief! + 0.1 * (n + 1)),
-        );
+      part(low ? ['mateFace', 'face'] : ['face', 'mateFace'], dot(turn([0, -1], head.deg), DEPTH) > 0);
       // The core runs along the block between one collar's end and the other's, square to the two cubes' mean turn.
       const lie = (head.deg + foot.deg) / 2;
       const span = dot([foot.x - head.x, foot.y - head.y], turn([0, 1], lie));
@@ -691,21 +716,29 @@ function bakeKeys(
     } else {
       kindle('A', head, glow, 1 - share);
       kindle('B', foot, glow, share);
-      // The seam only shows where one collar still sits over the other, and until the gap is wide enough to see the core.
-      const overlap = joined
-        ? 1
-        : 1 - Math.abs(dot([head.x - foot.x, head.y - foot.y], turn([1, 0], deg))) / 10;
-      if ((!swaps.core || p.gap < 0.9) && overlap > 0.1) {
+      // The seam shows where one collar still sits over the other. As the cubes part it thins out over the core.
+      const shear = joined ? 0 : Math.abs(dot([head.x - foot.x, head.y - foot.y], turn([1, 0], deg)));
+      const overlap = 1 - shear / 10;
+      const shut = Math.min(1, 1 - (p.gap - 0.3) / 1.7);
+      if (shut > 0.05 && overlap > 0.1) {
         // As the ember crosses, the seam lights up round it.
         const crossing = share > 0.05 && share < 0.95;
         const power = Math.min(4, glow.power + (crossing ? 2 : 0)) as Power;
         const at: Pt = joined ? [cx, cy] : [(head.x + foot.x) / 2, (head.y + foot.y) / 2];
-        pose.seam = { x: at[0], y: at[1], rot: on('seam', deg), sx: overlap };
+        pose.seam = { x: at[0], y: at[1], rot: on('seam', deg), sx: overlap, sy: shut };
         swaps.seam = `seam${power}`;
-        if (overlap > 0.95) {
+        const reach = shut * (1 - shear);
+        if (reach > 0.05) {
           const side = dot(turn([1, 0], deg), DEPTH) > 0 ? 1 : -1;
-          const [ex, ey] = turn([side * (HALF_W - 0.6), 0], deg);
-          pose.seamSide = { x: at[0] + ex, y: at[1] + ey };
+          const [ex, ey] = turn([side * (HALF_W - RECESS), 0], deg);
+          const run = seamRun(step(deg));
+          pose.seamSide = {
+            x: at[0] + ex,
+            y: at[1] + ey,
+            rot: run.rot + deg - step(deg),
+            sx: run.sx * reach,
+            sy: run.sy * reach,
+          };
           swaps.seamSide = `seamSide${power}`;
         }
       }
@@ -723,7 +756,7 @@ function bakeKeys(
           const lap = Math.round((b.rot + b.base - a.rot - a.base) / 360) * 360;
           return blend(a, { ...b, rot: b.rot - lap }, t - k);
         });
-      const shapes = smear(p, past, !!glow.ember && glow.power > 0);
+      const shapes = smear(p, past, glow.ember && glow.power ? (share > 0.5 ? 1 : 0) : null);
       if (shapes) swaps.smear = add(`smear-${f}`, shapes);
     }
 
@@ -741,5 +774,10 @@ function bakeKeys(
     }
     keys.push({ frame: f, pose, ease: 'linear', swaps, ...(Object.keys(z).length ? { z } : { z: {} }) });
   });
+  // A directional air dodge plays its clip between the frames too. A part that shows for the last time stays put there.
+  for (let f = keys.length - 1; f >= 0; f--) {
+    const next = keys[f + 1] ?? (loop ? keys[0] : undefined);
+    if (next) next.pose = { ...keys[f]!.pose, ...next.pose };
+  }
   return keys;
 }

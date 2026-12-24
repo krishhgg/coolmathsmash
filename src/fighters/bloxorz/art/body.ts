@@ -32,16 +32,17 @@ import { TONES } from './palettes';
  * is the same drawing turned half a lap, so the whole block looks the same either way up and the clips never have to
  * remember which end it stands on.
  *
- * Three layers. `bevel<k>` holds the outline and the sides, `face` the front's paint, and `relief<k>` whatever catches
- * the light on the front: chamfers, gussets, rivets and the socket's walls. The first and last are drawn for every
- * ANGLE_STEP degrees of turn, so the light stays at the upper left while the block tumbles.
+ * Three layers. `bevel<k>` holds the outline and the sides, `face` the front's paint, and `cubeRelief<k>` whatever
+ * catches the light on one cube's front: chamfers, gussets, rivets and the socket's walls. The first and last are drawn
+ * for every ANGLE_STEP degrees of turn, so the light stays at the upper left while the block tumbles. A cube on its own
+ * has `cubeBevel<k>`. The foot wears the head's drawings on a bone turned half a lap from it.
  */
 
 const OUTLINE = 1;
 const INNER = 0.26;
 /** The collar's half height, and how far it is set in from the cubes' sides. */
-const COLLAR = 1.5;
-const RECESS = 0.6;
+export const COLLAR = 1.5;
+export const RECESS = 0.6;
 /** The bevel along the front edges. */
 const CHAMFER = 0.85;
 /** The gussets' reach along each edge. */
@@ -115,10 +116,14 @@ const SIDE_WEAR: [number, number, number, number][] = [
 ];
 const END_WEAR: [number, number, number, number][] = [[6.1, 2.9, 0.56, 0.42]];
 
-/** The sides of the head that show at `deg`, and `split`: the glowing end of the collar when the cubes part. */
-function sides(deg: number, split: boolean): PathShape[] {
+/**
+ * The sides of the head that show at `deg`, back to front: `inner`, the ledge round the collar and the collar's own
+ * sides, with its glowing end if the cubes can part (`split`), and `outer`, the sides that stand proud of it.
+ */
+function sides(deg: number, split: boolean): { inner: PathShape[]; outer: PathShape[] } {
   const d = depthAt(deg);
-  const shapes: PathShape[] = [];
+  const inner: PathShape[] = [];
+  const outer: PathShape[] = [];
   const quad = (a: Pt, b: Pt, v0 = 0, v1 = 1): Pt[] => [
     [a[0] + d[0] * v0, a[1] + d[1] * v0],
     [b[0] + d[0] * v0, b[1] + d[1] * v0],
@@ -126,22 +131,22 @@ function sides(deg: number, split: boolean): PathShape[] {
     [a[0] + d[0] * v1, a[1] + d[1] * v1],
   ];
   const shows = (n: Pt) => dot(n, d) > 1e-6;
-  // The collar first: the cubes stand proud of it.
   const w = HALF_W - RECESS;
+  if (shows([0, 1])) {
+    const [a, b] = [HEAD[2]!, HEAD[3]!];
+    inner.push(area(quad(a, b), `skin${Math.max(0, tone([0, 1], deg) - 2)}`));
+  }
   for (const side of [1, -1] as const) {
     if (!shows([side, 0])) continue;
     const t = tone([side, 0], deg, -0.1);
-    shapes.push(area(quad([side * w, -COLLAR], [side * w, 0]), `metal${t}`));
-    shapes.push(area(quad([side * w, -COLLAR], [side * w, -COLLAR + 0.55]), 'line'));
+    inner.push(area(quad([side * w, -COLLAR], [side * w, 0]), `metal${t}`));
+    inner.push(area(quad([side * w, -COLLAR], [side * w, -COLLAR + 0.55]), 'line'));
   }
   if (split && shows([0, 1])) {
-    shapes.push(
-      area(quad([-w, 0], [w, 0]), 'glow'),
-      area(quad([-w + 1, 0], [w - 1, 0], 0.12, 0.88), 'ember'),
-    );
+    inner.push(area(quad([-w, 0], [w, 0]), 'glow'), area(quad([-w + 1, 0], [w - 1, 0], 0.12, 0.88), 'ember'));
   }
   NORMALS.forEach((n, i) => {
-    if (!shows(n) || (i === 2 && !split)) return;
+    if (!shows(n) || i === 2) return;
     const [a, b] = [HEAD[i]!, HEAD[(i + 1) % 4]!];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const at = (along: number, v: number): Pt => [
@@ -157,8 +162,7 @@ function sides(deg: number, split: boolean): PathShape[] {
     const t = tone(n, deg);
     const [skin, dark, lit] = [`skin${t}`, `skin${Math.max(0, t - 2)}`, `skin${Math.min(TONES, t + 3)}`];
     const [metal, metalDark] = [`metal${t}`, `metal${Math.max(0, t - 3)}`];
-    shapes.push(area(strip(0, len, 0, 1), skin));
-    if (i === 2) return;
+    outer.push(area(strip(0, len, 0, 1), skin));
     for (const [along, wide, v, high] of i === 0 ? END_WEAR : SIDE_WEAR) {
       const x = i === 3 ? len - along : along;
       const patch = [
@@ -169,42 +173,60 @@ function sides(deg: number, split: boolean): PathShape[] {
         at(x + wide * 0.1, v + high / 2),
         at(x - wide * 0.32, v + high * 0.36),
       ];
-      shapes.push(area(patch, dark));
+      outer.push(area(patch, dark));
     }
     // The gussets wrap round the corners: at both ends of the top, and the outer end of a long side.
     const plates = i === 0 ? [0, len - PLATE] : i === 1 ? [0] : [len - PLATE];
     for (const from of plates) {
-      const inner = from ? from : PLATE;
-      shapes.push(area(strip(from, from + PLATE, 0, 1), metal));
-      shapes.push(area(strip(inner - 0.18, inner + 0.18, 0, 1), metalDark));
+      const slant = from ? from : PLATE;
+      outer.push(area(strip(from, from + PLATE, 0, 1), metal));
+      outer.push(area(strip(slant - 0.18, slant + 0.18, 0, 1), metalDark));
       const c = at(from + PLATE / 2, 0.5);
-      shapes.push(
+      outer.push(
         area(disc(c[0], c[1], 0.5, 9), 'line'),
         area(disc(c[0], c[1], 0.32, 9), `metal${Math.min(TONES, t + 3)}`),
       );
     }
     // The edge it shares with the front is polished by wear.
-    shapes.push(area(strip(0.2, len - 0.2, 0.03, 0.13), lit));
+    outer.push(area(strip(0.2, len - 0.2, 0.03, 0.13), lit));
     const rim = dot(turn(n, deg), RIM);
-    if (rim > 0.2) shapes.push(area(strip(0.15, len - 0.15, 0.97 - 0.11 * rim, 0.97), 'rim'));
-    shapes.push({ d: poly(strip(0, len, 0, 1)), stroke: { color: 'line', width: INNER } });
+    if (rim > 0.2) outer.push(area(strip(0.15, len - 0.15, 0.97 - 0.11 * rim, 0.97), 'rim'));
+    outer.push({ d: poly(strip(0, len, 0, 1)), stroke: { color: 'line', width: INNER } });
   });
-  return shapes;
+  return { inner, outer };
 }
 
-/** The head's outline and sides at `deg`. */
-function headBevel(deg: number, split: boolean): PathShape[] {
+/**
+ * The head's outline at `deg`. The collar's has no line along the end it slides on, so the cubes close up and part
+ * without one flashing between them.
+ */
+function headOutline(deg: number): PathShape[] {
   const d = depthAt(deg);
-  const w = HALF_W - RECESS;
+  const w = HALF_W - RECESS + OUTLINE / 2;
+  const past = 1 + OUTLINE / 2 / Math.hypot(...d);
   const collar = box(-w, -COLLAR - 0.4, w, 0);
   return [
-    {
-      d: poly(hull([...collar, ...move(collar, d[0], d[1])])),
-      fill: 'line',
-      stroke: { color: 'line', width: OUTLINE },
-    },
+    area(hull([...collar, ...move(collar, d[0] * past, d[1] * past)]), 'line'),
     { d: poly(silhouette(d)), fill: 'line', stroke: { color: 'line', width: OUTLINE } },
-    ...sides(deg, split),
+  ];
+}
+
+/** The head's outline and sides at `deg`, on its own. */
+function headBevel(deg: number): PathShape[] {
+  const { inner, outer } = sides(deg, true);
+  return [...headOutline(deg), ...inner, ...outer];
+}
+
+/** The whole block's. Each layer takes in both cubes, so neither cube's line, ledge or collar crosses the other. */
+function blockBevel(deg: number): PathShape[] {
+  const [head, foot] = [sides(deg, false), sides(deg + 180, false)];
+  return [
+    ...headOutline(deg),
+    ...flipped(headOutline(deg + 180)),
+    ...head.inner,
+    ...flipped(foot.inner),
+    ...head.outer,
+    ...flipped(foot.outer),
   ];
 }
 
@@ -487,17 +509,9 @@ export function bodySymbols(): Record<string, PathShape[]> {
   lazy(table, 'footFace', () => flipped(face));
   for (let k = 0; k < ANGLES; k++) {
     const deg = k * ANGLE_STEP;
-    const over = deg + 180;
-    lazy(table, `bevel${k}`, () => {
-      const [head, foot] = [headBevel(deg, false), flipped(headBevel(over, false))];
-      // Outlines under both cubes' sides, so neither cube's line crosses the other.
-      return [...head.slice(0, 2), ...foot.slice(0, 2), ...head.slice(2), ...foot.slice(2)];
-    });
-    lazy(table, `relief${k}`, () => [...headRelief(deg), ...flipped(headRelief(over))]);
-    lazy(table, `headBevel${k}`, () => headBevel(deg, true));
-    lazy(table, `footBevel${k}`, () => flipped(headBevel(over, true)));
-    lazy(table, `headRelief${k}`, () => headRelief(deg));
-    lazy(table, `footRelief${k}`, () => flipped(headRelief(over)));
+    lazy(table, `bevel${k}`, () => blockBevel(deg));
+    lazy(table, `cubeBevel${k}`, () => headBevel(deg));
+    lazy(table, `cubeRelief${k}`, () => headRelief(deg));
   }
   return table;
 }

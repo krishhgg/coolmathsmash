@@ -40,12 +40,16 @@ const under = { under: true };
  * `mate`, with the rods and the light between them on `core`. `cubeA` and `cubeB` are the head and the foot when the
  * block splits up in its taunt and Final Smash.
  *
- * The light inside has its own bones: `sockA` and `sockB` for the head's and the foot's sockets and carved lines,
+ * `sockA` sits on the head and `sockB` on the foot, half a lap round from it, so both cubes share the drawings of their
+ * sides, what the light catches on their fronts, their lit sockets and carved lines, and what a costume wears.
+ *
+ * The light inside has its own bones:
  * `emberA` and `emberB` for the ember floating level in them, `seam` and `seamSide` for the glow between the cubes,
  * `halo` and `rays` for the light it throws. `fx1`-`fx8` place effects in rig space, `smear` the trail of a fast corner,
- * and `lt0`-`lt11` the Final Smash's level tiles, which draw behind everything else. The two `Under` slots draw
+ * and `lt0`-`lt11` the Final Smash's level tiles, which draw behind everything else. The `Under` slots draw
  * the whole block, light and all, under every fighter (Slot.under) while its Final Smash lies toppled on the one it
- * caught.
+ * caught: `faceUnder` the two cubes, `wearAUnder` and `wearBUnder` what a costume wears on them, and `lightUnder` the
+ * light over that.
  */
 export const rig: Rig = {
   bones: [
@@ -58,23 +62,20 @@ export const rig: Rig = {
     ...LEVEL_TILES.map((name) => hidden(name, name, decor)),
     hidden('back', 'fx1', decor),
     hidden('smear', 'smear', decor),
-    hidden('mateBevel', 'mate'),
-    hidden('mateFace', 'mate'),
-    hidden('mateRelief', 'mate'),
-    hidden('core'),
     hidden('bevel', 'block'),
+    hidden('bevelA', 'sockA'),
+    hidden('bevelB', 'sockB'),
+    hidden('core'),
     hidden('face', 'block'),
-    hidden('relief', 'block'),
-    hidden('bevelUnder', 'root', under),
+    hidden('mateFace', 'mate'),
+    hidden('cubeA'),
+    hidden('cubeB'),
+    hidden('reliefA', 'sockA'),
+    hidden('reliefB', 'sockB'),
     hidden('faceUnder', 'root', under),
     hidden('wearAUnder', 'sockA', under),
     hidden('wearBUnder', 'sockB', under),
-    hidden('cubeABevel', 'cubeA'),
-    hidden('cubeA'),
-    hidden('cubeARelief', 'cubeA'),
-    hidden('cubeBBevel', 'cubeB'),
-    hidden('cubeB'),
-    hidden('cubeBRelief', 'cubeB'),
+    hidden('lightUnder', 'root', under),
     hidden('wearA', 'sockA'),
     hidden('wearB', 'sockB'),
     hidden('linesA', 'sockA'),

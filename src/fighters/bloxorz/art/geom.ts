@@ -107,6 +107,15 @@ export function angleName(prefix: string, deg: number): string {
   return `${prefix}${k}`;
 }
 
+/**
+ * The wider step that is enough where nobody can see the finer ones: for the light on the front, which only shifts its
+ * shades, and for the sides of a block that turns faster than FAST_TURN degrees a frame. A drawing is built the first
+ * time it shows, so a match gets by with far fewer.
+ */
+const WIDE_STEP = 15;
+export const FAST_TURN = 7.5;
+export const wide = (deg: number) => Math.round(deg / WIDE_STEP) * WIDE_STEP;
+
 /** `shapes` drawn on a bone at (x, y) turned `rot`, as shapes in that bone's parent. */
 export function placed(shapes: PathShape[], x: number, y: number, rot: number, sx = 1, sy = 1): PathShape[] {
   const at = (u: number, v: number): Pt => {

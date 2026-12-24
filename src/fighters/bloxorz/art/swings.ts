@@ -33,10 +33,9 @@ export const swingChecks: SwingChecks = {
       why: 'Tips end over end, changing form at each balance point, where the other form draws the rest of the tip.',
       clips: TIPS,
     },
-    // The light sits in the block's sockets and seam, so it turns with it.
-    ...['sockA', 'sockB', 'seam', 'mate'].map((bone) => ({
+    ...['sockA', 'sockB', 'seam'].map((bone) => ({
       bone,
-      why: 'Rides on the block as it tips end over end, so it changes form with it.',
+      why: 'Turns with the block as it tips end over end, so it changes form with it.',
       clips: TIPS,
     })),
   ],
