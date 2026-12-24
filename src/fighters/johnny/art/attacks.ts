@@ -298,11 +298,11 @@ export const AIR_GUARD = fist(fist(AIR, 'B', [6.0, -9.4]), 'F', [1.5, -7.6], 1, 
 /** The guard with nothing below the rig root, as he falls and jumps: how every move in the air starts and ends. */
 export const AIR_READY = aloft(AIR_GUARD);
 /** Nair: Double Kick, the near boot then the far one. */
-const NAIR_1 = leg(mix(AIR_READY, { body: { rot: -10 } }), 'F', [4.6, -7.4], -8, 1.25);
-const NAIR_1_HIT = mix(NAIR_1, { fx1: star([5.4, -8], 1.2), fx3: trail([1.0, -6.8], [5.8, -8.2], 1.9) });
+const NAIR_1 = leg(mix(AIR_READY, { body: { rot: -10 } }), 'F', [4.9, -7.4], -8, 1.12);
+const NAIR_1_HIT = mix(NAIR_1, { fx1: star([5.7, -8], 1.2), fx3: trail([1.0, -6.8], [6.1, -8.2], 1.9) });
 /** The far kick: the leg driven out straight at the target, unstretched. */
-const NAIR_2 = leg(mix(AIR_READY, { body: { rot: -14 } }), 'B', [4.8, -7.8], -4);
-const NAIR_2_HIT = mix(NAIR_2, { fx1: star([6.4, -8], 1.3), fx3: trail([1.6, -7.2], [6.8, -8.1], 2.0) });
+const NAIR_2 = leg(mix(AIR_READY, { body: { rot: -14 } }), 'B', [6.9, -7.8], -4);
+const NAIR_2_HIT = mix(NAIR_2, { fx1: star([8.5, -8.0], 1.3), fx3: trail([3.4, -7.0], [8.9, -8.1], 2.0) });
 
 /** Fair: The Knee, the far knee thrown forward with his whole weight behind it. */
 const KNEE_BASE = fist(
@@ -561,9 +561,14 @@ const BOOT_KNEE = tuck(
   40,
   1.2,
 );
-/** Springing up, the near leg swinging down under him so its knee comes up in front and not round behind. */
-const BOOT_SPRING = aloft(
-  sole(mix(between(BOOT_SQUAT, BOOT_KNEE, 0.5), { thighF: { rot: -14 }, shinF: { rot: 86 } }), 'F', 50),
+/** Springing up, the near leg folded short under him so its knee comes up in front and not round behind. */
+const BOOT_SPRING = sole(
+  mix(between(BOOT_SQUAT, BOOT_KNEE, 0.4), {
+    thighF: { rot: -14, sy: 0.55 },
+    shinF: { rot: 76, sy: 0.55 },
+  }),
+  'F',
+  30,
 );
 const BOOT_KNEE_HIT = mix(BOOT_KNEE, {
   fx1: star([4.2, -7.4], 1.3),
@@ -783,8 +788,8 @@ const clips: Record<string, AnimClip> = {
         // kick. Any further back and it would turn the short way there: up through his thigh.
         sole(
           mix(NAIR_1, {
-            thighF: { rot: -20, sy: 1 },
-            shinF: { rot: 64, sy: 1 },
+            thighF: { rot: -26, sy: 1 },
+            shinF: { rot: 84, sy: 1 },
             thighB: { rot: -70 },
             shinB: { rot: 20 },
           }),

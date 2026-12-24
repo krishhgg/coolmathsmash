@@ -279,15 +279,12 @@ const BRAKE_SKID = stride(
   [0.4, -10.6],
   -1,
 );
-/** Stopped, the near boot still ahead. */
-const BRAKE_SET = stride(
-  { body: { rot: -6, y: 0.4 } },
-  [2.6, 0],
-  -8,
-  [-0.6, 0],
-  0,
+/** Stopped, the near boot still ahead, the near elbow already out as in his stance. */
+const BRAKE_SET = fist(
+  stride({ body: { rot: -6, y: 0.4 } }, [2.6, 0], -8, [-0.6, 0], 0, [-3.6, -8.0], [3.0, -9.6], -1),
+  'F',
   [-3.6, -8.0],
-  [1.4, -9.2],
+  1,
   -1,
 );
 /**
@@ -306,7 +303,7 @@ const BRAKE_STEP = hands(
   [5.0, -8.8],
   [-3.6, -8.4],
   -1,
-  1,
+  -1,
 );
 
 /** The turnaround's pivot with his guard kept up: squared up to the camera, fists in front of his chest. */
@@ -629,14 +626,12 @@ export const clips: Record<string, AnimClip> = {
     {
       length: 14,
       swaps: { ...SHOUT, ...FISTS },
-      keys: shortTurns(
-        elbows([
-          key(0, BRAKE_SKID, { ease: 'linear' }),
-          key(8, BRAKE_SET, { ease: 'linear', swaps: { ...GRIT, ...FISTS } }),
-          key(11, BRAKE_STEP, { ease: 'linear' }),
-          key(14, STANCE, { swaps: { ...GRIT, ...GUARD } }),
-        ]),
-      ),
+      keys: shortTurns([
+        key(0, BRAKE_SKID, { ease: 'linear' }),
+        key(8, BRAKE_SET, { ease: 'linear', swaps: { ...GRIT, ...FISTS } }),
+        key(11, BRAKE_STEP, { ease: 'linear' }),
+        key(14, STANCE, { swaps: { ...GRIT, ...GUARD } }),
+      ]),
     },
     false,
   ),
@@ -664,12 +659,10 @@ export const clips: Record<string, AnimClip> = {
   jumpSquat: {
     length: 3,
     swaps: { ...GRIT, ...FISTS },
-    keys: shortTurns(
-      elbows([
-        key(0, STANCE, { ease: 'linear' }),
-        key(3, mix(CROUCH, { hip: { y: 2.0 }, body: { sx: 1.05, sy: 0.94 } })),
-      ]),
-    ),
+    keys: shortTurns([
+      key(0, STANCE, { ease: 'linear' }),
+      key(3, mix(CROUCH, { hip: { y: 2.0 }, body: { sx: 1.05, sy: 0.94 } })),
+    ]),
   },
   jump: {
     length: 40,
@@ -717,9 +710,11 @@ export const clips: Record<string, AnimClip> = {
   shield: {
     length: 6,
     swaps: { ...GRIT, ...FISTS },
-    keys: shortTurns(
-      elbows([key(0, STANCE, { ease: 'out' }), key(3, undefined, { z: BACK_ARM_OVER_HEAD }), key(6, SHIELD)]),
-    ),
+    keys: shortTurns([
+      key(0, STANCE, { ease: 'out' }),
+      key(3, undefined, { z: BACK_ARM_OVER_HEAD }),
+      key(6, SHIELD),
+    ]),
   },
   shieldDrop: {
     length: 11,

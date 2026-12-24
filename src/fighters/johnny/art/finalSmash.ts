@@ -49,7 +49,7 @@ const SMALL_JETS = { jetB: 'bootJetSmall', jetF: 'bootJetSmall' };
 const AURA = { fxAura: 'upgradeAura' };
 const GUN = { foreF: 'gun', foreFLine: 'gunLine' };
 
-/** The aura on his middle, scaled `s` (1: AURA_RADIUS). */
+/** The aura on his middle, scaled `s` (1: 10 units to its outer edge). */
 const aura = (s: number, at: Pt = [0, -9]): Pose => ({ fx4: { x: at[0], y: at[1], sx: s, sy: s } });
 
 /** A key whose swaps and pose take over on `frame`, tweening on with `ease`. */

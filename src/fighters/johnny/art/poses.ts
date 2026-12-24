@@ -465,7 +465,7 @@ export const CROUCH = hands(
   feet({ hip: { y: 1.6 }, body: { rot: 8 }, neck: { y: 0.4 } }, [3.0, 0], [-3.0, 0]),
   [4.6, -5.6],
   [-2.4, -5.4],
-  1,
+  -1,
   -1,
 );
 

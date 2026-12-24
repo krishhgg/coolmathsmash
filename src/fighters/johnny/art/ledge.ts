@@ -29,6 +29,7 @@ import {
   shortTurns,
   soles,
   stanceWith,
+  stepping,
   tuck,
   type Pt,
 } from './poses';
@@ -196,6 +197,8 @@ const PUNCH_WIND = fist(
   1,
   -1,
 );
+/** Coiled a little deeper, just before he lets go. */
+const PUNCH_COIL = stanceWith(PUNCH_WIND, { body: { rot: -16, x: -1.2 }, hip: { y: 1.7 } });
 /** The punch: a low lunge onto the front boot, the far fist driven straight out past the lip at knee height. */
 const PUNCH = fist(
   fist(
@@ -307,7 +310,9 @@ export const ledge: Record<string, AnimClip> = {
       ...onFloorFrom(12, LEDGE_ATTACK.faf - 1, [
         key(12, CROUCHED, { ease: 'inOut' }),
         key(19, PUNCH_WIND, { ease: 'inOut' }),
-        key(21, stanceWith(PUNCH_WIND, { body: { rot: -16, x: -1.2 }, hip: { y: 1.7 } }), { ease: 'in' }),
+        key(21, PUNCH_COIL, { ease: 'linear' }),
+        // The far boot steps out low over the floor, so he stays down as he lunges.
+        key(HIT_FROM - 2, stepping(PUNCH_COIL, PUNCH, 0.35, 'B'), { ease: 'linear' }),
         key(HIT_FROM - 1, PUNCH_HIT, { ease: 'linear', swaps: { ...HIT, ...SHOUT, ...FISTS } }),
         key(HIT_TO, PUNCH_HIT, { ease: 'out' }),
         key(HIT_TO + 1, undefined, { swaps: { ...SMIRK, ...FISTS } }),
