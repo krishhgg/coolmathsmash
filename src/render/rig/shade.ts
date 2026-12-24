@@ -37,7 +37,21 @@ export interface BandOptions {
 const num = (v: number) => String(Math.round(v * 1000) / 1000);
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
-/** `count` points evenly spaced along the first subpath of `d`, in drawing order. */
+/** Twice the area inside the closed outline `pts`: positive when it is drawn clockwise on screen. */
+function winding(pts: readonly P[]): number {
+  return pts.reduce((sum, a, i) => {
+    const b = pts[(i + 1) % pts.length]!;
+    return sum + a[0] * b[1] - b[0] * a[1];
+  }, 0);
+}
+
+/** A turn sharper than this many degrees between two flattened edges is a corner, not a curve. */
+const CORNER = 35;
+
+/**
+ * `count` points spaced evenly along the first subpath of `d`, in drawing order. The point nearest a sharp notch moves
+ * onto its corner. Otherwise the points either side of the notch would join up straight across it, outside the form.
+ */
 export function outline(d: string, count = 48): P[] {
   const flat = flattenPath(d, 16)[0] ?? [];
   const pts: P[] = [];
@@ -55,6 +69,7 @@ export function outline(d: string, count = 48): P[] {
   });
   const total = lengths.reduce((a, b) => a + b, 0);
   const out: P[] = [];
+  const turns = new Array<number>(count).fill(CORNER);
   let edge = 0;
   let before = 0;
   for (let k = 0; k < count; k++) {
@@ -64,18 +79,23 @@ export function outline(d: string, count = 48): P[] {
     const [a, b] = [pts[edge]!, pts[(edge + 1) % pts.length]!];
     out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
   }
+  const inwards = winding(pts) > 0 ? -1 : 1;
+  let at = 0;
+  pts.forEach((p, i) => {
+    const [a, b] = [pts.at(i - 1)!, pts[(i + 1) % pts.length]!];
+    const [ax, ay, bx, by] = [p[0] - a[0], p[1] - a[1], b[0] - p[0], b[1] - p[1]];
+    const turn = (inwards * Math.atan2(ax * by - ay * bx, ax * bx + ay * by)) / rad(1);
+    const k = Math.round((at / total) * count) % count;
+    if (turn > turns[k]!) [turns[k], out[k]] = [turn, p];
+    at += lengths[i]!;
+  });
   return out;
 }
 
 /** Unit normals pointing out of the closed outline `pts`, whichever way round it is drawn. */
 export function normals(pts: readonly P[]): P[] {
   const m = pts.length;
-  let area = 0;
-  for (let i = 0; i < m; i++) {
-    const [a, b] = [pts[i]!, pts[(i + 1) % m]!];
-    area += a[0] * b[1] - b[0] * a[1];
-  }
-  const side = area > 0 ? 1 : -1;
+  const side = winding(pts) > 0 ? 1 : -1;
   return pts.map((_, i) => {
     const [a, b] = [pts[(i - 1 + m) % m]!, pts[(i + 1) % m]!];
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
@@ -160,14 +180,16 @@ export function band(d: string, options: BandOptions): string {
   };
   /**
    * One long edge of the strip, `by(i)` in from the outline, as smooth stretches. Round a sharp corner the edge would
-   * fold back over itself. The points that do are nearer the outline than they were moved, so they are left out and the
-   * edge starts a new stretch after them.
+   * fold back over itself, and beside a sharp tip a point can have no form to move into. Both are left out, and the
+   * edge starts a new stretch after them. A point that folds back is nearer the outline than it was moved.
    */
   const stretches = (run: readonly number[], by: (i: number) => number): P[][] => {
     const out: P[][] = [[]];
     for (const i of run) {
       const p = move(i, by(i));
-      if (gap(p, pts) > 0.9 * Math.abs(reach(i, by(i))) - 1e-6) out.at(-1)!.push(p);
+      const moved = Math.abs(reach(i, by(i)));
+      const stuck = moved < 1e-6 && by(i) > 1e-6;
+      if (!stuck && gap(p, pts) > 0.9 * moved - 1e-6) out.at(-1)!.push(p);
       else if (out.at(-1)!.length) out.push([]);
     }
     return out.filter((s) => s.length);
