@@ -60,16 +60,16 @@ function hang(extra: Pose = {}): Pose {
   );
 }
 
-/** Boots dangling: the far one hangs lower and back, the near one swings a little forward. */
+/** Boots dangling: the near one hangs lower and back, the far knee a little forward. */
 function dangling(extra: Pose = {}): Pose {
   return sole(
     sole(
-      hang(mix({ thighF: { rot: -12 }, shinF: { rot: 24 }, thighB: { rot: 14 }, shinB: { rot: 18 } }, extra)),
+      hang(mix({ thighF: { rot: 12 }, shinF: { rot: 26 }, thighB: { rot: -16 }, shinB: { rot: 34 } }, extra)),
       'B',
-      42,
+      22,
     ),
     'F',
-    24,
+    44,
   );
 }
 
@@ -78,9 +78,9 @@ const HANG = dangling();
 const HANG_SAG = dangling({
   body: { x: -0.7, y: 0.1 },
   neck: { rot: 9 },
-  thighF: { rot: -6 },
-  shinF: { rot: 14 },
-  thighB: { rot: 20 },
+  thighF: { rot: 17 },
+  shinF: { rot: 18 },
+  thighB: { rot: -10 },
 });
 
 /** The fists let go and the arms sweep up as he leaves the ledge, legs tucking under. */

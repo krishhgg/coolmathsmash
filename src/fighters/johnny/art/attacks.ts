@@ -760,7 +760,7 @@ const clips: Record<string, AnimClip> = {
     ],
     swaps: { ...GRIT, ...FISTS },
     keys: [
-      key(0, AIR_GUARD, { ease: 'out' }),
+      key(0, AIR_GUARD, { ease: 'linear' }),
       key(4, leg(AIR_GUARD, 'F', [2.0, -4.4], 20, 1.0), { ease: 'in', z: FRONT_LEG }),
       ...strike(6, 8, NAIR_1_HIT, HIT, undefined, 'linear'),
       done(9),
@@ -770,7 +770,7 @@ const clips: Record<string, AnimClip> = {
         mix(NAIR_1, {
           thighF: AIR_GUARD.thighF!,
           shinF: AIR_GUARD.shinF!,
-          footF: { rot: 0 },
+          footF: AIR_GUARD.footF!,
           thighB: { rot: -70 },
           shinB: { rot: 20 },
         }),

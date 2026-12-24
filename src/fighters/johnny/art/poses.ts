@@ -467,17 +467,21 @@ export const CROUCH = hands(
   -1,
 );
 
-/** Airborne, limbs loose. */
-export const AIR: Pose = {
-  thighF: { rot: -40 },
-  shinF: { rot: 55 },
-  thighB: { rot: 20 },
-  shinB: { rot: 35 },
-  armF: { rot: -50 },
-  foreF: { rot: -70 },
-  armB: { rot: 45 },
-  foreB: { rot: 40 },
-};
+/** Airborne, limbs loose: the far knee up ahead, the near leg trailing, so the legs never cross. */
+export const AIR: Pose = soles(
+  {
+    thighF: { rot: 22 },
+    shinF: { rot: 48 },
+    thighB: { rot: -50 },
+    shinB: { rot: 66 },
+    armF: { rot: -50 },
+    foreF: { rot: -70 },
+    armB: { rot: 45 },
+    foreB: { rot: 40 },
+  },
+  14,
+  48,
+);
 
 /**
  * Rolled up for a somersault: chin on his chest, knees hugged in, fists wrapped round his shins. `somersault` turns
