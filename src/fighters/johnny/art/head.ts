@@ -150,7 +150,7 @@ function shades(): PathShape[] {
       [-0.62, 0.62],
       [0.3, 0.26],
       [1.72, 0.5],
-    ].flatMap(([x, w]) => (x! > -0.95 && x! + w! < 2.4 ? [fill(glint(x!, w!), 'visorShine')] : [])),
+    ].map(([x, w]) => fill(glint(x!, w!), 'visorShine')),
     fill(
       taper(
         [
@@ -600,7 +600,6 @@ const EXPRESSIONS: Record<string, Expression> = {
           rim: 'tongue',
         },
         [0.1, 0.16],
-        { shade: 0.1 },
       ),
     ],
   },
@@ -742,7 +741,7 @@ export const head: PathShape[] = [
 // The pompadour. `sweep` hangs on the `hair` bone, whose origin is the front of his hairline; `curl`, the roll it
 // ends in, hangs on the `curl` bone at the top of the sweep.
 
-export const HAIR: Tone = {
+const HAIR: Tone = {
   line: 'hairLine',
   base: 'hair',
   shade: 'hairLo',
@@ -793,7 +792,11 @@ const sweepD = smooth(inHair(SWEEP));
 const curlD = smooth(inCurl(CURL));
 
 export const hair = {
-  line: [fill(inked(sweepD, 0.22, 0.38, 72), 'hairLine')],
+  line: [
+    fill(inked(sweepD, 0.22, 0.38, 72), 'hairLine'),
+    // The outline crosses itself between the two spikes at the back, which leaves a pinhole there. This covers it.
+    fill(ellipse(-3.2 - HAIR_AT[0], -5.38 - HAIR_AT[1], 0.2, 0.12), 'hairLine'),
+  ],
   sweep: [
     fill(sweepD, 'hair'),
     ...strips(sweepD, HAIR, { shade: 0.9, deep: 0.34, spread: 95, samples: 72 }),

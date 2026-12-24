@@ -82,7 +82,7 @@ export function gunShapes(): PathShape[] {
   return held([
     ...modelled(grip, { ...STEEL, base: 'gunLo', shade: 'gunDeep' }, INK, { shade: 0.45, samples: 32 }),
     fill(block(-1.36, 1.5, -0.0, 1.92), 'suit'),
-    ...modelled(fin, TRIM, INK, { shade: 0.3, light: 0.14, samples: 32 }),
+    ...modelled(fin, TRIM, INK, { shade: 0.3, samples: 32 }),
     // The barrel glows between its coils.
     fill(inked(block(1.0, y - 0.36, 3.7, y + 0.36, 0), INK[0], INK[1], 32), 'gunLine'),
     fill(
