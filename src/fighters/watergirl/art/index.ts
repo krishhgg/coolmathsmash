@@ -9,7 +9,7 @@ import { clips } from './clips';
 import { TIE, tails, withHair } from './hair';
 import { down, faces, front, side, up } from './head';
 import { palettes } from './palettes';
-import { splashes, streams, swells, waves } from './parts';
+import { splashes, streams, swells, waves } from './water';
 import { pumps } from './pumps';
 
 const frames = (name: string, drawings: readonly ArtSymbol[]) =>

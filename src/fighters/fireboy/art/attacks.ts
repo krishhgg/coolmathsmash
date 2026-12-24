@@ -1,6 +1,6 @@
 import { pointOf, type Pose } from '../../../render/rig/author';
 import type { AnimClip, BonePose, Ease, Key } from '../../../render/rig/types';
-import { JET_TIP } from './parts';
+import { JET_TIP } from './fire';
 import {
   AIR,
   ANGRY,

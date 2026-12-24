@@ -1,15 +1,13 @@
 import type { ArtSymbol, PathShape, Rig, Slot } from '../../../render/rig/types';
+import { balls, blasts, jets } from './fire';
 import { down, faces, front, side } from './head';
 import {
   FORE_ARM,
   SHIN,
   THIGH,
   UPPER_ARM,
-  balls,
-  blasts,
   fist,
   foreArm,
-  jets,
   mitten,
   shin,
   thigh,
