@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { flattenPath, shapesBounds, shapesContain } from './geometry';
-import { KEY_LIGHT, SHADE_SIDE, band, form, inked, normals, outline, taper } from './shade';
+import { flattenPath, shapesContain } from './geometry';
+import { KEY_LIGHT, SHADE_SIDE, band, form, inked, normals, outline } from './shade';
 
 /** A circle of radius `r` about the origin, clockwise on screen, and the same one drawn the other way round. */
 const K = 0.5523;
@@ -135,24 +135,6 @@ describe('shade', () => {
     expect(covers(d, at(KEY_LIGHT, 3.05))).toBe(true);
     expect(covers(d, at(KEY_LIGHT, 3.2))).toBe(false);
     expect(covers(d, at(SHADE_SIDE, 3.45))).toBe(true);
-  });
-
-  it('tapers a line to a point at both ends', () => {
-    const d = taper(
-      [
-        [0, 0],
-        [1, 0],
-        [2, 0],
-        [3, 0],
-        [4, 0],
-      ],
-      0.4,
-    );
-    const [x0, y0, x1, y1] = shapesBounds([{ d }]);
-    expect([x0, x1]).toEqual([0, 4]);
-    expect(y1 - y0).toBeCloseTo(0.4, 2);
-    expect(covers(d, [2, 0.15])).toBe(true);
-    expect(covers(d, [0.2, 0.15])).toBe(false);
   });
 
   it('builds a form back to front and leaves out what is set to nothing', () => {

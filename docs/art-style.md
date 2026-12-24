@@ -16,7 +16,6 @@ Use the helpers in this order. The first two cover most of a fighter.
 2. `band` towards `SHADE_SIDE` on a shape that must keep its own outline. Papa Louie's `lit` wraps `form` for this: it
    leaves out the outline and the base, and returns the strips to lay over the shape.
 3. `inked` in place of an even outline, once the shading is right.
-4. `taper` for creases and folds.
 
 Start with the body, then the head, then the limbs, and look at the fighter at match size after each. Do the props and
 the other costumes' hats last, but do them: a prop with the old flat colors stands out in the fighter's hand.
@@ -54,8 +53,8 @@ A `band` is widest where the edge faces `towards` and tapers to nothing `spread`
 edge, so it needs no mask. It stops halfway across the form, so a wide band on a narrow part only gets thinner. At a
 sharp corner it makes one straight cut. Raise `samples` from 48 to 72 or more for a shape with many small bumps.
 
-`taper(points, width)` draws a crease or fold that swells in the middle and ends in points. It needs at least three
-points.
+Shade one round form at a time. A single path with a bump on it, such as a hand with its thumb, gets a wobbly shadow at
+the notch and a stray highlight on the bump. Draw the bump as its own form behind or in front, and shade both.
 
 ## Starting sizes
 
@@ -132,9 +131,8 @@ parts never separate, one symbol is enough.
 
 ## Cost
 
-Every strip is another shape to fill on every frame, so spend them on large forms. Shading both fighters added
-@@INDICES@@ to a four-fighter match, and the frame cost went @@FRAME@@. The limit is 10 percent for the whole match, not
-for each fighter.
+Every strip is another shape to fill on every frame, so spend them on large forms. The limit is 10 percent more frame
+cost for a whole four-fighter match, not for each fighter.
 
 Compare two builds, not two moments: build both versions, serve each on its own port, and step the same seeded match in
 one browser, the builds taking turns every few frames, for at least 300 frames each. Elapsed time is unreliable on a

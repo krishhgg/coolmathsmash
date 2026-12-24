@@ -217,24 +217,6 @@ export function inked(d: string, thin: number, thick: number, samples = 48): str
   return `M${num(loop[0]![0])} ${num(loop[0]![1])}${through(loop)}Z`;
 }
 
-/** A line that swells from nothing to `width` in the middle and tapers away again, for creases and folds. */
-export function taper(points: readonly P[], width: number): string {
-  const m = points.length;
-  if (m < 2) return '';
-  const sides = points.map(([x, y], i): [P, P] => {
-    const [a, b] = [points[Math.max(0, i - 1)]!, points[Math.min(m - 1, i + 1)]!];
-    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-    const k = ((width / 2) * Math.sin((Math.PI * i) / (m - 1))) / (Math.hypot(dx, dy) || 1);
-    return [
-      [x - dy * k, y + dx * k],
-      [x + dy * k, y - dx * k],
-    ];
-  });
-  const left = sides.map((s) => s[0]);
-  const right = sides.map((s) => s[1]).reverse();
-  return `M${num(left[0]![0])} ${num(left[0]![1])}${through(left)}${through(right)}Z`;
-}
-
 /** The colors of one material: palette keys, so every costume shades itself. */
 export interface Material {
   line: ColorRef;
