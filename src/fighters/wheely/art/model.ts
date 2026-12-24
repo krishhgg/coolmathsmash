@@ -238,7 +238,8 @@ export function where(s: Skin, field: (k: number) => number, gap = 0.4, least = 
   for (let j = 0; j < H - 1; j++)
     for (let i = 0; i < W - 1; i++) {
       const k = j * W + i;
-      const on = (v[k]! > 0 ? 1 : 0) | (v[k + 1]! > 0 ? 2 : 0) | (v[k + W + 1]! > 0 ? 4 : 0) | (v[k + W]! > 0 ? 8 : 0);
+      const on =
+        (v[k]! > 0 ? 1 : 0) | (v[k + 1]! > 0 ? 2 : 0) | (v[k + W + 1]! > 0 ? 4 : 0) | (v[k + W]! > 0 ? 8 : 0);
       if (on === 0 || on === 15) continue;
       const [top, right, bottom, left] = [2 * k, 2 * (k + 1) + 1, 2 * (k + W), 2 * k + 1];
       const go = (from: number, to: number) => {
@@ -246,20 +247,50 @@ export function where(s: Skin, field: (k: number) => number, gap = 0.4, least = 
         starts.push(from);
       };
       switch (on) {
-        case 1: go(left, top); break;
-        case 2: go(top, right); break;
-        case 3: go(left, right); break;
-        case 4: go(right, bottom); break;
-        case 5: go(left, top); go(right, bottom); break;
-        case 6: go(top, bottom); break;
-        case 7: go(left, bottom); break;
-        case 8: go(bottom, left); break;
-        case 9: go(bottom, top); break;
-        case 10: go(top, right); go(bottom, left); break;
-        case 11: go(bottom, right); break;
-        case 12: go(right, left); break;
-        case 13: go(right, top); break;
-        case 14: go(top, left); break;
+        case 1:
+          go(left, top);
+          break;
+        case 2:
+          go(top, right);
+          break;
+        case 3:
+          go(left, right);
+          break;
+        case 4:
+          go(right, bottom);
+          break;
+        case 5:
+          go(left, top);
+          go(right, bottom);
+          break;
+        case 6:
+          go(top, bottom);
+          break;
+        case 7:
+          go(left, bottom);
+          break;
+        case 8:
+          go(bottom, left);
+          break;
+        case 9:
+          go(bottom, top);
+          break;
+        case 10:
+          go(top, right);
+          go(bottom, left);
+          break;
+        case 11:
+          go(bottom, right);
+          break;
+        case 12:
+          go(right, left);
+          break;
+        case 13:
+          go(right, top);
+          break;
+        case 14:
+          go(top, left);
+          break;
       }
     }
   const point = (e: number): Pt => {
@@ -272,7 +303,7 @@ export function where(s: Skin, field: (k: number) => number, gap = 0.4, least = 
   let d = '';
   for (const start of starts) {
     const loop: Pt[] = [];
-    for (let e = start; next[e]! >= 0; ) {
+    for (let e = start; next[e]! >= 0;) {
       loop.push(point(e));
       const to = next[e]!;
       next[e] = -1;

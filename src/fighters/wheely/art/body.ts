@@ -33,7 +33,8 @@ export const HULL: Panel = {
   n: 2.7,
   taper: (up) => 1 - 0.05 * up * up - 0.03 * up,
   warp: ([x, y, z]) => {
-    const drop = x > -1 ? Math.min(1.1, ((x + 1) / 5) ** 1.6 * 0.72) : x < -3.5 ? ((-3.5 - x) / 4) ** 2 * 0.4 : 0;
+    const drop =
+      x > -1 ? Math.min(1.1, ((x + 1) / 5) ** 1.6 * 0.72) : x < -3.5 ? ((-3.5 - x) / 4) ** 2 * 0.4 : 0;
     return [x, y - drop * Math.max(0, (y - 3.2) / 3.3), z];
   },
 };
@@ -71,7 +72,12 @@ const LIGHT: V3 = [-0.42, 0.62, 0.66];
 /** Glossy paint over a skin: the ground it mirrors, the bright line of the horizon, the sky on top and the sun. */
 function gloss(
   s: Skin,
-  { rim = true, top = 0.8, sun = 0.5, cut }: { rim?: boolean; top?: number; sun?: number; cut?: (k: number) => number } = {},
+  {
+    rim = true,
+    top = 0.8,
+    sun = 0.5,
+    cut,
+  }: { rim?: boolean; top?: number; sun?: number; cut?: (k: number) => number } = {},
 ): PathShape[] {
   const m = s.nx.length;
   const [mirror, lit, shine] = [new Float64Array(m), new Float64Array(m), new Float64Array(m)];
@@ -90,7 +96,10 @@ function gloss(
   layer('paintLo', (k) => Math.max(-mirror[k]!, 0.02 - lit[k]!));
   layer('paintDeep', (k) => Math.max(-0.56 - mirror[k]!, -0.24 - lit[k]!));
   layer('paintHi', (k) =>
-    Math.max(Math.min(mirror[k]! - 0.05, 0.22 - mirror[k]!, lit[k]! - 0.3), Math.min(s.ny[k]! - top, lit[k]! - 0.4)),
+    Math.max(
+      Math.min(mirror[k]! - 0.05, 0.22 - mirror[k]!, lit[k]! - 0.3),
+      Math.min(s.ny[k]! - top, lit[k]! - 0.4),
+    ),
   );
   // The sun: one long glint where the panel throws the light straight at the viewer, and a dot beside it.
   let best = -1;
@@ -100,7 +109,10 @@ function gloss(
     out.push(fill(ellipse(x, y, sun, sun * 0.42, -24), 'shine'));
     out.push(fill(ellipse(x - sun * 1.35, y + sun * 0.72, sun * 0.24, sun * 0.2, -24), 'shine'));
   }
-  if (rim) layer('rim', (k) => Math.min(0.36 - s.nz[k]!, s.nz[k]! - 0.13, s.nx[k]! - 0.74, 0.4 - s.ny[k]!, s.ny[k]! + 0.62));
+  if (rim)
+    layer('rim', (k) =>
+      Math.min(0.36 - s.nz[k]!, s.nz[k]! - 0.13, s.nx[k]! - 0.74, 0.4 - s.ny[k]!, s.ny[k]! + 0.62),
+    );
   return out;
 }
 
@@ -122,7 +134,18 @@ const patch = (nodes: Node[], lay: Lay, view: View, color: PathShape['fill']): L
 /** A seam or crease along `nodes`, tapered at both ends. */
 const seam = (nodes: Node[], lay: Lay, view: View, color: string, thick: number): Layer => {
   const p = laid(nodes, lay, view, false);
-  return p && p.length > 2 ? [fill(taper(p.map(([x, y]): Pt => [x, y]), thick, 0.4), color)] : [];
+  return p && p.length > 2
+    ? [
+        fill(
+          taper(
+            p.map(([x, y]): Pt => [x, y]),
+            thick,
+            0.4,
+          ),
+          color,
+        ),
+      ]
+    : [];
 };
 /** The middle and size on screen of a laid drawing, for gradients. */
 const span = (nodes: Node[], lay: Lay, view: View): [Pt, Pt] => {
@@ -137,9 +160,26 @@ const span = (nodes: Node[], lay: Lay, view: View): [Pt, Pt] => {
 // ---------------------------------------------------------------- the cabin
 
 /** Side windows: [frame, glass], the rear one and the door's. */
-const REAR_WINDOW: Node[] = [C(-5.6, 6.0), [-5.3, 7.5], [-4.65, 8.55], [-3.9, 8.9], C(-2.55, 8.98), C(-2.5, 6.0)];
+const REAR_WINDOW: Node[] = [
+  C(-5.6, 6.0),
+  [-5.3, 7.5],
+  [-4.65, 8.55],
+  [-3.9, 8.9],
+  C(-2.55, 8.98),
+  C(-2.5, 6.0),
+];
 const DOOR_WINDOW: Node[] = [C(-1.8, 6.0), C(-1.8, 9.0), [-0.6, 8.95], [0.15, 8.6], [0.85, 7.6], C(1.3, 6.0)];
-const WINDSCREEN: Node[] = [C(-2.6, 5.5), [-2.55, 7.6], [-2.2, 8.75], [-1.3, 9.1], [0, 9.15], [1.3, 9.1], [2.2, 8.75], [2.55, 7.6], C(2.6, 5.5)];
+const WINDSCREEN: Node[] = [
+  C(-2.6, 5.5),
+  [-2.55, 7.6],
+  [-2.2, 8.75],
+  [-1.3, 9.1],
+  [0, 9.15],
+  [1.3, 9.1],
+  [2.2, 8.75],
+  [2.55, 7.6],
+  C(2.6, 5.5),
+];
 
 /** `nodes` grown by `by` about its middle, for a frame round a window. */
 const grown = (nodes: Node[], by: number): Node[] => {
@@ -163,7 +203,12 @@ function pane(nodes: Node[], lay: Lay, view: View, inside: Layer, streaks: [numb
     ...patch(nodes, lay, view, grad([0, y0], [0, y1], [0, 'glass'], [1, 'glassLo'])),
     ...inside,
     ...streaks.flatMap(([x, w]) =>
-      patch([C(x, lo), C(x + w, lo), C(x + w + 1.15, hi), C(x + 1.15, hi)], lay, view, grad([0, y0], [0, y1], [0, 'glassHi', 0.85], [1, 'glassHi', 0.15])),
+      patch(
+        [C(x, lo), C(x + w, lo), C(x + w + 1.15, hi), C(x + 1.15, hi)],
+        lay,
+        view,
+        grad([0, y0], [0, y1], [0, 'glassHi', 0.85], [1, 'glassHi', 0.15]),
+      ),
     ),
   ];
 }
@@ -172,18 +217,75 @@ export function cabin(view: View): PathShape[] {
   const s = skin(CABIN, view, 49, 25);
   const shape = outline(s);
   const seat = (x: number): Layer =>
-    patch([C(x, 6.0), [x - 0.15, 7.2], [x + 0.1, 7.9], [x + 0.6, 8.05], [x + 0.95, 7.7], [x + 0.85, 6.9], C(x + 1.0, 6.0)], cabinSide, view, 'seat');
-  const wheel = laid([[0.75, 6.0], [0.8, 6.7], [1.05, 7.25], [1.3, 7.2], [1.35, 6.6]], cabinSide, view, false);
+    patch(
+      [
+        C(x, 6.0),
+        [x - 0.15, 7.2],
+        [x + 0.1, 7.9],
+        [x + 0.6, 8.05],
+        [x + 0.95, 7.7],
+        [x + 0.85, 6.9],
+        C(x + 1.0, 6.0),
+      ],
+      cabinSide,
+      view,
+      'seat',
+    );
+  const wheel = laid(
+    [
+      [0.75, 6.0],
+      [0.8, 6.7],
+      [1.05, 7.25],
+      [1.3, 7.2],
+      [1.35, 6.6],
+    ],
+    cabinSide,
+    view,
+    false,
+  );
   return [
     fill(curve(grow(shape, ...INK)), 'line'),
     ...painted(s, shape, { top: 0.72 }),
     ...pane(REAR_WINDOW, cabinSide, view, seat(-4.1), [[-5.0, 0.35]]),
-    ...pane(DOOR_WINDOW, cabinSide, view, [...seat(-1.35), ...(wheel ? [rod(wheel.map(([x, y]): Pt => [x, y]), 'cabinLine', 0.2)] : [])], [
-      [-1.35, 0.6],
-      [-0.4, 0.22],
-    ]),
-    ...pane([C(-2.4, 5.8), [-2.3, 7.6], [-1.6, 8.6], [0, 8.8], [1.6, 8.6], [2.3, 7.6], C(2.4, 5.8)], cabinBack, view, [], [[-1.4, 0.6]]),
-    ...seam([[-2.1, 5.4], [-2.08, 7.5], [-2.0, 9.4]], cabinSide, view, 'seam', 0.14),
+    ...pane(
+      DOOR_WINDOW,
+      cabinSide,
+      view,
+      [
+        ...seat(-1.35),
+        ...(wheel
+          ? [
+              rod(
+                wheel.map(([x, y]): Pt => [x, y]),
+                'cabinLine',
+                0.2,
+              ),
+            ]
+          : []),
+      ],
+      [
+        [-1.35, 0.6],
+        [-0.4, 0.22],
+      ],
+    ),
+    ...pane(
+      [C(-2.4, 5.8), [-2.3, 7.6], [-1.6, 8.6], [0, 8.8], [1.6, 8.6], [2.3, 7.6], C(2.4, 5.8)],
+      cabinBack,
+      view,
+      [],
+      [[-1.4, 0.6]],
+    ),
+    ...seam(
+      [
+        [-2.1, 5.4],
+        [-2.08, 7.5],
+        [-2.0, 9.4],
+      ],
+      cabinSide,
+      view,
+      'seam',
+      0.14,
+    ),
     ...windscreen(view),
     ...mirrors(view),
     ...rack(view),
@@ -198,7 +300,14 @@ function mirrors(view: View): Layer {
     const [x1, y1] = flat([2.3, 6.9, side * (side > 0 ? 4.4 : 4.35)], view);
     const lean = side * -14;
     return [
-      rod([[x0, y0], [x1, y1]], 'line', 0.5),
+      rod(
+        [
+          [x0, y0],
+          [x1, y1],
+        ],
+        'line',
+        0.5,
+      ),
       fill(ellipse(x1, y1, 0.78, 0.66, lean), 'line'),
       fill(ellipse(x1, y1, 0.56, 0.45, lean), 'paint'),
       fill(ellipse(x1 + 0.06, y1 + 0.17, 0.44, 0.23, lean), 'paintLo'),
@@ -217,7 +326,11 @@ function rack(view: View): PathShape[] {
       ...[-2.3, 1.2].map((x) => rod([top(x, z * 0.96, -0.4), top(x, z, 0.3)], 'chrome', 0.2)),
       rod(p, 'rackLine', 0.66),
       rod(p, 'rack', 0.36),
-      rod(p.slice(0, 4).map(([x, y]): Pt => [x, y - 0.1]), 'rackHi', 0.1),
+      rod(
+        p.slice(0, 4).map(([x, y]): Pt => [x, y - 0.1]),
+        'rackHi',
+        0.1,
+      ),
     ];
   };
   return [
@@ -270,15 +383,36 @@ function lamp({ at, turn }: (typeof LAMPS)[number], view: View): Layer {
   const lens = ring(0.84, 0.55);
   const [cx, cy] = middle(lens);
   const wide = Math.max(...lens.map((q) => q[0])) - cx;
-  const rib = (k: number) => rod([[cx + k * wide, cy - 0.7 * Math.sqrt(1 - k * k)], [cx + k * wide * 1.15, cy], [cx + k * wide, cy + 0.7 * Math.sqrt(1 - k * k)]], 'lampMid', 0.07);
+  const rib = (k: number) =>
+    rod(
+      [
+        [cx + k * wide, cy - 0.7 * Math.sqrt(1 - k * k)],
+        [cx + k * wide * 1.15, cy],
+        [cx + k * wide, cy + 0.7 * Math.sqrt(1 - k * k)],
+      ],
+      'lampMid',
+      0.07,
+    );
   return [
     fill(curve(ring(1.2, 0.1)), 'line'),
     fill(curve(ring(1.24, 0.35)), 'line'),
     fill(
       curve(ring(1.08, 0.4)),
-      grad([cx, cy - 1.1], [cx, cy + 1.1], [0, 'chromeHi'], [0.4, 'chrome'], [0.5, 'chromeLo'], [0.64, 'chromeLo'], [0.7, 'chrome'], [1, 'chromeHi']),
+      grad(
+        [cx, cy - 1.1],
+        [cx, cy + 1.1],
+        [0, 'chromeHi'],
+        [0.4, 'chrome'],
+        [0.5, 'chromeLo'],
+        [0.64, 'chromeLo'],
+        [0.7, 'chrome'],
+        [1, 'chromeHi'],
+      ),
     ),
-    fill(curve(lens), glow(cx, cy + 0.2, 0.95, [0, 'lampCore'], [0.4, 'lampHi'], [0.75, 'lampMid'], [1, 'lampLo'])),
+    fill(
+      curve(lens),
+      glow(cx, cy + 0.2, 0.95, [0, 'lampCore'], [0.4, 'lampHi'], [0.75, 'lampMid'], [1, 'lampLo']),
+    ),
     rib(-0.5),
     rib(0.05),
     rib(0.55),
@@ -287,7 +421,12 @@ function lamp({ at, turn }: (typeof LAMPS)[number], view: View): Layer {
 }
 
 /** A rounded bar along points on the car: outline, body, underside and two top lights. */
-function bar(at: V3[], r: number, view: View, k: { line: string; base: string; lo: string; hi: string; shine: string }): Layer {
+function bar(
+  at: V3[],
+  r: number,
+  view: View,
+  k: { line: string; base: string; lo: string; hi: string; shine: string },
+): Layer {
   let p = at.map((q) => flat(q, view));
   // It stops where it turns out of sight round the far corner.
   const turn = p.findIndex(([x], i) => i > 1 && x < p[i - 1]![0] + 0.02);
@@ -305,7 +444,10 @@ function bar(at: V3[], r: number, view: View, k: { line: string; base: string; l
     const cap = (i: number, s: 1 | -1): Pt[] =>
       [-54, -18, 18, 54].map((deg): Pt => {
         const [c, t] = [Math.cos(rad(deg)), Math.sin(rad(deg)) * s];
-        return [q[i]![0] + r1 * (s * c * n[i]![1] + t * n[i]![0]), q[i]![1] + dy + r1 * (-s * c * n[i]![0] + t * n[i]![1])];
+        return [
+          q[i]![0] + r1 * (s * c * n[i]![1] + t * n[i]![0]),
+          q[i]![1] + dy + r1 * (-s * c * n[i]![0] + t * n[i]![1]),
+        ];
       });
     return curve([...side(-1), ...cap(m, 1), ...side(1).reverse(), ...cap(0, -1)]);
   };
@@ -325,7 +467,11 @@ function round(end: 1 | -1, y: number, out: number, from: number, to: number, co
     const a = rad(from + ((to - from) * i) / (count - 1));
     const [c, s] = [Math.cos(a), Math.sin(a)];
     const p = 2 / HULL.p;
-    return [end * (HULL.a + out) * Math.sign(c) * Math.abs(c) ** p, y, (HULL.b + out) * Math.sign(s) * Math.abs(s) ** p];
+    return [
+      end * (HULL.a + out) * Math.sign(c) * Math.abs(c) ** p,
+      y,
+      (HULL.b + out) * Math.sign(s) * Math.abs(s) ** p,
+    ];
   });
 }
 
@@ -336,8 +482,19 @@ export const bumper = (view: View): PathShape[] =>
 /** The number's white disc and the slanted 1 on it, on the door. */
 export function number(lay: Lay, view: View, x = -0.4, y = 4.0, r = 1.52): Layer {
   const ring = (k: number): Node[] =>
-    Array.from({ length: 16 }, (_, i) => [x + k * Math.cos((i * Math.PI) / 8), y + k * Math.sin((i * Math.PI) / 8)]);
-  const one: Node[] = [C(-0.78, 0.4), C(0.02, 1.16), C(0.64, 1.16), C(0.38, -1.16), C(-0.4, -1.16), C(-0.18, 0.28), C(-0.62, -0.02)];
+    Array.from({ length: 16 }, (_, i) => [
+      x + k * Math.cos((i * Math.PI) / 8),
+      y + k * Math.sin((i * Math.PI) / 8),
+    ]);
+  const one: Node[] = [
+    C(-0.78, 0.4),
+    C(0.02, 1.16),
+    C(0.64, 1.16),
+    C(0.38, -1.16),
+    C(-0.4, -1.16),
+    C(-0.18, 0.28),
+    C(-0.62, -0.02),
+  ];
   const shadow = Array.from({ length: 9 }, (_, i): Node => {
     const a = rad(-160 + 17.5 * i);
     const q = [x + r * Math.cos(a), y + r * Math.sin(a)] as const;
@@ -347,12 +504,20 @@ export function number(lay: Lay, view: View, x = -0.4, y = 4.0, r = 1.52): Layer
     ...patch(ring(r + 0.24), lay, view, 'badgeLine'),
     ...patch(ring(r), lay, view, 'badge'),
     ...patch(shadow, lay, view, 'badgeLo'),
-    ...patch(one.map(([u, v, c]): Node => (c ? [x + u, y + v, 1] : [x + u, y + v])), lay, view, 'digit'),
+    ...patch(
+      one.map(([u, v, c]): Node => (c ? [x + u, y + v, 1] : [x + u, y + v])),
+      lay,
+      view,
+      'digit',
+    ),
   ];
 }
 
 /** A paint-filled panel with its outline. `line` null leaves the outline to the caller. */
-const painted = (s: Skin, shape: Node[], o?: Parameters<typeof gloss>[1]): Layer => [fill(curve(shape), 'paint'), ...gloss(s, o)];
+const painted = (s: Skin, shape: Node[], o?: Parameters<typeof gloss>[1]): Layer => [
+  fill(curve(shape), 'paint'),
+  ...gloss(s, o),
+];
 /** The silhouette's line: thin towards the light, heavy on the shaded side. */
 const INK = [0.24, 0.42] as const;
 
@@ -370,8 +535,28 @@ export function hull(view: View): PathShape[] {
     ...far.flatMap((q, i) => painted(q, shape[i]!, { sun: 0 })),
     ...(tail ? [] : bar(round(-1, 2.3, 0.2, 82, 40), 0.4, view, BUMPER)),
     ...painted(s, body, { sun: 0.6 }),
-    ...seam([[-2.2, 6.2], [-2.3, 4.5], [-2.0, 1.8]], hullSide, view, 'seam', 0.16),
-    ...seam([[2.0, 6.2], [2.1, 4.5], [1.6, 1.8]], hullSide, view, 'seam', 0.16),
+    ...seam(
+      [
+        [-2.2, 6.2],
+        [-2.3, 4.5],
+        [-2.0, 1.8],
+      ],
+      hullSide,
+      view,
+      'seam',
+      0.16,
+    ),
+    ...seam(
+      [
+        [2.0, 6.2],
+        [2.1, 4.5],
+        [1.6, 1.8],
+      ],
+      hullSide,
+      view,
+      'seam',
+      0.16,
+    ),
     ...number(hullSide, view),
     ...seam(BONNET_SEAM, hullTop, view, 'seam', 0.15),
     ...(tail ? [] : lamp(LAMPS[0]!, view)),
@@ -379,12 +564,35 @@ export function hull(view: View): PathShape[] {
     ...wells(view),
   ];
 }
-const BONNET_SEAM: Node[] = [[0.38, -0.84], [0.62, -0.78], [0.85, -0.6], [0.95, -0.3], [0.975, 0], [0.95, 0.3], [0.85, 0.6], [0.62, 0.78]];
+const BONNET_SEAM: Node[] = [
+  [0.38, -0.84],
+  [0.62, -0.78],
+  [0.85, -0.6],
+  [0.95, -0.3],
+  [0.975, 0],
+  [0.95, 0.3],
+  [0.85, 0.6],
+  [0.62, 0.78],
+];
 
 /** The back of the car: the number plate, the boot's shut line, both lamps and the bumper. */
 function tailEnd(view: View): Layer {
   return [
-    ...seam([[-2.3, 5.9], [-2.35, 3.6], [-1.8, 2.9], [0, 2.75], [1.8, 2.9], [2.35, 3.6], [2.3, 5.9]], hullBack, view, 'seam', 0.16),
+    ...seam(
+      [
+        [-2.3, 5.9],
+        [-2.35, 3.6],
+        [-1.8, 2.9],
+        [0, 2.75],
+        [1.8, 2.9],
+        [2.35, 3.6],
+        [2.3, 5.9],
+      ],
+      hullBack,
+      view,
+      'seam',
+      0.16,
+    ),
     ...patch([C(-1.1, 3.4), C(-1.1, 4.3), C(1.1, 4.3), C(1.1, 3.4)], hullBack, view, 'badge'),
     ...([-1, 1] as const).flatMap((side) =>
       [
@@ -392,21 +600,54 @@ function tailEnd(view: View): Layer {
         [0.46, 'tail'],
         [0.2, 'tailHi'],
       ].flatMap(([r, color]) =>
-        patch(Array.from({ length: 10 }, (_, i): Node => [side * 3.0 + (r as number) * Math.cos((i * Math.PI) / 5), 4.5 + (r as number) * 1.35 * Math.sin((i * Math.PI) / 5)]), hullBack, view, color as string),
+        patch(
+          Array.from({ length: 10 }, (_, i): Node => [
+            side * 3.0 + (r as number) * Math.cos((i * Math.PI) / 5),
+            4.5 + (r as number) * 1.35 * Math.sin((i * Math.PI) / 5),
+          ]),
+          hullBack,
+          view,
+          color as string,
+        ),
       ),
     ),
-    ...bar(round(-1, 2.0, 0.35, 62, -75).map(([x, y, z]): V3 => [x, y, -z]), 0.46, view, BUMPER),
+    ...bar(
+      round(-1, 2.0, 0.35, 62, -75).map(([x, y, z]): V3 => [x, y, -z]),
+      0.46,
+      view,
+      BUMPER,
+    ),
   ];
 }
 
 /** Where the exhaust ends, in car space. It is turned up when his nose is, to clear the floor. */
-export const pipeEnd = (view: View): V3 => [-9.75 + 0.03 * Math.max(0, view.pitch), 1.95 + 0.075 * Math.max(0, view.pitch), 2.1];
+export const pipeEnd = (view: View): V3 => [
+  -9.75 + 0.03 * Math.max(0, view.pitch),
+  1.95 + 0.075 * Math.max(0, view.pitch),
+  2.1,
+];
 function pipe(view: View): Layer {
   const [[x0, y0], [x1, y1]] = [flat([-6.5, 1.55, 2.1], view), flat(pipeEnd(view), view)];
   const r = 0.36;
   return [
-    fill(poly([[x0, y0 - r - 0.2], [x1, y1 - r - 0.2], [x1, y1 + r + 0.2], [x0, y0 + r + 0.2]]), 'chromeLine'),
-    fill(poly([[x0, y0 - r], [x1, y1 - r], [x1, y1 + r], [x0, y0 + r]]), grad([0, y1 - r], [0, y1 + r], [0, 'chromeHi'], [0.4, 'chrome'], [0.55, 'chromeLo'], [1, 'chrome'])),
+    fill(
+      poly([
+        [x0, y0 - r - 0.2],
+        [x1, y1 - r - 0.2],
+        [x1, y1 + r + 0.2],
+        [x0, y0 + r + 0.2],
+      ]),
+      'chromeLine',
+    ),
+    fill(
+      poly([
+        [x0, y0 - r],
+        [x1, y1 - r],
+        [x1, y1 + r],
+        [x0, y0 + r],
+      ]),
+      grad([0, y1 - r], [0, y1 + r], [0, 'chromeHi'], [0.4, 'chrome'], [0.55, 'chromeLo'], [1, 'chrome']),
+    ),
     fill(ellipse(x1, y1, 0.3, r + 0.2), 'chromeLine'),
     fill(ellipse(x1 + 0.03, y1, 0.17, r), 'chromeLo'),
     fill(ellipse(x1 + 0.05, y1 + 0.03, 0.1, r * 0.72), 'well'),
@@ -427,7 +668,11 @@ const wells = (view: View): Layer =>
 
 /** How far a screen point is outside the arch over the wheel at `cx`, which is open at the bottom. */
 function arch(cx: number, view: View): (x: number, y: number) => number {
-  const [o, a, b] = [flat(wall(cx, TYRE.r), view), flat(wall(cx + 1, TYRE.r), view), flat(wall(cx, TYRE.r + 1), view)];
+  const [o, a, b] = [
+    flat(wall(cx, TYRE.r), view),
+    flat(wall(cx + 1, TYRE.r), view),
+    flat(wall(cx, TYRE.r + 1), view),
+  ];
   const [ax, ay, bx, by] = [a[0] - o[0], a[1] - o[1], b[0] - o[0], b[1] - o[1]];
   const det = ax * by - ay * bx || 1e-6;
   return (x, y) => {
@@ -463,12 +708,30 @@ export function wings(view: View): PathShape[] {
     const cx = panel.cx;
     const out = arch(cx, view);
     const rim = outline(s);
-    return { s, cx, panel, d: open(rim, cx, view), wide: open(grow(rim, ...INK), cx, view), thin: open(grow(rim, 0.08, 0.13), cx, view), cut: (k: number) => out(s.x[k]!, s.y[k]!) };
+    return {
+      s,
+      cx,
+      panel,
+      d: open(rim, cx, view),
+      wide: open(grow(rim, ...INK), cx, view),
+      thin: open(grow(rim, 0.08, 0.13), cx, view),
+      cut: (k: number) => out(s.x[k]!, s.y[k]!),
+    };
   });
   const lip = (cx: number): Layer => {
     const band = (r0: number, r1: number, a0: number, a1: number, color: string) => {
       const [o, i] = [arcOn(cx, r1, a0, a1, view), arcOn(cx, r0, a0, a1, view)];
-      return fill(curve([C(...o[0]!), ...o.slice(1, -1), C(...o.at(-1)!), C(...i.at(-1)!), ...i.slice(1, -1).reverse(), C(...i[0]!)]), color);
+      return fill(
+        curve([
+          C(...o[0]!),
+          ...o.slice(1, -1),
+          C(...o.at(-1)!),
+          C(...i.at(-1)!),
+          ...i.slice(1, -1).reverse(),
+          C(...i[0]!),
+        ]),
+        color,
+      );
     };
     return [
       band(ARCH - 0.14, ARCH + 0.48, -6, 186, 'line'),
@@ -480,7 +743,10 @@ export function wings(view: View): PathShape[] {
   };
   const back = parts[0]!;
   const lens = (r: number): Node[] =>
-    Array.from({ length: 10 }, (_, i): Node => [back.cx - 1.95 + r * 0.8 * Math.cos((i * Math.PI) / 5), 4.75 + r * Math.sin((i * Math.PI) / 5)]);
+    Array.from({ length: 10 }, (_, i): Node => [
+      back.cx - 1.95 + r * 0.8 * Math.cos((i * Math.PI) / 5),
+      4.75 + r * Math.sin((i * Math.PI) / 5),
+    ]);
   const tail: Lay = (x, y) => onSide(back.panel, x, y);
   return [
     ...(view.yaw > 0 ? [] : [fill(back.wide, 'line')]),
@@ -498,5 +764,7 @@ export function wings(view: View): PathShape[] {
 }
 /** The near wings' outline, drawn behind the hull so it only shows round the silhouette. */
 function wingEdge(view: View): PathShape[] {
-  return ([-1, 1] as const).map((e) => fill(curve(grow(outline(skin(wing(e, 1), view, 25, 13)), ...INK)), 'line'));
+  return ([-1, 1] as const).map((e) =>
+    fill(curve(grow(outline(skin(wing(e, 1), view, 25, 13)), ...INK)), 'line'),
+  );
 }

@@ -7,7 +7,24 @@ import { flattenPath } from '../../../render/rig/geometry';
 import { MIDDLE, flat, hull, type V3, type View } from './model';
 import { PLAIN_TURN } from './poses';
 import { ANCHORS, BAY, BODY, EYE_YAWS, HINGE, REACHES, rig } from './rig';
-import { BENDS, HEAD, HEADS, PITCHES, TREADS, YAW, cabinName, eyesName, hullName, jawName, level, mouthName, nearest, nearestYaw, tyreName, wingsName } from './views';
+import {
+  BENDS,
+  HEAD,
+  HEADS,
+  PITCHES,
+  TREADS,
+  YAW,
+  cabinName,
+  eyesName,
+  hullName,
+  jawName,
+  level,
+  mouthName,
+  nearest,
+  nearestYaw,
+  tyreName,
+  wingsName,
+} from './views';
 
 /**
  * Turns an authored clip into one key a frame for the rig.
@@ -41,7 +58,8 @@ function channelsAt(clip: AnimClip, posed: Key[], t: number): Channels {
   const out: Channels = {};
   for (const name of new Set([...Object.keys(p), ...Object.keys(q)])) {
     const [m, n] = [p[name] ?? {}, q[name] ?? {}];
-    const mid = (key: 'x' | 'y' | 'rot' | 'sx' | 'sy', rest: number) => (m[key] ?? rest) + ((n[key] ?? rest) - (m[key] ?? rest)) * k;
+    const mid = (key: 'x' | 'y' | 'rot' | 'sx' | 'sy', rest: number) =>
+      (m[key] ?? rest) + ((n[key] ?? rest) - (m[key] ?? rest)) * k;
     out[name] = { x: mid('x', 0), y: mid('y', 0), rot: mid('rot', 0), sx: mid('sx', 1), sy: mid('sy', 1) };
   }
   return out;
@@ -62,7 +80,10 @@ function rimOf(name: string): Pt[] {
     const drawn = rig.symbols[name]!;
     const pts: Pt[] = [];
     if (!Array.isArray(drawn)) for (const each of new Set(drawn.loop)) pts.push(...rimOf(each));
-    else for (const { d } of drawn) for (const poly of flattenPath(d, 4)) for (let i = 0; i < poly.length; i += 2) pts.push([poly[i]!, poly[i + 1]!]);
+    else
+      for (const { d } of drawn)
+        for (const poly of flattenPath(d, 4))
+          for (let i = 0; i < poly.length; i += 2) pts.push([poly[i]!, poly[i + 1]!]);
     RIMS.set(name, (rim = hull(pts).map(([x, y]): Pt => [x, y])));
   }
   return rim;
@@ -108,7 +129,8 @@ const MOUNT_REST = new Map<number, number[]>();
 /** How far each wheel's place on the floor is from its mount in the drawing, for a turn of `yaw`. */
 function mountRest(yaw: number): number[] {
   let rest = MOUNT_REST.get(yaw);
-  if (!rest) MOUNT_REST.set(yaw, (rest = WHEELS.map((w) => -TYRE.r - flat([w.x, TYRE.r, w.z], level(yaw))[1])));
+  if (!rest)
+    MOUNT_REST.set(yaw, (rest = WHEELS.map((w) => -TYRE.r - flat([w.x, TYRE.r, w.z], level(yaw))[1])));
   return rest;
 }
 
@@ -125,7 +147,9 @@ function floored(name: string, p: BonePose, squeeze = false): BonePose {
   const deep = Math.max(...rimOf(name).map(([x, y]) => x * sx * s + y * sy * c));
   const room = 0.12 - (p.y ?? 0);
   if (deep <= room) return p;
-  return squeeze && room > 0.4 && Math.abs(slopeOf(p.rot ?? 0)) < 1 ? { ...p, sy: (sy * room) / deep } : { ...p, y: 0.12 - deep };
+  return squeeze && room > 0.4 && Math.abs(slopeOf(p.rot ?? 0)) < 1
+    ? { ...p, sy: (sy * room) / deep }
+    : { ...p, y: 0.12 - deep };
 }
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -147,7 +171,7 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
   let before: { rot: number; x: number; y: number }[] = [];
   const solve = (f: number): Solved => {
     const c = frames[f]!;
-    const heading = (((YAW + get(c, 'view', 'rot') + 180) % 360) + 360) % 360 - 180;
+    const heading = ((((YAW + get(c, 'view', 'rot') + 180) % 360) + 360) % 360) - 180;
     const mirror = Math.abs(heading) > 90 ? -1 : 1;
     const yaw = nearestYaw(mirror > 0 ? heading : Math.sign(heading) * 180 - heading);
     const rot = get(c, 'go', 'rot');
@@ -187,12 +211,18 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
       const byWheels = -TYRE.r + sag - Math.max(...mounts.map((p) => p[1])) - BODY[1];
       const low = (name: string, x = 0, y = 0, deg = 0) => {
         const [lc, ls] = [Math.cos(rad(deg)), Math.sin(rad(deg))];
-        return Math.max(...rimOf(name).map(([u, v]) => swung([x + u * lc - v * ls, y + u * ls + v * lc - MIDDLE])[1]));
+        return Math.max(
+          ...rimOf(name).map(([u, v]) => swung([x + u * lc - v * ls, y + u * ls + v * lc - MIDDLE])[1]),
+        );
       };
       const lows = [low(hullName(view)), low(wingsName(view)), low(cabinName(cabinView), 0, 0, spare)];
-      if (yaw > 8) lows.push(low(jawName(yaw), lip[0] + get(c, 'jaw', 'x'), lip[1] + Math.min(0.1, get(c, 'jaw', 'y')), brow));
+      if (yaw > 8)
+        lows.push(
+          low(jawName(yaw), lip[0] + get(c, 'jaw', 'x'), lip[1] + Math.min(0.1, get(c, 'jaw', 'y')), brow),
+        );
       if (Math.abs(slope) > 40) {
-        if (EYE_YAWS.includes(headYaw)) lows.push(low(eyesName('calm', headYaw), ...on(GAZE, cabinView), -cabinView.pitch));
+        if (EYE_YAWS.includes(headYaw))
+          lows.push(low(eyesName('calm', headYaw), ...on(GAZE, cabinView), -cabinView.pitch));
         const [ex, ey] = swung([0, -MIDDLE], 0.9);
         void ex;
         lows.push(...mounts.map((p) => p[1] + ey + TYRE.r));
@@ -202,20 +232,34 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
       // A tilt turns about the axle that stays down, which keeps its place.
       const up = (360 * Math.round(rot / 360) - rot) * mirror;
       const [i, j] = up > 0 ? [0, 2] : [1, 3];
-      const place = (WHEELS.map((w) => flat([w.x, TYRE.r, w.z], level(yaw))[0] * sx)[i]! + flat([WHEELS[j]!.x, TYRE.r, WHEELS[j]!.z], level(yaw))[0] * sx) / 2;
+      const place =
+        (WHEELS.map((w) => flat([w.x, TYRE.r, w.z], level(yaw))[0] * sx)[i]! +
+          flat([WHEELS[j]!.x, TYRE.r, WHEELS[j]!.z], level(yaw))[0] * sx) /
+        2;
       bx += (place - (mounts[i]![0] + mounts[j]![0]) / 2) * (1 - smooth(45, 85, Math.abs(slope)));
     }
-    const m: Affine = { a: cos * sx, b: sin * sx, c: -sin * sy, d: cos * sy, tx: BODY[0] + bx, ty: BODY[1] + by };
+    const m: Affine = {
+      a: cos * sx,
+      b: sin * sx,
+      c: -sin * sy,
+      d: cos * sy,
+      tx: BODY[0] + bx,
+      ty: BODY[1] + by,
+    };
 
     // What the springs feel: how the body sped up since the last two frames.
     const now = { rot, x: bx, y: by };
     const [p1, p2] = [before[0] ?? now, before[1] ?? before[0] ?? now];
-    const jolt = (key: 'rot' | 'x' | 'y') => clamp(now[key] - 2 * p1[key] + p2[key], key === 'rot' ? -8 : -1.2, key === 'rot' ? 8 : 1.2);
+    const jolt = (key: 'rot' | 'x' | 'y') =>
+      clamp(now[key] - 2 * p1[key] + p2[key], key === 'rot' ? -8 : -1.2, key === 'rot' ? 8 : 1.2);
     before = [now, p1];
     const push = -mirror * (jolt('x') * 5.5) - jolt('rot') * 0.34;
     const lean = springs.lean.step(get(c, 'cab', 'rot'), clamp(push, -3, 3));
     const tall = springs.tall.step(c.cab?.sy ?? 1, clamp(jolt('y') * 0.06, -0.05, 0.05));
-    const jaw = springs.jaw.step(get(c, 'jaw', 'y'), clamp(-jolt('y') * 0.16 + jolt('rot') * 0.02, -0.12, 0.12));
+    const jaw = springs.jaw.step(
+      get(c, 'jaw', 'y'),
+      clamp(-jolt('y') * 0.16 + jolt('rot') * 0.02, -0.12, 0.12),
+    );
 
     const pose: Channels = {
       car: { sx: c.car?.sx ?? 1, sy: c.car?.sy ?? 1 },
@@ -228,17 +272,47 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
     const [lc, ls] = [Math.cos(rad(tip)), Math.sin(rad(tip))];
     const wide = (c.cab?.sx ?? 1) * (1 + (1 - tall) * 0.5);
     const [qx, qy] = [px * wide, (py + MIDDLE) * tall];
-    pose.cabin = { x: px - (qx * lc - qy * ls) + get(c, 'cab', 'x'), y: py + MIDDLE - (qx * ls + qy * lc) + get(c, 'cab', 'y'), rot: tip, sx: wide, sy: tall };
+    pose.cabin = {
+      x: px - (qx * lc - qy * ls) + get(c, 'cab', 'x'),
+      y: py + MIDDLE - (qx * ls + qy * lc) + get(c, 'cab', 'y'),
+      rot: tip,
+      sx: wide,
+      sy: tall,
+    };
     const gaze = on(GAZE, cabinView);
     pose.eyes = { x: gaze[0], y: gaze[1], rot: -cabinView.pitch };
     const roof = on([CABIN.cx, 10.3, 0], cabinView);
     pose.wear = { x: roof[0], y: roof[1], rot: -cabinView.pitch };
+    // A long load shows less of its length the further he turns.
+    const length = Math.max(0.3, Math.cos(rad(headYaw)) / Math.cos(rad(YAW + HEAD)));
+    pose.load = { ...pose.wear, rot: pose.wear.rot! - 16 * (1 - length), sx: length };
+    // On his roof, what is on the rack folds away into the room there is under him.
+    if (footing === 'ground' && Math.abs(slope) > 60) {
+      const [wx, wy] = [roof[0] - px, roof[1] - py - MIDDLE];
+      const [cx, cy] = [px + wx * wide * lc - wy * tall * ls, py + MIDDLE + wx * wide * ls + wy * tall * lc];
+      const room = -(BODY[1] + by + swung([cx, cy - MIDDLE])[1]);
+      const deep = Math.max(
+        ...['wear/bow', 'wear/dial', 'wear/board'].flatMap((name) =>
+          rimOf(name).map(([x, y]) => (x * mirror * sin + y * cos) * 1.05),
+        ),
+      );
+      const k = clamp(room / deep, 0.02, 1);
+      pose.wear = { ...pose.wear, sx: k, sy: k };
+      pose.load = { ...pose.load, sx: length * k, sy: k };
+    }
     pose.mouth = { x: lip[0], y: lip[1], rot: brow };
     pose.jaw = { x: lip[0] + get(c, 'jaw', 'x'), y: lip[1] + jaw, rot: brow + get(c, 'jaw', 'rot') };
 
     if (footing === 'ground' && yaw > 8) {
       const [jc, js] = [Math.cos(rad(pose.jaw.rot!)), Math.sin(rad(pose.jaw.rot!))];
-      const bottom = BODY[1] + by + Math.max(...rimOf(jawName(yaw)).map(([u, v]) => swung([pose.jaw!.x! + u * jc - v * js, pose.jaw!.y! + u * js + v * jc - MIDDLE])[1]));
+      const bottom =
+        BODY[1] +
+        by +
+        Math.max(
+          ...rimOf(jawName(yaw)).map(
+            ([u, v]) => swung([pose.jaw!.x! + u * jc - v * js, pose.jaw!.y! + u * js + v * jc - MIDDLE])[1],
+          ),
+        );
       pose.jaw.y! -= Math.max(0, bottom);
     }
 
@@ -279,7 +353,7 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
       const wheelYaw = w.front ? nearestYaw(yaw + steer) : yaw;
       const deg = get(c, w.front ? 'spinF' : 'spinB', 'rot');
       const blurred = swaps[w.front ? 'wheelF' : 'wheelB'] === 'wheelBlur';
-      const tread = Math.floor((((deg / 24) % 1) + 1) % 1 * TREADS) % TREADS;
+      const tread = Math.floor(((((deg / 24) % 1) + 1) % 1) * TREADS) % TREADS;
       out[`tyre${w.name}`] = tyreName(wheelYaw, blurred ? 'blur' : tread);
       if (!w.near) continue;
       pose[`hub${w.name}`] = { sx: Math.max(0.12, Math.cos(rad(wheelYaw))) / Math.cos(rad(YAW)) };
@@ -305,19 +379,36 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
       out.door = `door/${reach}`;
       out.doorGap = 'doorGap';
       const [hx, hy] = HINGE;
-      pose.door = { x: hx, y: hy + MIDDLE + get(c, 'door', 'y'), rot: get(c, 'door', 'rot') - slope, sx: get(c, 'door', 'x') / reach || 1 };
+      pose.door = {
+        x: hx,
+        y: hy + MIDDLE + get(c, 'door', 'y'),
+        rot: get(c, 'door', 'rot') - slope,
+        sx: get(c, 'door', 'x') / reach || 1,
+      };
       if (!reach) pose.door.sx = 1;
     }
     if (swaps.hood) {
       out.hood = 'hood';
       out.hoodBay = 'hoodBay';
-      pose.hood = { x: BAY[0] + get(c, 'hood', 'x'), y: BAY[1] + MIDDLE - 0.4 + get(c, 'hood', 'y'), rot: get(c, 'hood', 'rot'), sx: c.hood?.sx ?? 1, sy: c.hood?.sy ?? 1 };
+      pose.hood = {
+        x: BAY[0] + get(c, 'hood', 'x'),
+        y: BAY[1] + MIDDLE - 0.4 + get(c, 'hood', 'y'),
+        rot: get(c, 'hood', 'rot'),
+        sx: c.hood?.sx ?? 1,
+        sy: c.hood?.sy ?? 1,
+      };
     }
     if (swaps.brake) out.brake = swaps.brake;
 
     // Effects stay where they are put, or ride on a part of the car.
     const car = pose.car!;
-    for (const [slotName, fx] of [['fx1', 'fx1'], ['fx2', 'fx2'], ['fx3', 'fx3'], ['fxBack', 'fx4'], ['prop', 'prop']] as const) {
+    for (const [slotName, fx] of [
+      ['fx1', 'fx1'],
+      ['fx2', 'fx2'],
+      ['fx3', 'fx3'],
+      ['fxBack', 'fx4'],
+      ['prop', 'prop'],
+    ] as const) {
       const name = swaps[slotName];
       if (name === undefined) continue;
       out[slotName] = name;
@@ -328,7 +419,14 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
         pose[fx] = footing === 'ground' ? floored(name, p) : p;
         continue;
       }
-      const at: Pt = pin === 1 ? flat(pipeEnd(view), view) : pin === 2 ? flat(ANCHORS.nose, view) : pin === 4 ? BAY : [0, 0];
+      const at: Pt =
+        pin === 1
+          ? flat(pipeEnd(view), view)
+          : pin === 2
+            ? flat(ANCHORS.nose, view)
+            : pin === 4
+              ? BAY
+              : [0, 0];
       const [ox, oy] = [p.x ?? 0, p.y ?? 0];
       const [u, v] = [ox * mirror, oy];
       const [rc, rs] = [Math.cos(rad(rot)), Math.sin(rad(rot))];
@@ -372,7 +470,12 @@ export function bake(clip: AnimClip, footing: Footing, autoBlur = true): AnimCli
     }
     return { frame: f, pose: tidy, ease: 'linear', swaps };
   });
-  return { length: clip.length, ...(clip.loop && { loop: true }), ...(clip.active && { active: clip.active }), keys };
+  return {
+    length: clip.length,
+    ...(clip.loop && { loop: true }),
+    ...(clip.active && { active: clip.active }),
+    keys,
+  };
 }
 
 /** The names a clip gives its slots on frame `f`: the last key that sets any, over the clip's own. */
@@ -390,7 +493,10 @@ function blurFast(solved: Solved[], loop: boolean): void {
   const last = solved.length - 1;
   const fast = solved.map(({ turns }, f) =>
     turns.map((deg, i) => {
-      const was = loop && f === 0 ? solved[last - 1]!.turns[i]! - (solved[last]!.turns[i]! - turns[i]!) : (solved[f - 1]?.turns[i] ?? deg);
+      const was =
+        loop && f === 0
+          ? solved[last - 1]!.turns[i]! - (solved[last]!.turns[i]! - turns[i]!)
+          : (solved[f - 1]?.turns[i] ?? deg);
       let d = deg - was;
       if (loop && (f === 0 || f === last)) d -= 360 * Math.round(d / 360);
       return Math.abs(d) > PLAIN_TURN;

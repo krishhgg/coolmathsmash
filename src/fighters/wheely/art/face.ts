@@ -39,7 +39,18 @@ export const LOOKS: Record<string, Look> = {
   shut: { x: 0, y: 0, as: 'shut', brow: -0.12, frown: 6 },
   focus: { x: 0.75, y: 0.05, lid: 0.26, tilt: 12, low: 0.1, brow: -0.02, frown: 13 },
   angry: { x: 0.8, y: 0.12, lid: 0.32, tilt: 22, low: 0.14, pupil: 1.05, brow: -0.2, frown: 25 },
-  shout: { x: 0.7, y: 0, lid: 0.16, tilt: 20, iris: 0.92, pupil: 0.85, wide: 1.04, tall: 1.04, brow: 0.02, frown: 24 },
+  shout: {
+    x: 0.7,
+    y: 0,
+    lid: 0.16,
+    tilt: 20,
+    iris: 0.92,
+    pupil: 0.85,
+    wide: 1.04,
+    tall: 1.04,
+    brow: 0.02,
+    frown: 24,
+  },
   wide: { x: 0.2, y: 0, iris: 0.76, pupil: 0.62, wide: 1.06, tall: 1.1, brow: 0.55, frown: -10 },
   wince: { x: 0, y: 0, as: 'wince', brow: -0.05, frown: 16 },
   dazed: { x: 0, y: 0, as: 'dazed', lid: 0.2, tilt: -6, brow: 0.2, frown: -14, frownFar: 12 },
@@ -70,7 +81,8 @@ function cutAt(pts: readonly Pt[], x: number, y: number, deg: number, keep: 'abo
     const q = pts[(i + 1) % pts.length]!;
     const [a, b] = [side(p), side(q)];
     if (a >= 0) out.push(p);
-    if (a >= 0 !== b >= 0) out.push([p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]);
+    if (a >= 0 !== b >= 0)
+      out.push([p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]);
   });
   return out;
 }
@@ -80,7 +92,9 @@ function clip(pts: readonly Pt[], inside: readonly Pt[]): Pt[] {
   let out = [...pts];
   inside.forEach((a, i) => {
     const b = inside[(i + 1) % inside.length]!;
-    out = out.length ? cutAt(out, a[0], a[1], (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, 'below') : out;
+    out = out.length
+      ? cutAt(out, a[0], a[1], (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, 'below')
+      : out;
   });
   return out;
 }
@@ -94,7 +108,7 @@ interface Eye {
 }
 
 /** Where the eyes sit in `view`: they keep some width however far he turns away. */
-function sockets(view: View): Eye[] {
+export function sockets(view: View): Eye[] {
   if (view.yaw < -8) return [];
   const facing = Math.max(0.42, Math.sin(rad(Math.max(0, view.yaw))));
   const wide = 0.5 + 0.5 * facing;
@@ -102,7 +116,10 @@ function sockets(view: View): Eye[] {
     const [x0, y0] = flat(onFront(CABIN, 0, 7.6), view);
     const [x, y] = flat(onFront(CABIN, -u, 7.6), view);
     // Turned away, the pair would close up into one, so they are held apart.
-    return [x0 + (x - x0) * Math.max(1, facing / Math.max(0.3, Math.sin(rad(Math.max(4, view.yaw))))), y0 + (y - y0) * 0.8] as const;
+    return [
+      x0 + (x - x0) * Math.max(1, facing / Math.max(0.3, Math.sin(rad(Math.max(4, view.yaw))))),
+      y0 + (y - y0) * 0.8,
+    ] as const;
   };
   const [[xn, yn], [xf, yf]] = [at(-1.5), at(1.5)];
   return [
@@ -120,7 +137,8 @@ function brow(e: Eye, look: Look): PathShape[] {
   const half = e.rx * (e.near ? 1.12 : 1.14);
   const [c, s] = [Math.cos(rad(slope)), Math.sin(rad(slope))];
   const at = (u: number, v: number): Pt => [x + u * half * c - v * s, y + u * half * s + v * c];
-  const line = (dv: number, k = 1): Pt[] => [-1, -0.6, -0.2, 0.2, 0.6, 1].map((u) => at(u * k, dv + 0.2 * u * u - 0.1));
+  const line = (dv: number, k = 1): Pt[] =>
+    [-1, -0.6, -0.2, 0.2, 0.6, 1].map((u) => at(u * k, dv + 0.2 * u * u - 0.1));
   return [
     fill(taper(line(0), 0.78, 0.55, e.near ? 0.62 : 0.38), 'browLine'),
     fill(taper(line(0), 0.5, 0.5, e.near ? 0.62 : 0.38), 'brow'),
@@ -136,18 +154,53 @@ function eye(e: Eye, look: Look): PathShape[] {
   const out: PathShape[] = [fill(rim(0.2), 'eyeLine')];
   if (look.as === 'shut' || look.as === 'happy' || look.as === 'wince') {
     // The shutter is right down: painted steel with its slats, and the line the lids meet along.
-    out.push(fill(rim(0), 'lidHi'), fill(poly(cutAt(shape, x, y + ry * 0.62, -8, 'below')), 'lid'), fill(poly(cutAt(shape, x, y - ry * 0.42, -14, 'above')), 'lidShut'));
-    const seam = (list: Pt[], thick: number, peak = 0.5) => out.push(fill(taper(list, thick, 0.35, peak), 'eyeLine'));
+    out.push(
+      fill(rim(0), 'lidHi'),
+      fill(poly(cutAt(shape, x, y + ry * 0.62, -8, 'below')), 'lid'),
+      fill(poly(cutAt(shape, x, y - ry * 0.42, -14, 'above')), 'lidShut'),
+    );
+    const seam = (list: Pt[], thick: number, peak = 0.5) =>
+      out.push(fill(taper(list, thick, 0.35, peak), 'eyeLine'));
     if (look.as === 'shut')
-      seam([-1, -0.5, 0, 0.5, 1].map((u): Pt => [x + u * rx * 0.96, y + ry * (0.42 - 0.24 * u * u)]), 0.46);
+      seam(
+        [-1, -0.5, 0, 0.5, 1].map((u): Pt => [x + u * rx * 0.96, y + ry * (0.42 - 0.24 * u * u)]),
+        0.46,
+      );
     if (look.as === 'happy')
-      seam([-1, -0.55, 0, 0.55, 1].map((u): Pt => [x + u * rx * 0.86, y + ry * (-0.26 + 0.62 * u * u)]), 0.54);
+      seam(
+        [-1, -0.55, 0, 0.55, 1].map((u): Pt => [x + u * rx * 0.86, y + ry * (-0.26 + 0.62 * u * u)]),
+        0.54,
+      );
     if (look.as === 'wince') {
       const k = e.near ? 1 : -1;
       const [tip, tail] = [x + k * rx * 0.56, x - k * rx * 0.72];
       out.push(
-        fill(taper([[tail, y - ry * 0.46], [(tip + tail) / 2, y - ry * 0.2], [tip, y + ry * 0.04]], 0.54, 0.4, 0.7), 'eyeLine'),
-        fill(taper([[tail, y + ry * 0.5], [(tip + tail) / 2, y + ry * 0.28], [tip, y + ry * 0.04]], 0.54, 0.4, 0.7), 'eyeLine'),
+        fill(
+          taper(
+            [
+              [tail, y - ry * 0.46],
+              [(tip + tail) / 2, y - ry * 0.2],
+              [tip, y + ry * 0.04],
+            ],
+            0.54,
+            0.4,
+            0.7,
+          ),
+          'eyeLine',
+        ),
+        fill(
+          taper(
+            [
+              [tail, y + ry * 0.5],
+              [(tip + tail) / 2, y + ry * 0.28],
+              [tip, y + ry * 0.04],
+            ],
+            0.54,
+            0.4,
+            0.7,
+          ),
+          'eyeLine',
+        ),
       );
     }
     return out;
@@ -167,11 +220,15 @@ function eye(e: Eye, look: Look): PathShape[] {
     const size = look.iris ?? 1;
     const [ix, iy] = [x + (0.05 + 0.34 * look.x) * rx, y + ry * (0.08 + 0.34 * look.y)];
     const [a, b] = [rx * 0.6 * size, ry * 0.58 * size];
-    const inside = (cx: number, cy: number, w: number, h: number) => curve(clip(ball(cx, cy, w, h, 22), shape));
+    const inside = (cx: number, cy: number, w: number, h: number) =>
+      curve(clip(ball(cx, cy, w, h, 22), shape));
     const pupil = (look.pupil ?? 1) * 0.56;
     out.push(
       fill(inside(ix, iy, a + 0.07, b + 0.07), 'irisLine'),
-      fill(inside(ix, iy, a, b), glow(ix, iy + b * 0.55, b * 1.5, [0, 'irisHi'], [0.45, 'iris'], [1, 'irisLo'])),
+      fill(
+        inside(ix, iy, a, b),
+        glow(ix, iy + b * 0.55, b * 1.5, [0, 'irisHi'], [0.45, 'iris'], [1, 'irisLo']),
+      ),
       fill(inside(ix + a * 0.04, iy, a * pupil, b * pupil), 'pupil'),
       fill(ellipse(ix - a * 0.36, iy - b * 0.42, a * 0.31, b * 0.27, -12), 'white'),
       fill(ellipse(ix + a * 0.4, iy + b * 0.46, a * 0.14, b * 0.12), 'white'),
@@ -180,7 +237,13 @@ function eye(e: Eye, look: Look): PathShape[] {
   // The shade the lid throws, then the lid itself.
   if (lid > 0.02) {
     const shade = cutAt(cutAt(shape, x, lidY + 0.3, slope, 'above'), x, lidY - 0.3, slope, 'below');
-    if (shade.length > 2) out.push(fill(poly(shade), grad([0, lidY - 0.2], [0, lidY + 0.32], [0, 'lidShade', 0.55], [1, 'lidShade', 0.28])));
+    if (shade.length > 2)
+      out.push(
+        fill(
+          poly(shade),
+          grad([0, lidY - 0.2], [0, lidY + 0.32], [0, 'lidShade', 0.55], [1, 'lidShade', 0.28]),
+        ),
+      );
     const cover = cutAt(shape, x, lidY, slope, 'above');
     if (cover.length > 2) {
       const [c, s] = [Math.cos(rad(slope)), Math.sin(rad(slope))];
@@ -196,7 +259,16 @@ function eye(e: Eye, look: Look): PathShape[] {
     const cover = cutAt(shape, x, y + ry - 2 * ry * low, -slope * 0.4, 'below');
     if (cover.length > 2) out.push(fill(poly(cover), 'lid'));
     const at = y + ry - 2 * ry * low;
-    out.push(fill(taper([-1, 0, 1].map((u): Pt => [x + u * rx * 0.9, at + 0.02]), 0.16, 0.5), 'eyeLine'));
+    out.push(
+      fill(
+        taper(
+          [-1, 0, 1].map((u): Pt => [x + u * rx * 0.9, at + 0.02]),
+          0.16,
+          0.5,
+        ),
+        'eyeLine',
+      ),
+    );
   }
   return out;
 }
@@ -229,21 +301,80 @@ interface Mouth {
 const bow = (t: number) => 1 - t * t;
 const MOUTHS: Record<string, Mouth> = {
   /** A sure little grin: the shape his grille has when he is parked. */
-  smile: { u: -0.3, y: 3.5, w: 2.5, top: (t) => -0.5 * bow(t) + 0.14 * t, low: (t) => -1.62 * bow(t) ** 0.72 + 0.14 * t, teeth: 'slats' },
+  smile: {
+    u: -0.3,
+    y: 3.5,
+    w: 2.5,
+    top: (t) => -0.5 * bow(t) + 0.14 * t,
+    low: (t) => -1.62 * bow(t) ** 0.72 + 0.14 * t,
+    teeth: 'slats',
+  },
   /** Teeth clenched, corners down. */
-  grit: { u: -0.3, y: 2.75, w: 2.45, top: (t) => 0.62 * bow(t) ** 0.4 - 0.2 * t * t, low: (t) => -0.62 * bow(t) ** 0.4 - 0.2 * t * t, teeth: 'clench' },
+  grit: {
+    u: -0.3,
+    y: 2.75,
+    w: 2.45,
+    top: (t) => 0.62 * bow(t) ** 0.4 - 0.2 * t * t,
+    low: (t) => -0.62 * bow(t) ** 0.4 - 0.2 * t * t,
+    teeth: 'clench',
+  },
   /** Wide open. */
-  shout: { u: -0.3, y: 3.2, w: 2.5, top: (t) => 0.82 * bow(t) ** 0.45, low: (t) => -1.42 * bow(t) ** 0.55, teeth: 'row', tongue: true },
+  shout: {
+    u: -0.3,
+    y: 3.2,
+    w: 2.5,
+    top: (t) => 0.82 * bow(t) ** 0.45,
+    low: (t) => -1.42 * bow(t) ** 0.55,
+    teeth: 'row',
+    tongue: true,
+  },
   /** A round yelp. */
-  yelp: { u: -0.1, y: 2.9, w: 1.25, top: (t) => 0.9 * bow(t) ** 0.5, low: (t) => -1.0 * bow(t) ** 0.5, tongue: true },
+  yelp: {
+    u: -0.1,
+    y: 2.9,
+    w: 1.25,
+    top: (t) => 0.9 * bow(t) ** 0.5,
+    low: (t) => -1.0 * bow(t) ** 0.5,
+    tongue: true,
+  },
   /** A crooked grimace. */
-  ouch: { u: -0.3, y: 2.85, w: 2.3, top: (t) => (0.6 + 0.2 * Math.sin(5 * t)) * bow(t) ** 0.4, low: (t) => (-0.62 + 0.2 * Math.sin(5 * t)) * bow(t) ** 0.4, teeth: 'clench' },
+  ouch: {
+    u: -0.3,
+    y: 2.85,
+    w: 2.3,
+    top: (t) => (0.6 + 0.2 * Math.sin(5 * t)) * bow(t) ** 0.4,
+    low: (t) => (-0.62 + 0.2 * Math.sin(5 * t)) * bow(t) ** 0.4,
+    teeth: 'clench',
+  },
   /** The big winning grin. */
-  grin: { u: -0.35, y: 3.75, w: 2.65, top: (t) => -0.3 * bow(t), low: (t) => -2.05 * bow(t) ** 0.62, teeth: 'row', tongue: true },
+  grin: {
+    u: -0.35,
+    y: 3.75,
+    w: 2.65,
+    top: (t) => -0.3 * bow(t),
+    low: (t) => -2.05 * bow(t) ** 0.62,
+    teeth: 'row',
+    tongue: true,
+  },
   /** Shut tight: a pressed line. */
-  press: { u: -0.35, y: 2.85, w: 1.9, top: (t) => 0.24 * bow(t) ** 0.5 - 0.16 * t * t, low: (t) => -0.26 * bow(t) ** 0.5 - 0.16 * t * t, teeth: 'slats' },
+  press: {
+    u: -0.35,
+    y: 2.85,
+    w: 1.9,
+    top: (t) => 0.24 * bow(t) ** 0.5 - 0.16 * t * t,
+    low: (t) => -0.26 * bow(t) ** 0.5 - 0.16 * t * t,
+    teeth: 'slats',
+  },
   /** Dazed: hanging open on one side. */
-  daze: { u: -0.2, y: 2.95, w: 2.0, top: (t) => 0.4 * bow(t) ** 0.5 + 0.22 * t, low: (t) => (-0.75 - 0.35 * t) * bow(t) ** 0.5 + 0.22 * t, teeth: 'row', tongue: true },
+  daze: {
+    u: -0.2,
+    y: 2.95,
+    w: 2.0,
+    top: (t) => 0.4 * bow(t) ** 0.5 + 0.22 * t,
+    low: (t) => (-0.75 - 0.35 * t) * bow(t) ** 0.5 + 0.22 * t,
+    teeth: 'row',
+    tongue: true,
+  },
 };
 export const MOUTH_NAMES = Object.keys(MOUTHS);
 
@@ -255,14 +386,30 @@ export function mouth(kind: string, view: View): PathShape[] {
   const at = (t: number, y: number): Node => [m.u + m.w * t, m.y + y];
   const T = Array.from({ length: 13 }, (_, i) => -1 + i / 6);
   /** The opening between two edges, `g` bigger all round. */
-  const between = (top: (t: number) => number, low: (t: number) => number, g = 0, from = -1, to = 1): string | null => {
+  const between = (
+    top: (t: number) => number,
+    low: (t: number) => number,
+    g = 0,
+    from = -1,
+    to = 1,
+  ): string | null => {
     const ts = T.map((t) => from + ((t + 1) / 2) * (to - from));
     const side = g / m.w;
     const wide = (t: number) => t * (1 + side);
     const p = laid(
       [
-        ...ts.map((t, i): Node => (i === 0 || i === ts.length - 1 ? C(at(wide(t), top(t) + g)[0], at(wide(t), top(t) + g)[1]) : at(wide(t), top(t) + g))),
-        ...[...ts].reverse().map((t, i): Node => (i === 0 || i === ts.length - 1 ? C(at(wide(t), low(t) - g)[0], at(wide(t), low(t) - g)[1]) : at(wide(t), low(t) - g))),
+        ...ts.map((t, i): Node =>
+          i === 0 || i === ts.length - 1
+            ? C(at(wide(t), top(t) + g)[0], at(wide(t), top(t) + g)[1])
+            : at(wide(t), top(t) + g),
+        ),
+        ...[...ts]
+          .reverse()
+          .map((t, i): Node =>
+            i === 0 || i === ts.length - 1
+              ? C(at(wide(t), low(t) - g)[0], at(wide(t), low(t) - g)[1])
+              : at(wide(t), low(t) - g),
+          ),
       ],
       nose,
       view,
@@ -271,43 +418,143 @@ export function mouth(kind: string, view: View): PathShape[] {
     );
     return p && curve(p);
   };
-  const part = (d: string | null, color: PathShape['fill']): PathShape[] => (d && color ? [fill(d, color)] : []);
+  const part = (d: string | null, color: PathShape['fill']): PathShape[] =>
+    d && color ? [fill(d, color)] : [];
   const { top, low } = m;
   const gap = (t: number) => top(t) - low(t);
   const out = [
     ...part(between(top, low, 0.4), 'line'),
     ...part(between(top, low, 0.2), 'chrome'),
-    ...part(between((t) => top(t) + 0.2, (t) => Math.max(top(t) - 0.02, low(t)), 0), 'chromeHi'),
+    ...part(
+      between(
+        (t) => top(t) + 0.2,
+        (t) => Math.max(top(t) - 0.02, low(t)),
+        0,
+      ),
+      'chromeHi',
+    ),
     ...part(between(top, low, 0.02), 'mouthLine'),
-    ...part(between((t) => top(t) - 0.06, (t) => low(t) + 0.06, 0, -0.97, 0.97), 'mouth'),
+    ...part(
+      between(
+        (t) => top(t) - 0.06,
+        (t) => low(t) + 0.06,
+        0,
+        -0.97,
+        0.97,
+      ),
+      'mouth',
+    ),
   ];
   if (m.tongue)
     out.push(
-      ...part(between((t) => low(t) + Math.min(gap(t) * 0.5, 0.2 + 0.62 * bow((t - 0.1) / 0.75)), (t) => low(t) + 0.06, 0, -0.62, 0.76), 'tongue'),
-      ...part(between((t) => low(t) + Math.min(gap(t) * 0.44, 0.1 + 0.5 * bow((t - 0.05) / 0.5)), (t) => low(t) + Math.min(gap(t) * 0.3, 0.3 * bow((t - 0.05) / 0.5)), 0, -0.36, 0.4), 'tongueHi'),
+      ...part(
+        between(
+          (t) => low(t) + Math.min(gap(t) * 0.5, 0.2 + 0.62 * bow((t - 0.1) / 0.75)),
+          (t) => low(t) + 0.06,
+          0,
+          -0.62,
+          0.76,
+        ),
+        'tongue',
+      ),
+      ...part(
+        between(
+          (t) => low(t) + Math.min(gap(t) * 0.44, 0.1 + 0.5 * bow((t - 0.05) / 0.5)),
+          (t) => low(t) + Math.min(gap(t) * 0.3, 0.3 * bow((t - 0.05) / 0.5)),
+          0,
+          -0.36,
+          0.4,
+        ),
+        'tongueHi',
+      ),
     );
   const tooth = (from: number, to: number, hi: (t: number) => number, lo: (t: number) => number) => {
     const ts = [from, (from + to) / 2, to];
-    const p = laid([...ts.map((t) => C(...(at(t, hi(t)) as Pt))), ...[...ts].reverse().map((t) => C(...(at(t, lo(t)) as Pt)))], nose, view, true, 1);
+    const p = laid(
+      [
+        ...ts.map((t) => C(...(at(t, hi(t)) as Pt))),
+        ...[...ts].reverse().map((t) => C(...(at(t, lo(t)) as Pt))),
+      ],
+      nose,
+      view,
+      true,
+      1,
+    );
     return p ? curve(p) : '';
   };
-  const row = (count: number, hi: (t: number) => number, lo: (t: number) => number, air = 0.022, edge = 0.94) => {
+  const row = (
+    count: number,
+    hi: (t: number) => number,
+    lo: (t: number) => number,
+    air = 0.022,
+    edge = 0.94,
+  ) => {
     const step = (2 * edge) / count;
-    return Array.from({ length: count }, (_, i) => tooth(-edge + i * step + air, -edge + (i + 1) * step - air, hi, lo)).join('');
+    return Array.from({ length: count }, (_, i) =>
+      tooth(-edge + i * step + air, -edge + (i + 1) * step - air, hi, lo),
+    ).join('');
   };
   if (m.teeth === 'slats') {
-    out.push(fill(row(7, (t) => top(t) - 0.1, (t) => low(t) + 0.12, 0.035), 'tooth'));
-    out.push(fill(row(7, (t) => low(t) + gap(t) * 0.36, (t) => low(t) + 0.12, 0.035), 'toothLo'));
+    out.push(
+      fill(
+        row(
+          7,
+          (t) => top(t) - 0.1,
+          (t) => low(t) + 0.12,
+          0.035,
+        ),
+        'tooth',
+      ),
+    );
+    out.push(
+      fill(
+        row(
+          7,
+          (t) => low(t) + gap(t) * 0.36,
+          (t) => low(t) + 0.12,
+          0.035,
+        ),
+        'toothLo',
+      ),
+    );
   }
   if (m.teeth === 'row') {
     const bite = (t: number) => top(t) - Math.min(0.62, gap(t) * 0.42);
-    out.push(fill(row(7, (t) => top(t) - 0.07, bite), 'tooth'), fill(row(7, (t) => bite(t) + 0.16, bite), 'toothLo'));
+    out.push(
+      fill(
+        row(7, (t) => top(t) - 0.07, bite),
+        'tooth',
+      ),
+      fill(
+        row(7, (t) => bite(t) + 0.16, bite),
+        'toothLo',
+      ),
+    );
   }
   if (m.teeth === 'clench') {
     const mid = (t: number) => (top(t) + low(t)) / 2;
     out.push(
-      fill(row(7, (t) => top(t) - 0.08, (t) => mid(t) + 0.035) + row(7, (t) => mid(t) - 0.035, (t) => low(t) + 0.08), 'tooth'),
-      fill(row(7, (t) => low(t) + gap(t) * 0.24, (t) => low(t) + 0.08), 'toothLo'),
+      fill(
+        row(
+          7,
+          (t) => top(t) - 0.08,
+          (t) => mid(t) + 0.035,
+        ) +
+          row(
+            7,
+            (t) => mid(t) - 0.035,
+            (t) => low(t) + 0.08,
+          ),
+        'tooth',
+      ),
+      fill(
+        row(
+          7,
+          (t) => low(t) + gap(t) * 0.24,
+          (t) => low(t) + 0.08,
+        ),
+        'toothLo',
+      ),
     );
   }
   return out;

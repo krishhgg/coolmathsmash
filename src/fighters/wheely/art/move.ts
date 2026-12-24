@@ -14,7 +14,11 @@ export function moved(shapes: readonly PathShape[], m: Affine): PathShape[] {
     const [[x0, y0], [x1, y1]] = [at(p.x0, p.y0), at(p.x1, p.y1)];
     return { ...p, x0, y0, x1, y1 };
   };
-  return shapes.map((s) => ({ ...s, d: transformPath(s.d, m), ...(s.fill !== undefined && { fill: paint(s.fill) }) }));
+  return shapes.map((s) => ({
+    ...s,
+    d: transformPath(s.d, m),
+    ...(s.fill !== undefined && { fill: paint(s.fill) }),
+  }));
 }
 
 export const shift = (shapes: readonly PathShape[], tx: number, ty: number): PathShape[] =>

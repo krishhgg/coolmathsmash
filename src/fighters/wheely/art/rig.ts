@@ -2,7 +2,25 @@ import type { ArtSymbol, Bone, PathShape, Rig, Slot } from '../../../render/rig/
 import { AXLE, TRACK, TYRE, bumper, cabin, hull, wings } from './body';
 import { fill, glow, type Pt } from './draw';
 import { GAZE, LOOKS, MOUTH_NAMES, NOSE, eyes, mouth } from './face';
-import { beep, boom, crash, flame, flash, gravel, puff, ramp, ring, skid, sparks, speedLines, spring, stars, swoosh, turbo, waves } from './fx';
+import {
+  beep,
+  boom,
+  crash,
+  flame,
+  flash,
+  gravel,
+  puff,
+  ramp,
+  ring,
+  skid,
+  sparks,
+  speedLines,
+  spring,
+  stars,
+  swoosh,
+  turbo,
+  waves,
+} from './fx';
 import { BAY, HINGE, door, doorGap, hood, hoodBay } from './gadgets';
 import { lazy } from './lazy';
 import { MIDDLE, flat, type V3 } from './model';
@@ -25,7 +43,7 @@ import {
   tyreName,
   wingsName,
 } from './views';
-import { WEAR } from './wear';
+import { WEAR, lashLoop } from './wear';
 import { tyre, wheel, wheelBlur, wheelShine } from './wheels';
 
 /** The body bone: the middle of the car, which it flips and tilts about. Body parts are drawn about it. */
@@ -49,20 +67,25 @@ export const EYE_YAWS = HEADS.filter((yaw) => yaw > 0);
 export const MOUTH_YAWS = YAWS.filter((yaw) => yaw > 8);
 /** He blinks every couple of seconds. */
 const blink = (open: string, yaw: number, hold: number): ArtSymbol => ({
-  loop: [...Array<string>(hold).fill(open), 'blink1', 'blink2', 'shut', 'shut', 'blink2', 'blink1'].map((l) => eyesName(l, yaw)),
+  loop: [...Array<string>(hold).fill(open), 'blink1', 'blink2', 'shut', 'shut', 'blink2', 'blink1'].map((l) =>
+    eyesName(l, yaw),
+  ),
   fps: 35,
 });
 for (const yaw of EYE_YAWS) {
   for (const [name, look] of Object.entries(LOOKS))
     if (name !== 'dazed') lazy(symbols, eyesName(name, yaw), () => about(eyes(look, level(yaw)), GAZE, yaw));
   for (const i of [0, 1, 2, 3])
-    lazy(symbols, eyesName(`dazed${i}`, yaw), () => about(eyes({ ...LOOKS.dazed!, turn: -90 * i }, level(yaw)), GAZE, yaw));
+    lazy(symbols, eyesName(`dazed${i}`, yaw), () =>
+      about(eyes({ ...LOOKS.dazed!, turn: -90 * i }, level(yaw)), GAZE, yaw),
+    );
   symbols[eyesName('dazed', yaw)] = { loop: [0, 1, 2, 3].map((i) => eyesName(`dazed${i}`, yaw)), fps: 9 };
   symbols[eyesName('idle', yaw)] = blink('calm', yaw, 110);
   symbols[eyesName('ready', yaw)] = blink('focus', yaw, 90);
 }
 for (const yaw of MOUTH_YAWS) {
-  for (const kind of MOUTH_NAMES) lazy(symbols, mouthName(kind, yaw), () => about(mouth(kind, level(yaw)), NOSE, yaw));
+  for (const kind of MOUTH_NAMES)
+    lazy(symbols, mouthName(kind, yaw), () => about(mouth(kind, level(yaw)), NOSE, yaw));
   lazy(symbols, jawName(yaw), () => about(bumper(level(yaw)), NOSE, yaw));
 }
 for (const yaw of YAWS) {
@@ -70,6 +93,7 @@ for (const yaw of YAWS) {
   lazy(symbols, tyreName(yaw, 'blur'), () => tyre(yaw, 0, true));
 }
 for (const [name, make] of Object.entries(WEAR)) lazy(symbols, name, make);
+symbols['lash/idle'] = lashLoop(110);
 
 /** The tail lamp lit up while he brakes. */
 const TAIL = flat([AXLE.back - 1.95, 4.75, TRACK + 0.1], PARKED);
@@ -86,7 +110,12 @@ const effects: Record<string, () => PathShape[]> = {
   hood: () => hood,
   brakeGlow: () => {
     const [x, y] = [TAIL[0], TAIL[1] + MIDDLE];
-    return [fill(`M${x - 2} ${y - 2}L${x + 2} ${y - 2}L${x + 2} ${y + 2}L${x - 2} ${y + 2}Z`, glow(x, y, 2, [0, 'tailHi', 0.95], [0.3, 'tail', 0.6], [1, 'tail', 0]))];
+    return [
+      fill(
+        `M${x - 2} ${y - 2}L${x + 2} ${y - 2}L${x + 2} ${y + 2}L${x - 2} ${y + 2}Z`,
+        glow(x, y, 2, [0, 'tailHi', 0.95], [0.3, 'tail', 0.6], [1, 'tail', 0]),
+      ),
+    ];
   },
   fxWaves: () => waves(3),
   fxHonk: () => waves(3, 0.55),
@@ -121,14 +150,26 @@ symbols.fxDust = { loop: ['fxPuffDust1', 'fxPuffDust2', 'fxPuffDust3', 'fxPuffDu
 symbols.fxFlame = { loop: ['fxFlame0', 'fxFlame1', 'fxFlame2'], fps: 20 };
 symbols.fxTurbo = { loop: ['fxTurbo0', 'fxTurbo1', 'fxTurbo2'], fps: 24 };
 
-const bone = (name: string, parent: string, rest: Partial<Bone> = {}): Bone => ({ name, parent, x: 0, y: 0, ...rest });
+const bone = (name: string, parent: string, rest: Partial<Bone> = {}): Bone => ({
+  name,
+  parent,
+  x: 0,
+  y: 0,
+  ...rest,
+});
 const squeezed = { sx: Math.cos((YAW * Math.PI) / 180) };
-const slot = (name: string, on: string, symbol: string | null = null, decor?: boolean): Slot => ({ name, bone: on, symbol, ...(decor && { decor }) });
+const slot = (name: string, on: string, symbol: string | null = null, decor?: boolean): Slot => ({
+  name,
+  bone: on,
+  symbol,
+  ...(decor && { decor }),
+});
 
 /**
  * His skeleton. `car` squashes from the floor, `body` turns about the middle and `shell` shakes on the springs. The
  * cabin leans on the hull and carries the eyes, the mouth and the bumper (`jaw`) hang from the nose, and each wheel has
- * a place, a hub squeezed to the angle it is seen at, and inside that the part that rolls. The clips give every bone on
+ * a place, a hub squeezed to the angle it is seen at, and inside that the part that rolls. The costumes'
+ * pieces sit on `wear` and `load`. The clips give every bone on
  * every frame (bake.ts), so the rest pose is only the parked car's proportions.
  */
 export const rig: Rig = {
@@ -140,12 +181,17 @@ export const rig: Rig = {
     bone('cabin', 'shell'),
     bone('eyes', 'cabin'),
     bone('wear', 'cabin'),
+    bone('load', 'cabin'),
     bone('mouth', 'shell'),
     bone('jaw', 'shell'),
     bone('door', 'shell'),
     bone('hood', 'shell'),
     ...['B2', 'F2'].map((w) => bone(`wheel${w}`, 'body')),
-    ...['B', 'F'].flatMap((w) => [bone(`wheel${w}`, 'body'), bone(`hub${w}`, `wheel${w}`, squeezed), bone(`spin${w}`, `hub${w}`)]),
+    ...['B', 'F'].flatMap((w) => [
+      bone(`wheel${w}`, 'body'),
+      bone(`hub${w}`, `wheel${w}`, squeezed),
+      bone(`spin${w}`, `hub${w}`),
+    ]),
     ...['fx1', 'fx2', 'fx3', 'fx4', 'prop'].map((name) => bone(name, 'root')),
   ],
   slots: [
@@ -155,6 +201,7 @@ export const rig: Rig = {
     slot('tyreF2', 'wheelF2', tyreName(YAW, 0)),
     slot('cabin', 'cabin', cabinName(level(YAW + HEAD))),
     slot('wear', 'wear'),
+    slot('load', 'load'),
     slot('eyes', 'eyes', eyesName('idle', YAW + HEAD)),
     slot('lashIdle', 'eyes'),
     slot('lashOpen', 'eyes'),

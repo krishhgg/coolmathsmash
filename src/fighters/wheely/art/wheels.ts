@@ -32,16 +32,28 @@ export function tyre(yaw: number, phase: number, blurred = false): PathShape[] {
     for (let a = -90 + phase * step - step; a < 90; a += step) {
       const [a0, a1] = [Math.max(-88, a), Math.min(88, a + step * 0.62)];
       if (a1 - a0 < 4) continue;
-      for (const [k0, k1, lag] of [[0.1, 0.46, 0], [0.56, 0.94, step * 0.4]] as const) {
+      for (const [k0, k1, lag] of [
+        [0.1, 0.46, 0],
+        [0.56, 0.94, step * 0.4],
+      ] as const) {
         const at = (k: number, deg: number): Pt => arcPts(dx * k, 0, side * R * c, R, deg, deg)[0]!;
         const [b0, b1] = [Math.min(88, a0 + lag), Math.min(88, a1 + lag)];
         if (b1 - b0 > 3) d += poly([at(k0, b0), at(k1, b0), at(k1, b1), at(k0, b1)]);
       }
     }
     if (!blurred) blocks.push(fill(d, 'rubberHi'));
-    else blocks.push(fill(strip(rimAt(0.12), rimAt(0.42)), 'rubberHi'), fill(strip(rimAt(0.58), rimAt(0.9)), 'rubberHi'));
+    else
+      blocks.push(
+        fill(strip(rimAt(0.12), rimAt(0.42)), 'rubberHi'),
+        fill(strip(rimAt(0.58), rimAt(0.9)), 'rubberHi'),
+      );
     out.push(...blocks);
-    out.push(fill(strip(rimAt(0.0, R, 20, 80), rimAt(1, R, 20, 80)), grad([0, -R], [0, 0], [0, 'rubberShine', 0.55], [1, 'rubberShine', 0])));
+    out.push(
+      fill(
+        strip(rimAt(0.0, R, 20, 80), rimAt(1, R, 20, 80)),
+        grad([0, -R], [0, 0], [0, 'rubberShine', 0.55], [1, 'rubberShine', 0]),
+      ),
+    );
   }
   return out;
 }
@@ -50,7 +62,14 @@ const spokes = (count: number, r0: number, r1: number, half0: number, half1: num
   Array.from({ length: count }, (_, i) => {
     const a = (i * 360) / count + turn;
     const at = (r: number, deg: number): Pt => [r * Math.cos(rad(deg)), r * Math.sin(rad(deg))];
-    return curve([at(r0, a - half0), at(r1, a - half1), at(r1 + 0.06, a), at(r1, a + half1), at(r0, a + half0), at(r0 - 0.05, a)]);
+    return curve([
+      at(r0, a - half0),
+      at(r1, a - half1),
+      at(r1 + 0.06, a),
+      at(r1, a + half1),
+      at(r0, a + half0),
+      at(r0 - 0.05, a),
+    ]);
   }).join('');
 
 /** The outer wall and the rim, facing the viewer straight on. It rolls about the origin. */
@@ -78,7 +97,12 @@ export const wheelBlur: PathShape[] = [
   fill(circle(0, 0, 1.36), 'rubberLine'),
   fill(circle(0, 0, 1.24), 'steelLo'),
   fill(circle(0, 0, 1.08), 'steel'),
-  ...[0, 120, 240].map((a) => fill(strip(arcPts(0, 0, 1.0, 1.0, a, a + 84, 14), arcPts(0, 0, 0.66, 0.66, a + 20, a + 84, 16)), 'steelLo')),
+  ...[0, 120, 240].map((a) =>
+    fill(
+      strip(arcPts(0, 0, 1.0, 1.0, a, a + 84, 14), arcPts(0, 0, 0.66, 0.66, a + 20, a + 84, 16)),
+      'steelLo',
+    ),
+  ),
   fill(circle(0, 0, 0.5), 'steelLo'),
   fill(circle(0, -0.04, 0.4), 'hub'),
 ];

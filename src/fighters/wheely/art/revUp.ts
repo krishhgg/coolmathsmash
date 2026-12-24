@@ -56,14 +56,36 @@ const REV_AIR: Pose = mix(hang(0.6), tilt(-7), lean(-3));
  * back and up and break up, bigger the higher the revs, over the exhaust smoke (fxBack). A flame (fx1) licks from the
  * pipe past `flame`, and the flash (prop) bursts out behind him by `flash` (0 to 1).
  */
-export function rev(base: Pose, t: number, side: number, age: number, cycle: number, flame: number, flash: number): { pose: Pose; swaps: Record<string, string | null> } {
+export function rev(
+  base: Pose,
+  t: number,
+  side: number,
+  age: number,
+  cycle: number,
+  flame: number,
+  flash: number,
+): { pose: Pose; swaps: Record<string, string | null> } {
   const go = base.go ?? {};
-  let pose = mix(base, shake(side * (0.05 + 0.17 * t), side * (0.3 + 1.2 * t)), lean((base.cab?.rot ?? 0) - side * (0.6 + 3 * t) - 3 * t, 0.96 + 0.05 * t + side * 0.02 * t), jaw(0.1 * t + side * 0.12 * t, side * 2 * t), {
-    go: { ...go, rot: (go.rot ?? 0) - 5 * t },
-  });
-  const swaps: Record<string, string | null> = { ...(t < 0.3 ? READY : t < 0.75 ? ANGRY : SHOUT), fxBack: 'fxSmoke', fx1: null, prop: null };
+  let pose = mix(
+    base,
+    shake(side * (0.05 + 0.17 * t), side * (0.3 + 1.2 * t)),
+    lean((base.cab?.rot ?? 0) - side * (0.6 + 3 * t) - 3 * t, 0.96 + 0.05 * t + side * 0.02 * t),
+    jaw(0.1 * t + side * 0.12 * t, side * 2 * t),
+    {
+      go: { ...go, rot: (go.rot ?? 0) - 5 * t },
+    },
+  );
+  const swaps: Record<string, string | null> = {
+    ...(t < 0.3 ? READY : t < 0.75 ? ANGRY : SHOUT),
+    fxBack: 'fxSmoke',
+    fx1: null,
+    prop: null,
+  };
   pose = smoke(pose, 0.45 + 0.85 * t);
-  for (const [fx, lag] of [['fx2', 0], ['fx3', cycle / 2]] as const) {
+  for (const [fx, lag] of [
+    ['fx2', 0],
+    ['fx3', cycle / 2],
+  ] as const) {
     const n = (age + lag) % cycle;
     const u = n / (cycle - 1);
     const grow = 0.7 + 0.9 * t;
@@ -88,8 +110,19 @@ function revClip(air: boolean): AnimClip {
     length: FULL,
     keys: Array.from({ length: FULL + 1 }, (_, revs): Key => {
       const t = revs / FULL;
-      const { pose, swaps } = rev(base, t, Math.floor(revs / 2) % 2 ? 1 : -1, revs, 12, 0.6, Math.max(0, (revs - FULL + 7) / 7));
-      return key(revs, mix(pose, spin(revs * (air ? 8 + 30 * t : 0), 0)), { ease: 'linear', swaps: { ...swaps, ...(air && t > 0.5 ? BLUR : {}) } });
+      const { pose, swaps } = rev(
+        base,
+        t,
+        Math.floor(revs / 2) % 2 ? 1 : -1,
+        revs,
+        12,
+        0.6,
+        Math.max(0, (revs - FULL + 7) / 7),
+      );
+      return key(revs, mix(pose, spin(revs * (air ? 8 + 30 * t : 0), 0)), {
+        ease: 'linear',
+        swaps: { ...swaps, ...(air && t > 0.5 ? BLUR : {}) },
+      });
     }),
   };
 }
@@ -102,27 +135,68 @@ function blastClip(air: boolean): AnimClip {
   const settle = air ? AIR : PARK;
   const nose = (rot: number, dx = 0) => (air ? mix(hang(0.6), tilt(rot, dx)) : tilt(rot, dx));
   const burn = (rot: number, deg: number, s: number) =>
-    mix(nose(rot, -0.6), ground(sag(0.45)), squash(0.91), lean(-10, 0.93), spin(deg, air ? deg : 0), ground({ fx1: at(-6.8, -0.05, -s, 0, s) }), { fx4: at(-8.3, air ? -3 : -0.7 - 0.7 * s, s) });
-  const burnSwaps = { ...SHOUT, eyes: 'angry', ...(air ? BLUR : { wheelB: 'wheelBlur' }), fxBack: air ? 'fxSmoke' : 'fxDust', ...(air ? {} : { fx1: 'fxGravel' }) };
+    mix(
+      nose(rot, -0.6),
+      ground(sag(0.45)),
+      squash(0.91),
+      lean(-10, 0.93),
+      spin(deg, air ? deg : 0),
+      ground({ fx1: at(-6.8, -0.05, -s, 0, s) }),
+      { fx4: at(-8.3, air ? -3 : -0.7 - 0.7 * s, s) },
+    );
+  const burnSwaps = {
+    ...SHOUT,
+    eyes: 'angry',
+    ...(air ? BLUR : { wheelB: 'wheelBlur' }),
+    fxBack: air ? 'fxSmoke' : 'fxDust',
+    ...(air ? {} : { fx1: 'fxGravel' }),
+  };
   const bang = (pose: Pose, s: number) => pinned(pose, 'fx2', 'pipe', [-0.2, 0], s);
   const drive = (rot: number, dx: number, deg: number, flame: number, lines: number, tip: number) =>
-    pinned(bang(mix(nose(rot, dx), squash(0.95, 1.15), lean(tip, 0.97), jaw(0.4), spin(deg)), flame), 'fx3', 'car', [-8.5, 0], lines);
+    pinned(
+      bang(mix(nose(rot, dx), squash(0.95, 1.15), lean(tip, 0.97), jaw(0.4), spin(deg)), flame),
+      'fx3',
+      'car',
+      [-8.5, 0],
+      lines,
+    );
   const skid = (rot: number, dx: number, s: number, tip: number) =>
-    mix(nose(rot, dx), ground(sag(0.3)), lean(tip, 0.96), steer(18), spin(STOPPED - (rot > 8 ? 120 : 0)), ground({ fx1: at(5.4, -0.1, s), fx2: at(7.6 + 2 * s, -0.6 - 0.8 * s, 0.7 * s) }));
-  const skidSwaps = (stage: number) => ({ ...ANGRY, brake: 'brakeGlow', ...(air ? {} : { fx1: 'fxSkid', fx2: `fxPuffDust${stage}` }) });
+    mix(
+      nose(rot, dx),
+      ground(sag(0.3)),
+      lean(tip, 0.96),
+      steer(18),
+      spin(STOPPED - (rot > 8 ? 120 : 0)),
+      ground({ fx1: at(5.4, -0.1, s), fx2: at(7.6 + 2 * s, -0.6 - 0.8 * s, 0.7 * s) }),
+    );
+  const skidSwaps = (stage: number) => ({
+    ...ANGRY,
+    brake: 'brakeGlow',
+    ...(air ? {} : { fx1: 'fxSkid', fx2: `fxPuffDust${stage}` }),
+  });
   return {
     length,
     swaps: ANGRY,
     keys: [
       key(0, settle, { ease: 'out', swaps: FOCUS }),
-      key(3, air ? mix(hang(0.3), tilt(3), lean(4, 0.96)) : mix(squash(0.86), sag(0.55), tilt(3), lean(5, 0.92)), { ease: 'inOut' }),
-      key(REV_UP.charge - 1, smoke(air ? REV_AIR : REV, 0.45), { ease: 'in', swaps: { ...ANGRY, fxBack: 'fxSmoke' } }),
+      key(
+        3,
+        air ? mix(hang(0.3), tilt(3), lean(4, 0.96)) : mix(squash(0.86), sag(0.55), tilt(3), lean(5, 0.92)),
+        { ease: 'inOut' },
+      ),
+      key(REV_UP.charge - 1, smoke(air ? REV_AIR : REV, 0.45), {
+        ease: 'in',
+        swaps: { ...ANGRY, fxBack: 'fxSmoke' },
+      }),
       key(REV_UP.charge, burn(-6, 120, 0.7), { ease: 'out', swaps: burnSwaps }),
       key(11, burn(-12, 900, 1.2), { ease: 'inOut' }),
       key(14, burn(-16, 1400, 1.4), { ease: 'in' }),
       key(15, bang(burn(-17, 1550, 1.4), 1.2), { ease: 'in', swaps: { ...burnSwaps, fx2: 'fxFlame' } }),
       key(go - 1, bang(burn(-14, SPUN, 1.3), 1.7), { ease: 'linear' }),
-      key(go, drive(-4, 1.8, SPUN + 150, 2.3, 1.15, -9), { ease: 'linear', swaps: { ...SHOUT, ...BLUR, fx2: 'fxFlame', fx3: 'fxSpeed' } }),
+      key(go, drive(-4, 1.8, SPUN + 150, 2.3, 1.15, -9), {
+        ease: 'linear',
+        swaps: { ...SHOUT, ...BLUR, fx2: 'fxFlame', fx3: 'fxSpeed' },
+      }),
       key(REV_UP.hit[0] + 1, drive(6, 2.6, SPUN + 500, 2.1, 1.4, 8), { ease: 'linear' }),
       key(REV_UP.hit[0] + 4, drive(3, 2.4, SPUN + 900, 1.7, 1.25, 3), { ease: 'linear' }),
       key(end, drive(5, 2.4, DRIVEN, 1.2, 1.25, 5), { ease: 'out' }),

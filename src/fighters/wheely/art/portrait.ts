@@ -25,7 +25,7 @@ const SPECK = 0.62;
 type Part = [name: string, symbol: string, at: Affine];
 const move = (tx: number, ty: number, sx = 1): Affine => ({ a: sx, b: 0, c: 0, d: 1, tx, ty });
 
-function parts(worn: string | undefined): Part[] {
+function parts(worn: Record<string, string>): Part[] {
   const hull = level(TURN);
   const cabin = level(HEAD);
   const put = (p: V3, view = hull): Affine => move(...(flat(p, view) as [number, number]));
@@ -35,10 +35,12 @@ function parts(worn: string | undefined): Part[] {
   const far = [AXLE.back, AXLE.front].map((x) => wheel(x, -TRACK + TYRE.wide));
   const body = move(BODY[0], BODY[1]);
   const gaze = flat(GAZE, cabin);
+  const roof = worn.wear ?? worn.load;
+  const [rx, ry] = flat([CABIN.cx, 10.3, 0], cabin);
   return [
     ...far.map(([x, y], i): Part => [`far${i}`, tyreName(TURN, 0), move(x, y)]),
     ['cabin', cabinName(cabin), move(BODY[0], BODY[1] - UP)],
-    ...(worn ? [['wear', worn, put([CABIN.cx, 10.3, 0], cabin)] as Part] : []),
+    ...(roof ? [['wear', roof, move(rx, ry - UP, worn.load ? 0.75 : 1)] as Part] : []),
     ['eyes', eyesName('calm', HEAD), move(gaze[0], gaze[1] - UP)],
     ['hull', hullName(hull), body],
     ['mouth', mouthName('grin', TURN), put(NOSE)],
@@ -51,8 +53,8 @@ function parts(worn: string | undefined): Part[] {
   ];
 }
 
-/** The portrait in `palette`, with `worn` on the roof. */
-export function portrait(palette: Palette, worn?: string): string {
+/** The portrait in `palette`, wearing what `worn` puts in each slot. */
+export function portrait(palette: Palette, worn: Record<string, string> = {}): string {
   const layers: Record<string, PathShape[]> = {};
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [name, symbol, at] of parts(worn)) {
@@ -65,5 +67,10 @@ export function portrait(palette: Palette, worn?: string): string {
     [x0, y0, x1, y1] = [Math.min(x0, b[0]), Math.min(y0, b[1]), Math.max(x1, b[2]), Math.max(y1, b[3])];
   }
   const size = Math.max(x1 - x0, y1 - y0) + 0.5;
-  return symbolsToSvg(layers, Object.keys(layers), palette, [(x0 + x1 - size) / 2, (y0 + y1 - size) / 2, size, size]);
+  return symbolsToSvg(layers, Object.keys(layers), palette, [
+    (x0 + x1 - size) / 2,
+    (y0 + y1 - size) / 2,
+    size,
+    size,
+  ]);
 }

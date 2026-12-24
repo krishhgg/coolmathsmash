@@ -103,7 +103,12 @@ const LEVEL = BASE - TYRE.r - 0.05;
 function hooked([x, y]: Pt, rot: number, extra: Pose = {}, out = REACH): Pose {
   const [c, s] = [Math.cos(rot * DEG), Math.sin(rot * DEG)];
   const [vx, vy] = [WHEEL[0], -TYRE.r + TALL + out];
-  return mix(SIDE_ON, hang(out), { go: { rot, x: x - (vx * c - vy * s), y: y + TALL - (vx * s + vy * c) } }, extra);
+  return mix(
+    SIDE_ON,
+    hang(out),
+    { go: { rot, x: x - (vx * c - vy * s), y: y + TALL - (vx * s + vy * c) } },
+    extra,
+  );
 }
 
 /**
@@ -129,9 +134,12 @@ function climb(moveEnd: number, dist: number, start: number, levelAt: number, st
         : lerp(LEVEL, end, 1 - (1 - (f - levelAt) / (moveEnd - levelAt)) ** 2);
   /** His body rises off its wheels to clear the lip, and settles as he drives on. */
   const out = (f: number) =>
-    f <= levelAt ? lerp(REACH, OVER, smooth(Math.min(1, Math.max(0, (f - start) / (0.6 * (levelAt - start)))))) : OVER * (1 - smooth((f - levelAt) / (moveEnd - levelAt)));
+    f <= levelAt
+      ? lerp(REACH, OVER, smooth(Math.min(1, Math.max(0, (f - start) / (0.6 * (levelAt - start))))))
+      : OVER * (1 - smooth((f - levelAt) / (moveEnd - levelAt)));
   const keys: Key[] = [];
-  for (let f = 0; f <= moveEnd; f += step) keys.push(key(f, crawl(corner(f, moveEnd, dist), u(f), {}, out(f)), { ease: 'linear' }));
+  for (let f = 0; f <= moveEnd; f += step)
+    keys.push(key(f, crawl(corner(f, moveEnd, dist), u(f), {}, out(f)), { ease: 'linear' }));
   return keys;
 }
 /** The tyres' turn once a getup's crawl has driven to rest `dist` past the corner. */
@@ -146,7 +154,10 @@ function ledgeRollKeys(): Key[] {
   const [moveEnd, dist, up, land] = [40, 25, 12, 34];
   const keys: Key[] = [];
   const u = (f: number) => lerp(HOOK[0], 2.5, smooth(Math.min(1, Math.max(0, (f - 2) / (up - 2)))));
-  for (let f = 0; f <= up; f += 2) keys.push(key(f, crawl(corner(f, moveEnd, dist), u(f), {}, lerp(REACH, OVER, f / up)), { ease: 'linear' }));
+  for (let f = 0; f <= up; f += 2)
+    keys.push(
+      key(f, crawl(corner(f, moveEnd, dist), u(f), {}, lerp(REACH, OVER, f / up)), { ease: 'linear' }),
+    );
   const from = crawl([0, 0], 2.5, {}, OVER).go!;
   const turn = roll(2.5 - HOOK[0]);
   for (let f = up + 2; f <= land; f += 2) {
@@ -154,10 +165,20 @@ function ledgeRollKeys(): Key[] {
     const x = lerp(from.x!, dist, s);
     const y = lerp(from.y!, 0, s) - 8.5 * Math.sin(Math.PI * s);
     const extra = mix(spin(turn + 420 * s), hang(OVER * (1 - s)));
-    keys.push(key(f, nearCorner(corner(f, moveEnd, dist), x, y, lerp(from.rot!, 360, s), extra), { ease: 'linear' }));
+    keys.push(
+      key(f, nearCorner(corner(f, moveEnd, dist), x, y, lerp(from.rot!, 360, s), extra), { ease: 'linear' }),
+    );
   }
-  for (const [f, low] of [[36, 0.86], [38, 0.95], [40, 1.02]] as const)
-    keys.push(key(f, nearCorner(corner(f, moveEnd, dist), dist, 0, 360, mix(squash(low), spin(turn + 420))), { ease: 'out' }));
+  for (const [f, low] of [
+    [36, 0.86],
+    [38, 0.95],
+    [40, 1.02],
+  ] as const)
+    keys.push(
+      key(f, nearCorner(corner(f, moveEnd, dist), dist, 0, 360, mix(squash(low), spin(turn + 420))), {
+        ease: 'out',
+      }),
+    );
   keys.push(key(45, mix(hang(0), { go: { rot: 360 } }, spin(turn + 420))));
   return keys;
 }
@@ -180,7 +201,17 @@ function ledgeJumpKeys(): Key[] {
     const s = smooth(f / 6);
     const [over, up] = [s ** 3, 1 - (1 - s) ** 2];
     keys.push(
-      key(f, nearCorner(c(f), lerp(x0, x1, over), lerp(y0, y1, up), lerp(r0, r1, up), mix(hang(lerp(REACH, 0.55, s)), spin(roll(5) * s))), { ease: 'linear' }),
+      key(
+        f,
+        nearCorner(
+          c(f),
+          lerp(x0, x1, over),
+          lerp(y0, y1, up),
+          lerp(r0, r1, up),
+          mix(hang(lerp(REACH, 0.55, s)), spin(roll(5) * s)),
+        ),
+        { ease: 'linear' },
+      ),
     );
   }
   keys.push(key(20, mix(AIR, tilt(-3), spin(roll(5)))));
@@ -190,7 +221,10 @@ function ledgeJumpKeys(): Key[] {
 // ---------------------------------------------------------------- clips
 
 /** Brake dust and rubber under the front tyres. */
-const brakes = (s: number, along = 0): Pose => ({ fx1: at(FRONT + along, -0.1, 0.5 + 0.6 * s), fx2: at(FRONT + 2.6 + along + s, -0.8 - 0.6 * s, 0.45 + 0.5 * s) });
+const brakes = (s: number, along = 0): Pose => ({
+  fx1: at(FRONT + along, -0.1, 0.5 + 0.6 * s),
+  fx2: at(FRONT + 2.6 + along + s, -0.8 - 0.6 * s, 0.45 + 0.5 * s),
+});
 /** Dust thrown back off the rear tyres, the stones flying behind him. */
 const spray = (s: number, dx = 0): Pose => ({ fx1: at(REAR - 0.4 - dx, -0.05, -s, 0, s) });
 const SHIELD = mix(squash(0.86, 1.05), sag(0.55), lean(4, 0.9), tilt(1), jaw(-0.05));
@@ -206,12 +240,29 @@ export const authored: Record<string, AnimClip> = {
     loop: true,
     swaps: CALM,
     keys: [
-      key(0, mix(sag(0), pinned({}, 'fx4', 'pipe', [-0.6, 0.05], 0.4)), { ease: 'inOut', swaps: { fxBack: 'fxPuff0' } }),
+      key(0, mix(sag(0), pinned({}, 'fx4', 'pipe', [-0.6, 0.05], 0.4)), {
+        ease: 'inOut',
+        swaps: { fxBack: 'fxPuff0' },
+      }),
       key(8, undefined, { swaps: { fxBack: 'fxPuff1' } }),
-      key(15, mix(sag(0.16), squash(0.985), lean(1.2, 0.975), jaw(0.04), pinned({}, 'fx4', 'pipe', [-1.6, -0.7], 0.5)), { ease: 'inOut', swaps: { fxBack: 'fxPuff2' } }),
+      key(
+        15,
+        mix(
+          sag(0.16),
+          squash(0.985),
+          lean(1.2, 0.975),
+          jaw(0.04),
+          pinned({}, 'fx4', 'pipe', [-1.6, -0.7], 0.5),
+        ),
+        { ease: 'inOut', swaps: { fxBack: 'fxPuff2' } },
+      ),
       key(22, undefined, { swaps: { fxBack: 'fxPuff3' } }),
       key(28, undefined, { swaps: { fxBack: 'fxPuff4' } }),
-      key(30, mix(sag(-0.06), squash(1.008), lean(-0.6, 1.02), pinned({}, 'fx4', 'pipe', [-2.5, -1.6], 0.55)), { ease: 'inOut' }),
+      key(
+        30,
+        mix(sag(-0.06), squash(1.008), lean(-0.6, 1.02), pinned({}, 'fx4', 'pipe', [-2.5, -1.6], 0.55)),
+        { ease: 'inOut' },
+      ),
       key(34, undefined, { swaps: { fxBack: null } }),
       key(45, mix(sag(0.14), squash(0.988), lean(0.8, 0.98))),
     ],
@@ -233,10 +284,32 @@ export const authored: Record<string, AnimClip> = {
     length: 10,
     swaps: { ...ANGRY, ...BLUR, fx1: 'fxGravel', fxBack: 'fxDust' },
     keys: [
-      key(0, mix(SQUAT, tilt(-3, -0.7), { fx1: at(REAR, 0, -0.5, 0, 0.5), fx4: at(REAR - 1, -0.8, 0.5) }), { ease: 'out' }),
-      key(2, mix(SQUAT, tilt(-7, -0.8), lean(-6, 0.94), spin(300), { fx1: at(REAR - 0.5, 0, -0.9, 0, 1), fx4: at(REAR - 1.6, -1, 0.85) }), { ease: 'out' }),
-      key(5, mix(tilt(-15, 0.4), bend(6), squash(1.03, 1.05), lean(-7), jaw(0.2), spin(300 + roll(9)), { fx1: at(REAR - 1.2, 0, -1.15, 0, 1.1), fx4: at(REAR - 2.6, -1.2, 1.15) }), { ease: 'inOut' }),
-      key(10, mix(tilt(-5, 0.2), sag(0.15), lean(-2), spin(300 + roll(20)), { fx1: at(REAR - 2.2, 0, -1.1, 0, 0.7), fx4: at(REAR - 4, -1.6, 1.0) })),
+      key(0, mix(SQUAT, tilt(-3, -0.7), { fx1: at(REAR, 0, -0.5, 0, 0.5), fx4: at(REAR - 1, -0.8, 0.5) }), {
+        ease: 'out',
+      }),
+      key(
+        2,
+        mix(SQUAT, tilt(-7, -0.8), lean(-6, 0.94), spin(300), {
+          fx1: at(REAR - 0.5, 0, -0.9, 0, 1),
+          fx4: at(REAR - 1.6, -1, 0.85),
+        }),
+        { ease: 'out' },
+      ),
+      key(
+        5,
+        mix(tilt(-15, 0.4), bend(6), squash(1.03, 1.05), lean(-7), jaw(0.2), spin(300 + roll(9)), {
+          fx1: at(REAR - 1.2, 0, -1.15, 0, 1.1),
+          fx4: at(REAR - 2.6, -1.2, 1.15),
+        }),
+        { ease: 'inOut' },
+      ),
+      key(
+        10,
+        mix(tilt(-5, 0.2), sag(0.15), lean(-2), spin(300 + roll(20)), {
+          fx1: at(REAR - 2.2, 0, -1.1, 0, 0.7),
+          fx4: at(REAR - 4, -1.6, 1.0),
+        }),
+      ),
     ],
   },
   /** Flat out, 2.5 units a frame: long and low, the springs drumming. */
@@ -245,10 +318,22 @@ export const authored: Record<string, AnimClip> = {
     loop: true,
     swaps: { ...READY, ...BLUR, fx3: 'fxSpeed', fxBack: 'fxDust' },
     keys: rolling(10, 2, [
-      mix(tilt(-3.5), sag(0.2), squash(0.965, 1.045), lean(-4, 0.97), { fx3: at(-8.6, 0), fx4: at(REAR - 2.4, -0.9, 0.7) }),
-      mix(tilt(-1.5), sag(-0.02), squash(0.985, 1.03), lean(-2.5, 1.0), { fx3: at(-8.9, 0.1), fx4: at(REAR - 3.1, -1.3, 0.85) }),
-      mix(tilt(-2.6), sag(0.16), squash(0.97, 1.04), lean(-3.6, 0.98), { fx3: at(-8.7, 0), fx4: at(REAR - 2.2, -0.8, 0.65) }),
-      mix(tilt(-1), sag(0), squash(0.985, 1.03), lean(-2.4, 1.0), { fx3: at(-9, 0.1), fx4: at(REAR - 2.9, -1.2, 0.8) }),
+      mix(tilt(-3.5), sag(0.2), squash(0.965, 1.045), lean(-4, 0.97), {
+        fx3: at(-8.6, 0),
+        fx4: at(REAR - 2.4, -0.9, 0.7),
+      }),
+      mix(tilt(-1.5), sag(-0.02), squash(0.985, 1.03), lean(-2.5, 1.0), {
+        fx3: at(-8.9, 0.1),
+        fx4: at(REAR - 3.1, -1.3, 0.85),
+      }),
+      mix(tilt(-2.6), sag(0.16), squash(0.97, 1.04), lean(-3.6, 0.98), {
+        fx3: at(-8.7, 0),
+        fx4: at(REAR - 2.2, -0.8, 0.65),
+      }),
+      mix(tilt(-1), sag(0), squash(0.985, 1.03), lean(-2.4, 1.0), {
+        fx3: at(-9, 0.1),
+        fx4: at(REAR - 2.9, -1.2, 0.8),
+      }),
     ]),
   },
   /** Stamps on the brakes: tail up, nose down, tyres smoking. */
@@ -257,7 +342,20 @@ export const authored: Record<string, AnimClip> = {
     swaps: { ...SURPRISED, brake: 'brakeGlow', fx1: 'fxSkid', fx2: 'fxPuffDust2' },
     keys: [
       key(0, mix(tilt(5, 0.2), sag(0.2), lean(5), brakes(0)), { ease: 'out' }),
-      key(4, mix(tilt(12, 0.7), bend(-6), sag(0.35), lean(9, 0.95), squash(0.97), jaw(-0.1), steer(18), brakes(0.8)), { ease: 'inOut' }),
+      key(
+        4,
+        mix(
+          tilt(12, 0.7),
+          bend(-6),
+          sag(0.35),
+          lean(9, 0.95),
+          squash(0.97),
+          jaw(-0.1),
+          steer(18),
+          brakes(0.8),
+        ),
+        { ease: 'inOut' },
+      ),
       key(7, mix(tilt(9, 0.6), sag(0.3), lean(5, 0.97), steer(18), brakes(1.1))),
       key(8, undefined, { swaps: { ...FOCUS, brake: 'brakeGlow', fx1: 'fxSkid', fx2: 'fxPuffDust3' } }),
       key(10, mix(tilt(-3), sag(-0.05), lean(-4, 1.03), brakes(1.4)), { ease: 'inOut' }),
@@ -273,21 +371,51 @@ export const authored: Record<string, AnimClip> = {
     length: TURN_FRAMES - 1,
     swaps: SURPRISED,
     keys: [
-      key(0, mix(tilt(5, 0.2), sag(0.2), lean(5), brakes(0)), { ease: 'out', swaps: { ...SURPRISED, brake: 'brakeGlow', fx1: 'fxSkid', fx2: 'fxPuffDust2' } }),
+      key(0, mix(tilt(5, 0.2), sag(0.2), lean(5), brakes(0)), {
+        ease: 'out',
+        swaps: { ...SURPRISED, brake: 'brakeGlow', fx1: 'fxSkid', fx2: 'fxPuffDust2' },
+      }),
       key(4, mix(tilt(9, 0.6), sag(0.3), lean(8, 0.96), steer(18), brakes(0.9)), { ease: 'inOut' }),
-      key(7, mix(tilt(3, 0.3), sag(0.1), lean(2), face(18, 18), steer(18), { thin: { sx: 0.96 } }, brakes(1.3)), { ease: 'in', swaps: { ...ANGRY, fx1: 'fxSkid', fx2: 'fxPuffDust3' } }),
-      key(TURN_FLIP - 1, mix(face(54), sag(-0.2), { thin: { sx: 0.47, sy: 1.08 }, fx2: at(0, -0.9, 1.1) }), { ease: 'linear', swaps: { ...ANGRY, ...BLUR, fx2: 'fxPuffDust3' } }),
-      key(TURN_FLIP, mix(face(54), sag(-0.2), { thin: { sx: 0.47, sy: 1.08 }, fx2: at(0, -0.9, 1.2) }), { ease: 'out', swaps: { ...ANGRY, ...BLUR, fx2: 'fxPuffDust4' } }),
-      key(TURN_FLIP + 2, mix(SQUAT, face(18), tilt(-4, -0.6), lean(-5, 0.92), spin(240), { thin: { sx: 1.03 } }, spray(0.7), { fx4: at(REAR - 1.4, -0.8, 0.6) }), { ease: 'inOut', swaps: { ...ANGRY, ...BLUR, fx1: 'fxGravel', fxBack: 'fxDust' } }),
-      key(TURN_FLIP + 3, mix(tilt(-8, -0.4), sag(0.3), lean(-6), spin(330), spray(0.9), { fx4: at(REAR - 2, -1, 0.8) }), { ease: 'inOut' }),
-      key(TURN_FRAMES - 1, mix(tilt(-4), sag(0.05), lean(-2), spin(620), spray(1, 1), { fx4: at(REAR - 3, -1.3, 0.95) })),
+      key(
+        7,
+        mix(tilt(3, 0.3), sag(0.1), lean(2), face(18, 18), steer(18), { thin: { sx: 0.96 } }, brakes(1.3)),
+        { ease: 'in', swaps: { ...ANGRY, fx1: 'fxSkid', fx2: 'fxPuffDust3' } },
+      ),
+      key(TURN_FLIP - 1, mix(face(54), sag(-0.2), { thin: { sx: 0.47, sy: 1.08 }, fx2: at(0, -0.9, 1.1) }), {
+        ease: 'linear',
+        swaps: { ...ANGRY, ...BLUR, fx2: 'fxPuffDust3' },
+      }),
+      key(TURN_FLIP, mix(face(54), sag(-0.2), { thin: { sx: 0.47, sy: 1.08 }, fx2: at(0, -0.9, 1.2) }), {
+        ease: 'out',
+        swaps: { ...ANGRY, ...BLUR, fx2: 'fxPuffDust4' },
+      }),
+      key(
+        TURN_FLIP + 2,
+        mix(SQUAT, face(18), tilt(-4, -0.6), lean(-5, 0.92), spin(240), { thin: { sx: 1.03 } }, spray(0.7), {
+          fx4: at(REAR - 1.4, -0.8, 0.6),
+        }),
+        { ease: 'inOut', swaps: { ...ANGRY, ...BLUR, fx1: 'fxGravel', fxBack: 'fxDust' } },
+      ),
+      key(
+        TURN_FLIP + 3,
+        mix(tilt(-8, -0.4), sag(0.3), lean(-6), spin(330), spray(0.9), { fx4: at(REAR - 2, -1, 0.8) }),
+        { ease: 'inOut' },
+      ),
+      key(
+        TURN_FRAMES - 1,
+        mix(tilt(-4), sag(0.05), lean(-2), spin(620), spray(1, 1), { fx4: at(REAR - 3, -1.3, 0.95) }),
+      ),
     ],
   },
   /** Right down on his springs, watching. */
   crouch: {
     length: 6,
     swaps: SLY,
-    keys: [key(0, PARK, { ease: 'out' }), key(3, mix(squash(0.8), sag(0.7), lean(2, 0.86)), { ease: 'inOut' }), key(6, LOW)],
+    keys: [
+      key(0, PARK, { ease: 'out' }),
+      key(3, mix(squash(0.8), sag(0.7), lean(2, 0.86)), { ease: 'inOut' }),
+      key(6, LOW),
+    ],
   },
   jumpSquat: {
     length: 3,
@@ -299,7 +427,10 @@ export const authored: Record<string, AnimClip> = {
     length: 40,
     swaps: CALM,
     keys: [
-      key(0, mix(hang(0.95), squash(1.14, 0.92), tilt(-14, 0, 0.2), bend(-6), lean(4, 1.06)), { ease: 'out', swaps: { ...SHOUT, eyes: 'up' } }),
+      key(0, mix(hang(0.95), squash(1.14, 0.92), tilt(-14, 0, 0.2), bend(-6), lean(4, 1.06)), {
+        ease: 'out',
+        swaps: { ...SHOUT, eyes: 'up' },
+      }),
       key(5, mix(hang(0.8), squash(1.06, 0.96), tilt(-12), lean(2, 1.03)), { ease: 'inOut', swaps: UP }),
       key(16, mix(hang(0.2), tilt(-7), spin(40), lean(-1)), { ease: 'inOut' }),
       key(26, mix(hang(0.45), tilt(-1), spin(80), lean(-1.5, 1.02)), { ease: 'inOut', swaps: CALM }),
@@ -311,10 +442,22 @@ export const authored: Record<string, AnimClip> = {
     length: 30,
     swaps: SHOUT,
     keys: [
-      key(0, mix(hang(0.1), squash(0.94), tilt(2), { fx4: at(-2, 0.8, 0.7) }), { ease: 'out', swaps: { ...SHOUT, fxBack: 'fxPuff1' } }),
-      key(3, mix(hang(0.9), squash(1.06, 0.95), tilt(-40), { fx4: at(-1.6, 1.4, 1.05) }), { ease: 'linear', swaps: { ...SHOUT, fxBack: 'fxPuff2' } }),
-      key(8, mix(hang(0.2), tilt(-165), spin(120), { fx4: at(-1.6, 2, 1.25) }), { ease: 'linear', swaps: { ...SHUT, fxBack: 'fxPuff3' } }),
-      key(13, mix(hang(0.1), tilt(-290), spin(240), { fx4: at(-1.6, 2.5, 1.35) }), { ease: 'out', swaps: { ...SHUT, fxBack: 'fxPuff4' } }),
+      key(0, mix(hang(0.1), squash(0.94), tilt(2), { fx4: at(-2, 0.8, 0.7) }), {
+        ease: 'out',
+        swaps: { ...SHOUT, fxBack: 'fxPuff1' },
+      }),
+      key(3, mix(hang(0.9), squash(1.06, 0.95), tilt(-40), { fx4: at(-1.6, 1.4, 1.05) }), {
+        ease: 'linear',
+        swaps: { ...SHOUT, fxBack: 'fxPuff2' },
+      }),
+      key(8, mix(hang(0.2), tilt(-165), spin(120), { fx4: at(-1.6, 2, 1.25) }), {
+        ease: 'linear',
+        swaps: { ...SHUT, fxBack: 'fxPuff3' },
+      }),
+      key(13, mix(hang(0.1), tilt(-290), spin(240), { fx4: at(-1.6, 2.5, 1.35) }), {
+        ease: 'out',
+        swaps: { ...SHUT, fxBack: 'fxPuff4' },
+      }),
       key(16, undefined, { swaps: { ...CALM, fxBack: null } }),
       key(21, mix(hang(0.8), tilt(-364), spin(300), squash(1.02)), { ease: 'inOut' }),
       key(30, mix(AIR, tilt(-357), spin(330))),
@@ -325,14 +468,33 @@ export const authored: Record<string, AnimClip> = {
     length: 40,
     loop: true,
     swaps: DOWN,
-    keys: rolling(40, 1, [mix(hang(0.6), tilt(4), lean(-2, 1.02)), mix(hang(0.75), tilt(7), lean(-3, 1.03)), mix(hang(0.6), tilt(5), lean(-1.5, 1.01)), mix(hang(0.7), tilt(3), lean(-2.4, 1.02))]),
+    keys: rolling(40, 1, [
+      mix(hang(0.6), tilt(4), lean(-2, 1.02)),
+      mix(hang(0.75), tilt(7), lean(-3, 1.03)),
+      mix(hang(0.6), tilt(5), lean(-1.5, 1.01)),
+      mix(hang(0.7), tilt(3), lean(-2.4, 1.02)),
+    ]),
   },
   land: {
     length: 4,
     swaps: CALM,
     keys: [
-      key(0, mix(squash(0.72), sag(0.75), lean(0, 0.82), jaw(0.1), { fx1: at(REAR - 1.2, -0.5, 0.55), fx2: at(FRONT + 2.4, -0.5, 0.55) }), { ease: 'out', swaps: { ...SHUT, fx1: 'fxPuffDust2', fx2: 'fxPuffDust2' } }),
-      key(2, mix(squash(0.9), sag(0.3), lean(0, 0.95), { fx1: at(REAR - 2.2, -0.9, 0.8), fx2: at(FRONT + 3.4, -0.9, 0.8) }), { ease: 'out', swaps: { ...CALM, fx1: 'fxPuffDust3', fx2: 'fxPuffDust3' } }),
+      key(
+        0,
+        mix(squash(0.72), sag(0.75), lean(0, 0.82), jaw(0.1), {
+          fx1: at(REAR - 1.2, -0.5, 0.55),
+          fx2: at(FRONT + 2.4, -0.5, 0.55),
+        }),
+        { ease: 'out', swaps: { ...SHUT, fx1: 'fxPuffDust2', fx2: 'fxPuffDust2' } },
+      ),
+      key(
+        2,
+        mix(squash(0.9), sag(0.3), lean(0, 0.95), {
+          fx1: at(REAR - 2.2, -0.9, 0.8),
+          fx2: at(FRONT + 3.4, -0.9, 0.8),
+        }),
+        { ease: 'out', swaps: { ...CALM, fx1: 'fxPuffDust3', fx2: 'fxPuffDust3' } },
+      ),
       key(4, PARK, { swaps: CALM }),
     ],
   },
@@ -345,7 +507,11 @@ export const authored: Record<string, AnimClip> = {
   shieldDrop: {
     length: 11,
     swaps: FOCUS,
-    keys: [key(0, SHIELD, { ease: 'out' }), key(5, mix(squash(1.03), sag(-0.1), lean(-2, 1.03)), { ease: 'inOut', swaps: CALM }), key(11, PARK)],
+    keys: [
+      key(0, SHIELD, { ease: 'out' }),
+      key(5, mix(squash(1.03), sag(-0.1), lean(-2, 1.03)), { ease: 'inOut', swaps: CALM }),
+      key(11, PARK),
+    ],
   },
   shieldBreak: {
     length: 40,
@@ -392,12 +558,43 @@ export const authored: Record<string, AnimClip> = {
     swaps: FOCUS,
     keys: [
       key(0, PARK, { ease: 'out' }),
-      key(3, mix(SQUAT, tilt(-5, -0.4), lean(-5, 0.92), spin(200), spray(0.7)), { ease: 'in', swaps: { ...ANGRY, ...BLUR, fx1: 'fxGravel' } }),
+      key(3, mix(SQUAT, tilt(-5, -0.4), lean(-5, 0.92), spin(200), spray(0.7)), {
+        ease: 'in',
+        swaps: { ...ANGRY, ...BLUR, fx1: 'fxGravel' },
+      }),
       key(8, mix(tilt(-7), sag(0.1), lean(-5), spin(roll(16)), spray(1.1, 0.8)), { ease: 'linear' }),
-      key(12, mix(tilt(3), sag(0.3), lean(7), face(20, 9), steer(18), spin(roll(22)), { fx1: at(3, -0.1, 0.9), fx2: at(-5.4, -0.9, 0.9) }), { ease: 'linear', swaps: { ...SURPRISED, fx1: 'fxSkid', fx2: 'fxPuffDust2' } }),
-      key(15, mix(sag(0.35), lean(3), face(54), spin(roll(24)), { fx1: at(3, -0.1, 1.1), fx2: at(-6.4, -1.1, 1.2) }), { ease: 'linear', swaps: { ...SHOUT, fx1: 'fxSkid', fx2: 'fxPuffDust3' } }),
-      key(18, mix(sag(0.3), lean(-4), face(90), spin(roll(26)), { fx1: at(3, -0.1, 1.2), fx2: at(-9.4, -1.5, 1.3) }), { ease: 'out', swaps: { ...FOCUS, fx1: 'fxSkid', fx2: 'fxPuffDust4' } }),
-      key(21, mix(squash(0.92), sag(0.3), lean(-6, 0.95), face(108), spin(roll(27)), { fx1: at(3, -0.1, 1.2), fx2: at(-10.6, -1.9, 1.35) }), { ease: 'inOut' }),
+      key(
+        12,
+        mix(tilt(3), sag(0.3), lean(7), face(20, 9), steer(18), spin(roll(22)), {
+          fx1: at(3, -0.1, 0.9),
+          fx2: at(-5.4, -0.9, 0.9),
+        }),
+        { ease: 'linear', swaps: { ...SURPRISED, fx1: 'fxSkid', fx2: 'fxPuffDust2' } },
+      ),
+      key(
+        15,
+        mix(sag(0.35), lean(3), face(54), spin(roll(24)), {
+          fx1: at(3, -0.1, 1.1),
+          fx2: at(-6.4, -1.1, 1.2),
+        }),
+        { ease: 'linear', swaps: { ...SHOUT, fx1: 'fxSkid', fx2: 'fxPuffDust3' } },
+      ),
+      key(
+        18,
+        mix(sag(0.3), lean(-4), face(90), spin(roll(26)), {
+          fx1: at(3, -0.1, 1.2),
+          fx2: at(-9.4, -1.5, 1.3),
+        }),
+        { ease: 'out', swaps: { ...FOCUS, fx1: 'fxSkid', fx2: 'fxPuffDust4' } },
+      ),
+      key(
+        21,
+        mix(squash(0.92), sag(0.3), lean(-6, 0.95), face(108), spin(roll(27)), {
+          fx1: at(3, -0.1, 1.2),
+          fx2: at(-10.6, -1.9, 1.35),
+        }),
+        { ease: 'inOut' },
+      ),
       key(23, undefined, { swaps: CALM }),
       key(25, mix(sag(-0.08), lean(3, 1.03), face(108), spin(roll(27))), { ease: 'inOut' }),
       key(29, mix(face(108), spin(roll(27)))),
@@ -411,8 +608,22 @@ export const authored: Record<string, AnimClip> = {
       key(0, PARK, { ease: 'out' }),
       key(3, mix(SQUAT, tilt(4, 0.3), lean(5, 0.92), look(18)), { ease: 'in', swaps: { ...BACK, ...BLUR } }),
       key(9, mix(tilt(7), sag(0.15), lean(7), look(36), spin(-roll(14))), { ease: 'linear' }),
-      key(18, mix(tilt(4), lean(5), look(36), spin(-roll(27)), { fx1: at(REAR, -0.1, -0.8, 0, 0.8), fx2: at(REAR - 2, -0.8, 0.8) }), { ease: 'out', swaps: { ...BACK, brake: 'brakeGlow', fx1: 'fxSkid', fx2: 'fxPuffDust2' } }),
-      key(22, mix(tilt(-6), sag(0.3), lean(-8, 0.97), look(18), spin(-roll(29)), { fx1: at(REAR, -0.1, -1.1, 0, 1), fx2: at(REAR - 2.6, -1.2, 1.1) }), { ease: 'inOut' }),
+      key(
+        18,
+        mix(tilt(4), lean(5), look(36), spin(-roll(27)), {
+          fx1: at(REAR, -0.1, -0.8, 0, 0.8),
+          fx2: at(REAR - 2, -0.8, 0.8),
+        }),
+        { ease: 'out', swaps: { ...BACK, brake: 'brakeGlow', fx1: 'fxSkid', fx2: 'fxPuffDust2' } },
+      ),
+      key(
+        22,
+        mix(tilt(-6), sag(0.3), lean(-8, 0.97), look(18), spin(-roll(29)), {
+          fx1: at(REAR, -0.1, -1.1, 0, 1),
+          fx2: at(REAR - 2.6, -1.2, 1.1),
+        }),
+        { ease: 'inOut' },
+      ),
       key(26, undefined, { swaps: CALM }),
       key(28, mix(tilt(1.5), sag(-0.05), lean(2), spin(-roll(29))), { ease: 'inOut' }),
       key(34, spin(-roll(29))),
@@ -467,7 +678,12 @@ export const authored: Record<string, AnimClip> = {
   ledgeRoll: {
     length: 45,
     swaps: ANGRY,
-    keys: [...ledgeRollKeys(), key(12, undefined, { swaps: SHUT }), key(34, undefined, { swaps: FOCUS }), key(42, undefined, { swaps: CALM })].sort((a, b) => a.frame - b.frame),
+    keys: [
+      ...ledgeRollKeys(),
+      key(12, undefined, { swaps: SHUT }),
+      key(34, undefined, { swaps: FOCUS }),
+      key(42, undefined, { swaps: CALM }),
+    ].sort((a, b) => a.frame - b.frame),
   },
   ledgeJump: {
     length: 20,
@@ -481,8 +697,33 @@ export const authored: Record<string, AnimClip> = {
     keys: [
       ...climb(20, GETUP, 1, 10),
       key(24, mix(hang(0), squash(0.84), tilt(0, -1.4), lean(-7, 0.92), spin(DRIVEN + 10)), { ease: 'in' }),
-      key(27, mix(hang(0), squash(0.97, 1.1), tilt(0, 1.8), lean(8), jaw(0.3), spin(DRIVEN + 400), spray(1.1, 1), pinned({}, 'fx3', 'car', [-8.6, 0], 0.9)), { ease: 'out', swaps: { ...SHOUT, ...BLUR, fx1: 'fxGravel', fx3: 'fxSpeed' } }),
-      key(31, mix(hang(0), squash(0.98, 1.05), tilt(0, 1.6), lean(3), spin(DRIVEN + 460), spray(1, 2.5), pinned({}, 'fx3', 'car', [-8.4, 0], 0.6)), { ease: 'inOut' }),
+      key(
+        27,
+        mix(
+          hang(0),
+          squash(0.97, 1.1),
+          tilt(0, 1.8),
+          lean(8),
+          jaw(0.3),
+          spin(DRIVEN + 400),
+          spray(1.1, 1),
+          pinned({}, 'fx3', 'car', [-8.6, 0], 0.9),
+        ),
+        { ease: 'out', swaps: { ...SHOUT, ...BLUR, fx1: 'fxGravel', fx3: 'fxSpeed' } },
+      ),
+      key(
+        31,
+        mix(
+          hang(0),
+          squash(0.98, 1.05),
+          tilt(0, 1.6),
+          lean(3),
+          spin(DRIVEN + 460),
+          spray(1, 2.5),
+          pinned({}, 'fx3', 'car', [-8.4, 0], 0.6),
+        ),
+        { ease: 'inOut' },
+      ),
       key(33, mix(hang(0), tilt(0, 1.4), spin(DRIVEN + 470)), { ease: 'inOut', swaps: ANGRY }),
       key(44, mix(hang(0), tilt(0, 0.2), lean(-2), spin(DRIVEN + 440)), { ease: 'inOut', swaps: CALM }),
       key(55, mix(hang(0), spin(DRIVEN + 440))),
@@ -493,8 +734,22 @@ export const authored: Record<string, AnimClip> = {
     length: 20,
     swaps: HURT,
     keys: [
-      key(0, mix(tilt(-20, 0, -0.1), hang(0.9), bend(-12), squash(0.96, 1.02), lean(-9, 0.95), jaw(0.5, 6)), { ease: 'out' }),
-      key(4, mix(tilt(-32, 0, -0.3), hang(0.9), bend(-6), squash(1.03, 0.98), lean(7, 1.04), jaw(0.35, -4), steer(18)), { ease: 'inOut' }),
+      key(0, mix(tilt(-20, 0, -0.1), hang(0.9), bend(-12), squash(0.96, 1.02), lean(-9, 0.95), jaw(0.5, 6)), {
+        ease: 'out',
+      }),
+      key(
+        4,
+        mix(
+          tilt(-32, 0, -0.3),
+          hang(0.9),
+          bend(-6),
+          squash(1.03, 0.98),
+          lean(7, 1.04),
+          jaw(0.35, -4),
+          steer(18),
+        ),
+        { ease: 'inOut' },
+      ),
       key(10, mix(tilt(-26, 0, -0.2), hang(0.7), lean(-4), jaw(0.3)), { ease: 'inOut' }),
       key(20, mix(tilt(-12), hang(0.6), lean(2), jaw(0.15))),
     ],
@@ -504,7 +759,19 @@ export const authored: Record<string, AnimClip> = {
     length: 30,
     loop: true,
     swaps: DIZZY,
-    keys: [0, 1, 2, 3, 4].map((i) => key(i * 7.5, mix(hang(i % 2 ? 1.1 : 0.5), tilt(-90 * i), lean(i % 2 ? 6 : -6), jaw(0.4, i % 2 ? 8 : -4), spin(-90 * i, 90 * i)), { ease: 'linear' })),
+    keys: [0, 1, 2, 3, 4].map((i) =>
+      key(
+        i * 7.5,
+        mix(
+          hang(i % 2 ? 1.1 : 0.5),
+          tilt(-90 * i),
+          lean(i % 2 ? 6 : -6),
+          jaw(0.4, i % 2 ? 8 : -4),
+          spin(-90 * i, 90 * i),
+        ),
+        { ease: 'linear' },
+      ),
+    ),
   },
   /** Out of jumps: nose down, eyes wide, the engine smoking. */
   helpless: {
@@ -538,8 +805,14 @@ export const authored: Record<string, AnimClip> = {
       key(5, mix(tilt(170, -0.4), hang(0.5), spin(90)), { ease: 'in' }),
       key(10, mix(flip(240, 0.6), hang(0.5), spin(300)), { ease: 'linear', swaps: SHOUT }),
       key(14, mix(flip(300, 1.4), hang(0.8), spin(400)), { ease: 'linear' }),
-      key(18, mix(flip(360), squash(0.76), sag(0.7), lean(0, 0.86), spin(480)), { ease: 'out', swaps: ANGRY }),
-      key(23, mix(tilt(360), squash(1.04), sag(-0.15), lean(0, 1.05), spin(480)), { ease: 'inOut', swaps: CALM }),
+      key(18, mix(flip(360), squash(0.76), sag(0.7), lean(0, 0.86), spin(480)), {
+        ease: 'out',
+        swaps: ANGRY,
+      }),
+      key(23, mix(tilt(360), squash(1.04), sag(-0.15), lean(0, 1.05), spin(480)), {
+        ease: 'inOut',
+        swaps: CALM,
+      }),
       key(29, mix(tilt(360), spin(480))),
     ],
   },
@@ -555,8 +828,14 @@ export const authored: Record<string, AnimClip> = {
       key(6, mix(tilt(-170, 0.4), hang(0.5), spin(-90)), { ease: 'in' }),
       key(12, mix(flip(-240, 0.6), hang(0.5), spin(-300)), { ease: 'linear', swaps: SHOUT }),
       key(17, mix(flip(-300, 1.4), hang(0.8), spin(-400)), { ease: 'linear' }),
-      key(22, mix(flip(-360), squash(0.76), sag(0.7), lean(0, 0.86), spin(-480)), { ease: 'out', swaps: ANGRY }),
-      key(28, mix(tilt(-360), squash(1.04), sag(-0.15), lean(0, 1.05), spin(-480)), { ease: 'inOut', swaps: CALM }),
+      key(22, mix(flip(-360), squash(0.76), sag(0.7), lean(0, 0.86), spin(-480)), {
+        ease: 'out',
+        swaps: ANGRY,
+      }),
+      key(28, mix(tilt(-360), squash(1.04), sag(-0.15), lean(0, 1.05), spin(-480)), {
+        ease: 'inOut',
+        swaps: CALM,
+      }),
       key(35, mix(tilt(-360), spin(-480))),
     ],
   },
@@ -565,8 +844,22 @@ export const authored: Record<string, AnimClip> = {
     length: 26,
     swaps: SHUT,
     keys: [
-      key(0, mix(squash(0.7), sag(0.75), tilt(-10), lean(-5, 0.84), { fx1: at(REAR - 1, -0.6, 0.6), fx2: at(FRONT + 2.4, -0.6, 0.6) }), { ease: 'out', swaps: { ...SHUT, fx1: 'fxPuffDust2', fx2: 'fxPuffDust2' } }),
-      key(5, mix(squash(0.9), sag(0.3), lean(3, 0.94), { fx1: at(REAR - 2.6, -1.1, 1), fx2: at(FRONT + 3.8, -1.1, 1) }), { ease: 'inOut' }),
+      key(
+        0,
+        mix(squash(0.7), sag(0.75), tilt(-10), lean(-5, 0.84), {
+          fx1: at(REAR - 1, -0.6, 0.6),
+          fx2: at(FRONT + 2.4, -0.6, 0.6),
+        }),
+        { ease: 'out', swaps: { ...SHUT, fx1: 'fxPuffDust2', fx2: 'fxPuffDust2' } },
+      ),
+      key(
+        5,
+        mix(squash(0.9), sag(0.3), lean(3, 0.94), {
+          fx1: at(REAR - 2.6, -1.1, 1),
+          fx2: at(FRONT + 3.8, -1.1, 1),
+        }),
+        { ease: 'inOut' },
+      ),
       key(6, undefined, { swaps: { ...ANGRY, fx1: 'fxPuffDust4', fx2: 'fxPuffDust4' } }),
       key(9, undefined, { swaps: ANGRY }),
       key(13, mix(squash(1.05, 0.97), sag(-0.15), lean(0, 1.05)), { ease: 'inOut' }),
@@ -615,14 +908,27 @@ export const authored: Record<string, AnimClip> = {
     keys: [
       key(0, PARK, { ease: 'out' }),
       key(5, mix(SQUAT, tilt(3), lean(5, 0.88)), { ease: 'out', swaps: SHUT }),
-      key(12, honk(mix(tilt(-24), lean(-4, 1.04), jaw(0.35), spin(0, 120)), 0.7), { ease: 'outBack', swaps: { ...SHOUT, fx1: 'fxHonk' } }),
+      key(12, honk(mix(tilt(-24), lean(-4, 1.04), jaw(0.35), spin(0, 120)), 0.7), {
+        ease: 'outBack',
+        swaps: { ...SHOUT, fx1: 'fxHonk' },
+      }),
       key(18, honk(mix(tilt(-28), lean(3), jaw(0.5), spin(0, 260)), 1.15), { ease: 'in' }),
       key(20, undefined, { swaps: { ...SHOUT } }),
-      key(23, honk(mix(tilt(-23), lean(-3), jaw(0.1), spin(0, 340)), 0.7), { ease: 'out', swaps: { ...SHOUT, fx1: 'fxHonk' } }),
+      key(23, honk(mix(tilt(-23), lean(-3), jaw(0.1), spin(0, 340)), 0.7), {
+        ease: 'out',
+        swaps: { ...SHOUT, fx1: 'fxHonk' },
+      }),
       key(30, honk(mix(tilt(-29), lean(4, 1.03), jaw(0.5), spin(0, 500)), 1.2), { ease: 'in' }),
       key(33, undefined, { swaps: HAPPY }),
       key(38, mix(tilt(-12), lean(-3), spin(0, 620)), { ease: 'in' }),
-      key(42, mix(SQUAT, face(36), lean(0, 0.88), spin(0, 720), { fx1: at(REAR, -0.6, 0.8), fx2: at(FRONT + 2, -0.6, 0.8) }), { ease: 'out', swaps: { ...HAPPY, fx1: 'fxPuffDust3', fx2: 'fxPuffDust3' } }),
+      key(
+        42,
+        mix(SQUAT, face(36), lean(0, 0.88), spin(0, 720), {
+          fx1: at(REAR, -0.6, 0.8),
+          fx2: at(FRONT + 2, -0.6, 0.8),
+        }),
+        { ease: 'out', swaps: { ...HAPPY, fx1: 'fxPuffDust3', fx2: 'fxPuffDust3' } },
+      ),
       key(46, mix(sag(-0.12), face(54), lean(0, 1.05), spin(0, 720)), { ease: 'inOut', swaps: HAPPY }),
       key(53, mix(sag(0.1), face(54), lean(0, 0.98), spin(0, 720)), { ease: 'inOut', swaps: SLY }),
       key(60, spin(0, 720), { swaps: CALM }),
@@ -635,13 +941,38 @@ export const authored: Record<string, AnimClip> = {
     length: 60,
     loop: true,
     swaps: CALM,
-    keys: [key(0, sag(0)), key(15, mix(sag(0.14), lean(1, 0.98))), key(30, sag(0)), key(45, mix(sag(0.14), lean(-1, 0.98)))],
+    keys: [
+      key(0, sag(0)),
+      key(15, mix(sag(0.14), lean(1, 0.98))),
+      key(30, sag(0)),
+      key(45, mix(sag(0.14), lean(-1, 0.98))),
+    ],
   },
 };
 
 const FOOTING: Record<string, Footing> = {
-  ...Object.fromEntries(['jump', 'doubleJump', 'fall', 'airDodge', 'tumble', 'helpless', 'nair', 'fair', 'bair', 'uair', 'dair', 'upB'].map((c) => [c, 'air' as const])),
-  ...Object.fromEntries(['ledgeCatch', 'ledgeHang', 'ledgeClimb', 'ledgeRoll', 'ledgeJump', 'ledgeAttack'].map((c) => [c, 'free' as const])),
+  ...Object.fromEntries(
+    [
+      'jump',
+      'doubleJump',
+      'fall',
+      'airDodge',
+      'tumble',
+      'helpless',
+      'nair',
+      'fair',
+      'bair',
+      'uair',
+      'dair',
+      'upB',
+    ].map((c) => [c, 'air' as const]),
+  ),
+  ...Object.fromEntries(
+    ['ledgeCatch', 'ledgeHang', 'ledgeClimb', 'ledgeRoll', 'ledgeJump', 'ledgeAttack'].map((c) => [
+      c,
+      'free' as const,
+    ]),
+  ),
 };
 const footing = (name: string): Footing => FOOTING[name] ?? (/Air/.test(name) ? 'air' : 'ground');
 
@@ -650,7 +981,14 @@ const RETIMED: Record<string, [string, number, [number, number][]?]> = {
   /** The same flip, spread over the getup roll's 35 frames while the sim slides him sideways. */
   getupRoll: ['getupStand', 35],
   /** A tech roll away from the facing: the back roll with its frames moved onto the tech roll's travel. */
-  techRollBack: ['rollBack', 40, [[4, 4], [20, 30]]],
+  techRollBack: [
+    'rollBack',
+    40,
+    [
+      [4, 4],
+      [20, 30],
+    ],
+  ],
   /**
    * The air dodge on the neutral dodge's 52 frames (AIR_DODGE_NEUTRAL): keys inside the intangible window (3 to 29)
    * stay put and only the recovery after it stretches. A directional dodge plays the same clip over its own length.

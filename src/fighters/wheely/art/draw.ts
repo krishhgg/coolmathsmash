@@ -29,11 +29,13 @@ const unit = (a: Pt): Pt => {
  */
 function fitRun(p: readonly Pt[], from: number, to: number, t0: Pt, t1: Pt, stray: number): string {
   const [a, b] = [p[from]!, p[to]!];
-  const out = (h0: number, h1: number) => `C${pt(a[0] + t0[0] * h0, a[1] + t0[1] * h0)} ${pt(b[0] + t1[0] * h1, b[1] + t1[1] * h1)} ${pt(b[0], b[1])}`;
+  const out = (h0: number, h1: number) =>
+    `C${pt(a[0] + t0[0] * h0, a[1] + t0[1] * h0)} ${pt(b[0] + t1[0] * h1, b[1] + t1[1] * h1)} ${pt(b[0], b[1])}`;
   const direct = Math.hypot(b[0] - a[0], b[1] - a[1]) / 3;
   if (to - from < 2) return out(direct, direct);
   const u = [0];
-  for (let i = from + 1; i <= to; i++) u.push(u.at(-1)! + Math.hypot(p[i]![0] - p[i - 1]![0], p[i]![1] - p[i - 1]![1]));
+  for (let i = from + 1; i <= to; i++)
+    u.push(u.at(-1)! + Math.hypot(p[i]![0] - p[i - 1]![0], p[i]![1] - p[i - 1]![1]));
   const total = u.at(-1)! || 1;
   let ts = u.map((v) => v / total);
   let worst = from + 1;
@@ -42,8 +44,14 @@ function fitRun(p: readonly Pt[], from: number, to: number, t0: Pt, t1: Pt, stra
     ts.forEach((t, i) => {
       const s = 1 - t;
       const [b0, b1, b2, b3] = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t];
-      const [q0, q1]: [Pt, Pt] = [[t0[0] * b1, t0[1] * b1], [t1[0] * b2, t1[1] * b2]];
-      const rest = sub(p[from + i]!, [a[0] * (b0 + b1) + b[0] * (b2 + b3), a[1] * (b0 + b1) + b[1] * (b2 + b3)]);
+      const [q0, q1]: [Pt, Pt] = [
+        [t0[0] * b1, t0[1] * b1],
+        [t1[0] * b2, t1[1] * b2],
+      ];
+      const rest = sub(p[from + i]!, [
+        a[0] * (b0 + b1) + b[0] * (b2 + b3),
+        a[1] * (b0 + b1) + b[1] * (b2 + b3),
+      ]);
       c00 += dot(q0, q0);
       c01 += dot(q0, q1);
       c11 += dot(q1, q1);
@@ -52,13 +60,19 @@ function fitRun(p: readonly Pt[], from: number, to: number, t0: Pt, t1: Pt, stra
     });
     const det = c00 * c11 - c01 * c01;
     let [h0, h1] = det ? [(x0 * c11 - x1 * c01) / det, (c00 * x1 - c01 * x0) / det] : [direct, direct];
-    if (h0 < direct * 0.05 || h1 < direct * 0.05 || h0 > direct * 6 || h1 > direct * 6) [h0, h1] = [direct, direct];
-    const [p1, p2]: [Pt, Pt] = [[a[0] + t0[0] * h0, a[1] + t0[1] * h0], [b[0] + t1[0] * h1, b[1] + t1[1] * h1]];
+    if (h0 < direct * 0.05 || h1 < direct * 0.05 || h0 > direct * 6 || h1 > direct * 6)
+      [h0, h1] = [direct, direct];
+    const [p1, p2]: [Pt, Pt] = [
+      [a[0] + t0[0] * h0, a[1] + t0[1] * h0],
+      [b[0] + t1[0] * h1, b[1] + t1[1] * h1],
+    ];
     let far = 0;
     const better = ts.map((t, i) => {
       const s = 1 - t;
-      const at = (k: 0 | 1) => s * s * s * a[k] + 3 * s * s * t * p1[k] + 3 * s * t * t * p2[k] + t * t * t * b[k];
-      const d1 = (k: 0 | 1) => 3 * (s * s * (p1[k] - a[k]) + 2 * s * t * (p2[k] - p1[k]) + t * t * (b[k] - p2[k]));
+      const at = (k: 0 | 1) =>
+        s * s * s * a[k] + 3 * s * s * t * p1[k] + 3 * s * t * t * p2[k] + t * t * t * b[k];
+      const d1 = (k: 0 | 1) =>
+        3 * (s * s * (p1[k] - a[k]) + 2 * s * t * (p2[k] - p1[k]) + t * t * (b[k] - p2[k]));
       const d2 = (k: 0 | 1) => 6 * (s * (p2[k] - 2 * p1[k] + a[k]) + t * (b[k] - 2 * p2[k] + p1[k]));
       const q = p[from + i]!;
       const [dx, dy] = [at(0) - q[0], at(1) - q[1]];
@@ -98,16 +112,20 @@ export function curve(nodes: readonly Node[], closed = true, stray = STRAY): str
     const [l1, l2] = [Math.hypot(...d1), Math.hypot(...d2)];
     if (dot(d1, d2) < 0) return unit(d1);
     const k = l1 / (l1 + l2 || 1);
-    return unit([d1[0] / (l1 || 1) - ((d2[0] / (l2 || 1) - d1[0] / (l1 || 1)) * k) / 1, d1[1] / (l1 || 1) - ((d2[1] / (l2 || 1) - d1[1] / (l1 || 1)) * k) / 1]);
+    return unit([
+      d1[0] / (l1 || 1) - ((d2[0] / (l2 || 1) - d1[0] / (l1 || 1)) * k) / 1,
+      d1[1] / (l1 || 1) - ((d2[1] / (l2 || 1) - d1[1] / (l1 || 1)) * k) / 1,
+    ]);
   };
   const seamDir = smooth ? unit(sub(p[1]!, p[last - 1]!)) : null;
   let d = `M${pt(p[0]![0], p[0]![1])}`;
-  for (let i = 0; i < last; ) {
+  for (let i = 0; i < last;) {
     let j = i + 1;
     while (j < last && !ring[j]![2]) j++;
     const t0 = i === 0 && seamDir ? seamDir : heading(i, 1);
     const t1: Pt = j === last && seamDir ? [-seamDir[0], -seamDir[1]] : heading(j, -1);
-    d += j - i === 1 && !(seamDir && last === 1) ? `L${pt(p[j]![0], p[j]![1])}` : fitRun(p, i, j, t0, t1, stray);
+    d +=
+      j - i === 1 && !(seamDir && last === 1) ? `L${pt(p[j]![0], p[j]![1])}` : fitRun(p, i, j, t0, t1, stray);
     i = j;
   }
   return closed ? d + 'Z' : d;
@@ -118,7 +136,16 @@ export const poly = (points: readonly Pt[], closed = true): string =>
   points.map((p, i) => (i ? 'L' : 'M') + pt(p[0], p[1])).join('') + (closed ? 'Z' : '');
 
 /** Points on an ellipse, angles in degrees counter-clockwise on screen from +x, the whole turned by `rot`. */
-export function arcPts(cx: number, cy: number, rx: number, ry: number, from: number, to: number, step = 15, rot = 0): Pt[] {
+export function arcPts(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  from: number,
+  to: number,
+  step = 15,
+  rot = 0,
+): Pt[] {
   const count = Math.max(1, Math.round(Math.abs(to - from) / step));
   const [c, s] = [Math.cos(rad(rot)), Math.sin(rad(rot))];
   return Array.from({ length: count + 1 }, (_, i): Pt => {
@@ -143,14 +170,18 @@ export const circle = (cx: number, cy: number, r: number) => ellipse(cx, cy, r, 
 
 /** A closed crescent or band: along `outer`, then back along `inner`. */
 export const strip = (outer: readonly Pt[], inner: readonly Pt[], stray = STRAY): string =>
-  curve([
-    C(...outer[0]!),
-    ...outer.slice(1, -1),
-    C(...outer.at(-1)!),
-    C(...inner.at(-1)!),
-    ...inner.slice(1, -1).reverse(),
-    C(...inner[0]!),
-  ], true, stray);
+  curve(
+    [
+      C(...outer[0]!),
+      ...outer.slice(1, -1),
+      C(...outer.at(-1)!),
+      C(...inner.at(-1)!),
+      ...inner.slice(1, -1).reverse(),
+      C(...inner[0]!),
+    ],
+    true,
+    stray,
+  );
 
 /** A tapered ink stroke along `pts`: `thick` at its middle (or at `peak`, 0 to 1), thin at both ends. */
 export function taper(pts: readonly Pt[], thick: number, ends = 0.15, peak = 0.5): string {
@@ -182,9 +213,15 @@ export function rod(pts: readonly Pt[], color: Paint, width: number, stray = STR
   const cap = (i: number, s: 1 | -1): Pt[] =>
     [-45, 0, 45].map((deg) => {
       const [c, t] = [Math.cos(rad(deg)), Math.sin(rad(deg)) * s];
-      return [pts[i]![0] + r * (s * c * n[i]![1] + t * n[i]![0]), pts[i]![1] + r * (-s * c * n[i]![0] + t * n[i]![1])];
+      return [
+        pts[i]![0] + r * (s * c * n[i]![1] + t * n[i]![0]),
+        pts[i]![1] + r * (-s * c * n[i]![0] + t * n[i]![1]),
+      ];
     });
-  return { d: curve([...side(-1), ...cap(m, 1), ...side(1).reverse(), ...cap(0, -1)], true, stray), fill: color };
+  return {
+    d: curve([...side(-1), ...cap(m, 1), ...side(1).reverse(), ...cap(0, -1)], true, stray),
+    fill: color,
+  };
 }
 
 /** A linear gradient from (x0, y0) to (x1, y1) through [offset, color, alpha] stops. */
@@ -198,7 +235,11 @@ export const grad = (
   y0,
   x1,
   y1,
-  stops: stops.map(([offset, color, alpha]) => ({ offset, color, ...(alpha === undefined ? {} : { alpha }) })),
+  stops: stops.map(([offset, color, alpha]) => ({
+    offset,
+    color,
+    ...(alpha === undefined ? {} : { alpha }),
+  })),
 });
 /** A radial gradient about (cx, cy). */
 export const glow = (
@@ -211,5 +252,9 @@ export const glow = (
   cx,
   cy,
   r,
-  stops: stops.map(([offset, color, alpha]) => ({ offset, color, ...(alpha === undefined ? {} : { alpha }) })),
+  stops: stops.map(([offset, color, alpha]) => ({
+    offset,
+    color,
+    ...(alpha === undefined ? {} : { alpha }),
+  })),
 });

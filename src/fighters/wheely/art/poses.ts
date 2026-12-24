@@ -53,11 +53,24 @@ export const steer = (rot: number): Pose => ({ steer: { rot } });
 export const shake = (y: number, rot: number): Pose => ({ shake: { y, rot } });
 
 /** An effect's place: (x, y), size, turn. */
-export const at = (x: number, y: number, s = 1, rot = 0, sy = Math.abs(s)): BonePose => ({ x, y, sx: s, sy, rot });
+export const at = (x: number, y: number, s = 1, rot = 0, sy = Math.abs(s)): BonePose => ({
+  x,
+  y,
+  sx: s,
+  sy,
+  rot,
+});
 const PINS = { pipe: 1, nose: 2, car: 3, bay: 4 } as const;
 /** `pose` with effect `fx` riding on a part of the car, (x, y) from it and turned with him. */
-export const pinned = (pose: Pose, fx: string, on: keyof typeof PINS, [x, y]: Pt, s = 1, rot = 0, sy = Math.abs(s)): Pose =>
-  mix(pose, { [fx]: at(x, y, s, rot, sy), [`${fx}Pin`]: { x: PINS[on] } });
+export const pinned = (
+  pose: Pose,
+  fx: string,
+  on: keyof typeof PINS,
+  [x, y]: Pt,
+  s = 1,
+  rot = 0,
+  sy = Math.abs(s),
+): Pose => mix(pose, { [fx]: at(x, y, s, rot, sy), [`${fx}Pin`]: { x: PINS[on] } });
 
 /** Exhaust smoke (fxBack) just behind the pipe. */
 export const smoke = (pose: Pose, s = 0.5): Pose => pinned(pose, 'fx4', 'pipe', [-0.9 * s, -0.1], s);
@@ -123,7 +136,9 @@ export function holdEffects(clip: AnimClip): AnimClip {
     if (!k.pose) return k;
     const pose = { ...held, ...k.pose };
     for (const fx of EFFECTS) if (k.pose[fx] && !k.pose[`${fx}Pin`]) delete pose[`${fx}Pin`];
-    held = Object.fromEntries(Object.entries(pose).filter(([name]) => EFFECTS.includes(name.replace('Pin', ''))));
+    held = Object.fromEntries(
+      Object.entries(pose).filter(([name]) => EFFECTS.includes(name.replace('Pin', ''))),
+    );
     return { ...k, pose };
   });
   return { ...clip, keys };

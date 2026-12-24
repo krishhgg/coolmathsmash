@@ -106,6 +106,20 @@ const shared: Palette = {
   woodHi: '#f3cf94',
   woodLo: '#94602e',
   woodLine: '#43230f',
+  board: '#fff4d8',
+  boardLo: '#d9b98c',
+  boardTrim: '#ff7a3c',
+  boardLine: '#3a1c1a',
+  strap: '#2b2f48',
+  bow: '#fff0f8',
+  bowLo: '#d7b4f0',
+  bowLine: '#4a1458',
+  brass: '#e8a93c',
+  brassHi: '#fff0b0',
+  brassLo: '#a8621e',
+  brassLine: '#3c1c10',
+  spark: '#4ff0ff',
+  sparkLo: '#1c7fd0',
 };
 
 const base = { ...red, ...shared };
