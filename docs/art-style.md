@@ -13,8 +13,8 @@ shared light in its place.
 Use the helpers in this order. The first two cover most of a fighter.
 
 1. `form` on each large closed shape that has its own outline, such as a head, a body or a paw.
-2. `band` towards `SHADE_SIDE` on a shape that must keep its own outline. Papa Louie's `lit` wraps `form` for this: it
-   leaves out the outline and the base, and returns the strips to lay over the shape.
+2. `band` towards `SHADE_SIDE` on a shape that must keep its own outline. Papa Louie's `lit` does this: it
+   returns the shadow and the highlight to lay over the shape.
 3. `inked` in place of an even outline, once the shading is right.
 
 Start with the body, then the head, then the limbs, and look at the fighter at match size after each. Do the props and
@@ -70,18 +70,22 @@ closest regular camera zoom, so a strip under 0.1 units wide is half a pixel and
 
 Lines inside the silhouette, such as the eye's edge, are 0.2.
 
+Every fighter needs a dark line round the whole figure, 0.3 to 0.4 units wide on average, which is 1.6 to 2.1 pixels in a
+match. The Duck's 0.19 and 0.38 come out at 1.9 pixels. A thinner or paler line breaks up against the sky, and a thicker
+one stands out next to the rest of the cast.
+
 Papa Louie's, as widths for the shadow, highlight and rim. 0 leaves a strip out.
 
-| Part        | Shadow            | Highlight         | Rim  |
-| ----------- | ----------------- | ----------------- | ---- |
-| Coat        | 1.15              | 0                 | 0.14 |
-| Head        | 0.5               | 0                 | 0.1  |
-| Hat puff    | 0.62              | 0                 | 0.13 |
-| Apron       | 0.45              | 0.16              | 0    |
-| Sleeve      | 0.75 of the wrist | 0                 | 0    |
-| Trouser leg | 0.7 of the ankle  | 0.22 of the ankle | 0    |
-| Neckerchief | 0.3               | 0.1               | 0    |
-| Small props | 0.15 to 0.25      | 0 to 0.1          | 0    |
+| Part        | Shadow            | Highlight | Rim  |
+| ----------- | ----------------- | --------- | ---- |
+| Coat        | 1.15              | 0         | 0.14 |
+| Head        | 0.5               | 0         | 0.1  |
+| Hat puff    | 0.62              | 0         | 0    |
+| Apron       | 0.45              | 0.16      | 0    |
+| Sleeve      | 0.75 of the wrist | 0         | 0    |
+| Trouser leg | 0.7 of the ankle  | 0         | 0    |
+| Neckerchief | 0.3               | 0.1       | 0    |
+| Small props | 0.15 to 0.25      | 0 to 0.1  | 0    |
 
 White cloth gets no highlight, because nothing is lighter than it. Give the rim only to the two or three largest forms.
 On every part it turns into noise at match size.
@@ -89,16 +93,19 @@ On every part it turns into noise at match size.
 ## Colors
 
 Give each material a base, a `Lo`, a `Hi` and, once per palette, a `rim`. Use palette keys, never literal colors, so
-every costume shades itself. All palettes of a fighter must have the same keys.
+every costume shades itself. All palettes of a fighter must have the same keys. The first two colors that aren't black
+or white are the costume's swatch on the character select screen, so add new keys further down.
 
 - **Shadow.** Shift the hue as well as the brightness. The Duck's yellow `#ffe812` goes to orange `#f5a800`, his red
   costume goes to crimson and his blue one to a deeper blue.
 - **Highlight.** A pale tint of the base, `#fffbd0` on yellow. Leave room for it: on the Duck's old pure yellow, `#ffff00`,
   the highlight barely showed at match size, so the base is now a little deeper.
-- **Rim.** Pale and cool, `#d8f4ff` on yellow. On a dark costume use a mid blue, because near-white looks like a scratch.
+- **Rim.** Cooler than the base, `#d8f4ff` on yellow. A bright one is fine if it is thin, up to 0.2 units, and stays on the
+  lower right. A bright rim that runs on round the form looks like a second outline, and a wide one makes the fighter look
+  lit from the wrong side. On a dark costume use a mid blue, because near-white looks like a scratch.
 - **Outline.** A very dark version of the base, `#4a2c00` on yellow. Set it for every costume.
-- **Thin parts.** A part made only of line, like the Duck's legs, needs a lighter color than the outline. In the
-  outline's brown his legs vanished against a dark background.
+- **Thin parts.** Draw a thin leg or stalk as a form with its own outline, not as one line. In the outline's color a single
+  line vanishes against a dark background, and in a lighter color it has no edge against the sky.
 
 ## Eyes
 
@@ -131,13 +138,14 @@ parts never separate, one symbol is enough.
 
 ## Cost
 
-Every strip is another shape to fill on every frame, so spend them on large forms. The limit is 10 percent more frame
-cost for a whole four-fighter match, not for each fighter.
+Every strip is another shape to fill on every frame, so spend them on large forms. Four copies of a fighter on Battlefield
+may add at most 100,000 corners and 60 draw calls to a frame. Count them. Frame times vary more from run to run than the
+art changes them.
 
-Compare two builds, not two moments: build both versions, serve each on its own port, and step the same seeded match in
-one browser, the builds taking turns every few frames, for at least 300 frames each. Elapsed time is unreliable on a
-busy machine, so compare the processor time the browser used. Time a build against itself first. If that differs by more
-than a percent or two, the machine is too busy to measure.
+If you time it as well, compare two builds, not two moments: build both versions, serve each on its own port, and step
+the same seeded match in one browser, the builds taking turns every few frames, for at least 300 frames each. Elapsed
+time is unreliable on a busy machine, so compare the processor time the browser used. Time a build against itself first.
+If that differs by more than a percent or two, the machine is too busy to measure.
 
 ## Looking at the result
 
@@ -153,21 +161,28 @@ to be `true` before taking a picture.
 
 1. The fighter's `art/index.test.ts`, `src/fighters/swingChecks.test.ts` and `src/render/rig/svg.test.ts` pass
    unchanged.
-2. Every costume has been looked at, not only the default.
+2. Every costume has been looked at, not only the default. Look at the darkest one first. A light outline that is heavier
+   on the shaded side, or a wide bright rim, makes it look lit from the wrong side.
 3. Every clip has been looked at facing both ways, enlarged and at match size.
 4. The portrait, the HUD icon and the stock icon have been checked. They come from the same symbols. See-through
    gradient stops show in all of them. End a radial gradient at alpha 0, because Pixi first fills the whole shape with
    its last color.
 5. Match-state hashes are the same before and after.
-6. The frame cost has been measured before and after, as above.
+6. The corners and draw calls have been counted before and after, as above.
 
 ## Mistakes to avoid
 
 - **Contact shadow over a highlight.** The Duck's neck shadow cut his belly highlight with a hard edge. The belly's
   highlight now sits lower, clear of the shadow. `glint` in his `parts.ts` sets its angle.
+- **Rim light where two parts join.** The rim on the Duck's head ran across his chest and cut the head off the belly. It
+  now stops where the belly starts. Put a rim only on an edge with nothing else of the
+  fighter behind it.
 - **The old shading left on the lit side.** Papa Louie's round hat, his cap and several props had hand-drawn shadows on the
   left, and the new light made that obvious. Look for old `Lo` shapes and replace them, don't add to them.
 - **Light everywhere at once.** A highlight, a rim and a crease on one small part turn to mud at match size. If a part
   looks busy at zoom 5, take the rim off first.
+- **A strip on a thin limb.** On a limb less than about 0.35 units in radius, a strip comes out lumpy at the joints. Draw
+  the limb in its shadow color and lay a slimmer one in the base color over it, moved towards the light. `litTube` in
+  Fireboy's `parts.ts` does that.
 - **Capturing from the dev server.** On a busy machine the page is still loading and the picture is blank, and it serves
   edits made since. Capture each version from its own build.

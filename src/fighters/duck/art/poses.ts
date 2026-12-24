@@ -1,10 +1,16 @@
 import type { Pose } from '../../../render/rig/author';
 import { flattenPath } from '../../../render/rig/geometry';
 import { continuous, floorContact } from '../../../render/rig/keys';
-import { toLocal, worldTransforms, type Affine, type BoneTransform } from '../../../render/rig/sample';
+import {
+  samplePose,
+  toLocal,
+  worldTransforms,
+  type Affine,
+  type BoneTransform,
+} from '../../../render/rig/sample';
 import type { AnimClip, BonePose, Key } from '../../../render/rig/types';
 import { LEG, WING } from './parts';
-import { rig } from './rig';
+import { HEAD_X, HEAD_Y, rig } from './rig';
 
 /**
  * Authoring vocabulary for the Duck's clips: placing the head, legs and wings on rig points, effect placement
@@ -184,6 +190,49 @@ export const onFloor = (clip: AnimClip, { feet = false, settle = false, from = 0
     skip: (slot) => FX_SLOTS.has(slot),
     ...(feet && { adjust: plantFeet }),
   });
+
+/** How far the head goes from its resting place, in units, before the belly loses the head's shadow. */
+export const NECK_REACH = 1.3;
+
+/**
+ * `clip` with the plain belly (`bodyBare`) on the frames where the head is stretched away from it. The head's shadow is
+ * drawn on the belly, so it can't follow, and left there it reads as an orange cap on his back. Frames where the clip
+ * picks the belly's drawing itself, or hides it, stay as they are.
+ */
+export function neckShadow(clip: AnimClip): AnimClip {
+  // Most clips never stretch him that far. Between two keys a movement can overshoot by at most a tenth.
+  const far = Math.max(...clip.keys.map((k) => Math.hypot(k.pose?.head?.x ?? 0, k.pose?.head?.y ?? 0)));
+  if (far * 1.2 <= NECK_REACH) return clip;
+  const art = { rig, clips: { clip }, palettes: { default: {} }, height: 0, icon: '' };
+  const keys: Key[] = [];
+  const rest = [...clip.keys];
+  let swaps: Key['swaps'];
+  let bare = false;
+  const picked = () => swaps?.body !== undefined || clip.swaps?.body !== undefined;
+  const dressed = () => (bare && !picked() ? { ...swaps, body: 'bodyBare' } : (swaps ?? {}));
+  const keysTo = (frame: number) => {
+    while (rest[0] && rest[0].frame <= frame) {
+      const k = rest.shift()!;
+      if (k.swaps) swaps = k.swaps;
+      keys.push(k.swaps ? { ...k, swaps: dressed() } : k);
+    }
+  };
+  // A loop never shows its last frame: it is frame 0 again.
+  const last = clip.loop ? clip.length - 1 : clip.length;
+  for (let frame = 0; frame <= last; frame++) {
+    keysTo(frame);
+    const { x, y } = samplePose(art, 'clip', frame, 0).local.head!;
+    const away = Math.hypot(x - HEAD_X, y - HEAD_Y) > NECK_REACH;
+    if (away === bare) continue;
+    bare = away;
+    const key = keys.at(-1);
+    if (key?.frame === frame) keys[keys.length - 1] = { ...key, swaps: dressed() };
+    else keys.push({ frame, swaps: dressed() });
+  }
+  // A key there still ends the last movement of the loop.
+  keysTo(clip.length);
+  return { ...clip, keys };
+}
 
 /** Swap sets: faces, wings and feet. */
 export const ANGRY = { face: 'faceAngry' };

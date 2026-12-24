@@ -24,6 +24,7 @@ import {
   key,
   leg,
   mix,
+  neckShadow,
   onFloor,
   smooth,
   tucked,
@@ -763,3 +764,5 @@ for (const name of [
  */
 clips.ledgeClimb = onFloor(clips.ledgeClimb!, { feet: true, from: LEDGE_CLIMB.moveEnd });
 clips.ledgeAttack = onFloor(clips.ledgeAttack!, { feet: true, from: LEDGE_ATTACK.moveEnd });
+
+for (const [name, clip] of Object.entries(clips)) clips[name] = neckShadow(clip);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath, poseBounds, slotsCovering } from '../../../render/rig/geometry';
 import { samplePose } from '../../../render/rig/sample';
-import type { PathShape, SymbolLoop } from '../../../render/rig/types';
+import type { AnimClip, PathShape, SymbolLoop } from '../../../render/rig/types';
 import {
   AIR_DODGE_NEUTRAL,
   GETUP_ROLL,
@@ -16,6 +16,7 @@ import { placeInAir, run, testMatch, until } from '../../../sim/testing/sim';
 import { entities } from '../entities';
 import { moves } from '../moves';
 import { stats } from '../stats';
+import { NECK_REACH, neckShadow } from './poses';
 import { art } from '.';
 
 /** Canonical clip lengths (loops: any length). */
@@ -166,6 +167,82 @@ describe('duck art', () => {
       const rim = xs(name, (s) => s.stroke !== undefined && s.fill === undefined);
       expect(Math.min(...rim) - back, name).toBeLessThan(near);
       expect(front - Math.max(...rim), name).toBeLessThan(near);
+    }
+  });
+
+  it('leaves the shadow of the head off the belly while the head is stretched away from it, and changes nothing else', () => {
+    const rest = samplePose(art, 'idle', 0, 0).local.head!;
+    const used = new Set<string | null>();
+    for (const [name, clip] of Object.entries(art.clips))
+      for (let f = 0; f < clip.length + (clip.loop ? 0 : 1); f++) {
+        const { local, symbols } = samplePose(art, name, f, 0);
+        const reach = Math.hypot(local.head!.x - rest.x, local.head!.y - rest.y);
+        expect(symbols.body, `${name}@${f}, head ${reach.toFixed(2)} away`).toBe(
+          reach > NECK_REACH ? 'bodyBare' : 'body',
+        );
+        used.add(symbols.body!);
+      }
+    expect(used.size).toBe(2);
+    // A key that only changes the belly keeps the face and wings the clip already wears.
+    expect(samplePose(art, 'jab', 3, 0).symbols).toMatchObject({ body: 'bodyBare', face: 'facePeck' });
+    expect(samplePose(art, 'fsmash', 14, 0).symbols).toMatchObject({ body: 'bodyBare', wingF: 'wingOpen' });
+  });
+
+  it('keeps the belly a clip picks for itself, or hides, while the head is stretched away', () => {
+    const far = { head: { x: 4 } };
+    const clip: AnimClip = {
+      length: 6,
+      keys: [
+        { frame: 0, pose: far },
+        { frame: 2, swaps: { body: null } },
+        { frame: 4, swaps: { face: 'faceAngry' } },
+      ],
+    };
+    const belly = (c: AnimClip) => {
+      const own = { ...art, clips: { own: neckShadow(c) } };
+      return [0, 2, 4, 6].map((f) => samplePose(own, 'own', f, 0).symbols.body);
+    };
+    expect(belly(clip)).toEqual(['bodyBare', null, 'bodyBare', 'bodyBare']);
+    expect(belly({ ...clip, swaps: { body: 'wingOpen' } })).toEqual([
+      'wingOpen',
+      null,
+      'wingOpen',
+      'wingOpen',
+    ]);
+  });
+
+  it('keeps every pose of a clip when it changes the belly, the one that ends a loop included', () => {
+    const clip: AnimClip = {
+      length: 30,
+      loop: true,
+      keys: [
+        { frame: 0, pose: { body: { rot: 0 } }, ease: 'linear' },
+        { frame: 20, pose: { body: { rot: -240 }, head: { x: 4 } }, ease: 'linear' },
+        { frame: 30, pose: { body: { rot: -360 } } },
+      ],
+    };
+    const poses = (c: AnimClip) =>
+      c.keys.filter((k) => k.pose).map(({ frame, pose, ease }) => ({ frame, pose, ease }));
+    expect(poses(neckShadow(clip))).toEqual(poses(clip));
+    // The tumble spins one way all the way round.
+    for (let f = 1; f < art.clips.tumble!.length; f++) {
+      const turn =
+        samplePose(art, 'tumble', f, 0).local.body!.rot - samplePose(art, 'tumble', f - 1, 0).local.body!.rot;
+      expect(turn, `tumble@${f}`).toBeLessThan(0);
+    }
+  });
+
+  it('is lit from the upper left in every costume: the rim light is dimmer than the highlight', () => {
+    const light = (c: string) =>
+      [0.2126, 0.7152, 0.0722].reduce(
+        (sum, k, i) => sum + k * (parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16) / 255) ** 2.2,
+        0,
+      );
+    for (const [name, p] of Object.entries(art.palettes)) {
+      expect(light(p.bodyHi!), `${name}: highlight over plumage`).toBeGreaterThan(light(p.body!));
+      expect(light(p.body!), `${name}: plumage over shadow`).toBeGreaterThan(light(p.bodyLo!));
+      expect(light(p.bodyHi!), `${name}: highlight over rim`).toBeGreaterThan(light(p.rim!));
+      expect(light(p.body!), `${name}: plumage over outline`).toBeGreaterThan(light(p.ring!));
     }
   });
 
