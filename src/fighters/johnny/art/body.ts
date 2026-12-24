@@ -132,8 +132,8 @@ function ab(x0: number, x1: number, y: number, h: number): PathShape[] {
   ];
 }
 
-/** The torso, `shadow` with the jaw's shadow on the chest. */
-export function torso(shadow: boolean): PathShape[] {
+/** The torso, with the jaw's shadow on the chest. */
+function drawTorso(): PathShape[] {
   const d = smooth(TORSO);
   const [near, far] = [smooth(PEC_NEAR), smooth(PEC_FAR)];
   return [
@@ -206,23 +206,19 @@ export function torso(shadow: boolean): PathShape[] {
       ),
       'suitDeep',
     ),
-    ...(shadow
-      ? [
-          fill(
-            smooth([
-              [-2.2, -7.2, 0],
-              [-1.75, -6.4],
-              [-0.7, -5.85],
-              [0.8, -5.6],
-              [2.4, -5.8],
-              [3.5, -6.5],
-              [3.4, -7.0, 0],
-              [0.4, -7.45],
-            ]),
-            'suitDeep',
-          ),
-        ]
-      : []),
+    fill(
+      smooth([
+        [-2.2, -7.2, 0],
+        [-1.75, -6.4],
+        [-0.7, -5.85],
+        [0.8, -5.6],
+        [2.4, -5.8],
+        [3.5, -6.5],
+        [3.4, -7.0, 0],
+        [0.4, -7.45],
+      ]),
+      'suitDeep',
+    ),
     // Trunks: the shadow under the belt and the folds down to the crotch.
     fill(
       smooth([
@@ -317,6 +313,8 @@ function belt(): PathShape[] {
     ),
   ];
 }
+
+export const torso: PathShape[] = drawTorso();
 
 // ---------------------------------------------------------------------------------------------------------
 // Limbs.

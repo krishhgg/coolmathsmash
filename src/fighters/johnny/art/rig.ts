@@ -80,7 +80,7 @@ export const rig: Rig = {
     hair: hair.sweep,
     curlLine: hair.curlLine,
     curl: hair.curl,
-    torso: torso(true),
+    torso,
     ...chests,
     ...limbs,
     ...strikeFx,

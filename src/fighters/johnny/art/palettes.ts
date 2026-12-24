@@ -88,7 +88,8 @@ const original: Palette = {
 /**
  * Costumes: `default` is the original; `plain` is the roster's no-upgrades Johnny, the hero before the upgrade
  * shop: grey sweats, plain dark shades with no glow and a belt with no gold buckle, at full strength so he
- * reads as un-upgraded rather than faded. The rest are palette swaps that keep the shades and hair readable.
+ * reads as un-upgraded rather than faded. The rest recolour the suit and shades, and each wears its own badge
+ * (art/emblems.ts).
  */
 export const palettes = {
   default: original,

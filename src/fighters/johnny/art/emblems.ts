@@ -68,11 +68,10 @@ const EMBLEMS: Record<string, PathShape[]> = {
 };
 
 const chest = (costume: string): string => `torso-${costume}`;
-const bare = torso(true);
 
 /** The torso of each costume that wears something on it. */
 export const chests: Record<string, PathShape[]> = Object.fromEntries(
-  Object.entries(EMBLEMS).map(([costume, emblem]) => [chest(costume), [...bare, ...emblem]]),
+  Object.entries(EMBLEMS).map(([costume, emblem]) => [chest(costume), [...torso, ...emblem]]),
 );
 /** The swaps that put them on. */
 export const costumeSwaps = Object.fromEntries(
