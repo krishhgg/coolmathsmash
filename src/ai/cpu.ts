@@ -13,6 +13,8 @@ import {
   TECH_WINDOW,
 } from '../sim/constants';
 import { buffered, type ControlState } from '../sim/control';
+import { entityDef } from '../sim/entities/entities';
+import type { EntityState } from '../sim/entities/types';
 import { statusDef, statusLength } from '../sim/statuses';
 import type { FighterState } from '../sim/fighter';
 import { finalReach } from '../sim/finalSmash';
@@ -32,6 +34,7 @@ import {
   type Sample,
 } from './look';
 import { findAttacks, groundEndX, type Attack, type Self, type Target } from './options';
+import { isChildBurst, seenShots, shotThreat, type ForeseenShot } from './shots';
 import {
   airAerial,
   airDodge,
@@ -94,6 +97,14 @@ const HISTORY = 64;
 const FINAL_BEHIND = 4;
 const HORIZON = 45;
 /**
+ * Frames before a shot would hit the CPU that it starts to defend against it. A shot is seen coming from much further
+ * out than an attack, and a spot dodge or roll started that early is over before it arrives (a Stun Gun shot 16
+ * frames off hit Fireboy on the frame his spot dodge ended).
+ */
+const SHOT_LEAD = 12;
+/** Frames ahead the CPU looks for an attack or a shot that would hit it where it is. */
+const THREAT_HORIZON = 36;
+/**
  * How far ahead a CPU whose fighter shoots reads the opponent: long enough for a Fireball to cross most of
  * Battlefield (17 frames of startup and 70 of flight) or a Grenade's fuse to run out.
  */
@@ -136,6 +147,11 @@ export class Cpu {
   private rolls = new Map<string, boolean>();
   private fastFallAir = -1;
   private wantFastFall = false;
+  /** The CPU holds its shots until this frame, after one of them clanked (noteClanks). */
+  private holdShotsUntil = -1;
+  /** Effective birth frame and owner of live non-platform entities, so child bursts inherit their parent's age. */
+  private entityBorn = new Map<number, number>();
+  private entityOwner = new Map<number, number>();
   /**
    * A recovery plan worked out ahead, during hitstun (planAhead): the frame it is for, the match it starts from then
    * as predicted (planStart), the plans played so far, and the fighter as predicted on each frame until then.
@@ -230,6 +246,8 @@ export class Cpu {
   }
 
   private remember(state: Readonly<MatchState>): void {
+    this.noteClanks(state);
+    this.noteEntities(state);
     const frame = state.fighters.map(snapshot);
     this.history.push(frame);
     this.ownHistory.push({
@@ -240,6 +258,61 @@ export class Cpu {
       this.history.shift();
       this.ownHistory.shift();
     }
+  }
+
+  /**
+   * Track each live entity's effective birth frame so a child burst (`grenadeBurst`, `pepperBurst`, `laserBurst`)
+   * inherits its parent's age instead of resetting to 1 and disappearing from `seenShots` for `lag` frames. A shot
+   * that already hit a fighter (like Johnny's upgraded laser before it bursts) marks `-Infinity` so its burst is seen
+   * at once, since `foresee` has no other fighters and can never reproduce a hit-triggered burst.
+   */
+  private noteEntities(state: Readonly<MatchState>): void {
+    const live = new Set<number>();
+    for (const e of state.entities) {
+      if (e.dead || entityDef(e.kind).platform) continue;
+      live.add(e.id);
+      if (!this.entityBorn.has(e.id)) {
+        const parent = state.events.find(
+          (v) =>
+            v.type === 'entityDestroy' &&
+            v.x === e.pos.x &&
+            v.y === e.pos.y &&
+            this.entityBorn.has(v.id) &&
+            this.entityOwner.get(v.id) === e.owner,
+        );
+        const born =
+          parent?.type === 'entityDestroy'
+            ? this.entityBorn.get(parent.id)!
+            : isChildBurst(e)
+              ? -Infinity
+              : state.frame - e.age;
+        this.entityBorn.set(e.id, born);
+      }
+      this.entityOwner.set(e.id, e.owner);
+      if (e.hitVictims.length > 0) this.entityBorn.set(e.id, -Infinity);
+    }
+    for (const id of [...this.entityBorn.keys()]) {
+      if (!live.has(id)) {
+        this.entityBorn.delete(id);
+        this.entityOwner.delete(id);
+      }
+    }
+  }
+
+  /**
+   * Two CPUs that fire at each other within each other's reaction time can't see the other's shot coming, and when
+   * both shots clank they are free again together and fire again: Raft Wars' forward tilts, 3 frames apart, clanked
+   * every 30 frames. After one of its shots clanks, the CPU holds its shots for 30 to 90 frames, drawn at random, so
+   * one fires first and the other sees that shot out and defends instead of meeting it.
+   */
+  private noteClanks(state: Readonly<MatchState>): void {
+    const mine = this.ownHistory.at(-1)?.entities ?? [];
+    const own = (id: number) =>
+      mine.some((x) => x.id === id) ||
+      state.events.some((e) => e.type === 'entitySpawn' && e.owner === this.port && e.id === id);
+    const clank = state.events.some((e) => e.type === 'entityDestroy' && e.reason === 'clank' && own(e.id));
+    if (!clank) return;
+    this.holdShotsUntil = state.frame + 30 + Math.floor(this.rand() * 60);
   }
 
   /** An opponent as the CPU perceives it: `lag` frames old. */
@@ -666,7 +739,7 @@ export class Cpu {
     state: Readonly<MatchState>,
     opp: Readonly<FighterState>,
     horizon = HORIZON,
-  ): { path: Sample[]; far?: Sample[]; snap: FighterState } {
+  ): { path: Sample[]; far?: Sample[]; snap: FighterState; out: EntityState[]; shots: ForeseenShot[] } {
     const lag = Math.min(this.lv.reaction, this.history.length - 1);
     const snap = this.seen(opp.port, lag);
     const m = soloMatch(state, snap);
@@ -674,11 +747,44 @@ export class Cpu {
     m.nextEntityId = state.nextEntityId;
     const info = stageInfo(state);
     const drive = assumedInput(snap, info, state);
-    const samples = runAmong(m, lag + Math.max(horizon, HORIZON) + 1, drive, lag, this.ownHistory, opp.port);
+    // The shots the opponent puts out after the frame the CPU sees it on (a Fireball it started before the CPU could
+    // see it come out): `out` holds those already in the air now (end of frame lag - 1, after contacts resolve, before
+    // t = 0 steps), and `shots` holds those that appear on future frames (t = 0 on), captured right after `stepEntities`
+    // and before `resolveEntityContacts` so a shot that clanks with one of the CPU's own on its spawn frame still
+    // enters the preview and consumes the CPU's shot there too. Platforms aren't shots (soloMatch copies those already
+    // out), and a burst from a shot already recorded isn't added again because that shot bursts on its own if it lives.
+    const out: EntityState[] = [];
+    const shots: ForeseenShot[] = [];
+    const seen = new Set<number>();
+    const collect = (into: (e: EntityState) => void) => {
+      for (const e of m.entities) {
+        if (e.owner !== 0 || e.dead || e.id < state.nextEntityId || seen.has(e.id)) continue;
+        seen.add(e.id);
+        if (entityDef(e.kind).platform) continue;
+        const fromSeen = m.events.some(
+          (v) => v.type === 'entityDestroy' && seen.has(v.id) && v.x === e.pos.x && v.y === e.pos.y,
+        );
+        if (fromSeen) continue;
+        into({
+          ...structuredClone(e),
+          owner: opp.port,
+          hitVictims: [],
+          hitEntities: e.hitEntities.filter((id) => id < state.nextEntityId),
+        });
+      }
+    };
+    const afterFrame = (t: number) => {
+      if (t === lag - 1) collect((e) => out.push(e));
+    };
+    const beforeContacts = (t: number) => {
+      if (t >= lag) collect((e) => shots.push({ t: t - lag, e }));
+    };
+    const n = lag + Math.max(horizon, HORIZON) + 1;
+    const samples = runAmong(m, n, drive, lag, this.ownHistory, opp.port, afterFrame, beforeContacts);
     const far = samples.slice(lag);
     while (far.length < Math.max(horizon, HORIZON)) far.push(far.at(-1) ?? samplesFallback(snap));
-    if (horizon <= HORIZON) return { path: far, snap };
-    return { path: far.slice(0, HORIZON), far, snap };
+    if (horizon <= HORIZON) return { path: far, snap, out, shots };
+    return { path: far.slice(0, HORIZON), far, snap, out, shots };
   }
 
   private think(state: Readonly<MatchState>, me: Readonly<FighterState>, info: StageInfo): void {
@@ -689,19 +795,30 @@ export class Cpu {
       return;
     }
     const k = this.knowledge(state, me);
-    const { path, far, snap } = this.foresee(state, opp, k.shoots ? SHOT_HORIZON : HORIZON);
+    const { path, far, snap, out, shots } = this.foresee(state, opp, k.shoots ? SHOT_HORIZON : HORIZON);
+    const lag = Math.min(this.lv.reaction, this.history.length - 1);
+    const seen = [...seenShots(state, me, lag, this.entityBorn), ...out];
     const target: Target = {
       path,
       errX: (this.rand() * 2 - 1) * this.lv.spacingError,
       grabbableIn: snap.grabbableFrom - state.frame,
       ...(far && { far }),
       ...(k.shoots && { rush: rush(far ?? path, me.pos.x, knowledge(snap.fighter, state.config.stage)) }),
+      ...(seen.length && { seen }),
+      ...(shots.length && { shots }),
     };
     const now = path[0]!;
     const dir = (Math.sign(now.x - me.pos.x) || me.facing) as 1 | -1;
     const shielding = me.action === 'shield' || me.action === 'shieldStun';
 
-    const threat = this.threat(me, path);
+    // An opponent's shot that will hit the CPU is a threat like an attack (keyed by the frame it lands), so the CPU
+    // shields, dodges or jumps it instead of firing back a shot that only clanks with it.
+    const struck = this.threat(me, path);
+    const shot = shotThreat(state, me, seen, shots, THREAT_HORIZON);
+    const threat =
+      shot && shot.t <= SHOT_LEAD && (!struck || shot.t < struck.t)
+        ? { ...shot, move: 'shot', frame: -1 }
+        : struck;
     if (threat) {
       const key = `threat:${opp.port}:${threat.move}:${state.frame + threat.t - threat.frame}`;
       if (this.roll(key, this.lv.defense) && this.defend(state, me, k, info, target, threat, dir)) return;
@@ -716,7 +833,9 @@ export class Cpu {
 
     const self: Self = { f: me, k, info, groundDelay: me.ground ? 0 : Infinity, jumpDelay: 0, state };
     const edgeguarding = this.isEdgeguarding(state, me, snap, info);
-    const attacks = this.rank(state, attacksFor(self, target), target, snap, k, info, edgeguarding);
+    const attacks = this.rank(state, attacksFor(self, target), target, snap, k, info, edgeguarding).filter(
+      (a) => !a.shot || state.frame >= this.holdShotsUntil,
+    );
     const chance =
       situation === 'combo' ? this.lv.followUp : situation === 'punish' ? this.lv.punish : this.lv.aggression;
     if (attacks.length && this.rand() < chance && this.startAttack(state, attacks, me, info)) return;
@@ -747,7 +866,7 @@ export class Cpu {
     const h0 = hurtbox(me, getFighter(me.fighter).stats);
     const vx = me.ground ? 0 : me.vel.x + me.kb.x;
     const vy = me.ground ? 0 : me.vel.y + me.kb.y;
-    for (let t = 0; t < Math.min(path.length, 36); t++) {
+    for (let t = 0; t < Math.min(path.length, THREAT_HORIZON); t++) {
       const s = path[t]!;
       if (!s.boxes.length) continue;
       const k = Math.min(t, 6);

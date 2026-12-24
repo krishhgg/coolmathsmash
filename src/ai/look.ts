@@ -2,14 +2,31 @@ import { getFighter } from '../fighters/registry';
 import type { FighterStats } from '../fighters/types';
 import { neutralInput, type InputFrame } from '../input/types';
 import { isIntangible } from '../sim/actions/registry';
-import { activeHitboxes, hurtbox, oneVOne, type Hurtbox, type PlacedHitbox } from '../sim/combat/hits';
+import {
+  activeHitboxes,
+  hurtbox,
+  oneVOne,
+  resolveHits,
+  type Hurtbox,
+  type PlacedHitbox,
+} from '../sim/combat/hits';
 import { LAUNCH_DECAY } from '../sim/combat/formulas';
-import { createControl, type ControlState } from '../sim/control';
+import { createControl, feedControl, type ControlState } from '../sim/control';
+import { resolveEntityContacts } from '../sim/entities/contacts';
 import { entityDef } from '../sim/entities/entities';
+import { stepEntities } from '../sim/entities/step';
 import type { EntityState } from '../sim/entities/types';
+import { emit } from '../sim/events';
 import { createFighter, type FighterState } from '../sim/fighter';
+import { holdStill } from '../sim/finalSmash';
+import { stageHits } from '../sim/hazards';
+import { stepItems } from '../sim/items/spawn';
 import { createMatch, stepMatch, type MatchState } from '../sim/match';
 import * as SimMath from '../sim/math';
+import { settleMeters } from '../sim/meters';
+import { pushApart } from '../sim/movement';
+import { advanceStage, posedStage } from '../sim/movingStage';
+import { stepFighter } from '../sim/step';
 
 /**
  * Looking ahead. The simulation is deterministic and cheap, so the CPU predicts a fighter by running a copy of it
@@ -42,14 +59,16 @@ export type Driver = (t: number, f: Readonly<FighterState>) => InputFrame;
 
 const idle: Driver = () => neutralInput();
 
-/** The port that stands in for the owner of the entities setEntities puts into a look-ahead. */
+/** The port that stands in for the owner of the entities setEntities puts into a look-ahead, by default. */
 const OWNER = 1;
+/** Stand-in ports setEntities may be given: one for each other fighter in a four-player match (OWNER to OWNER + 2). */
+const STAND_INS = 3;
 /**
  * Where setEntities files an entity's hit on a fighter the look-ahead doesn't hold: real port p becomes ABSENT + p,
  * a port no fighter there has, so the hit still counts (an entity that pierces doesn't hit that fighter again, and
  * one that reacts to having hit, like Johnny's upgraded laser bursting, still does) without touching anyone.
  */
-const ABSENT = OWNER + 1;
+const ABSENT = OWNER + STAND_INS;
 
 /**
  * A one-fighter copy of the match holding a clone of `f` (and of its controller, when given), on the same frame of
@@ -113,22 +132,34 @@ export function soloMatch(
  * of play (as with no stocks left), so nothing hits, grabs or pushes it; each call sets it to `owner` as given. It
  * gives the entities what they read from their owner: its rage, its stale queue, and where it is for one that flies
  * home. The copies keep their ids and their hits so far, those on other fighters under ports the look-ahead doesn't
- * hold (ABSENT).
+ * hold (ABSENT). With `keep`, the owner's entities already in `m` stay and these join them, and the owner's platforms
+ * soloMatch copied in (under ABSENT + its port) move to the stand-in with them: a fighter's shot passes over its own
+ * raft in the match, and would hit it here under two owners. `standIn` is the port that stands in for the owner
+ * (OWNER and the STAND_INS - 1 after it): several owners need one each, or their entities, all under one port, would
+ * let each other through where they clank in the match.
  */
 export function setEntities(
   m: MatchState,
   owner: Readonly<FighterState>,
   entities: readonly Readonly<EntityState>[],
   victim: number,
+  keep = false,
+  standIn = OWNER,
 ): void {
-  m.entities = m.entities.filter((e) => e.owner !== OWNER && e.owner !== ABSENT + owner.port);
-  if (m.fighters.length <= OWNER) {
+  if (standIn < OWNER || standIn >= OWNER + STAND_INS) throw new Error(`no stand-in port ${standIn}`);
+  if (!keep) m.entities = m.entities.filter((e) => e.owner !== standIn && e.owner !== ABSENT + owner.port);
+  if (m.fighters.length <= standIn) {
     if (!entities.length) return;
-    m.config.ports.push({ fighter: owner.fighter });
-    m.players.push({ port: OWNER, tapJump: true, control: createControl() });
-    m.fighters.push({ ...createFighter(OWNER, owner.fighter, [0, 0, 1], 0), action: 'out' });
+    while (m.fighters.length <= standIn) {
+      const port = m.fighters.length;
+      m.config.ports.push({ fighter: owner.fighter });
+      m.players.push({ port, tapJump: true, control: createControl() });
+      m.fighters.push({ ...createFighter(port, owner.fighter, [0, 0, 1], 0), action: 'out' });
+    }
   }
-  Object.assign(m.fighters[OWNER]!, {
+  if (keep) for (const e of m.entities) if (e.owner === ABSENT + owner.port) e.owner = standIn;
+  Object.assign(m.fighters[standIn]!, {
+    fighter: owner.fighter,
     pos: { ...owner.pos },
     prevPos: { ...owner.pos },
     facing: owner.facing,
@@ -137,7 +168,7 @@ export function setEntities(
   });
   for (const e of entities) {
     const hitVictims = e.hitVictims.map((p) => (p === victim ? 0 : ABSENT + p));
-    m.entities.push({ ...structuredClone(e as EntityState), owner: OWNER, hitVictims });
+    m.entities.push({ ...structuredClone(e as EntityState), owner: standIn, hitVictims });
     m.nextEntityId = Math.max(m.nextEntityId, e.id + 1);
   }
 }
@@ -149,11 +180,43 @@ export interface OwnFrame {
 }
 
 /**
+ * Advance `m` one frame like `stepMatch`, running `afterEntities` right after `stepEntities` and before
+ * `resolveEntityContacts` and `resolveHits`. In the real match a projectile spawned on this frame ages to 1 and runs
+ * its first script in `stepEntities`, then resolves clanks, reflectors, absorbers and fighter hits on the same frame.
+ */
+export function stepFrame(m: MatchState, inputs: readonly InputFrame[], afterEntities?: () => void): void {
+  if (!afterEntities) {
+    stepMatch(m, inputs);
+    return;
+  }
+  m.events = [];
+  const before = m.fighters.map((f) => f.action);
+  for (const player of m.players) feedControl(player.control, inputs[player.port] ?? neutralInput());
+  for (const f of m.fighters) stepFighter(m, f, m.players[f.port]!);
+  pushApart(m, posedStage(m));
+  advanceStage(m);
+  stepItems(m);
+  stepEntities(m);
+  afterEntities();
+  const owed = resolveEntityContacts(m);
+  resolveHits(m, posedStage(m), (struck) => stageHits(m, struck));
+  m.fighters.forEach((f, i) => (f.hitlag = Math.max(f.hitlag, owed[i]!)));
+  settleMeters(m);
+  holdStill(m);
+  m.fighters.forEach((f, i) => {
+    if (i < before.length && f.action !== before[i])
+      emit(m, { type: 'action', port: f.port, from: before[i]!, to: f.action });
+  });
+  m.frame++;
+}
+
+/**
  * `run` for `m`, a soloMatch of a fighter (`victim`, its port in the match) as it was `lag` frames ago, with another
  * fighter's entities playing out too, so their hits move it. `mine` holds that fighter's last frames, the latest
  * last. Its entities start as they were `lag` frames ago, with the fighter as it was then standing in as their owner,
  * so one that has hit since still hits, staled and raged as it was. When the run reaches the latest frame, the
- * entities out then replace them and the stand-in takes the fighter as it is.
+ * entities out then replace them and the stand-in takes the fighter as it is. `each` sees `m` after every frame, and
+ * `afterEntities` sees `m` right after `stepEntities` and before contacts resolve.
  */
 export function runAmong(
   m: MatchState,
@@ -162,12 +225,24 @@ export function runAmong(
   lag: number,
   mine: readonly OwnFrame[],
   victim: number,
+  each?: (t: number) => void,
+  afterEntities?: (t: number) => void,
 ): Sample[] {
   const at = (back: number) => mine[mine.length - 1 - back]!;
-  return run(m, frames, (t, f) => {
-    if (t === 0 || t === lag) setEntities(m, at(lag - t).f, at(lag - t).entities, victim);
-    return drive(t, f);
-  });
+  return run(
+    m,
+    frames,
+    (t, f) => {
+      if (t === 0 || t === lag) setEntities(m, at(lag - t).f, at(lag - t).entities, victim);
+      return drive(t, f);
+    },
+    each &&
+      ((_, t) => {
+        each(t);
+        return false;
+      }),
+    afterEntities,
+  );
 }
 
 export function sample(f: Readonly<FighterState>, stats: FighterStats): Sample {
@@ -197,12 +272,14 @@ export function run(
   frames: number,
   drive: Driver = idle,
   until?: (f: Readonly<FighterState>, t: number) => boolean,
+  afterEntities?: (t: number) => void,
 ): Sample[] {
   const out: Sample[] = [];
   const inputs = [neutralInput()];
   for (let t = 0; t < frames; t++) {
     inputs[0] = drive(t, m.fighters[0]!);
-    stepMatch(m, inputs);
+    if (afterEntities) stepFrame(m, inputs, () => afterEntities(t));
+    else stepMatch(m, inputs);
     const g = m.fighters[0]!;
     out.push(sample(g, getFighter(g.fighter).stats));
     if (g.action === 'ko' || g.action === 'out') break;
