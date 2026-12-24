@@ -1,10 +1,11 @@
+import { KEY_LIGHT, RIM_SIDE, SHADE_SIDE, band, inked } from '../../../render/rig/shade';
 import type { PathShape } from '../../../render/rig/types';
 
 /**
- * The Duck's parts, drawn by hand in Duck Life's Flash style: flat colours, one thick round black ink line, a
- * body built from two overlapping circles (head and belly), one big eye with a crescent iris, a small beak and
- * stick legs with flat feet. Every part sits around its bone's origin, facing right, y down, in rig units (the
- * duck stands 11 tall).
+ * The Duck's parts, drawn by hand: a body built from two overlapping circles (head and belly), one big eye with a
+ * crescent iris, a small beak and stick legs with flat feet. The shared light (docs/art-style.md) shades them, inside
+ * a dark outline that is heavier on the shaded side. Every part sits around its bone's origin, facing right, y down,
+ * in rig units (the duck stands 11 tall).
  */
 
 const K = 0.5523;
@@ -143,10 +144,37 @@ export function place(points: P[], deg: number, tx: number, ty: number, s = 1): 
 }
 
 /** Body and head: an ink disc drawn behind both fills, so the two circles read as one round duckling. */
-export const bodyLine: PathShape[] = [{ d: circle(0, 0, BODY_R + LINE / 2), fill: 'line' }];
-export const body: PathShape[] = [{ d: circle(0, 0, BODY_R - LINE / 2), fill: 'body' }];
-export const headLine: PathShape[] = [{ d: circle(0, 0, HEAD_R + LINE / 2), fill: 'line' }];
-export const head: PathShape[] = [{ d: circle(0, 0, HEAD_R - LINE / 2), fill: 'body' }];
+const BELLY = circle(0, 0, BODY_R - LINE / 2);
+const SKULL = circle(0, 0, HEAD_R - LINE / 2);
+/** The ink ring round a disc: half as heavy towards the light as on the shaded side. */
+const ring = (disc: string): PathShape[] => [{ d: inked(disc, LINE * 0.5, LINE), fill: 'ring' }];
+type Streak = readonly [number, number, number];
+/**
+ * A disc of plumage under the shared light: base, shadow, highlight and rim (src/render/rig/shade.ts). `glint` and `rim`
+ * say where the highlight and the rim light sit and how thick they are: [middle, half width, thickness], the first two
+ * in degrees.
+ */
+const lit = (disc: string, shade: number, glint: Streak, rim: Streak): PathShape[] => [
+  { d: disc, fill: 'body' },
+  { d: band(disc, { towards: SHADE_SIDE, width: shade, spread: 105 }), fill: 'bodyLo' },
+  { d: band(disc, { towards: glint[0], width: glint[2], spread: glint[1], inset: 0.38 }), fill: 'bodyHi' },
+  { d: band(disc, { towards: rim[0], width: rim[2], spread: rim[1], inset: 0.1 }), fill: 'rim' },
+];
+/** The shadow the head drops on the belly just below it, kept inside the belly. */
+const NECK: PathShape = {
+  d: lens([0, 0, BODY_R - LINE / 2], [0.62, -2.75, HEAD_R + 0.12]),
+  fill: 'bodyLo',
+};
+export const bodyLine: PathShape[] = ring(BELLY);
+/**
+ * The belly for a head stretched away from it, where `body`'s neck shadow would stay behind (`neckShadow`). Its
+ * highlight sits on the back, clear of that shadow.
+ */
+export const bodyBare: PathShape[] = lit(BELLY, 1.25, [176, 42, 0.36], [RIM_SIDE, 48, 0.2]);
+export const body: PathShape[] = [...bodyBare.slice(0, 2), NECK, ...bodyBare.slice(2)];
+export const headLine: PathShape[] = ring(SKULL);
+/** The head's rim light stops where the belly starts, or it would cut the head off the chest. */
+export const head: PathShape[] = lit(SKULL, 0.85, [KEY_LIGHT, 50, 0.45], [5, 30, 0.2]);
 
 /** The eye, high on the front of the head: white, a crescent of iris and a big pupil against the front edge. */
 const EX = 1.0;
@@ -163,7 +191,9 @@ function eye(look: P = [0, 0]): PathShape[] {
   return [
     { d: circle(EX, EY, ER), fill: 'eye' },
     { d: lens([EX, EY, ER - 0.04], [EX + 0.55 + lx, EY + ly, 0.84]), fill: 'iris' },
+    { d: lens([EX, EY, ER - 0.04], [EX + 0.62 + lx, EY + 0.42 + ly, 0.42]), fill: 'irisHi' },
     { d: lens([EX, EY, ER - 0.04], [EX + 0.92 + lx, EY + 0.03 + ly, 0.6]), fill: 'pupil' },
+    { d: circle(EX + 0.42 + lx, EY - 0.36 + ly, 0.2), fill: 'eye' },
     { d: circle(EX, EY, ER), stroke: { color: 'line', width: INK } },
   ];
 }
@@ -198,7 +228,7 @@ const LID_BACK = (-128 * PI) / 180;
 const LID_FRONT = (8 * PI) / 180;
 const lidAt = (a: number): P => [EX + ER * cos(a), EY + ER * sin(a)];
 const evilEye: PathShape[] = [
-  ...eye().slice(0, 3),
+  ...eye().slice(0, 5),
   {
     d: `M${n(lidAt(LID_BACK)[0])} ${n(lidAt(LID_BACK)[1])}${arc(EX, EY, ER, LID_BACK, LID_FRONT)}Z`,
     fill: 'body',
@@ -237,7 +267,7 @@ const brow: PathShape[] = [{ d: capsule(-0.15, -2.3, 1.95, -1.62, 0.34), fill: '
 function edge(points: P[], w: number): PathShape {
   return {
     d: points.map(([x, y], i) => `${i ? 'L' : 'M'}${n(x)} ${n(y)}`).join(''),
-    stroke: { color: 'line', width: w },
+    stroke: { color: 'ring', width: w },
   };
 }
 
@@ -254,6 +284,7 @@ const beakShut: PathShape[] = [
     ]),
     fill: 'beak',
   },
+  { d: 'M2.3 0.04L3.9 0.04L2.3 0.7Z', fill: 'beakLo' },
   edge(
     [
       [2.62, -0.72],
@@ -279,9 +310,9 @@ const beakShut: PathShape[] = [
 const beakOpen: PathShape[] = [
   { d: 'M2.45 -0.1L3.74 -0.36Q3.3 0.04 3.5 0.42L2.45 0.14Z', fill: 'mouth' },
   { d: 'M2.3 -0.86L2.62 -0.9C3.2 -0.93 3.62 -0.7 3.8 -0.38L2.42 -0.06Z', fill: 'beak' },
-  { d: 'M2.62 -0.9C3.2 -0.93 3.62 -0.7 3.8 -0.38L2.66 -0.12', stroke: { color: 'line', width: 0.28 } },
+  { d: 'M2.62 -0.9C3.2 -0.93 3.62 -0.7 3.8 -0.38L2.66 -0.12', stroke: { color: 'ring', width: 0.28 } },
   { d: 'M2.42 0.1L3.56 0.44C3.43 0.72 3.06 0.88 2.62 0.88L2.3 0.84Z', fill: 'beakLo' },
-  { d: 'M2.66 0.14L3.56 0.44C3.43 0.72 3.06 0.88 2.62 0.88', stroke: { color: 'line', width: 0.28 } },
+  { d: 'M2.66 0.14L3.56 0.44C3.43 0.72 3.06 0.88 2.62 0.88', stroke: { color: 'ring', width: 0.28 } },
 ];
 
 export const faces: Record<string, PathShape[]> = {
@@ -302,17 +333,16 @@ export const faces: Record<string, PathShape[]> = {
 export const WING = 3.78;
 
 /**
- * The open wing for wing attacks: a plain teardrop in body colour under a heavy ink contour, round at the shoulder
+ * The open wing for wing attacks: a teardrop in body colour, lit along its top edge, under a heavy even contour, round at the shoulder
  * (origin) and pointed at the tip back along -x, with a shallow notch under the tip.
  */
+const WING_SHAPE =
+  `M${n(-WING)} -0.02C-2.9 -0.66 -1.7 -1.06 -0.6 -0.98C0.28 -0.9 0.68 -0.24 0.44 0.32` +
+  `C0.16 0.9 -1.0 0.98 -1.9 0.8C-2.6 0.66 -3.1 0.5 -3.5 0.3L-3.16 0.14L${n(-WING)} -0.02Z`;
 export const wingOpen: PathShape[] = [
-  {
-    d:
-      `M${n(-WING)} -0.02C-2.9 -0.66 -1.7 -1.06 -0.6 -0.98C0.28 -0.9 0.68 -0.24 0.44 0.32` +
-      `C0.16 0.9 -1.0 0.98 -1.9 0.8C-2.6 0.66 -3.1 0.5 -3.5 0.3L-3.16 0.14L${n(-WING)} -0.02Z`,
-    fill: 'body',
-    stroke: { color: 'line', width: LINE },
-  },
+  { d: WING_SHAPE, fill: 'body', stroke: { color: 'line', width: LINE } },
+  { d: band(WING_SHAPE, { towards: 90, width: 0.55, inset: LINE / 2, spread: 80 }), fill: 'bodyLo' },
+  { d: band(WING_SHAPE, { towards: -90, width: 0.2, inset: LINE / 2 + 0.12, spread: 40 }), fill: 'bodyHi' },
 ];
 
 /**

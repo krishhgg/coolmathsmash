@@ -4,6 +4,7 @@ import {
   HEAD_R,
   LEG,
   body,
+  bodyBare,
   bodyLine,
   crest,
   crown,
@@ -80,6 +81,7 @@ export const rig: Rig = {
   ],
   symbols: {
     body,
+    bodyBare,
     bodyLine,
     head,
     headLine,
